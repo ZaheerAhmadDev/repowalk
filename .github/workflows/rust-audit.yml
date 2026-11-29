@@ -20,3 +20,11 @@ jobs:
       - uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          # Unmaintained transitive crates with no patched release; tracked
+          # upstream until accesskit (zbus 6) and winit/sctk-adwaita (ab_glyph
+          # -> skrifa) migrate. Revisit on each eframe/winit bump.
+          # - RUSTSEC-2026-0192 ttf-parser (via ab_glyph <- sctk-adwaita <- winit)
+          # - RUSTSEC-2026-0370 zvariant (via zbus <- accesskit_unix <- egui-winit)
+          # - RUSTSEC-2026-0371 zbus_names (same path)
+          # - RUSTSEC-2026-0372 zvariant_derive (same path)
+          ignore: RUSTSEC-2026-0192,RUSTSEC-2026-0370,RUSTSEC-2026-0371,RUSTSEC-2026-0372
