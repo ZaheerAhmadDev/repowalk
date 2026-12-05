@@ -406,12 +406,12 @@ pub fn hover_tag(painter: &egui::Painter, anchor: Pos2, title: &str, lines: &[St
     }
     let title_font = egui::FontId::proportional(theme::FONT_BODY);
     let line_font = egui::FontId::proportional(theme::FONT_SMALL);
-    let title_gal = painter.layout_no_wrap(title.to_owned(), title_font, theme::TEXT_PRIMARY);
+    let title_gal = painter.layout_no_wrap(title.to_owned(), title_font, theme::text_primary());
     let mut width = title_gal.size().x;
     let mut height = title_gal.size().y + theme::SPACE_2;
     let mut line_galleys = Vec::with_capacity(lines.len());
     for line in lines {
-        let gal = painter.layout_no_wrap(line.clone(), line_font.clone(), theme::TEXT_SECONDARY);
+        let gal = painter.layout_no_wrap(line.clone(), line_font.clone(), theme::text_secondary());
         width = width.max(gal.size().x);
         height += gal.size().y + 2.0;
         line_galleys.push(gal);
@@ -439,12 +439,12 @@ pub fn hover_tag(painter: &egui::Painter, anchor: Pos2, title: &str, lines: &[St
     painter.rect_filled(
         rect,
         egui::CornerRadius::same(theme::CORNER_SM),
-        theme::SURFACE_E3,
+        theme::surface_e3(),
     );
     painter.rect_stroke(
         rect,
         egui::CornerRadius::same(theme::CORNER_SM),
-        egui::Stroke::new(1.0, theme::BORDER_SUBTLE),
+        egui::Stroke::new(1.0, theme::border_subtle()),
         egui::StrokeKind::Middle,
     );
 
@@ -452,14 +452,14 @@ pub fn hover_tag(painter: &egui::Painter, anchor: Pos2, title: &str, lines: &[St
     painter.galley(
         Pos2::new(min.x + PAD, y),
         title_gal.clone(),
-        theme::TEXT_PRIMARY,
+        theme::text_primary(),
     );
     y += title_gal.size().y + theme::SPACE_2;
     for gal in &line_galleys {
         painter.galley(
             Pos2::new(min.x + PAD, y),
             gal.clone(),
-            theme::TEXT_SECONDARY,
+            theme::text_secondary(),
         );
         y += gal.size().y + 2.0;
     }

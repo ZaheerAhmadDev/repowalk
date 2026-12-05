@@ -335,8 +335,8 @@ pub fn ui(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut App) {
 fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
     let both = !app.flow.trace_a.is_empty() && !app.flow.trace_b.is_empty();
     egui::Frame::new()
-        .fill(theme::SURFACE_E1)
-        .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .fill(theme::surface_e1())
+        .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
         .corner_radius(theme::CORNER_MD)
         .inner_margin(egui::Margin::symmetric(
             theme::SPACE_3 as i8,
@@ -347,7 +347,7 @@ fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                 ui.label(
                     egui::RichText::new("Trace a call path")
                         .strong()
-                        .color(theme::TEXT_PRIMARY),
+                        .color(theme::text_primary()),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if both
@@ -371,7 +371,7 @@ fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                     "Choose where to start (A) and where to end (B) — the storyboard follows the shortest call path between them.",
                 )
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
             );
             ui.add_space(theme::SPACE_1);
             endpoint_row(ui, app, idx, "A", "Start (A)", TracePick::PickA);
@@ -399,7 +399,7 @@ fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                         "Shortest path ready — Space plays it; the left/right arrow keys step through it.",
                     )
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
                 );
             }
         });
@@ -428,9 +428,9 @@ fn endpoint_row(
                 egui::RichText::new(label)
                     .size(theme::FONT_SMALL)
                     .color(if armed {
-                        theme::ACCENT
+                        theme::accent()
                     } else {
-                        theme::TEXT_MUTED
+                        theme::text_muted()
                     }),
             ),
         );
@@ -438,14 +438,14 @@ fn endpoint_row(
             ui.label(
                 egui::RichText::new("not set")
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
         } else {
             ui.label(egui::RichText::new(render::display_name(idx, &value)).strong());
             ui.label(
                 egui::RichText::new(render::file_of(&value))
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -470,8 +470,8 @@ fn waves_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
     let value = app.flow.wave_source.clone();
     let show_search = app.flow.wave_pick || value.is_empty();
     egui::Frame::new()
-        .fill(theme::SURFACE_E1)
-        .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .fill(theme::surface_e1())
+        .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
         .corner_radius(theme::CORNER_MD)
         .inner_margin(egui::Margin::symmetric(
             theme::SPACE_3 as i8,
@@ -481,14 +481,14 @@ fn waves_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
             ui.label(
                 egui::RichText::new("Entrypoint waves")
                     .strong()
-                    .color(theme::TEXT_PRIMARY),
+                    .color(theme::text_primary()),
             );
             ui.label(
                 egui::RichText::new(
                     "Pick one function; each ring is one call hop outward from it.",
                 )
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
             );
             ui.add_space(theme::SPACE_1);
             ui.horizontal(|ui| {
@@ -497,21 +497,21 @@ fn waves_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                     egui::Label::new(
                         egui::RichText::new("Entrypoint")
                             .size(theme::FONT_SMALL)
-                            .color(theme::TEXT_MUTED),
+                            .color(theme::text_muted()),
                     ),
                 );
                 if value.is_empty() {
                     ui.label(
                         egui::RichText::new("not set")
                             .size(theme::FONT_SMALL)
-                            .color(theme::TEXT_MUTED),
+                            .color(theme::text_muted()),
                     );
                 } else {
                     ui.label(egui::RichText::new(render::display_name(idx, &value)).strong());
                     ui.label(
                         egui::RichText::new(render::file_of(&value))
                             .size(theme::FONT_SMALL)
-                            .color(theme::TEXT_MUTED),
+                            .color(theme::text_muted()),
                     );
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -588,7 +588,7 @@ fn picker_search(
         ui.label(
             egui::RichText::new(message)
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         return;
     }
@@ -763,7 +763,7 @@ fn hint(ui: &mut egui::Ui, text: impl AsRef<str>) {
         ui.label(
             egui::RichText::new(text.as_ref())
                 .size(theme::FONT_BODY)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
     });
     ui.add_space(theme::SPACE_6);

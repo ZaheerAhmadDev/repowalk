@@ -108,7 +108,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
             ui.add_space(theme::SPACE_1);
             ui.colored_label(
-                theme::TEXT_MUTED,
+                theme::text_muted(),
                 egui::RichText::new("↵ open best match · esc close").size(theme::FONT_SMALL),
             );
 

@@ -20,7 +20,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         ui.label(
             egui::RichText::new("nothing to tour")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         return;
     }
@@ -45,7 +45,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         egui::Label::new(
                             egui::RichText::new(&item.why)
                                 .size(theme::FONT_SMALL)
-                                .color(theme::TEXT_MUTED),
+                                .color(theme::text_muted()),
                         )
                         .truncate(),
                     );

@@ -140,7 +140,7 @@ pub fn transport(ui: &mut egui::Ui, flow: &mut FlowState, steps: usize) {
             ui.label(
                 egui::RichText::new(text)
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
         });
     });
@@ -207,7 +207,7 @@ fn canvas_input(
         ui.label(
             egui::RichText::new("drag items anywhere · drag empty space to pan · scroll to zoom")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
@@ -312,17 +312,17 @@ pub fn stage_strip(
         let b = screen_rect(placed[i + 1]).center();
         let done = i < step;
         let track = if done {
-            theme::with_alpha(theme::ACCENT, 120)
+            theme::with_alpha(theme::accent(), 120)
         } else {
-            theme::BORDER_SUBTLE
+            theme::border_subtle()
         };
         painter.line_segment([a, b], egui::Stroke::new(1.0, track));
         if i == step {
             let dot = a + (b - a) * pulse;
             // Soft halo + trail so the dot reads as motion, not a bead.
             painter.line_segment([dot, b], egui::Stroke::new(1.0, theme::accent_subtle(90)));
-            painter.circle_filled(dot, 4.5, theme::with_alpha(theme::ACCENT, 60));
-            painter.circle_filled(dot, 2.5, theme::ACCENT);
+            painter.circle_filled(dot, 4.5, theme::with_alpha(theme::accent(), 60));
+            painter.circle_filled(dot, 2.5, theme::accent());
         }
     }
 
@@ -377,18 +377,25 @@ fn draw_chain_card(
     let color = theme::module_color(&App::module_of(file_of(v.id)));
 
     let fill = if active {
-        theme::with_alpha(theme::ACCENT, (theme::step_alpha(progress) * 255.0) as u8)
+        theme::with_alpha(theme::accent(), (theme::step_alpha(progress) * 255.0) as u8)
     } else if done {
-        theme::SURFACE_E2
+        theme::surface_e2()
     } else {
-        theme::SURFACE_E1
+        theme::surface_e1()
     };
     let corner = egui::CornerRadius::same(theme::CORNER_MD);
     painter.rect_filled(rect, corner, fill);
     painter.rect_stroke(
         rect,
         corner,
-        egui::Stroke::new(1.0, if active { color } else { theme::BORDER_SUBTLE }),
+        egui::Stroke::new(
+            1.0,
+            if active {
+                color
+            } else {
+                theme::border_subtle()
+            },
+        ),
         egui::StrokeKind::Middle,
     );
     // Module color spine down the left edge.
@@ -411,9 +418,9 @@ fn draw_chain_card(
         return; // too small to read captions; the box still communicates
     }
     let name_color = if done {
-        theme::TEXT_SECONDARY
+        theme::text_secondary()
     } else {
-        theme::TEXT_PRIMARY
+        theme::text_primary()
     };
     let inner = rect.shrink2(egui::vec2(theme::SPACE_3 + 3.0, theme::SPACE_2));
     ui.scope_builder(
@@ -435,7 +442,7 @@ fn draw_chain_card(
                 egui::Label::new(
                     egui::RichText::new(basename(file_of(v.id)))
                         .size(theme::FONT_SMALL * scale)
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                 )
                 .truncate(),
             );
@@ -472,7 +479,7 @@ pub fn wave_view(
                 let galley = ui.painter().layout_no_wrap(
                     display_name(idx, id),
                     egui::FontId::new(theme::FONT_SMALL, egui::FontFamily::Proportional),
-                    theme::TEXT_PRIMARY,
+                    theme::text_primary(),
                 );
                 galley.size().x + 26.0
             })
@@ -526,9 +533,9 @@ pub fn wave_view(
                 egui::FontFamily::Proportional,
             ),
             if li == step {
-                theme::ACCENT
+                theme::accent()
             } else {
-                theme::TEXT_MUTED
+                theme::text_muted()
             },
         );
     }
@@ -573,32 +580,39 @@ fn draw_wave_chip(
     let id = v.id;
     let color = theme::module_color(&App::module_of(file_of(id)));
     let fill = if active {
-        theme::with_alpha(theme::ACCENT, (theme::step_alpha(progress) * 255.0) as u8)
+        theme::with_alpha(theme::accent(), (theme::step_alpha(progress) * 255.0) as u8)
     } else if revealed {
-        theme::SURFACE_E2
+        theme::surface_e2()
     } else {
-        theme::SURFACE_E1
+        theme::surface_e1()
     };
     let corner = egui::CornerRadius::same(theme::CORNER_SM);
     painter.rect_filled(rect, corner, fill);
     painter.rect_stroke(
         rect,
         corner,
-        egui::Stroke::new(1.0, if active { color } else { theme::BORDER_SUBTLE }),
+        egui::Stroke::new(
+            1.0,
+            if active {
+                color
+            } else {
+                theme::border_subtle()
+            },
+        ),
         egui::StrokeKind::Middle,
     );
     painter.circle_filled(
         egui::pos2(rect.min.x + 9.0 * scale, rect.center().y),
         3.0 * scale,
-        if revealed { color } else { theme::DIM },
+        if revealed { color } else { theme::dim() },
     );
     if scale < 0.55 {
         return; // unreadable glyphs; the chip and dot still communicate
     }
     let name_color = if revealed {
-        theme::TEXT_PRIMARY
+        theme::text_primary()
     } else {
-        theme::TEXT_DISABLED
+        theme::text_disabled()
     };
     let inner = rect.shrink2(egui::vec2(13.0 * scale, 4.0 * scale));
     ui.scope_builder(
@@ -632,8 +646,8 @@ pub fn step_detail(
 ) -> Option<String> {
     let mut open = None;
     egui::Frame::new()
-        .fill(theme::SURFACE_E0)
-        .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .fill(theme::surface_e0())
+        .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
         .corner_radius(egui::CornerRadius::same(theme::CORNER_MD))
         .inner_margin(egui::Margin::symmetric(
             theme::SPACE_3 as i8,
@@ -673,7 +687,7 @@ pub fn step_detail(
                         egui::RichText::new(&s.signature)
                             .monospace()
                             .size(theme::FONT_CODE)
-                            .color(theme::INFO),
+                            .color(theme::info()),
                     )
                     .wrap(),
                 );
@@ -681,7 +695,7 @@ pub fn step_detail(
             ui.label(
                 egui::RichText::new(format!("{file}:{line}"))
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
 
             if let Some((caller, conf)) = incoming {
@@ -721,7 +735,7 @@ fn neighbour_row(ui: &mut egui::Ui, label: &str, names: &[String]) {
         egui::Label::new(
             egui::RichText::new(text)
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         )
         .truncate(),
     );
@@ -799,10 +813,10 @@ fn confidence_label(c: Confidence) -> &'static str {
 
 fn confidence_color(c: Confidence) -> egui::Color32 {
     match c {
-        Confidence::Exact => theme::SUCCESS,
-        Confidence::NameOnly => theme::INFO,
-        Confidence::Ambiguous => theme::WARNING,
-        Confidence::Unresolved => theme::DANGER,
+        Confidence::Exact => theme::success(),
+        Confidence::NameOnly => theme::info(),
+        Confidence::Ambiguous => theme::warning(),
+        Confidence::Unresolved => theme::danger(),
     }
 }
 

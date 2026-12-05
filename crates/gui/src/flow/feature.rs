@@ -141,13 +141,13 @@ pub fn picker(ui: &mut egui::Ui, flow: &mut FlowState, idx: &Index) {
             egui::RichText::new("entrypoint")
                 .size(theme::FONT_SMALL)
                 .strong()
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         if flow.feature_entry.is_empty() {
             ui.label(
                 egui::RichText::new("not set — pick a shortcut or search below")
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
         } else {
             ui.label(
@@ -158,7 +158,7 @@ pub fn picker(ui: &mut egui::Ui, flow: &mut FlowState, idx: &Index) {
             ui.label(
                 egui::RichText::new(render::file_of(&flow.feature_entry))
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -179,7 +179,7 @@ pub fn picker(ui: &mut egui::Ui, flow: &mut FlowState, idx: &Index) {
             ui.label(
                 egui::RichText::new("entrypoints")
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
             for id in &eps {
                 let label = render::display_name(idx, id);
@@ -283,7 +283,7 @@ fn coverage_panel(
             egui::RichText::new("coverage")
                 .size(theme::FONT_SMALL)
                 .strong()
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let to_repo = ui
@@ -316,26 +316,26 @@ fn coverage_panel(
             egui::RichText::new(cov.covered.to_string())
                 .size(theme::FONT_BODY)
                 .strong()
-                .color(theme::SUCCESS),
+                .color(theme::success()),
         );
         ui.label(
             egui::RichText::new(format!("of {} callables covered", cov.total))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         ui.label(
             egui::RichText::new("·")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         let dead = cov.never_called_count();
         ui.label(
             egui::RichText::new(format!("{dead} never called"))
                 .size(theme::FONT_SMALL)
                 .color(if dead == 0 {
-                    theme::SUCCESS
+                    theme::success()
                 } else {
-                    theme::WARNING
+                    theme::warning()
                 }),
         );
     });
@@ -344,7 +344,7 @@ fn coverage_panel(
         egui::CollapsingHeader::new(
             egui::RichText::new(format!("never called ({})", cov.never_called_count()))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         )
         .id_salt("flow-feature-never")
         .show(ui, |ui| {
@@ -380,11 +380,11 @@ fn step_row(
 
     let corner = egui::CornerRadius::same(theme::CORNER_SM);
     let fill = if active {
-        theme::with_alpha(theme::ACCENT, (theme::step_alpha(progress) * 255.0) as u8)
+        theme::with_alpha(theme::accent(), (theme::step_alpha(progress) * 255.0) as u8)
     } else if selected {
-        theme::SURFACE_SELECTED
+        theme::surface_selected()
     } else if resp.hovered() {
-        theme::SURFACE_HOVER
+        theme::surface_hover()
     } else {
         egui::Color32::TRANSPARENT
     };
@@ -397,7 +397,7 @@ fn step_row(
             egui::pos2(rect.min.x + 2.0, rect.max.y - 2.0),
         );
         ui.painter()
-            .rect_filled(spine, egui::CornerRadius::ZERO, theme::ACCENT);
+            .rect_filled(spine, egui::CornerRadius::ZERO, theme::accent());
     }
 
     let indent = theme::SPACE_2 + step.depth as f32 * theme::TREE_INDENT;
@@ -406,9 +406,9 @@ fn step_row(
         egui::pos2(rect.max.x - theme::SPACE_2, rect.max.y),
     );
     let name_color = if active || selected {
-        theme::TEXT_PRIMARY
+        theme::text_primary()
     } else {
-        theme::TEXT_SECONDARY
+        theme::text_secondary()
     };
     ui.scope_builder(
         egui::UiBuilder::new()
@@ -431,7 +431,7 @@ fn step_row(
                     egui::RichText::new(call_caption(step))
                         .monospace()
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                 );
             });
         },
@@ -451,9 +451,9 @@ fn step_row(
 /// Small rounded `d{n}` depth badge.
 fn depth_badge(ui: &mut egui::Ui, depth: usize) {
     let font = egui::FontId::new(theme::FONT_SMALL, egui::FontFamily::Proportional);
-    let galley = ui
-        .painter()
-        .layout_no_wrap(depth_badge_text(depth), font, theme::TEXT_SECONDARY);
+    let galley =
+        ui.painter()
+            .layout_no_wrap(depth_badge_text(depth), font, theme::text_secondary());
     let size = egui::vec2(galley.size().x + 10.0, 16.0);
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     ui.painter()
@@ -461,7 +461,7 @@ fn depth_badge(ui: &mut egui::Ui, depth: usize) {
     ui.painter().galley(
         egui::pos2(rect.left() + 5.0, rect.center().y - galley.size().y / 2.0),
         galley,
-        theme::TEXT_SECONDARY,
+        theme::text_secondary(),
     );
 }
 
@@ -490,7 +490,7 @@ fn footnote(ui: &mut egui::Ui) {
                 "follows Call edges only · Unresolved edges skipped · name-only / ambiguous hops are not confirmed",
             )
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_DISABLED),
+            .color(theme::text_disabled()),
         )
         .truncate(),
     );

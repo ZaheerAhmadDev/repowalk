@@ -1,8 +1,9 @@
 //! Central design-token system. Every color, spacing, and type choice in the
 //! GUI comes from here — hardcoded hexes outside this module are a defect.
 //! Tokens follow an HCI brief: 4pt spacing grid, cool-neutral 5-layer dark
-//! elevation, WCAG-checked contrast. Syntax colors come from the proven
-//! `egui_code_editor::ColorTheme` (AYU_DARK) — not redefined here.
+//! elevation, WCAG-checked contrast. Syntax colors come from
+//! `egui_code_editor::ColorTheme` (AYU_DARK for dark, GITHUB_LIGHT for light)
+//! — not redefined here.
 use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, Margin, Stroke, TextStyle};
 
 // ── Palette (F13) — the role colours every token below aliases ──────────────
@@ -115,10 +116,8 @@ pub enum ThemeMode {
     /// The original dark theme (default).
     #[default]
     Dark,
-    /// The light theme (F13). Not constructed in-tree until the integrator
-    /// wires the toggle into `app.rs` (handoff to PMO); `apply_theme` and the
-    /// tests can select it right now.
-    #[allow(dead_code)]
+    /// The light theme (F13). Wired to the toolbar/palette theme toggle; the
+    /// runtime token accessors repaint every surface when it is installed.
     Light,
 }
 
@@ -132,36 +131,96 @@ impl ThemeMode {
     }
 }
 
-// ── Elevation (dark mode: higher elevation = slightly lighter) ──────────────
-// Aliases of [`DARK`]; `apply_theme` reads the active palette instead.
-pub const BG_BASE: Color32 = DARK.background;
-pub const SURFACE_E0: Color32 = DARK.surface_e0;
-pub const SURFACE_E1: Color32 = DARK.surface;
-pub const SURFACE_E2: Color32 = DARK.surface_e2;
-pub const SURFACE_E3: Color32 = DARK.surface_e3;
-pub const SURFACE_HOVER: Color32 = DARK.surface_hover;
-pub const SURFACE_SELECTED: Color32 = DARK.surface_selected;
+// ── Active palette (runtime) ────────────────────────────────────────────────
+// The tokens below are *functions*, not `const`s: they read the palette the
+// app last installed, so toggling the theme actually repaints every surface,
+// border, and text colour. The active mode is thread-local because egui
+// renders on one thread (and so parallel tests never race on global state).
+thread_local! {
+    static ACTIVE: std::cell::Cell<ThemeMode> =
+        const { std::cell::Cell::new(ThemeMode::Dark) };
+}
+
+/// The palette installed on this thread.
+fn active() -> &'static Palette {
+    ACTIVE.with(|m| m.get().palette())
+}
+
+/// Install `mode` for this thread. [`apply_theme`] calls this before styling.
+pub fn set_active(mode: ThemeMode) {
+    ACTIVE.with(|m| m.set(mode));
+}
+
+/// The mode currently installed on this thread.
+pub fn active_mode() -> ThemeMode {
+    ACTIVE.with(|m| m.get())
+}
+
+// ── Elevation (light/dark: higher elevation = a step away from the base) ────
+pub fn bg_base() -> Color32 {
+    active().background
+}
+pub fn surface_e0() -> Color32 {
+    active().surface_e0
+}
+pub fn surface_e1() -> Color32 {
+    active().surface
+}
+pub fn surface_e2() -> Color32 {
+    active().surface_e2
+}
+pub fn surface_e3() -> Color32 {
+    active().surface_e3
+}
+pub fn surface_hover() -> Color32 {
+    active().surface_hover
+}
+pub fn surface_selected() -> Color32 {
+    active().surface_selected
+}
 
 // ── Borders ─────────────────────────────────────────────────────────────────
-pub const BORDER_SUBTLE: Color32 = DARK.border;
-pub const BORDER_STRONG: Color32 = DARK.border_strong;
+pub fn border_subtle() -> Color32 {
+    active().border
+}
+pub fn border_strong() -> Color32 {
+    active().border_strong
+}
 
 // ── Text ────────────────────────────────────────────────────────────────────
-pub const TEXT_PRIMARY: Color32 = DARK.text;
-pub const TEXT_SECONDARY: Color32 = DARK.text_secondary;
-pub const TEXT_MUTED: Color32 = DARK.text_muted;
-pub const TEXT_DISABLED: Color32 = DARK.text_disabled;
+pub fn text_primary() -> Color32 {
+    active().text
+}
+pub fn text_secondary() -> Color32 {
+    active().text_secondary
+}
+pub fn text_muted() -> Color32 {
+    active().text_muted
+}
+pub fn text_disabled() -> Color32 {
+    active().text_disabled
+}
 
 // ── Accent & semantics ──────────────────────────────────────────────────────
-pub const ACCENT: Color32 = DARK.accent;
-// `allow(dead_code)`: `apply_theme` now reads `Palette::accent_pressed`; the
-// legacy alias stays pinned so existing callers and the token contract hold.
+pub fn accent() -> Color32 {
+    active().accent
+}
 #[allow(dead_code)]
-pub const ACCENT_PRESSED: Color32 = DARK.accent_pressed;
-pub const SUCCESS: Color32 = DARK.success;
-pub const WARNING: Color32 = DARK.warning;
-pub const DANGER: Color32 = DARK.danger;
-pub const INFO: Color32 = DARK.info;
+pub fn accent_pressed() -> Color32 {
+    active().accent_pressed
+}
+pub fn success() -> Color32 {
+    active().success
+}
+pub fn warning() -> Color32 {
+    active().warning
+}
+pub fn danger() -> Color32 {
+    active().danger
+}
+pub fn info() -> Color32 {
+    active().info
+}
 
 // ── Module palette (deterministic 8-color, plan §4.4) ──────────────────────
 /// Okabe–Ito palette, which stays distinguishable for the common forms of
@@ -177,6 +236,21 @@ pub const MODULE_PALETTE: [Color32; 8] = [
     Color32::from_rgb(0xD5, 0x5E, 0x00),
     Color32::from_rgb(0xCC, 0x79, 0xA7),
     Color32::from_rgb(0xEE, 0xEE, 0xEE),
+];
+
+/// The same eight hues, darkened to keep >= 3:1 contrast on a light surface
+/// (the raw Okabe–Ito set includes a near-white swatch and a pale yellow that
+/// vanish on white). Chosen per-hue rather than by a blanket scale so the set
+/// stays distinguishable for colour-vision deficiencies.
+const LIGHT_MODULE_PALETTE: [Color32; 8] = [
+    Color32::from_rgb(0x1F, 0x7F, 0xA8),
+    Color32::from_rgb(0x00, 0x7A, 0x59),
+    Color32::from_rgb(0xB0, 0x78, 0x00),
+    Color32::from_rgb(0x8A, 0x7A, 0x00),
+    Color32::from_rgb(0x00, 0x5A, 0x8C),
+    Color32::from_rgb(0xA8, 0x48, 0x00),
+    Color32::from_rgb(0xA8, 0x4F, 0x7F),
+    Color32::from_rgb(0x4A, 0x4F, 0x58),
 ];
 
 // ── Spacing (4pt base, 8pt rhythm) ─────────────────────────────────────────
@@ -254,7 +328,11 @@ pub fn module_color(module: &str) -> Color32 {
     for b in module.bytes() {
         h = h.wrapping_mul(33).wrapping_add(b as u64);
     }
-    MODULE_PALETTE[(h % MODULE_PALETTE.len() as u64) as usize]
+    let palette = match active_mode() {
+        ThemeMode::Dark => &MODULE_PALETTE,
+        ThemeMode::Light => &LIGHT_MODULE_PALETTE,
+    };
+    palette[(h % palette.len() as u64) as usize]
 }
 
 /// Apply the full token set to the egui context. Called once from `App::new`.
@@ -268,6 +346,9 @@ pub fn apply(ctx: &egui::Context) {
 /// values are the legacy constants); `ThemeMode::Light` installs [`LIGHT`] with
 /// the same spacing, metrics and widget layout, only the colours change.
 pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
+    // Install the runtime palette first: every token accessor reads it, so the
+    // app's own painted surfaces switch together with egui's widget visuals.
+    set_active(mode);
     let p = mode.palette();
     let theme = match mode {
         ThemeMode::Dark => egui::Theme::Dark,
@@ -382,17 +463,20 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
 
 /// Alpha-blended accent wash (toggle-on fills, selected-row tint).
 pub fn accent_subtle(alpha: u8) -> Color32 {
-    Color32::from_rgba_unmultiplied(ACCENT.r(), ACCENT.g(), ACCENT.b(), alpha)
+    let a = accent();
+    Color32::from_rgba_unmultiplied(a.r(), a.g(), a.b(), alpha)
 }
 
 /// Muted neutral for dimmed/de-emphasized graph elements. Single source so the
 /// "receded" state is one token, not scattered `from_rgba_unmultiplied` calls.
-/// Alias of [`DARK`]'s `dim`.
-pub const DIM: Color32 = DARK.dim;
+pub fn dim() -> Color32 {
+    active().dim
+}
 
-/// `DIM` at a given alpha — for dimmed node fills, edges, and halos.
+/// `dim()` at a given alpha — for dimmed node fills, edges, and halos.
 pub fn dim_alpha(alpha: u8) -> Color32 {
-    Color32::from_rgba_unmultiplied(DIM.r(), DIM.g(), DIM.b(), alpha)
+    let d = dim();
+    Color32::from_rgba_unmultiplied(d.r(), d.g(), d.b(), alpha)
 }
 
 /// Any theme color at a given alpha (edges at 55%, halos, washes).
@@ -405,7 +489,7 @@ pub fn with_alpha(c: Color32, alpha: u8) -> Color32 {
 pub fn section_header(ui: &mut egui::Ui, text: &str) {
     ui.add_space(SPACE_1);
     ui.colored_label(
-        TEXT_MUTED,
+        text_muted(),
         egui::RichText::new(text.to_uppercase())
             .size(FONT_SMALL)
             .strong(),
@@ -426,9 +510,9 @@ pub fn paint_row_bg(ui: &egui::Ui, rect: egui::Rect, selected: bool, hovered: bo
         return;
     }
     let fill = if selected {
-        SURFACE_SELECTED
+        surface_selected()
     } else {
-        SURFACE_HOVER
+        surface_hover()
     };
     ui.painter()
         .rect_filled(rect, CornerRadius::same(CORNER_SM), fill);
@@ -515,28 +599,47 @@ mod tests {
         assert_eq!(DARK.info, rgb(0x58, 0xA6, 0xFF));
         assert_eq!(DARK.dim, rgb(90, 95, 105));
 
-        // The public aliases still resolve to the dark palette: no caller
-        // changes, and the dark look cannot drift from the palette.
-        assert_eq!(BG_BASE, DARK.background);
-        assert_eq!(SURFACE_E0, DARK.surface_e0);
-        assert_eq!(SURFACE_E1, DARK.surface);
-        assert_eq!(SURFACE_E2, DARK.surface_e2);
-        assert_eq!(SURFACE_E3, DARK.surface_e3);
-        assert_eq!(SURFACE_HOVER, DARK.surface_hover);
-        assert_eq!(SURFACE_SELECTED, DARK.surface_selected);
-        assert_eq!(BORDER_SUBTLE, DARK.border);
-        assert_eq!(BORDER_STRONG, DARK.border_strong);
-        assert_eq!(TEXT_PRIMARY, DARK.text);
-        assert_eq!(TEXT_SECONDARY, DARK.text_secondary);
-        assert_eq!(TEXT_MUTED, DARK.text_muted);
-        assert_eq!(TEXT_DISABLED, DARK.text_disabled);
-        assert_eq!(ACCENT, DARK.accent);
-        assert_eq!(ACCENT_PRESSED, DARK.accent_pressed);
-        assert_eq!(SUCCESS, DARK.success);
-        assert_eq!(WARNING, DARK.warning);
-        assert_eq!(DANGER, DARK.danger);
-        assert_eq!(INFO, DARK.info);
-        assert_eq!(DIM, DARK.dim);
+        // The runtime accessors resolve to the dark palette by default: the
+        // dark look cannot drift from the palette.
+        set_active(ThemeMode::Dark);
+        assert_eq!(bg_base(), DARK.background);
+        assert_eq!(surface_e0(), DARK.surface_e0);
+        assert_eq!(surface_e1(), DARK.surface);
+        assert_eq!(surface_e2(), DARK.surface_e2);
+        assert_eq!(surface_e3(), DARK.surface_e3);
+        assert_eq!(surface_hover(), DARK.surface_hover);
+        assert_eq!(surface_selected(), DARK.surface_selected);
+        assert_eq!(border_subtle(), DARK.border);
+        assert_eq!(border_strong(), DARK.border_strong);
+        assert_eq!(text_primary(), DARK.text);
+        assert_eq!(text_secondary(), DARK.text_secondary);
+        assert_eq!(text_muted(), DARK.text_muted);
+        assert_eq!(text_disabled(), DARK.text_disabled);
+        assert_eq!(accent(), DARK.accent);
+        assert_eq!(accent_pressed(), DARK.accent_pressed);
+        assert_eq!(success(), DARK.success);
+        assert_eq!(warning(), DARK.warning);
+        assert_eq!(danger(), DARK.danger);
+        assert_eq!(info(), DARK.info);
+        assert_eq!(dim(), DARK.dim);
+    }
+
+    /// Installing the light palette must repaint the tokens, not just egui's
+    /// own widgets — the bug that left half the app dark after toggling.
+    #[test]
+    fn tokens_follow_the_active_palette() {
+        set_active(ThemeMode::Light);
+        assert_eq!(active_mode(), ThemeMode::Light);
+        assert_eq!(bg_base(), LIGHT.background);
+        assert_eq!(surface_e1(), LIGHT.surface);
+        assert_eq!(text_primary(), LIGHT.text);
+        assert_eq!(accent(), LIGHT.accent);
+        assert_eq!(dim(), LIGHT.dim);
+        assert_ne!(surface_e1(), DARK.surface);
+
+        set_active(ThemeMode::Dark);
+        assert_eq!(active_mode(), ThemeMode::Dark);
+        assert_eq!(surface_e1(), DARK.surface);
     }
 
     /// (a) Roles that must differ do differ, in both palettes.
@@ -647,6 +750,22 @@ mod tests {
             assert!(
                 contrast(color, DARK.background) >= 3.0,
                 "module color {color:?} is hard to see on the dark background"
+            );
+        }
+        assert_eq!(seen.len(), 8);
+    }
+
+    /// The light-theme swatches must stay distinct and readable on white —
+    /// the raw Okabe–Ito set includes a near-white swatch that would vanish.
+    #[test]
+    fn light_module_palette_is_distinct_and_visible_on_white() {
+        let mut seen = Vec::new();
+        for color in LIGHT_MODULE_PALETTE {
+            assert!(!seen.contains(&color), "duplicate module color {color:?}");
+            seen.push(color);
+            assert!(
+                contrast(color, LIGHT.background) >= 3.0,
+                "module color {color:?} is hard to see on the light background"
             );
         }
         assert_eq!(seen.len(), 8);

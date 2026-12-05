@@ -373,8 +373,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     }
 
     egui::Frame::new()
-        .fill(theme::BG_BASE)
-        .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .fill(theme::bg_base())
+        .stroke(Stroke::new(1.0, theme::border_subtle()))
         .show(ui, |ui| {
             let (rect, resp) =
                 ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
@@ -481,7 +481,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     if focus_now.is_some() && !any_lit {
                         theme::dim_alpha(50)
                     } else {
-                        theme::TEXT_SECONDARY
+                        theme::text_secondary()
                     },
                 );
             }
@@ -499,7 +499,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 let (color, width_f): (Color32, f32) = if dim {
                     (theme::dim_alpha(38), 1.0)
                 } else {
-                    (theme::ACCENT, 1.4)
+                    (theme::accent(), 1.4)
                 };
                 let stroke = Stroke::new(width_f.max(s.min(1.0)), color);
                 let a = Pos2::new(ra.max.x, ra.center().y);
@@ -524,7 +524,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         Align2::LEFT_TOP,
                         "link cap reached — showing the first 1200 import links".to_owned(),
                         font(theme::FONT_SMALL, false),
-                        theme::WARNING,
+                        theme::warning(),
                     );
                     break;
                 }
@@ -541,9 +541,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     || hovered.as_deref() == Some(c.id.as_str());
 
                 let fill = if selected_now {
-                    theme::SURFACE_SELECTED
+                    theme::surface_selected()
                 } else {
-                    theme::SURFACE_E2
+                    theme::surface_e2()
                 };
                 let fill = if focus_now.is_some() && !lit {
                     theme::dim_alpha(34)
@@ -552,7 +552,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 };
                 painter.rect_filled(crect, corner, fill);
                 let (border, bw) = if selected_now || (focus_now.is_some() && lit) {
-                    (theme::ACCENT, 2.0)
+                    (theme::accent(), 2.0)
                 } else if focus_now.is_some() {
                     (theme::dim_alpha(40), 1.0)
                 } else {
@@ -578,9 +578,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     ),
                     font(theme::FONT_BODY * s, true),
                     if focus_now.is_some() && !lit {
-                        theme::TEXT_MUTED
+                        theme::text_muted()
                     } else {
-                        theme::TEXT_PRIMARY
+                        theme::text_primary()
                     },
                 );
                 ty += HEAD_H.max(15.0) * s.min(1.0) + 1.0 * s;
@@ -588,7 +588,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 // Body rows: the file's real symbols (functions/types).
                 let text_color = |c0: Color32| {
                     if focus_now.is_some() && !lit {
-                        theme::TEXT_DISABLED
+                        theme::text_disabled()
                     } else {
                         c0
                     }
@@ -599,7 +599,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         Align2::LEFT_TOP,
                         elide(name, 18),
                         font(theme::FONT_SMALL * s, true),
-                        text_color(theme::TEXT_SECONDARY),
+                        text_color(theme::text_secondary()),
                     );
                     ty += ROW_H * s;
                     if i + 1 >= SYM_ROWS {
@@ -626,7 +626,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     Align2::RIGHT_BOTTOM,
                     format!("{} LOC · {}", c.lines, c.lang),
                     font(theme::FONT_SMALL * s, true),
-                    text_color(theme::TEXT_DISABLED),
+                    text_color(theme::text_disabled()),
                 );
             }
 
@@ -721,7 +721,7 @@ fn header(
                 links.len()
             ))
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_SECONDARY),
+            .color(theme::text_secondary()),
         );
         if lay.shown < lay.total {
             ui.label(
@@ -730,7 +730,7 @@ fn header(
                     lay.shown
                 ))
                 .size(theme::FONT_SMALL)
-                .color(theme::WARNING),
+                .color(theme::warning()),
             );
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -758,7 +758,7 @@ fn header(
                              its actual symbols below, its line count; arrows = A imports B",
                         )
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                     );
                     ui.label(
                         egui::RichText::new(
@@ -767,7 +767,7 @@ fn header(
                              · click opens the file",
                         )
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                     );
                 }
             });
@@ -784,14 +784,14 @@ fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
         ui.label(
             egui::RichText::new(title)
                 .size(theme::FONT_HEADING)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         ui.add_space(theme::SPACE_2);
         for line in lines {
             ui.label(
                 egui::RichText::new(line)
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_PRIMARY),
+                    .color(theme::text_primary()),
             );
         }
     });

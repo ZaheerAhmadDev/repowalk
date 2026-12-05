@@ -127,8 +127,8 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
         let mut cancel = false;
         let mut clear = false;
         egui::Frame::new()
-            .fill(theme::SURFACE_E1)
-            .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
+            .fill(theme::surface_e1())
+            .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
             .inner_margin(egui::Margin::symmetric(
                 theme::SPACE_3 as i8,
                 theme::SPACE_2 as i8,
@@ -140,9 +140,9 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
                             ui.label(
                                 egui::RichText::new("Click node A")
                                     .size(theme::FONT_SMALL)
-                                    .color(theme::TEXT_PRIMARY),
+                                    .color(theme::text_primary()),
                             );
-                            if strip_button(ui, "Cancel", theme::DANGER) {
+                            if strip_button(ui, "Cancel", theme::danger()) {
                                 cancel = true;
                             }
                         }
@@ -150,9 +150,9 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
                             ui.label(
                                 egui::RichText::new("Click node B (from A)")
                                     .size(theme::FONT_SMALL)
-                                    .color(theme::TEXT_PRIMARY),
+                                    .color(theme::text_primary()),
                             );
-                            if strip_button(ui, "Cancel", theme::DANGER) {
+                            if strip_button(ui, "Cancel", theme::danger()) {
                                 cancel = true;
                             }
                         }
@@ -179,7 +179,7 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
                                             .join(" -> ")
                                     };
                                     ui.colored_label(
-                                        theme::SUCCESS,
+                                        theme::success(),
                                         egui::RichText::new(format!(
                                             "{} ({} hops)",
                                             shown,
@@ -190,7 +190,7 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
                                 }
                                 None => {
                                     ui.colored_label(
-                                        theme::DANGER,
+                                        theme::danger(),
                                         egui::RichText::new(format!(
                                             "no call path from {} to {}",
                                             display_name(&idx, &a),
@@ -201,7 +201,7 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
                                 }
                             }
                         }
-                        if strip_button(ui, "Clear", theme::TEXT_SECONDARY) {
+                        if strip_button(ui, "Clear", theme::text_secondary()) {
                             clear = true;
                         }
                     }
@@ -247,13 +247,13 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
             ui.label(
                 egui::RichText::new(&title)
                     .strong()
-                    .color(theme::TEXT_PRIMARY),
+                    .color(theme::text_primary()),
             );
             for line in lines {
                 ui.label(
                     egui::RichText::new(line)
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_SECONDARY),
+                        .color(theme::text_secondary()),
                 );
             }
         });

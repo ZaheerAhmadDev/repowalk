@@ -95,11 +95,11 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     // (a bare "▾" rendered as tofu in the proportional font).
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = theme::SPACE_1;
-        ui.label(crate::icons::glyph(crate::icons::OPEN, 14.0).color(theme::TEXT_SECONDARY));
+        ui.label(crate::icons::glyph(crate::icons::OPEN, 14.0).color(theme::text_secondary()));
         ui.label(
             egui::RichText::new(&name)
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
     });
 
@@ -146,11 +146,11 @@ fn dir_ui(ui: &mut egui::Ui, app: &mut App, dir: &DirNode, depth: usize) {
             ui.label(
                 egui::RichText::new(&dir.name)
                     .strong()
-                    .color(theme::TEXT_PRIMARY),
+                    .color(theme::text_primary()),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.colored_label(
-                    theme::TEXT_MUTED,
+                    theme::text_muted(),
                     egui::RichText::new(count_files(dir).to_string()).size(theme::FONT_SMALL),
                 );
             });
@@ -184,9 +184,9 @@ fn file_ui(ui: &mut egui::Ui, app: &mut App, row: &FileRow, depth: usize) {
         ("explorer-file", path.clone()),
         &path,
         egui::RichText::new(&row.name).color(if selected {
-            theme::TEXT_PRIMARY
+            theme::text_primary()
         } else {
-            theme::TEXT_SECONDARY
+            theme::text_secondary()
         }),
         Some(crate::sidebar::Meta::muted(&loc)),
     );

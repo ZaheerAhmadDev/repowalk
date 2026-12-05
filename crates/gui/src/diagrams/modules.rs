@@ -306,14 +306,14 @@ fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
         ui.label(
             egui::RichText::new(title)
                 .size(theme::FONT_HEADING)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         ui.add_space(theme::SPACE_2);
         for line in lines {
             ui.label(
                 egui::RichText::new(line)
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_PRIMARY),
+                    .color(theme::text_primary()),
             );
         }
     });
@@ -333,7 +333,7 @@ fn header(
                 lay.total, edge_count, lay.layers
             ))
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_SECONDARY),
+            .color(theme::text_secondary()),
         );
         if lay.shown < lay.total || edge_count > EDGE_CAP {
             ui.label(
@@ -342,14 +342,14 @@ fn header(
                     lay.shown
                 ))
                 .size(theme::FONT_SMALL)
-                .color(theme::WARNING),
+                .color(theme::warning()),
             );
         }
         if !cycles.is_empty() {
             let label = ui.label(
                 egui::RichText::new(format!("⟳ {} cycle(s)", cycles.len()))
                     .size(theme::FONT_SMALL)
-                    .color(theme::DANGER),
+                    .color(theme::danger()),
             );
             let detail = cycles
                 .iter()
@@ -378,7 +378,7 @@ fn header(
                          tree faint · ⟳ = cycle · wheel zoom · drag pan · drag box move",
                     )
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
                 );
             }
         });
@@ -414,7 +414,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         ui.label(
             egui::RichText::new("path")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         ui.add(
             egui::TextEdit::singleline(&mut dep.path)
@@ -425,7 +425,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         ui.label(
             egui::RichText::new("kind")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         egui::ComboBox::from_id_salt("dep-kind")
             .selected_text(match dep.kind {
@@ -446,7 +446,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         ui.label(
             egui::RichText::new("find")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         ui.add(
             egui::TextEdit::singleline(&mut dep.query)
@@ -496,8 +496,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         .collect();
 
     egui::Frame::new()
-        .fill(theme::BG_BASE)
-        .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .fill(theme::bg_base())
+        .stroke(Stroke::new(1.0, theme::border_subtle()))
         .show(ui, |ui| {
             // No ScrollArea (B5-02): pan — dragging empty canvas — replaced
             // scrolling inside the canvas, so the plain wheel is free to zoom
@@ -550,7 +550,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 };
                 painter.line_segment(
                     [placed[a].center(), placed[b].center()],
-                    Stroke::new(1.0, theme::with_alpha(theme::TEXT_MUTED, 70)),
+                    Stroke::new(1.0, theme::with_alpha(theme::text_muted(), 70)),
                 );
             }
 
@@ -567,9 +567,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 };
                 let in_cycle = cycle_ids.contains(&e.from) && cycle_ids.contains(&e.to);
                 let color = if in_cycle {
-                    theme::DANGER
+                    theme::danger()
                 } else {
-                    theme::with_alpha(theme::INFO, 170)
+                    theme::with_alpha(theme::info(), 170)
                 };
                 let stroke = Stroke::new(if in_cycle { 1.8 } else { 1.2 }, color);
                 let pa = placed[a].center();
@@ -597,22 +597,22 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
                 let hit = module_search_hit(&b.id, &dep.query);
                 let fill = if !hit {
-                    theme::SURFACE_E0
+                    theme::surface_e0()
                 } else if sel {
-                    theme::SURFACE_SELECTED
+                    theme::surface_selected()
                 } else {
-                    theme::SURFACE_E2
+                    theme::surface_e2()
                 };
                 let title_color = if hit {
-                    theme::TEXT_PRIMARY
+                    theme::text_primary()
                 } else {
-                    theme::TEXT_DISABLED
+                    theme::text_disabled()
                 };
                 painter.rect_filled(brect, corner, fill);
                 let (border, bw) = if in_cycle {
-                    (theme::DANGER, 2.0)
+                    (theme::danger(), 2.0)
                 } else if sel || hov {
-                    (theme::ACCENT, 2.0)
+                    (theme::accent(), 2.0)
                 } else {
                     (group_color, 1.4)
                 };
@@ -643,7 +643,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     Align2::LEFT_TOP,
                     format!("{} loc · {} sym", b.loc, b.symbols),
                     font(theme::FONT_SMALL * s, false),
-                    theme::TEXT_MUTED,
+                    theme::text_muted(),
                 );
                 if in_cycle {
                     painter.text(
@@ -652,7 +652,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         Align2::RIGHT_BOTTOM,
                         "⟳",
                         font(theme::FONT_BODY * s, false),
-                        theme::DANGER,
+                        theme::danger(),
                     );
                 }
             }

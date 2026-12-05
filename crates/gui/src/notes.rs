@@ -403,9 +403,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     theme::section_header(ui, "NOTES");
     count_line(ui, &state, app.index.as_deref());
     if let Some(err) = &state.error {
-        ui.colored_label(theme::DANGER, format!("✕ {err}"));
+        ui.colored_label(theme::danger(), format!("✕ {err}"));
     } else if let Some(note) = &state.notice {
-        ui.colored_label(theme::SUCCESS, note);
+        ui.colored_label(theme::success(), note);
     }
     search_box(ui, &mut state);
     theme::separator(ui);
@@ -433,7 +433,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                                 && jump_line
                                     .is_some_and(|l| row.target.ends_with(&format!(":{l}"))));
                         let meta = if row.stale {
-                            Meta::tinted("stale", theme::WARNING)
+                            Meta::tinted("stale", theme::warning())
                         } else {
                             Meta::muted(&row.target)
                         };
@@ -443,7 +443,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                             ("note", row.id.as_str()),
                             egui::RichText::new(row.text.as_str())
                                 .size(theme::FONT_SMALL)
-                                .color(theme::TEXT_SECONDARY),
+                                .color(theme::text_secondary()),
                             Some(meta),
                         );
                         if resp.clicked() {
@@ -564,9 +564,9 @@ fn count_line(ui: &mut egui::Ui, state: &UiState, index: Option<&Index>) {
         text.push_str(&format!(" · {stale} stale"));
     }
     let color = if stale > 0 {
-        theme::WARNING
+        theme::warning()
     } else {
-        theme::TEXT_MUTED
+        theme::text_muted()
     };
     ui.label(
         egui::RichText::new(text)
@@ -588,12 +588,12 @@ fn add_box(ui: &mut egui::Ui, state: &mut UiState, target: Option<&Target>) -> O
         Some(t) => ui.label(
             egui::RichText::new(format!("new note for {}", target_label(t)))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         ),
         None => ui.label(
             egui::RichText::new("select a file or symbol in Text mode to attach a note")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         ),
     };
     ui.add(
@@ -617,14 +617,14 @@ fn file_header(ui: &mut egui::Ui, file: &str, count: usize) {
                 egui::RichText::new(file)
                     .size(theme::FONT_SMALL)
                     .strong()
-                    .color(theme::TEXT_SECONDARY),
+                    .color(theme::text_secondary()),
             )
             .truncate(),
         );
         ui.label(
             egui::RichText::new(format!("({count})"))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
     });
 }
@@ -641,13 +641,13 @@ fn note_meta_line(
         ui.label(
             egui::RichText::new(row.created.as_str())
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         if row.stale {
             ui.label(
                 egui::RichText::new("· target no longer in index")
                     .size(theme::FONT_SMALL)
-                    .color(theme::WARNING),
+                    .color(theme::warning()),
             );
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -683,7 +683,7 @@ fn empty_invite(ui: &mut egui::Ui) {
         ui.label(
             egui::RichText::new("No notes yet")
                 .size(theme::FONT_BODY)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         ui.add_space(theme::SPACE_2);
         ui.label(
@@ -691,7 +691,7 @@ fn empty_invite(ui: &mut egui::Ui) {
                 "Pick a file or symbol in Text mode, then write the first note above.",
             )
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
         );
     });
 }
@@ -700,7 +700,7 @@ fn muted(ui: &mut egui::Ui, text: &str) {
     ui.label(
         egui::RichText::new(text)
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
     );
 }
 
@@ -710,7 +710,7 @@ fn placeholder(ui: &mut egui::Ui, text: &str) {
         ui.label(
             egui::RichText::new(text)
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
     });
 }

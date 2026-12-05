@@ -205,7 +205,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
                     .button(
                         egui::RichText::new("Reset")
                             .size(theme::FONT_SMALL)
-                            .color(theme::TEXT_SECONDARY),
+                            .color(theme::text_secondary()),
                     )
                     .on_hover_text(
                         "Restore the canonical layout (double-click empty canvas also works)",
@@ -240,7 +240,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
                 omitted
             ))
             .size(theme::FONT_SMALL)
-            .color(theme::WARNING),
+            .color(theme::warning()),
         );
         ui.add_space(theme::SPACE_2);
     }
@@ -257,7 +257,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
     painter.rect_filled(
         resp.rect,
         egui::CornerRadius::same(theme::CORNER_MD),
-        theme::SURFACE_E0,
+        theme::surface_e0(),
     );
 
     let items: Vec<(String, egui::Rect)> =
@@ -280,7 +280,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
     for (a, b) in &lay.edges {
         painter.line_segment(
             [placed[*a].center(), placed[*b].center()],
-            egui::Stroke::new(1.0, theme::with_alpha(theme::TEXT_MUTED, 60)),
+            egui::Stroke::new(1.0, theme::with_alpha(theme::text_muted(), 60)),
         );
     }
 
@@ -291,7 +291,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
         let hovered = hovered_id.as_deref() == Some(b.id.as_str());
         let fill = match b.kind {
             Kind::File if b.entrypoint => theme::accent_subtle(38),
-            _ => theme::SURFACE_E1,
+            _ => theme::surface_e1(),
         };
         painter.rect_filled(rect, egui::CornerRadius::same(theme::CORNER_MD), fill);
         painter.rect_stroke(
@@ -300,16 +300,16 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
             egui::Stroke::new(
                 if hovered { 1.6 } else { 1.0 },
                 if hovered {
-                    theme::ACCENT
+                    theme::accent()
                 } else {
-                    theme::BORDER_SUBTLE
+                    theme::border_subtle()
                 },
             ),
             egui::StrokeKind::Middle,
         );
         let color = match b.kind {
-            Kind::Dir => theme::TEXT_PRIMARY,
-            Kind::File => theme::TEXT_SECONDARY,
+            Kind::Dir => theme::text_primary(),
+            Kind::File => theme::text_secondary(),
         };
         painter.text(
             egui::pos2(rect.left() + 6.0, rect.center().y),

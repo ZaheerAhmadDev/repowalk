@@ -9,7 +9,7 @@
 //! `Analysis::variables`, filtered to the file open in Text mode — or, when
 //! nothing is open, to a file picked from a filterable list. `type_name` is
 //! annotation-only, so an absent type renders a muted `—` rather than a guess.
-//! `reads == 0` rows carry the same `theme::WARNING` signal that
+//! `reads == 0` rows carry the same `theme::warning()` signal that
 //! `core::complexity::unused_variables` uses, so the F6 unused inventory reads as
 //! one colour everywhere.
 use eframe::egui;
@@ -115,18 +115,18 @@ fn variables_ui(
     ui.label(
         egui::RichText::new(short_path(file))
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_SECONDARY),
+            .color(theme::text_secondary()),
     );
     ui.horizontal_wrapped(|ui| {
         ui.label(
             egui::RichText::new(format!("{count} variables · {functions} functions"))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         let color = if never_read > 0 {
-            theme::WARNING
+            theme::warning()
         } else {
-            theme::TEXT_MUTED
+            theme::text_muted()
         };
         ui.label(
             egui::RichText::new(format!("· {never_read} never read"))
@@ -173,13 +173,13 @@ fn controls(ui: &mut egui::Ui, state: &mut ViewState) {
         ui.label(
             egui::RichText::new("sort")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         egui::ComboBox::from_id_salt("var-sort")
             .selected_text(
                 egui::RichText::new(state.sort.label())
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_SECONDARY),
+                    .color(theme::text_secondary()),
             )
             .width(76.0)
             .show_ui(ui, |ui| {
@@ -204,7 +204,7 @@ fn variable_row(ui: &mut egui::Ui, app: &mut App, state: &mut ViewState, v: &Var
 
     let meta_text = format!("r{} w{} u{} · L{}", v.reads, v.writes, uses, v.decl_line);
     let meta = if unused {
-        Meta::tinted(&meta_text, theme::WARNING)
+        Meta::tinted(&meta_text, theme::warning())
     } else {
         Meta::muted(&meta_text)
     };
@@ -240,28 +240,28 @@ fn name_widget(v: &Variable, unused: bool) -> egui::text::LayoutJob {
     let body = egui::FontId::new(theme::FONT_BODY, egui::FontFamily::Proportional);
     let small = egui::FontId::new(theme::FONT_SMALL, egui::FontFamily::Proportional);
     let name_color = if unused {
-        theme::WARNING
+        theme::warning()
     } else {
-        theme::TEXT_PRIMARY
+        theme::text_primary()
     };
 
     let mut job = egui::text::LayoutJob::default();
     job.append(&v.name, 0.0, span(body, name_color));
-    job.append("  ", 0.0, span(small.clone(), theme::TEXT_MUTED));
+    job.append("  ", 0.0, span(small.clone(), theme::text_muted()));
     job.append(
         kind_label(v.kind),
         0.0,
-        span(small.clone(), theme::TEXT_SECONDARY),
+        span(small.clone(), theme::text_secondary()),
     );
-    job.append("  ", 0.0, span(small.clone(), theme::TEXT_MUTED));
+    job.append("  ", 0.0, span(small.clone(), theme::text_muted()));
     // Annotation-only: an absent type stays a muted dash, never an inferred one.
     job.append(
         v.type_name.as_deref().unwrap_or("—"),
         0.0,
-        span(small.clone(), theme::TEXT_MUTED),
+        span(small.clone(), theme::text_muted()),
     );
     if unused {
-        job.append("  unused", 0.0, span(small, theme::WARNING));
+        job.append("  unused", 0.0, span(small, theme::warning()));
     }
     job
 }
@@ -319,7 +319,7 @@ fn file_selector(
     ui.label(
         egui::RichText::new(format!("{} file(s)", matched.len()))
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
     );
 
     let mut picked = None;
@@ -475,7 +475,7 @@ fn muted(ui: &mut egui::Ui, text: &str) {
     ui.label(
         egui::RichText::new(text)
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
     );
 }
 

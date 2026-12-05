@@ -83,7 +83,7 @@ fn files_header(ui: &mut egui::Ui, app: &mut App) {
                     egui::RichText::new("FILES")
                         .size(theme::FONT_SMALL)
                         .strong()
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                 )
                 .sense(egui::Sense::click_and_drag()),
             );
@@ -105,7 +105,7 @@ fn files_header(ui: &mut egui::Ui, app: &mut App) {
                 egui::RichText::new("FILES")
                     .size(theme::FONT_SMALL)
                     .strong()
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
@@ -193,7 +193,7 @@ fn dir_ui(ui: &mut egui::Ui, app: &mut App, dir: &DirNode, depth: usize) {
             ui.label(
                 egui::RichText::new(dir.name())
                     .strong()
-                    .color(theme::TEXT_PRIMARY),
+                    .color(theme::text_primary()),
             );
         })
         .body(|ui| {
@@ -221,20 +221,20 @@ fn file_row(ui: &mut egui::Ui, app: &mut App, row: &FileRow) {
     let resp = theme::list_row(ui, selected, ("text-tree-file", path.clone()), |ui| {
         // Transparent marker keeps names aligned; entrypoints read in accent.
         let marker = if row.entrypoint {
-            theme::ACCENT
+            theme::accent()
         } else {
             egui::Color32::TRANSPARENT
         };
         ui.colored_label(marker, "▶");
         crate::icons::file_mark(ui, &row.path, 14.0);
         ui.label(egui::RichText::new(&row.name).color(if selected {
-            theme::TEXT_PRIMARY
+            theme::text_primary()
         } else {
-            theme::TEXT_SECONDARY
+            theme::text_secondary()
         }));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.colored_label(
-                theme::TEXT_MUTED,
+                theme::text_muted(),
                 egui::RichText::new(row.lines.to_string()).size(theme::FONT_SMALL),
             );
         });

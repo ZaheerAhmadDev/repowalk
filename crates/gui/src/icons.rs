@@ -271,7 +271,7 @@ pub fn file_mark(ui: &mut egui::Ui, path: &str, size: f32) -> egui::Response {
                 egui::Align2::CENTER_CENTER,
                 FILE.to_string(),
                 egui::FontId::new(size - 1.0, egui::FontFamily::Name(FONT_NAME.into())),
-                crate::theme::TEXT_MUTED,
+                crate::theme::text_muted(),
             );
             resp
         }

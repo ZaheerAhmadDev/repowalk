@@ -50,12 +50,12 @@ fn overview(ui: &mut egui::Ui, app: &mut App, m: &Metrics) {
             egui::RichText::new(m.total_loc.to_string())
                 .size(theme::FONT_HEADING)
                 .strong()
-                .color(theme::TEXT_PRIMARY),
+                .color(theme::text_primary()),
         );
         ui.label(
             egui::RichText::new("LOC")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
     });
 
@@ -66,7 +66,7 @@ fn overview(ui: &mut egui::Ui, app: &mut App, m: &Metrics) {
                 ui.label(
                     egui::RichText::new(format!("{lang}: {n}"))
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_SECONDARY),
+                        .color(theme::text_secondary()),
                 );
             }
         });
@@ -78,13 +78,13 @@ fn overview(ui: &mut egui::Ui, app: &mut App, m: &Metrics) {
             egui::RichText::new("Entrypoints")
                 .size(theme::FONT_SMALL)
                 .strong()
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         if m.entrypoints.is_empty() {
             ui.label(
                 egui::RichText::new("none")
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_DISABLED),
+                    .color(theme::text_disabled()),
             );
         }
         for e in &m.entrypoints {
@@ -188,7 +188,11 @@ fn health(ui: &mut egui::Ui, app: &mut App, idx: &Index, m: &Metrics) {
         ui.painter().circle_filled(
             dot.center(),
             4.0,
-            if ok { theme::SUCCESS } else { theme::DANGER },
+            if ok {
+                theme::success()
+            } else {
+                theme::danger()
+            },
         );
         let headline = if ok {
             "healthy".to_string()
@@ -199,7 +203,11 @@ fn health(ui: &mut egui::Ui, app: &mut App, idx: &Index, m: &Metrics) {
             egui::RichText::new(headline)
                 .size(theme::FONT_SMALL)
                 .strong()
-                .color(if ok { theme::SUCCESS } else { theme::DANGER }),
+                .color(if ok {
+                    theme::success()
+                } else {
+                    theme::danger()
+                }),
         );
     });
     ui.add(
@@ -211,7 +219,7 @@ fn health(ui: &mut egui::Ui, app: &mut App, idx: &Index, m: &Metrics) {
                 m.unresolved_pct * 100.0
             ))
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
         )
         .truncate(),
     );
@@ -230,8 +238,8 @@ fn health(ui: &mut egui::Ui, app: &mut App, idx: &Index, m: &Metrics) {
             ui,
             false,
             ("map-cycle", i),
-            egui::RichText::new(label).color(theme::DANGER),
-            Some(Meta::tinted(&size, theme::DANGER)),
+            egui::RichText::new(label).color(theme::danger()),
+            Some(Meta::tinted(&size, theme::danger())),
         );
         if resp.clicked() {
             app.select(Selection::Symbol(target));
@@ -248,7 +256,7 @@ fn health(ui: &mut egui::Ui, app: &mut App, idx: &Index, m: &Metrics) {
             selected,
             ("map-god-file", i),
             short_path(god),
-            Some(Meta::tinted(&loc, theme::WARNING)),
+            Some(Meta::tinted(&loc, theme::warning())),
         );
         if resp.clicked() {
             let path = god.clone();
@@ -264,7 +272,7 @@ fn muted(ui: &mut egui::Ui, text: &str) {
     ui.label(
         egui::RichText::new(text)
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
     );
 }
 

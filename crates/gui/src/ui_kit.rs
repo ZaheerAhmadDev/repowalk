@@ -23,14 +23,14 @@ pub fn empty_state(ui: &mut egui::Ui, title: &str, hint: &str) {
         ui.label(
             egui::RichText::new(title)
                 .size(theme::FONT_HEADING)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         if !hint.is_empty() {
             ui.add_space(theme::SPACE_3);
             ui.label(
                 egui::RichText::new(hint)
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_PRIMARY),
+                    .color(theme::text_primary()),
             );
         }
     });

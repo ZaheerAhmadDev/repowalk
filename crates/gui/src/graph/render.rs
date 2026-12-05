@@ -131,14 +131,14 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
 
         let (fill, border, label_color) = if self.dimmed {
             let dim = theme::dim_alpha(90);
-            (dim, dim, theme::TEXT_MUTED)
+            (dim, dim, theme::text_muted())
         } else {
             let label = if lit {
-                theme::TEXT_PRIMARY
+                theme::text_primary()
             } else {
-                theme::TEXT_SECONDARY
+                theme::text_secondary()
             };
-            (theme::SURFACE_E3, self.color, label)
+            (theme::surface_e3(), self.color, label)
         };
 
         // Zoom-aware level of detail. Full name on hover/selection or when
@@ -181,7 +181,7 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
                 res.push(egui::Shape::rect_stroke(
                     rect.expand(2.0),
                     egui::CornerRadius::same(theme::CORNER_MD + 1),
-                    egui::Stroke::new(2.0, theme::ACCENT),
+                    egui::Stroke::new(2.0, theme::accent()),
                     egui::StrokeKind::Outside,
                 ));
             }
@@ -221,7 +221,7 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
             let ring = if self.dimmed {
                 border
             } else {
-                theme::ACCENT.gamma_multiply(0.75)
+                theme::accent().gamma_multiply(0.75)
             };
             res.push(egui::Shape::circle_stroke(
                 center,
@@ -235,7 +235,7 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
             res.push(egui::Shape::circle_filled(
                 center + egui::vec2(radius * 0.7, -radius * 0.7),
                 2.5,
-                theme::WARNING,
+                theme::warning(),
             ));
         }
 
@@ -244,7 +244,7 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
             res.push(egui::Shape::circle_stroke(
                 center,
                 radius + 1.5,
-                egui::Stroke::new(2.0, theme::ACCENT),
+                egui::Stroke::new(2.0, theme::accent()),
             ));
         }
 
@@ -628,15 +628,15 @@ impl DisplayEdge<NodeInfo, EdgeInfo, Directed, DefaultIx, WalkNodeShape> for Wal
         const EDGE_ALPHA: u8 = 140;
         let (base, badge) = match self.kind {
             EdgeKind::Call => (
-                theme::with_alpha(theme::TEXT_SECONDARY, EDGE_ALPHA),
-                theme::TEXT_SECONDARY,
+                theme::with_alpha(theme::text_secondary(), EDGE_ALPHA),
+                theme::text_secondary(),
             ),
-            EdgeKind::Import => (theme::with_alpha(theme::INFO, EDGE_ALPHA), theme::INFO),
+            EdgeKind::Import => (theme::with_alpha(theme::info(), EDGE_ALPHA), theme::info()),
         };
         let (color, width) = if self.dimmed {
             (theme::dim_alpha(55), 1.0)
         } else if self.selected {
-            (theme::ACCENT, 1.8)
+            (theme::accent(), 1.8)
         } else {
             (base, 1.4)
         };
@@ -1054,8 +1054,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     }
 
     egui::Frame::new()
-        .fill(theme::BG_BASE)
-        .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .fill(theme::bg_base())
+        .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
         .show(ui, |ui| {
             if state.truncated {
                 caps_banner(ui, &state);
@@ -1222,7 +1222,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 /// Honest caps banner: never silently drop nodes.
 fn caps_banner(ui: &mut egui::Ui, state: &GraphUiState) {
     egui::Frame::new()
-        .fill(theme::with_alpha(theme::WARNING, 22))
+        .fill(theme::with_alpha(theme::warning(), 22))
         .inner_margin(egui::Margin::symmetric(
             theme::SPACE_3 as i8,
             theme::SPACE_1 as i8,
@@ -1234,7 +1234,7 @@ fn caps_banner(ui: &mut egui::Ui, state: &GraphUiState) {
                     state.shown_nodes, state.total_nodes, NODE_CAP
                 ))
                 .size(theme::FONT_SMALL)
-                .color(theme::WARNING),
+                .color(theme::warning()),
             );
         });
 }
@@ -1244,15 +1244,15 @@ fn caps_banner(ui: &mut egui::Ui, state: &GraphUiState) {
 /// works from Graph mode too, browser button included).
 fn empty_canvas(ui: &mut egui::Ui, app: &mut App, msg: &str) {
     egui::Frame::new()
-        .fill(theme::BG_BASE)
-        .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .fill(theme::bg_base())
+        .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
         .show(ui, |ui| {
             ui.add_space(theme::SPACE_8);
             ui.vertical_centered(|ui| {
                 ui.label(
                     egui::RichText::new(msg)
                         .size(theme::FONT_BODY)
-                        .color(theme::TEXT_SECONDARY),
+                        .color(theme::text_secondary()),
                 );
                 ui.add_space(theme::SPACE_3);
                 if ui
@@ -1288,12 +1288,12 @@ fn empty_canvas_inline(ui: &mut egui::Ui, state: &GraphUiState, app: &App) {
         ui.label(
             egui::RichText::new(head)
                 .size(theme::FONT_BODY)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         ui.label(
             egui::RichText::new(sub)
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
     });
 }
@@ -1303,16 +1303,16 @@ fn empty_canvas_inline(ui: &mut egui::Ui, state: &GraphUiState, app: &App) {
 fn legend_toggle(ui: &mut egui::Ui, on: &mut bool, label: &str) {
     ui.scope(|ui| {
         let style = ui.style_mut();
-        style.visuals.override_text_color = Some(theme::TEXT_MUTED);
+        style.visuals.override_text_color = Some(theme::text_muted());
         style.visuals.selection.bg_fill = theme::accent_subtle(40);
-        style.visuals.selection.stroke = egui::Stroke::new(1.0, theme::ACCENT);
+        style.visuals.selection.stroke = egui::Stroke::new(1.0, theme::accent());
         let w = &mut style.visuals.widgets;
         w.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
         w.inactive.bg_fill = egui::Color32::TRANSPARENT;
-        w.inactive.bg_stroke = egui::Stroke::new(1.0, theme::BORDER_SUBTLE);
-        w.hovered.weak_bg_fill = theme::SURFACE_HOVER;
-        w.hovered.bg_fill = theme::SURFACE_HOVER;
-        w.hovered.bg_stroke = egui::Stroke::new(1.0, theme::BORDER_STRONG);
+        w.inactive.bg_stroke = egui::Stroke::new(1.0, theme::border_subtle());
+        w.hovered.weak_bg_fill = theme::surface_hover();
+        w.hovered.bg_fill = theme::surface_hover();
+        w.hovered.bg_stroke = egui::Stroke::new(1.0, theme::border_strong());
         ui.toggle_value(on, egui::RichText::new(label).size(theme::FONT_SMALL));
     });
 }
@@ -1320,7 +1320,7 @@ fn legend_toggle(ui: &mut egui::Ui, on: &mut bool, label: &str) {
 fn hint(text: &str) -> egui::RichText {
     egui::RichText::new(text)
         .size(theme::FONT_SMALL)
-        .color(theme::TEXT_MUTED)
+        .color(theme::text_muted())
 }
 
 /// Legend / filter strip (plan §3.2 pick 3): module swatches, encoding hints,
@@ -1329,7 +1329,7 @@ fn hint(text: &str) -> egui::RichText {
 pub fn legend(ui: &mut egui::Ui, app: &mut App) {
     let mut state = load_state(ui.ctx());
     let response = egui::Frame::new()
-        .fill(theme::SURFACE_E0)
+        .fill(theme::surface_e0())
         .inner_margin(egui::Margin::symmetric(
             theme::SPACE_3 as i8,
             theme::SPACE_2 as i8,
@@ -1365,7 +1365,7 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                             egui::Button::new(
                                 egui::RichText::new("trace A to B")
                                     .size(theme::FONT_SMALL)
-                                    .color(theme::ACCENT),
+                                    .color(theme::accent()),
                             )
                             .fill(egui::Color32::TRANSPARENT)
                             .stroke(egui::Stroke::new(1.0, theme::accent_subtle(90)))
@@ -1561,7 +1561,7 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
     ui.painter().hline(
         response.response.rect.x_range(),
         response.response.rect.bottom(),
-        egui::Stroke::new(1.0, theme::BORDER_SUBTLE),
+        egui::Stroke::new(1.0, theme::border_subtle()),
     );
     save_state(ui.ctx(), state);
 }

@@ -169,7 +169,7 @@ fn picker(
                 "no function matches this filter"
             })
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
         );
         return None;
     }
@@ -188,9 +188,9 @@ fn picker(
                 let is_sel = selected == Some(cfg.symbol.as_str());
                 let row = theme::list_row(ui, is_sel, ("cfg-row", cfg.symbol.as_str()), |ui| {
                     let color = if is_sel {
-                        theme::ACCENT
+                        theme::accent()
                     } else {
-                        theme::TEXT_PRIMARY
+                        theme::text_primary()
                     };
                     ui.add(
                         egui::Label::new(
@@ -206,9 +206,9 @@ fn picker(
                                 .size(theme::FONT_SMALL)
                                 .strong()
                                 .color(if cfg.cyclomatic > 10 {
-                                    theme::WARNING
+                                    theme::warning()
                                 } else {
-                                    theme::TEXT_MUTED
+                                    theme::text_muted()
                                 }),
                         );
                     });
@@ -248,7 +248,7 @@ fn canvas(ui: &mut egui::Ui, cfg: &FunctionCfg, index: Option<&Index>) {
                 view.total_nodes - view.nodes.len()
             ))
             .size(theme::FONT_SMALL)
-            .color(theme::WARNING),
+            .color(theme::warning()),
         );
     }
     ui.add_space(theme::SPACE_2);
@@ -257,7 +257,7 @@ fn canvas(ui: &mut egui::Ui, cfg: &FunctionCfg, index: Option<&Index>) {
         ui.label(
             egui::RichText::new("this function's control-flow graph has no nodes")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         return;
     }
@@ -277,7 +277,7 @@ fn canvas(ui: &mut egui::Ui, cfg: &FunctionCfg, index: Option<&Index>) {
     painter.rect_filled(
         resp.rect,
         egui::CornerRadius::same(theme::CORNER_MD),
-        theme::SURFACE_E0,
+        theme::surface_e0(),
     );
 
     // Base layout items for the interact layer: stable node ids paired with
@@ -346,7 +346,7 @@ fn badge_strip(ui: &mut egui::Ui, cfg: &FunctionCfg, name: &str, reset: &mut boo
                 egui::RichText::new(name)
                     .size(theme::FONT_BODY)
                     .strong()
-                    .color(theme::TEXT_PRIMARY),
+                    .color(theme::text_primary()),
             )
             .truncate(),
         );
@@ -354,7 +354,7 @@ fn badge_strip(ui: &mut egui::Ui, cfg: &FunctionCfg, name: &str, reset: &mut boo
         ui.label(
             egui::RichText::new(format!("{file}:{line}"))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
@@ -372,9 +372,9 @@ fn badge_strip(ui: &mut egui::Ui, cfg: &FunctionCfg, name: &str, reset: &mut boo
                 "nesting",
                 cfg.max_nesting,
                 if cfg.max_nesting > 4 {
-                    theme::WARNING
+                    theme::warning()
                 } else {
-                    theme::INFO
+                    theme::info()
                 },
             );
             badge(
@@ -382,9 +382,9 @@ fn badge_strip(ui: &mut egui::Ui, cfg: &FunctionCfg, name: &str, reset: &mut boo
                 "cognitive",
                 cfg.cognitive,
                 if cfg.cognitive > 15 {
-                    theme::WARNING
+                    theme::warning()
                 } else {
-                    theme::INFO
+                    theme::info()
                 },
             );
             badge(
@@ -392,9 +392,9 @@ fn badge_strip(ui: &mut egui::Ui, cfg: &FunctionCfg, name: &str, reset: &mut boo
                 "cyclomatic",
                 cfg.cyclomatic,
                 if cfg.cyclomatic > 10 {
-                    theme::WARNING
+                    theme::warning()
                 } else {
-                    theme::ACCENT
+                    theme::accent()
                 },
             );
             ui.label(
@@ -404,7 +404,7 @@ fn badge_strip(ui: &mut egui::Ui, cfg: &FunctionCfg, name: &str, reset: &mut boo
                     cfg.edges.len()
                 ))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
             );
         });
     });
@@ -412,8 +412,8 @@ fn badge_strip(ui: &mut egui::Ui, cfg: &FunctionCfg, name: &str, reset: &mut boo
 
 fn badge(ui: &mut egui::Ui, label: &str, value: u32, color: egui::Color32) {
     egui::Frame::new()
-        .fill(theme::SURFACE_E2)
-        .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .fill(theme::surface_e2())
+        .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
         .corner_radius(egui::CornerRadius::same(theme::CORNER_SM))
         .inner_margin(egui::Margin::symmetric(theme::SPACE_2 as i8, 3))
         .show(ui, |ui| {
@@ -422,7 +422,7 @@ fn badge(ui: &mut egui::Ui, label: &str, value: u32, color: egui::Color32) {
                 ui.label(
                     egui::RichText::new(label)
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                 );
                 ui.label(
                     egui::RichText::new(value.to_string())
@@ -469,13 +469,13 @@ fn missing_cfg(
         ui.label(
             egui::RichText::new(title)
                 .size(theme::FONT_HEADING)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         ui.add_space(theme::SPACE_2);
         ui.label(
             egui::RichText::new(detail)
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
     });
 }
@@ -753,11 +753,11 @@ fn paint_node(painter: &egui::Painter, rect: egui::Rect, nd: &CfgNode, font: &eg
 
     let max_chars = ((inner.width() / CHAR_W).floor() as usize).max(4);
     let label = truncate_chars(&nd.label, max_chars);
-    let galley_label = painter.layout_no_wrap(label, font.clone(), theme::TEXT_PRIMARY);
+    let galley_label = painter.layout_no_wrap(label, font.clone(), theme::text_primary());
     painter.galley(
         egui::pos2(inner.left(), inner.top() + tag_h + 1.0),
         galley_label,
-        theme::TEXT_PRIMARY,
+        theme::text_primary(),
     );
 }
 
@@ -778,9 +778,9 @@ fn paint_edges(
         let rb = placed[b];
         let back = e.kind == CfgEdgeKind::Back;
         let (color, dashed) = match e.kind {
-            CfgEdgeKind::Back => (theme::WARNING, true),
-            CfgEdgeKind::False => (theme::with_alpha(theme::TEXT_SECONDARY, 170), false),
-            _ => (theme::with_alpha(theme::TEXT_SECONDARY, 195), false),
+            CfgEdgeKind::Back => (theme::warning(), true),
+            CfgEdgeKind::False => (theme::with_alpha(theme::text_secondary(), 170), false),
+            _ => (theme::with_alpha(theme::text_secondary(), 195), false),
         };
         let stroke = egui::Stroke::new(if back { 1.6 } else { 1.3 }, color);
 
@@ -832,7 +832,7 @@ fn paint_edges(
                 pos - egui::vec2(2.0, 1.0),
                 galley.size() + egui::vec2(4.0, 2.0),
             );
-            painter.rect_filled(bg, egui::CornerRadius::ZERO, theme::SURFACE_E0);
+            painter.rect_filled(bg, egui::CornerRadius::ZERO, theme::surface_e0());
             painter.galley(pos, galley, color);
         }
     }
@@ -880,44 +880,44 @@ struct NodeStyle {
 fn node_style(kind: CfgKind) -> NodeStyle {
     match kind {
         CfgKind::Entry => NodeStyle {
-            fill: theme::with_alpha(theme::SUCCESS, 34),
-            border: theme::SUCCESS,
-            tag: theme::SUCCESS,
+            fill: theme::with_alpha(theme::success(), 34),
+            border: theme::success(),
+            tag: theme::success(),
         },
         CfgKind::Exit => NodeStyle {
-            fill: theme::with_alpha(theme::DANGER, 34),
-            border: theme::DANGER,
-            tag: theme::DANGER,
+            fill: theme::with_alpha(theme::danger(), 34),
+            border: theme::danger(),
+            tag: theme::danger(),
         },
         CfgKind::Branch => NodeStyle {
-            fill: theme::with_alpha(theme::ACCENT, 30),
-            border: theme::ACCENT,
-            tag: theme::ACCENT,
+            fill: theme::with_alpha(theme::accent(), 30),
+            border: theme::accent(),
+            tag: theme::accent(),
         },
         CfgKind::Loop => NodeStyle {
-            fill: theme::with_alpha(theme::INFO, 30),
-            border: theme::INFO,
-            tag: theme::INFO,
+            fill: theme::with_alpha(theme::info(), 30),
+            border: theme::info(),
+            tag: theme::info(),
         },
         CfgKind::Match => NodeStyle {
-            fill: theme::with_alpha(theme::WARNING, 30),
-            border: theme::WARNING,
-            tag: theme::WARNING,
+            fill: theme::with_alpha(theme::warning(), 30),
+            border: theme::warning(),
+            tag: theme::warning(),
         },
         CfgKind::Return => NodeStyle {
-            fill: theme::with_alpha(theme::INFO, 16),
-            border: theme::BORDER_STRONG,
-            tag: theme::INFO,
+            fill: theme::with_alpha(theme::info(), 16),
+            border: theme::border_strong(),
+            tag: theme::info(),
         },
         CfgKind::Call => NodeStyle {
-            fill: theme::SURFACE_E1,
-            border: theme::BORDER_SUBTLE,
-            tag: theme::TEXT_MUTED,
+            fill: theme::surface_e1(),
+            border: theme::border_subtle(),
+            tag: theme::text_muted(),
         },
         CfgKind::Block => NodeStyle {
-            fill: theme::SURFACE_E2,
-            border: theme::BORDER_STRONG,
-            tag: theme::TEXT_MUTED,
+            fill: theme::surface_e2(),
+            border: theme::border_strong(),
+            tag: theme::text_muted(),
         },
     }
 }

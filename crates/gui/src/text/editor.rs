@@ -39,12 +39,13 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         let offset = (line.saturating_sub(1)) as f32 * LINE_HEIGHT;
         scroll = scroll.vertical_scroll_offset(offset);
     }
+    let code_theme = code_theme();
     scroll.show(ui, |ui| {
         CodeEditor::default()
             .id_source(format!("editor-{path}"))
             .with_rows(24)
             .with_fontsize(theme::FONT_CODE)
-            .with_theme(ColorTheme::AYU_DARK)
+            .with_theme(code_theme)
             .with_numlines(true)
             .with_wrap(false)
             // The app's outer ScrollArea is the only vertical scroller. The
@@ -65,7 +66,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 /// Header bar: path, unsaved marker, save action — then a hairline to the code.
 fn header(ui: &mut egui::Ui, app: &mut App, path: &str, dirty: bool) {
     egui::Frame::new()
-        .fill(theme::SURFACE_E1)
+        .fill(theme::surface_e1())
         .inner_margin(egui::Margin::symmetric(
             theme::SPACE_3 as i8,
             theme::SPACE_2 as i8,
@@ -76,14 +77,14 @@ fn header(ui: &mut egui::Ui, app: &mut App, path: &str, dirty: bool) {
                 ui.label(
                     egui::RichText::new(path)
                         .strong()
-                        .color(theme::TEXT_PRIMARY),
+                        .color(theme::text_primary()),
                 );
                 if dirty {
-                    ui.colored_label(theme::WARNING, "●");
+                    ui.colored_label(theme::warning(), "●");
                     ui.label(
                         egui::RichText::new("unsaved")
                             .size(theme::FONT_SMALL)
-                            .color(theme::WARNING),
+                            .color(theme::warning()),
                     );
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -102,7 +103,7 @@ fn hairline(ui: &mut egui::Ui) {
     let (rect, _) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
     ui.painter()
-        .rect_filled(rect, egui::CornerRadius::same(0), theme::BORDER_SUBTLE);
+        .rect_filled(rect, egui::CornerRadius::same(0), theme::border_subtle());
 }
 
 fn empty_state(ui: &mut egui::Ui) {
@@ -112,7 +113,7 @@ fn empty_state(ui: &mut egui::Ui) {
             ui.label(
                 egui::RichText::new("Select a file from the tree, or press Ctrl+P")
                     .size(theme::FONT_BODY)
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
         });
     });
@@ -124,5 +125,27 @@ fn editor_language(path: &str) -> Syntax {
         Syntax::python()
     } else {
         Syntax::rust()
+    }
+}
+
+/// Syntax colours that match the active app theme. The editor used to hardcode
+/// `AYU_DARK`, leaving a dark code pane inside the light shell.
+fn code_theme() -> ColorTheme {
+    match theme::active_mode() {
+        theme::ThemeMode::Dark => ColorTheme::AYU_DARK,
+        theme::ThemeMode::Light => ColorTheme::GITHUB_LIGHT,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn code_theme_follows_the_active_mode() {
+        theme::set_active(theme::ThemeMode::Light);
+        assert_eq!(code_theme(), ColorTheme::GITHUB_LIGHT);
+        theme::set_active(theme::ThemeMode::Dark);
+        assert_eq!(code_theme(), ColorTheme::AYU_DARK);
     }
 }

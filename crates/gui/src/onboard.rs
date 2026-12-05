@@ -76,12 +76,12 @@ fn what_this_is(ui: &mut egui::Ui, cen: &Census) {
             egui::RichText::new(cen.loc.to_string())
                 .size(theme::FONT_HEADING)
                 .strong()
-                .color(theme::TEXT_PRIMARY),
+                .color(theme::text_primary()),
         );
         ui.label(
             egui::RichText::new("LOC")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
     });
     muted(
@@ -104,7 +104,7 @@ fn what_this_is(ui: &mut egui::Ui, cen: &Census) {
                 ui.label(
                     egui::RichText::new(format!("{lang}: {n}"))
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_SECONDARY),
+                        .color(theme::text_secondary()),
                 );
             }
         });
@@ -217,10 +217,10 @@ fn module_row(ui: &mut egui::Ui, node: &ModuleNode, depth: usize) {
     ui.horizontal(|ui| {
         ui.add_space(depth as f32 * theme::TREE_INDENT);
         let (glyph, color) = match node.kind {
-            ModuleKind::Crate => ("▣", theme::INFO),
+            ModuleKind::Crate => ("▣", theme::info()),
             ModuleKind::Module => ("◆", theme::module_color(&node.id)),
-            ModuleKind::Dir => ("▸", theme::TEXT_SECONDARY),
-            ModuleKind::File => ("·", theme::TEXT_MUTED),
+            ModuleKind::Dir => ("▸", theme::text_secondary()),
+            ModuleKind::File => ("·", theme::text_muted()),
         };
         ui.label(
             egui::RichText::new(format!("{glyph} {}", tail(&node.id)))
@@ -231,7 +231,7 @@ fn module_row(ui: &mut egui::Ui, node: &ModuleNode, depth: usize) {
         ui.label(
             egui::RichText::new(format!("{} loc · {} sym", node.loc, node.symbols))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
     });
 }
@@ -259,7 +259,7 @@ fn where_risk(ui: &mut egui::Ui, app: &mut App, idx: &Index, analysis: Option<&A
                 selected,
                 ("onboard-hot-file", i),
                 short_path(file),
-                Some(Meta::tinted(&meta, theme::WARNING)),
+                Some(Meta::tinted(&meta, theme::warning())),
             );
             if resp.clicked() {
                 let path = file.clone();
@@ -287,7 +287,7 @@ fn where_risk(ui: &mut egui::Ui, app: &mut App, idx: &Index, analysis: Option<&A
                 selected,
                 ("onboard-hot-fn", i),
                 label,
-                Some(Meta::tinted(&format!("cx {cx}"), theme::WARNING)),
+                Some(Meta::tinted(&format!("cx {cx}"), theme::warning())),
             );
             if resp.clicked() {
                 let id = sym.clone();
@@ -350,8 +350,8 @@ fn where_risk(ui: &mut egui::Ui, app: &mut App, idx: &Index, analysis: Option<&A
             ui,
             false,
             ("onboard-cycle", i),
-            egui::RichText::new(label).color(theme::DANGER),
-            Some(Meta::tinted(&meta, theme::DANGER)),
+            egui::RichText::new(label).color(theme::danger()),
+            Some(Meta::tinted(&meta, theme::danger())),
         );
         if resp.clicked() {
             if let Some(first) = cyc.first() {
@@ -426,7 +426,7 @@ fn where_start(ui: &mut egui::Ui, app: &mut App, idx: &Index, cen: &Census) {
                 egui::Label::new(
                     egui::RichText::new(&item.why)
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                 )
                 .truncate(),
             );
@@ -597,7 +597,7 @@ fn muted(ui: &mut egui::Ui, text: &str) {
     ui.label(
         egui::RichText::new(text)
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
     );
 }
 

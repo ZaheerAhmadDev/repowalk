@@ -81,7 +81,7 @@ fn symbols(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         ui.label(
             egui::RichText::new(format!("{} symbols", idx.symbols.len()))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let label = match app.sort {
@@ -93,7 +93,7 @@ fn symbols(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                 .selected_text(
                     egui::RichText::new(label)
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_SECONDARY),
+                        .color(theme::text_secondary()),
                 )
                 .width(88.0)
                 .show_ui(ui, |ui| {
@@ -166,7 +166,7 @@ fn muted(ui: &mut egui::Ui, text: &str) {
     ui.label(
         egui::RichText::new(text)
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
     );
 }
 

@@ -38,12 +38,12 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
                     egui::RichText::new(&sym.name)
                         .size(theme::FONT_HEADING)
                         .strong()
-                        .color(theme::TEXT_PRIMARY),
+                        .color(theme::text_primary()),
                 );
                 ui.label(
                     egui::RichText::new(kind_label(sym.kind))
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                 );
             });
 
@@ -58,8 +58,10 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
                 if !summary.is_empty() {
                     ui.add_space(theme::SPACE_1);
                     ui.add(
-                        egui::Label::new(egui::RichText::new(summary).color(theme::TEXT_SECONDARY))
-                            .wrap(),
+                        egui::Label::new(
+                            egui::RichText::new(summary).color(theme::text_secondary()),
+                        )
+                        .wrap(),
                     );
                 }
             }
@@ -67,7 +69,7 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
             if !sym.signature.is_empty() {
                 ui.add_space(theme::SPACE_2);
                 egui::Frame::new()
-                    .fill(theme::SURFACE_E2)
+                    .fill(theme::surface_e2())
                     .corner_radius(egui::CornerRadius::same(theme::CORNER_SM))
                     .inner_margin(egui::Margin::symmetric(
                         theme::SPACE_2 as i8,
@@ -79,7 +81,7 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
                             egui::Label::new(
                                 egui::RichText::new(sym.signature.trim())
                                     .monospace()
-                                    .color(theme::TEXT_SECONDARY),
+                                    .color(theme::text_secondary()),
                             )
                             .wrap(),
                         );
@@ -92,7 +94,7 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
                 let line = sym.start_line;
                 let loc = format!("{file}:{line}");
                 if ui
-                    .link(egui::RichText::new(loc).monospace().color(theme::ACCENT))
+                    .link(egui::RichText::new(loc).monospace().color(theme::accent()))
                     .clicked()
                 {
                     app.select(Selection::File(file));
@@ -101,7 +103,7 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
                 ui.label(
                     egui::RichText::new(format!("· module {}", App::module_of(&sym.file)))
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                 );
             });
 
@@ -181,7 +183,7 @@ fn hint(ui: &mut egui::Ui, text: &str) {
     ui.label(
         egui::RichText::new(text)
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
     );
 }
 
@@ -197,7 +199,7 @@ fn section(ui: &mut egui::Ui, label: &str, add_contents: impl FnOnce(&mut egui::
                     egui::RichText::new(label)
                         .size(theme::FONT_SMALL)
                         .strong()
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                 );
             },
         );
@@ -281,10 +283,10 @@ fn callees(ui: &mut egui::Ui, app: &mut App, idx: &Index, symbol_id: &str) {
                 ui.label(
                     egui::RichText::new(callee)
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                 );
                 ui.colored_label(
-                    theme::DANGER,
+                    theme::danger(),
                     egui::RichText::new("?").strong().size(theme::FONT_SMALL),
                 )
                 .on_hover_text("unresolved call — not in the index");
@@ -297,7 +299,7 @@ fn none(ui: &mut egui::Ui) {
     ui.label(
         egui::RichText::new("none")
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_DISABLED),
+            .color(theme::text_disabled()),
     );
 }
 

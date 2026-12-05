@@ -922,7 +922,7 @@ impl App {
             // action and its shortcut (recognition over recall).
             if ui
                 .add(egui::Button::new(
-                    crate::icons::glyph(crate::icons::OPEN, 15.0).color(theme::TEXT_SECONDARY),
+                    crate::icons::glyph(crate::icons::OPEN, 15.0).color(theme::text_secondary()),
                 ))
                 .on_hover_text("Open repository — pick a folder, or paste a path in the dialog")
                 .clicked()
@@ -934,7 +934,7 @@ impl App {
             }
             if ui
                 .add(egui::Button::new(
-                    crate::icons::glyph(crate::icons::SEARCH, 15.0).color(theme::TEXT_SECONDARY),
+                    crate::icons::glyph(crate::icons::SEARCH, 15.0).color(theme::text_secondary()),
                 ))
                 .on_hover_text("Quick open a file (Ctrl+P)")
                 .clicked()
@@ -945,7 +945,7 @@ impl App {
             if ui
                 .add(egui::Button::new(
                     crate::icons::glyph(crate::icons::EXPORT_ICON, 15.0)
-                        .color(theme::TEXT_SECONDARY),
+                        .color(theme::text_secondary()),
                 ))
                 .on_hover_text("Command palette (Ctrl+K)")
                 .clicked()
@@ -959,7 +959,7 @@ impl App {
             // Menus get icon labels with tooltips (one font per text widget,
             // so the chevron lives in the tooltip, not the glyph run).
             let export = ui.menu_button(
-                crate::icons::glyph(crate::icons::EXPORT_ICON, 15.0).color(theme::TEXT_SECONDARY),
+                crate::icons::glyph(crate::icons::EXPORT_ICON, 15.0).color(theme::text_secondary()),
                 |ui| {
                     if ui.button("Window to PNG").clicked() {
                         self.export_png(ui.ctx());
@@ -1061,7 +1061,7 @@ impl App {
             // F13: the palette is switchable at runtime; the choice applies
             // immediately and the dark values stay the source of truth.
             let view = ui.menu_button(
-                crate::icons::glyph(crate::icons::GEAR, 15.0).color(theme::TEXT_SECONDARY),
+                crate::icons::glyph(crate::icons::GEAR, 15.0).color(theme::text_secondary()),
                 |ui| {
                     let dark = self.theme_mode == theme::ThemeMode::Dark;
                     if ui.selectable_label(dark, "Dark theme").clicked() {
@@ -1099,7 +1099,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::SPACE_3;
             if let Some(err) = &self.error {
-                ui.colored_label(theme::DANGER, format!("✕ {err}"));
+                ui.colored_label(theme::danger(), format!("✕ {err}"));
                 if ui.small_button("dismiss").clicked() {
                     self.error = None;
                 }
@@ -1109,17 +1109,17 @@ impl App {
                 // edge; the full text stays on hover.
                 ui.add(
                     egui::Label::new(
-                        egui::RichText::new(&self.status).color(theme::TEXT_SECONDARY),
+                        egui::RichText::new(&self.status).color(theme::text_secondary()),
                     )
                     .truncate(),
                 )
                 .on_hover_text(&self.status);
             } else {
-                ui.colored_label(theme::TEXT_MUTED, "ready");
+                ui.colored_label(theme::text_muted(), "ready");
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
-                    .colored_label(theme::TEXT_MUTED, "? shortcuts")
+                    .colored_label(theme::text_muted(), "? shortcuts")
                     .on_hover_text("Toggle the keyboard-shortcut overlay")
                     .clicked()
                 {
@@ -1179,7 +1179,7 @@ impl App {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label(egui::RichText::new("Path to a codebase:").color(theme::TEXT_SECONDARY));
+                ui.label(egui::RichText::new("Path to a codebase:").color(theme::text_secondary()));
                 ui.add_space(theme::SPACE_2);
                 let resp = ui.text_edit_singleline(&mut self.repo_input);
                 // The advertised keyboard flow (type a path, hit ↵) needs the
@@ -1284,7 +1284,7 @@ impl App {
                     ui.weak("no matching commands");
                 }
                 ui.add_space(theme::SPACE_1);
-                ui.colored_label(theme::TEXT_MUTED, "↑↓ navigate · ↵ run · esc close");
+                ui.colored_label(theme::text_muted(), "↑↓ navigate · ↵ run · esc close");
                 // ↵ runs the CURSOR row — but only when the user actually
                 // typed a query: with an empty palette, Enter used to
                 // silently run whatever sat first on the list.
@@ -1394,8 +1394,8 @@ impl App {
                             ("Ctrl+T", "Toggle light / dark theme"),
                             ("?", "Show this overlay"),
                         ] {
-                            ui.monospace(egui::RichText::new(keys).color(theme::ACCENT));
-                            ui.label(egui::RichText::new(desc).color(theme::TEXT_SECONDARY));
+                            ui.monospace(egui::RichText::new(keys).color(theme::accent()));
+                            ui.label(egui::RichText::new(desc).color(theme::text_secondary()));
                             ui.end_row();
                         }
                     });
@@ -1437,7 +1437,7 @@ impl App {
                                 "{variables} variables · {cfgs} control-flow graphs so far"
                             ))
                             .size(theme::FONT_SMALL)
-                            .color(theme::TEXT_SECONDARY),
+                            .color(theme::text_secondary()),
                         );
                     }
                 });
@@ -1474,7 +1474,7 @@ impl eframe::App for App {
 
         // Top toolbar strip (the VS Code title/menu row).
         egui::Frame::new()
-            .fill(theme::SURFACE_E0)
+            .fill(theme::surface_e0())
             .inner_margin(egui::Margin::symmetric(
                 theme::SPACE_3 as i8,
                 theme::SPACE_2 as i8,
@@ -1491,7 +1491,7 @@ impl eframe::App for App {
             .exact_size(theme::ACTIVITY_BAR_WIDTH)
             .frame(
                 egui::Frame::new()
-                    .fill(theme::SURFACE_E1)
+                    .fill(theme::surface_e1())
                     .inner_margin(egui::Margin::symmetric(0, theme::SPACE_2 as i8)),
             )
             .show(ui, |ui| {
@@ -1547,7 +1547,7 @@ impl eframe::App for App {
         // Bottom status bar.
         ui.separator();
         egui::Frame::new()
-            .fill(theme::SURFACE_E0)
+            .fill(theme::surface_e0())
             .inner_margin(egui::Margin::symmetric(
                 theme::SPACE_3 as i8,
                 theme::SPACE_1 as i8,
@@ -1605,7 +1605,7 @@ fn activity_bar(app: &mut App, ui: &mut egui::Ui) {
                     egui::pos2(resp.rect.min.x + 2.0, resp.rect.max.y),
                 );
                 ui.painter()
-                    .rect_filled(edge, egui::CornerRadius::ZERO, theme::ACCENT);
+                    .rect_filled(edge, egui::CornerRadius::ZERO, theme::accent());
             }
             ui.painter().text(
                 resp.rect.center(),
@@ -1616,9 +1616,9 @@ fn activity_bar(app: &mut App, ui: &mut egui::Ui) {
                     egui::FontFamily::Name(icons::FONT_NAME.into()),
                 ),
                 if active {
-                    theme::TEXT_PRIMARY
+                    theme::text_primary()
                 } else {
-                    theme::TEXT_SECONDARY
+                    theme::text_secondary()
                 },
             );
             if resp.clicked() {
@@ -1636,7 +1636,7 @@ fn activity_bar(app: &mut App, ui: &mut egui::Ui) {
     });
     ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
         if ui
-            .button(icons::glyph(icons::GEAR, 16.0).color(theme::TEXT_MUTED))
+            .button(icons::glyph(icons::GEAR, 16.0).color(theme::text_muted()))
             .on_hover_text("Keyboard shortcuts")
             .clicked()
         {
@@ -1649,10 +1649,10 @@ fn activity_bar(app: &mut App, ui: &mut egui::Ui) {
 fn mode_segment(ui: &mut egui::Ui, label: &str, shortcut: &str, active: bool) -> egui::Response {
     let text = if active {
         egui::RichText::new(label)
-            .color(theme::TEXT_PRIMARY)
+            .color(theme::text_primary())
             .strong()
     } else {
-        egui::RichText::new(label).color(theme::TEXT_SECONDARY)
+        egui::RichText::new(label).color(theme::text_secondary())
     };
     let resp = ui.add(egui::Button::new(text).frame(false));
     let resp = resp.on_hover_text(format!("{label} mode ({shortcut})"));
@@ -1661,7 +1661,7 @@ fn mode_segment(ui: &mut egui::Ui, label: &str, shortcut: &str, active: bool) ->
         ui.painter().rect_filled(
             egui::Rect::from_min_max(egui::pos2(rect.min.x, rect.max.y - 2.0), rect.max),
             egui::CornerRadius::ZERO,
-            theme::ACCENT,
+            theme::accent(),
         );
     }
     resp

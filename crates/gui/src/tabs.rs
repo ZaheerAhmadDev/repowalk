@@ -195,9 +195,9 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
                         .is_some_and(|f| app.dirty_edits.contains(f));
                     let title = tab.title();
                     let name_color = if active {
-                        theme::TEXT_PRIMARY
+                        theme::text_primary()
                     } else {
-                        theme::TEXT_SECONDARY
+                        theme::text_secondary()
                     };
                     // Reserve a shape *before* the content so the tab's
                     // background paints behind the icon/title/close. A bare
@@ -222,9 +222,9 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
                                 crate::app::Mode::Text => crate::icons::FILE,
                             };
                             ui.label(crate::icons::glyph(icon, 13.0).color(if active {
-                                theme::ACCENT
+                                theme::accent()
                             } else {
-                                theme::TEXT_MUTED
+                                theme::text_muted()
                             }));
                         }
                     }
@@ -263,9 +263,9 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
                             .add(
                                 egui::Button::new(crate::icons::glyph(mark, 11.0).color(
                                     if dirty {
-                                        theme::ACCENT
+                                        theme::accent()
                                     } else {
-                                        theme::TEXT_MUTED
+                                        theme::text_muted()
                                     },
                                 ))
                                 .frame(false),
@@ -294,9 +294,9 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
                         .pointer_hover_pos()
                         .is_some_and(|p| band.contains(p));
                     let fill = if active {
-                        theme::SURFACE_E2
+                        theme::surface_e2()
                     } else if hovered {
-                        theme::SURFACE_HOVER
+                        theme::surface_hover()
                     } else {
                         egui::Color32::TRANSPARENT
                     };
@@ -328,7 +328,7 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
                                 sw: 0,
                                 se: 0,
                             },
-                            theme::ACCENT,
+                            theme::accent(),
                         );
                     }
                     if i + 1 < tabs.len() {
@@ -344,7 +344,7 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
                 // Internal separators on top of every background.
                 for (x, y) in dividers {
                     ui.painter()
-                        .vline(x, y, egui::Stroke::new(1.0, theme::BORDER_SUBTLE));
+                        .vline(x, y, egui::Stroke::new(1.0, theme::border_subtle()));
                 }
             });
         });
@@ -372,7 +372,7 @@ pub fn breadcrumbs(ui: &mut egui::Ui, app: &App) {
     let font_id = egui::FontId::new(theme::FONT_SMALL, egui::FontFamily::Proportional);
     let width_of = |s: &str| {
         ui.painter()
-            .layout_no_wrap(s.to_owned(), font_id.clone(), theme::TEXT_MUTED)
+            .layout_no_wrap(s.to_owned(), font_id.clone(), theme::text_muted())
             .size()
             .x
     };
@@ -386,7 +386,7 @@ pub fn breadcrumbs(ui: &mut egui::Ui, app: &App) {
     ui.label(
         egui::RichText::new(crumb)
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
     );
 }
 

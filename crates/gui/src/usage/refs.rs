@@ -256,7 +256,7 @@ fn header(ui: &mut egui::Ui, target: &str, set: &RefSet) {
             egui::RichText::new(target)
                 .size(theme::FONT_BODY)
                 .strong()
-                .color(theme::TEXT_PRIMARY),
+                .color(theme::text_primary()),
         )
         .truncate(),
     );
@@ -266,17 +266,17 @@ fn header(ui: &mut egui::Ui, target: &str, set: &RefSet) {
         ui.label(
             egui::RichText::new(format!("{resolved} resolved"))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         ui.label(
             egui::RichText::new("·")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_DISABLED),
+                .color(theme::text_disabled()),
         );
         let name_color = if name_only > 0 {
-            theme::WARNING
+            theme::warning()
         } else {
-            theme::TEXT_MUTED
+            theme::text_muted()
         };
         ui.label(
             egui::RichText::new(format!("{name_only} name-only"))
@@ -297,7 +297,7 @@ fn filters(ui: &mut egui::Ui, state: &mut RefsState) {
         ui.label(
             egui::RichText::new("Show")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         egui::ComboBox::from_id_salt("usage-refs-res")
             .selected_text(state.res.label())
@@ -309,7 +309,7 @@ fn filters(ui: &mut egui::Ui, state: &mut RefsState) {
         ui.label(
             egui::RichText::new("Kind")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
         egui::ComboBox::from_id_salt("usage-refs-kind")
             .selected_text(state.kind.map_or("All", kind_label))
@@ -339,14 +339,14 @@ fn file_group(ui: &mut egui::Ui, app: &mut App, file: &str, sites: &[RefRow]) {
                 egui::RichText::new(file)
                     .size(theme::FONT_SMALL)
                     .strong()
-                    .color(theme::TEXT_SECONDARY),
+                    .color(theme::text_secondary()),
             )
             .truncate(),
         );
         ui.label(
             egui::RichText::new(format!("({})", sites.len()))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
     });
     for (i, row) in sites.iter().enumerate() {
@@ -372,14 +372,14 @@ fn site_row(ui: &mut egui::Ui, app: &mut App, file: &str, index: usize, row: &Re
             egui::RichText::new(format!("? {text}"))
                 .size(theme::FONT_SMALL)
                 .italics()
-                .color(theme::TEXT_MUTED),
-            Meta::tinted("name-only", theme::WARNING),
+                .color(theme::text_muted()),
+            Meta::tinted("name-only", theme::warning()),
         )
     } else {
         (
             egui::RichText::new(text)
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
             Meta::muted("resolved"),
         )
     };
@@ -421,7 +421,7 @@ fn muted(ui: &mut egui::Ui, text: &str) {
     ui.label(
         egui::RichText::new(text)
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
     );
 }
 
@@ -432,7 +432,7 @@ fn placeholder(ui: &mut egui::Ui, text: &str) {
         ui.label(
             egui::RichText::new(text)
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
     });
 }

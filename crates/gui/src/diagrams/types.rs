@@ -153,15 +153,15 @@ pub fn layout(types: &[TypeNode], columns: usize) -> TypeLayout {
 /// stroke and label so the difference survives a grayscale / colorblind view.
 fn edge_style(kind: TypeEdgeKind) -> (Color32, f32, bool, &'static str) {
     match kind {
-        TypeEdgeKind::Inherit => (theme::ACCENT, 2.0, false, "inherits"),
-        TypeEdgeKind::Impl => (theme::INFO, 1.6, true, "impl"),
+        TypeEdgeKind::Inherit => (theme::accent(), 2.0, false, "inherits"),
+        TypeEdgeKind::Impl => (theme::info(), 1.6, true, "impl"),
         TypeEdgeKind::Field => (
-            theme::with_alpha(theme::TEXT_SECONDARY, 210),
+            theme::with_alpha(theme::text_secondary(), 210),
             1.0,
             false,
             "field",
         ),
-        TypeEdgeKind::Variant => (theme::WARNING, 1.3, true, "variant"),
+        TypeEdgeKind::Variant => (theme::warning(), 1.3, true, "variant"),
     }
 }
 
@@ -258,14 +258,14 @@ fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
         ui.label(
             egui::RichText::new(title)
                 .size(theme::FONT_HEADING)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         ui.add_space(theme::SPACE_2);
         for line in lines {
             ui.label(
                 egui::RichText::new(line)
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_PRIMARY),
+                    .color(theme::text_primary()),
             );
         }
     });
@@ -276,13 +276,13 @@ fn header(ui: &mut egui::Ui, lay: &TypeLayout, edge_count: usize, reset: &mut bo
         ui.label(
             egui::RichText::new(format!("{} type(s) · {} edge(s)", lay.total, edge_count))
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         if lay.shown < lay.total {
             ui.label(
                 egui::RichText::new(format!("showing first {} (cap {NODE_CAP})", lay.shown))
                     .size(theme::FONT_SMALL)
-                    .color(theme::WARNING),
+                    .color(theme::warning()),
             );
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -308,7 +308,7 @@ fn header(ui: &mut egui::Ui, lay: &TypeLayout, edge_count: usize, reset: &mut bo
                              field, variant labelled)",
                         )
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                     );
                     ui.label(
                         egui::RichText::new(
@@ -316,7 +316,7 @@ fn header(ui: &mut egui::Ui, lay: &TypeLayout, edge_count: usize, reset: &mut bo
                              drag a box or its module name to move that module together",
                         )
                         .size(theme::FONT_SMALL)
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                     );
                 }
             });
@@ -380,8 +380,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         .collect();
 
     egui::Frame::new()
-        .fill(theme::BG_BASE)
-        .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .fill(theme::bg_base())
+        .stroke(Stroke::new(1.0, theme::border_subtle()))
         .show(ui, |ui| {
             // No ScrollArea (B5-02): pan — dragging empty canvas — replaced
             // scrolling inside the canvas, so the plain wheel is free to zoom
@@ -514,7 +514,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 if dim {
                     color = theme::dim_alpha(45);
                 } else if touches {
-                    color = theme::ACCENT;
+                    color = theme::accent();
                 }
                 let stroke = Stroke::new(if touches { width + 0.6 } else { width }, color);
                 let a = placed[from].center();
@@ -549,13 +549,13 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 let dim = is_dim(b.id.as_str());
 
                 let fill = if sel {
-                    theme::SURFACE_SELECTED
+                    theme::surface_selected()
                 } else {
-                    theme::SURFACE_E2
+                    theme::surface_e2()
                 };
                 painter.rect_filled(brect, corner, fill);
                 let (border, bw) = if sel || nb {
-                    (theme::ACCENT, 2.0)
+                    (theme::accent(), 2.0)
                 } else if dim {
                     (theme::dim_alpha(40), 1.0)
                 } else {
@@ -572,9 +572,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     continue;
                 };
                 let name_color = if dim {
-                    theme::TEXT_MUTED
+                    theme::text_muted()
                 } else {
-                    theme::TEXT_PRIMARY
+                    theme::text_primary()
                 };
                 let pad = Vec2::new(theme::SPACE_2 * s, (theme::SPACE_1 + 1.0) * s);
                 painter.text(
@@ -590,7 +590,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     kind_label(node.kind),
                     font(theme::FONT_SMALL * s, false),
                     if dim {
-                        theme::TEXT_DISABLED
+                        theme::text_disabled()
                     } else {
                         group_color
                     },
@@ -598,7 +598,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
                 let text_color = |c: Color32| {
                     if dim {
-                        theme::TEXT_DISABLED
+                        theme::text_disabled()
                     } else {
                         c
                     }
@@ -612,7 +612,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         Align2::LEFT_TOP,
                         elide(&format!("{}: {}", f.name, f.type_name), TEXT_CHARS),
                         font(theme::FONT_SMALL * s, true),
-                        text_color(theme::TEXT_SECONDARY),
+                        text_color(theme::text_secondary()),
                     );
                     ty += line_h;
                 }
@@ -622,7 +622,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         Align2::LEFT_TOP,
                         format!("+{} more fields", node.fields.len() - FIELD_CAP),
                         font(theme::FONT_SMALL * s, false),
-                        theme::TEXT_MUTED,
+                        theme::text_muted(),
                     );
                     ty += line_h;
                 }
@@ -632,7 +632,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         Align2::LEFT_TOP,
                         elide(&format!("{m}()"), TEXT_CHARS),
                         font(theme::FONT_SMALL * s, true),
-                        text_color(theme::INFO),
+                        text_color(theme::info()),
                     );
                     ty += line_h;
                 }
@@ -642,7 +642,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         Align2::LEFT_TOP,
                         format!("+{} more methods", node.methods.len() - METHOD_CAP),
                         font(theme::FONT_SMALL * s, false),
-                        theme::TEXT_MUTED,
+                        theme::text_muted(),
                     );
                 }
             }

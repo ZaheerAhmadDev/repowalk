@@ -239,16 +239,16 @@ fn overview(ui: &mut egui::Ui, idx: &repowalk_core::model::Index, v1: &Metrics) 
             ui,
             &idx.files.len().to_string(),
             "files",
-            theme::TEXT_PRIMARY,
+            theme::text_primary(),
         );
         dot(ui);
-        metric(ui, &v1.total_loc.to_string(), "LOC", theme::TEXT_PRIMARY);
+        metric(ui, &v1.total_loc.to_string(), "LOC", theme::text_primary());
         dot(ui);
         metric(
             ui,
             &idx.symbols.len().to_string(),
             "symbols",
-            theme::TEXT_PRIMARY,
+            theme::text_primary(),
         );
         dot(ui);
         metric(
@@ -256,9 +256,9 @@ fn overview(ui: &mut egui::Ui, idx: &repowalk_core::model::Index, v1: &Metrics) 
             &cycles.to_string(),
             "cycles",
             if cycles == 0 {
-                theme::SUCCESS
+                theme::success()
             } else {
-                theme::WARNING
+                theme::warning()
             },
         );
     });
@@ -274,7 +274,7 @@ fn metric(ui: &mut egui::Ui, value: &str, label: &str, color: egui::Color32) {
     ui.label(
         egui::RichText::new(label)
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
     );
 }
 
@@ -282,7 +282,7 @@ fn dot(ui: &mut egui::Ui) {
     ui.label(
         egui::RichText::new("·")
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_DISABLED),
+            .color(theme::text_disabled()),
     );
 }
 
@@ -306,9 +306,9 @@ fn guardrails(ui: &mut egui::Ui, app: &mut App, cache: &Cache) {
     // the section is never blank.
     let headline = findings_headline(&cache.findings);
     let color = if cache.findings.is_empty() {
-        theme::SUCCESS
+        theme::success()
     } else {
-        theme::DANGER
+        theme::danger()
     };
     ui.label(
         egui::RichText::new(headline)
@@ -419,7 +419,7 @@ fn god_files(ui: &mut egui::Ui, app: &mut App, rows: &[GodFile]) {
             false,
             ("health-god", g.path.as_str()),
             short_path(&g.path),
-            Some(Meta::tinted(&god_file_meta(g), theme::WARNING)),
+            Some(Meta::tinted(&god_file_meta(g), theme::warning())),
         );
         if resp.clicked() {
             goto(app, g.path.clone(), None);
@@ -461,9 +461,9 @@ fn hotspot_list(ui: &mut egui::Ui, app: &mut App, rows: &[Hotspot]) {
             Some(Meta::tinted(
                 &meta,
                 if h.cyclomatic >= 20 {
-                    theme::WARNING
+                    theme::warning()
                 } else {
-                    theme::TEXT_MUTED
+                    theme::text_muted()
                 },
             )),
         );
@@ -486,12 +486,12 @@ fn unused_variables(ui: &mut egui::Ui, count: usize) {
     let (text, color) = if count == 0 {
         (
             "0 never-read variables — no dead-code candidates".to_string(),
-            theme::SUCCESS,
+            theme::success(),
         )
     } else {
         (
             format!("{count} never-read variable(s) — dead-code candidates"),
-            theme::WARNING,
+            theme::warning(),
         )
     };
     ui.label(
@@ -513,12 +513,12 @@ fn unavailable_rows(ui: &mut egui::Ui) {
             ui.label(
                 egui::RichText::new(format!("• {row}"))
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_SECONDARY),
+                    .color(theme::text_secondary()),
             );
             ui.label(
                 egui::RichText::new(*why)
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
         });
     }
@@ -529,8 +529,8 @@ fn unavailable_rows(ui: &mut egui::Ui) {
 /// `Severity` → the semantic token the panel tints with.
 fn severity_color(severity: Severity) -> egui::Color32 {
     match severity {
-        Severity::Error => theme::DANGER,
-        Severity::Warning => theme::WARNING,
+        Severity::Error => theme::danger(),
+        Severity::Warning => theme::warning(),
     }
 }
 
@@ -655,9 +655,13 @@ fn module_widget(m: &ModuleComplexity) -> egui::text::LayoutJob {
     let body = egui::FontId::new(theme::FONT_BODY, egui::FontFamily::Proportional);
     let small = egui::FontId::new(theme::FONT_SMALL, egui::FontFamily::Proportional);
     let mut job = egui::text::LayoutJob::default();
-    job.append(&short_path(&m.id), 0.0, span(body, theme::TEXT_PRIMARY));
-    job.append("  ", 0.0, span(small.clone(), theme::TEXT_MUTED));
-    job.append(kind_label(m.kind), 0.0, span(small, theme::TEXT_SECONDARY));
+    job.append(&short_path(&m.id), 0.0, span(body, theme::text_primary()));
+    job.append("  ", 0.0, span(small.clone(), theme::text_muted()));
+    job.append(
+        kind_label(m.kind),
+        0.0,
+        span(small, theme::text_secondary()),
+    );
     job
 }
 
@@ -669,10 +673,10 @@ fn finding_widget(f: &Finding) -> egui::text::LayoutJob {
         0.0,
         span(small.clone(), severity_color(f.severity)),
     );
-    job.append("  ", 0.0, span(small.clone(), theme::TEXT_MUTED));
-    job.append(&f.rule, 0.0, span(small.clone(), theme::TEXT_PRIMARY));
-    job.append("  ", 0.0, span(small.clone(), theme::TEXT_MUTED));
-    job.append(&f.message, 0.0, span(small, theme::TEXT_SECONDARY));
+    job.append("  ", 0.0, span(small.clone(), theme::text_muted()));
+    job.append(&f.rule, 0.0, span(small.clone(), theme::text_primary()));
+    job.append("  ", 0.0, span(small.clone(), theme::text_muted()));
+    job.append(&f.message, 0.0, span(small, theme::text_secondary()));
     job
 }
 
@@ -688,7 +692,7 @@ fn muted(ui: &mut egui::Ui, text: &str) {
     ui.label(
         egui::RichText::new(text)
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
     );
 }
 
@@ -699,14 +703,14 @@ fn notice(ui: &mut egui::Ui, title: &str, lines: &[&str]) {
         ui.label(
             egui::RichText::new(title)
                 .size(theme::FONT_HEADING)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         ui.add_space(theme::SPACE_2);
         for line in lines {
             ui.label(
                 egui::RichText::new(*line)
                     .size(theme::FONT_SMALL)
-                    .color(theme::TEXT_PRIMARY),
+                    .color(theme::text_primary()),
             );
         }
     });
@@ -748,8 +752,8 @@ mod tests {
 
     #[test]
     fn severity_maps_to_danger_and_warning_tints() {
-        assert_eq!(severity_color(Severity::Error), theme::DANGER);
-        assert_eq!(severity_color(Severity::Warning), theme::WARNING);
+        assert_eq!(severity_color(Severity::Error), theme::danger());
+        assert_eq!(severity_color(Severity::Warning), theme::warning());
         assert_eq!(severity_tag(Severity::Error), "error");
         assert_eq!(severity_tag(Severity::Warning), "warn");
     }

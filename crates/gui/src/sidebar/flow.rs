@@ -57,7 +57,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         ui.label(
             egui::RichText::new(text)
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
     });
 }
@@ -72,7 +72,7 @@ fn pick_row(ui: &mut egui::Ui, app: &mut App, idx: &Index, slot: &str, pick: Tra
     };
     let (name, meta) = if value.is_empty() {
         (
-            egui::RichText::new(format!("pick {slot}…")).color(theme::TEXT_MUTED),
+            egui::RichText::new(format!("pick {slot}…")).color(theme::text_muted()),
             None,
         )
     } else {
@@ -110,7 +110,7 @@ fn pick_hits(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                 "no symbols match"
             })
             .size(theme::FONT_SMALL)
-            .color(theme::TEXT_MUTED),
+            .color(theme::text_muted()),
         );
         return;
     }

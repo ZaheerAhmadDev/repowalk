@@ -72,13 +72,13 @@ fn empty_state(ui: &mut egui::Ui) {
         ui.label(
             egui::RichText::new("No repository loaded")
                 .size(theme::FONT_BODY)
-                .color(theme::TEXT_SECONDARY),
+                .color(theme::text_secondary()),
         );
         ui.add_space(theme::SPACE_2);
         ui.label(
             egui::RichText::new("open a repo (Ctrl+K or Open…)")
                 .size(theme::FONT_SMALL)
-                .color(theme::TEXT_MUTED),
+                .color(theme::text_muted()),
         );
     });
 }
@@ -98,7 +98,7 @@ impl<'a> Meta<'a> {
     pub(crate) fn muted(text: &'a str) -> Self {
         Self {
             text,
-            color: theme::TEXT_MUTED,
+            color: theme::text_muted(),
             badge: false,
         }
     }
@@ -116,7 +116,7 @@ impl<'a> Meta<'a> {
     pub(crate) fn badge(text: &'a str) -> Self {
         Self {
             text,
-            color: theme::ACCENT,
+            color: theme::accent(),
             badge: true,
         }
     }
@@ -234,7 +234,7 @@ fn data_row_marked(
 /// Width of `text` rendered in `font` on a single line (for right-align budgets).
 fn text_width(ui: &egui::Ui, text: &str, font: egui::FontId) -> f32 {
     ui.painter()
-        .layout_no_wrap(text.to_string(), font, theme::TEXT_MUTED)
+        .layout_no_wrap(text.to_string(), font, theme::text_muted())
         .size()
         .x
 }

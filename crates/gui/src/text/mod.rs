@@ -45,8 +45,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 .min_width(200.0)
                 .frame(
                     eframe::egui::Frame::new()
-                        .fill(theme::SURFACE_E2)
-                        .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
+                        .fill(theme::surface_e2())
+                        .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
                         .corner_radius(egui::CornerRadius::same(theme::CORNER_MD))
                         .inner_margin(egui::Margin::symmetric(
                             theme::SPACE_3 as i8,
@@ -107,8 +107,8 @@ fn open_repository(ui: &mut egui::Ui, app: &mut App) {
         ui.vertical_centered(|ui| {
             ui.allocate_ui(egui::vec2(card_w, 0.0), |ui| {
                 egui::Frame::new()
-                    .fill(theme::SURFACE_E2)
-                    .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
+                    .fill(theme::surface_e2())
+                    .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
                     .corner_radius(egui::CornerRadius::same(theme::CORNER_MD))
                     .inner_margin(egui::Margin::symmetric(
                         theme::SPACE_6 as i8,
@@ -120,7 +120,7 @@ fn open_repository(ui: &mut egui::Ui, app: &mut App) {
                             egui::RichText::new("Open a repository")
                                 .size(theme::FONT_HEADING)
                                 .strong()
-                                .color(theme::TEXT_PRIMARY),
+                                .color(theme::text_primary()),
                         );
                         ui.add_space(theme::SPACE_2);
                         ui.add(
@@ -130,7 +130,7 @@ fn open_repository(ui: &mut egui::Ui, app: &mut App) {
                                      symbols, and call edges.",
                                 )
                                 .size(theme::FONT_SMALL)
-                                .color(theme::TEXT_MUTED),
+                                .color(theme::text_muted()),
                             )
                             .wrap(),
                         );
