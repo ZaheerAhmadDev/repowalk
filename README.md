@@ -187,10 +187,12 @@ cargo run --release -p repowalk-core --example bench_learn   # cold/warm learn t
 
 Shipped in 2.0: TypeScript / JavaScript, SVG graph export, control-flow / types / modules diagrams, usage and reference panels, notes, light theme, repo 101, a force ⇄ layered graph layout toggle, and CI guardrails.
 
-Next, in rough order:
-- Focus-zoom into clusters and breadcrumbs in the layered graph view
-- Better syntax highlighting and gutter caller markers
-- A single "explain this file" reading view that stitches tour + usage + diagram
+Next, in rough order — specced in [`docs/v3-plan.md`](docs/v3-plan.md) (U1–U4, ready to implement):
+- U1 Session persistence + display polish: reopen the last repo, tabs and theme; recent repos; density/font scale
+- U2 A single "explain this file" reading view that stitches tour + explain + usage + diagram
+- U3 Search upgrades: regex mode, call-site search, and search-result → graph focus
+- U4 Focus-zoom into clusters and breadcrumbs in the layered graph view
+- (deferred, largest effort: syntect-grade syntax highlighting and gutter caller markers)
 
 Deliberately **not** planned — these would make repowalk something it is not:
 - AI/LLM summaries (the whole point is ground truth you can verify yourself)
