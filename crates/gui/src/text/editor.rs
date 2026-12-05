@@ -68,11 +68,11 @@ fn header(ui: &mut egui::Ui, app: &mut App, path: &str, dirty: bool) {
     egui::Frame::new()
         .fill(theme::surface_e1())
         .inner_margin(egui::Margin::symmetric(
-            theme::SPACE_3 as i8,
-            theme::SPACE_2 as i8,
+            theme::space_3() as i8,
+            theme::space_2() as i8,
         ))
         .show(ui, |ui| {
-            ui.set_min_height(theme::ROW_HEIGHT);
+            ui.set_min_height(theme::row_height());
             ui.horizontal(|ui| {
                 ui.label(
                     egui::RichText::new(path)
@@ -89,7 +89,7 @@ fn header(ui: &mut egui::Ui, app: &mut App, path: &str, dirty: bool) {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let save = egui::Button::new("Save (Ctrl+S)")
-                        .min_size(egui::vec2(0.0, theme::ROW_HEIGHT));
+                        .min_size(egui::vec2(0.0, theme::row_height()));
                     if ui.add(save).clicked() {
                         app.save_open_file();
                     }
@@ -108,7 +108,7 @@ fn hairline(ui: &mut egui::Ui) {
 
 fn empty_state(ui: &mut egui::Ui) {
     ui.centered_and_justified(|ui| {
-        ui.add_space(((ui.available_height() - HINT_HEIGHT) * 0.5).max(theme::SPACE_8));
+        ui.add_space(((ui.available_height() - HINT_HEIGHT) * 0.5).max(theme::space_8()));
         ui.vertical_centered(|ui| {
             ui.label(
                 egui::RichText::new("Select a file from the tree, or press Ctrl+P")

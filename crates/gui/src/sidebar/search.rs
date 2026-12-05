@@ -39,12 +39,12 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
     let hits = search::search(idx, &app.query, MAX_HITS);
     if hits.is_empty() {
-        ui.add_space(theme::SPACE_2);
+        ui.add_space(theme::space_2());
         muted(ui, &format!("no matches for “{}”", app.query.trim()));
         return;
     }
 
-    let cap = ui.available_height().max(theme::ROW_HEIGHT * 3.0);
+    let cap = ui.available_height().max(theme::row_height() * 3.0);
     egui::ScrollArea::vertical()
         .id_salt("search-results")
         .max_height(cap)
@@ -136,7 +136,7 @@ fn symbols(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         return;
     }
 
-    let cap = ui.available_height().max(theme::ROW_HEIGHT * 3.0);
+    let cap = ui.available_height().max(theme::row_height() * 3.0);
     egui::ScrollArea::vertical()
         .id_salt("symbol-list")
         .max_height(cap)

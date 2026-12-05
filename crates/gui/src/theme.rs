@@ -111,7 +111,7 @@ pub const LIGHT: Palette = Palette {
 
 /// Which palette [`apply_theme`] installs. Defaults to `Dark` so an app that
 /// never asks for a mode keeps today's look.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ThemeMode {
     /// The original dark theme (default).
     #[default]
@@ -128,6 +128,39 @@ impl ThemeMode {
             ThemeMode::Dark => &DARK,
             ThemeMode::Light => &LIGHT,
         }
+    }
+}
+
+/// U1 display polish: how tightly the shell packs its rows. Comfortable is the
+/// default (today's metrics); Compact scales spacing and row heights down so
+/// more of the codebase fits on one screen. Persisted in [`crate::app::Session`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum Density {
+    #[default]
+    Comfortable,
+    Compact,
+}
+
+thread_local! {
+    static DENSITY: std::cell::Cell<Density> =
+        const { std::cell::Cell::new(Density::Comfortable) };
+}
+
+/// Install the spacing density for this thread.
+pub fn set_density(density: Density) {
+    DENSITY.with(|d| d.set(density));
+}
+
+/// The spacing density currently installed on this thread.
+pub fn active_density() -> Density {
+    DENSITY.with(|d| d.get())
+}
+
+/// Multiplier applied to spacing and row metrics.
+fn density_scale() -> f32 {
+    match active_density() {
+        Density::Comfortable => 1.0,
+        Density::Compact => 0.8,
     }
 }
 
@@ -253,16 +286,31 @@ const LIGHT_MODULE_PALETTE: [Color32; 8] = [
     Color32::from_rgb(0x4A, 0x4F, 0x58),
 ];
 
-// ── Spacing (4pt base, 8pt rhythm) ─────────────────────────────────────────
-pub const SPACE_1: f32 = 4.0;
-pub const SPACE_2: f32 = 8.0;
-pub const SPACE_3: f32 = 12.0;
-pub const SPACE_4: f32 = 16.0;
-pub const SPACE_6: f32 = 24.0;
-pub const SPACE_8: f32 = 32.0;
+// ── Spacing (4pt base, 8pt rhythm; scaled by [`Density`]) ───────────────────
+pub fn space_1() -> f32 {
+    4.0 * density_scale()
+}
+pub fn space_2() -> f32 {
+    8.0 * density_scale()
+}
+pub fn space_3() -> f32 {
+    12.0 * density_scale()
+}
+pub fn space_4() -> f32 {
+    16.0 * density_scale()
+}
+pub fn space_6() -> f32 {
+    24.0 * density_scale()
+}
+pub fn space_8() -> f32 {
+    32.0 * density_scale()
+}
 
 // ── Fixed metrics ───────────────────────────────────────────────────────────
-pub const ROW_HEIGHT: f32 = 24.0;
+/// List-row height, scaled by [`Density`].
+pub fn row_height() -> f32 {
+    24.0 * density_scale()
+}
 pub const TOOLBAR_HEIGHT: f32 = 36.0;
 pub const STATUS_BAR_HEIGHT: f32 = 26.0;
 pub const SIDEBAR_DEFAULT: f32 = 272.0;
@@ -335,12 +383,6 @@ pub fn module_color(module: &str) -> Color32 {
     palette[(h % palette.len() as u64) as usize]
 }
 
-/// Apply the full token set to the egui context. Called once from `App::new`.
-/// Kept as the dark entry point — delegates to [`apply_theme`].
-pub fn apply(ctx: &egui::Context) {
-    apply_theme(ctx, ThemeMode::Dark);
-}
-
 /// Apply the token set for `mode` to the egui context. `ThemeMode::Dark`
 /// reproduces the original `apply` byte-for-byte (it reads [`DARK`], whose
 /// values are the legacy constants); `ThemeMode::Light` installs [`LIGHT`] with
@@ -387,9 +429,9 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     ]
     .into();
 
-    style.spacing.item_spacing = egui::vec2(SPACE_2, SPACE_2);
-    style.spacing.button_padding = egui::vec2(SPACE_3, SPACE_1 + 1.0);
-    style.spacing.menu_margin = Margin::symmetric(SPACE_2 as i8, SPACE_2 as i8);
+    style.spacing.item_spacing = egui::vec2(space_2(), space_2());
+    style.spacing.button_padding = egui::vec2(space_3(), space_1() + 1.0);
+    style.spacing.menu_margin = Margin::symmetric(space_2() as i8, space_2() as i8);
     style.spacing.indent = TREE_INDENT;
     style.spacing.scroll.bar_width = 8.0;
     style.spacing.scroll.bar_outer_margin = 2.0;
@@ -487,21 +529,21 @@ pub fn with_alpha(c: Color32, alpha: u8) -> Color32 {
 /// Small uppercase section header ("MAP", "HEALTH", …). Gestalt: common region
 /// via consistent styling, not heavy boxes.
 pub fn section_header(ui: &mut egui::Ui, text: &str) {
-    ui.add_space(SPACE_1);
+    ui.add_space(space_1());
     ui.colored_label(
         text_muted(),
         egui::RichText::new(text.to_uppercase())
             .size(FONT_SMALL)
             .strong(),
     );
-    ui.add_space(SPACE_1);
+    ui.add_space(space_1());
 }
 
 /// Hairline separator with breathing room.
 pub fn separator(ui: &mut egui::Ui) {
-    ui.add_space(SPACE_1);
+    ui.add_space(space_1());
     ui.separator();
-    ui.add_space(SPACE_1);
+    ui.add_space(space_1());
 }
 
 /// Paint a full-width row background for the given rect (hover / selection).
@@ -527,17 +569,18 @@ pub fn list_row(
     add_contents: impl FnOnce(&mut egui::Ui),
 ) -> egui::Response {
     let width = ui.available_width();
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, ROW_HEIGHT), egui::Sense::click());
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(width, row_height()), egui::Sense::click());
     paint_row_bg(ui, rect, selected, resp.hovered());
 
-    let inner = rect.shrink2(egui::vec2(SPACE_2, 0.0));
+    let inner = rect.shrink2(egui::vec2(space_2(), 0.0));
     ui.scope_builder(
         egui::UiBuilder::new()
             .id_salt(id_salt)
             .max_rect(inner)
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
         |ui| {
-            ui.spacing_mut().item_spacing.x = SPACE_1;
+            ui.spacing_mut().item_spacing.x = space_1();
             add_contents(ui);
         },
     );
@@ -769,5 +812,26 @@ mod tests {
             );
         }
         assert_eq!(seen.len(), 8);
+    }
+
+    /// U1 display polish: Compact density must actually shrink the spacing and
+    /// row metrics, and switching back restores the comfortable defaults.
+    #[test]
+    fn compact_density_shrinks_spacing_and_rows() {
+        set_density(Density::Comfortable);
+        let (comfortable_space, comfortable_row) = (space_3(), row_height());
+        set_density(Density::Compact);
+        let (compact_space, compact_row) = (space_3(), row_height());
+        assert!(
+            compact_space < comfortable_space,
+            "compact spacing should be tighter: {compact_space} !< {comfortable_space}"
+        );
+        assert!(
+            compact_row < comfortable_row,
+            "compact rows should be shorter: {compact_row} !< {comfortable_row}"
+        );
+        set_density(Density::Comfortable);
+        assert_eq!(space_3(), comfortable_space);
+        assert_eq!(row_height(), comfortable_row);
     }
 }

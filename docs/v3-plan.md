@@ -23,6 +23,9 @@ port, `index.json` and CLI `--json` payload contracts stay byte-compatible.
 
 ### U1 — Session persistence + display polish (F11/F13 partial ships)
 
+> **Status:** repo/tabs/theme/graph-layout restore, recent-repos list, and the
+> comfortable/compact density toggle are shipped. The font-scale token remains.
+
 Problem: `crates/gui/src/app.rs` implements `eframe::App` with no `save` hook and
 no restore path in `App::new`; `theme.rs:263` re-applies `ThemeMode::Dark` on every
 launch. A returning reader must re-open the repo, re-open tabs, and re-set the

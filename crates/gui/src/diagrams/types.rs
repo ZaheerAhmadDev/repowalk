@@ -81,7 +81,7 @@ fn group_key(node: &TypeNode) -> String {
 fn box_height(node: &TypeNode) -> f32 {
     let fields = node.fields.len().min(FIELD_CAP) + usize::from(node.fields.len() > FIELD_CAP);
     let methods = node.methods.len().min(METHOD_CAP) + usize::from(node.methods.len() > METHOD_CAP);
-    BOX_HEAD_H + (fields + methods) as f32 * LINE_H + theme::SPACE_2
+    BOX_HEAD_H + (fields + methods) as f32 * LINE_H + theme::space_2()
 }
 
 /// Place `types` in a `columns`-wide grid, grouped by module then sorted by id.
@@ -253,14 +253,14 @@ fn arrow_head(painter: &egui::Painter, from: Pos2, to: Pos2, stroke: Stroke) {
 /// `ui_kit::empty_state` (it takes a list of lines), not a "not built yet"
 /// placeholder: this view has landed; only the data is thin.
 fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
-    ui.add_space(theme::SPACE_8);
+    ui.add_space(theme::space_8());
     ui.vertical_centered(|ui| {
         ui.label(
             egui::RichText::new(title)
                 .size(theme::FONT_HEADING)
                 .color(theme::text_secondary()),
         );
-        ui.add_space(theme::SPACE_2);
+        ui.add_space(theme::space_2());
         for line in lines {
             ui.label(
                 egui::RichText::new(line)
@@ -576,7 +576,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 } else {
                     theme::text_primary()
                 };
-                let pad = Vec2::new(theme::SPACE_2 * s, (theme::SPACE_1 + 1.0) * s);
+                let pad = Vec2::new(theme::space_2() * s, (theme::space_1() + 1.0) * s);
                 painter.text(
                     brect.min + pad,
                     Align2::LEFT_TOP,
@@ -585,7 +585,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     name_color,
                 );
                 painter.text(
-                    brect.right_top() + Vec2::new(-theme::SPACE_2 * s, (theme::SPACE_1 + 1.0) * s),
+                    brect.right_top()
+                        + Vec2::new(-theme::space_2() * s, (theme::space_1() + 1.0) * s),
                     Align2::RIGHT_TOP,
                     kind_label(node.kind),
                     font(theme::FONT_SMALL * s, false),
@@ -603,7 +604,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         c
                     }
                 };
-                let x = brect.min.x + theme::SPACE_2 * s;
+                let x = brect.min.x + theme::space_2() * s;
                 let mut ty = brect.min.y + 20.0 * s;
                 let line_h = LINE_H * s;
                 for f in node.fields.iter().take(FIELD_CAP) {

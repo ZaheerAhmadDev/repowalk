@@ -26,7 +26,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     // Per-section cap stays as a soft RL cap, but the WHOLE stack scrolls
     // (sidebar/mod.rs wraps Map+Tour+Flow in one scroll), so sections stay
     // reachable on short windows instead of being clipped.
-    let cap = ui.available_height().clamp(theme::ROW_HEIGHT * 4.0, 420.0);
+    let cap = ui
+        .available_height()
+        .clamp(theme::row_height() * 4.0, 420.0);
     egui::ScrollArea::vertical()
         .id_salt("sidebar-map")
         .max_height(cap)
@@ -61,7 +63,7 @@ fn overview(ui: &mut egui::Ui, app: &mut App, m: &Metrics) {
 
     if !m.langs.is_empty() {
         ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::SPACE_2;
+            ui.spacing_mut().item_spacing.x = theme::space_2();
             for (lang, n) in &m.langs {
                 ui.label(
                     egui::RichText::new(format!("{lang}: {n}"))
@@ -73,7 +75,7 @@ fn overview(ui: &mut egui::Ui, app: &mut App, m: &Metrics) {
     }
 
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::SPACE_2;
+        ui.spacing_mut().item_spacing.x = theme::space_2();
         ui.label(
             egui::RichText::new("Entrypoints")
                 .size(theme::FONT_SMALL)

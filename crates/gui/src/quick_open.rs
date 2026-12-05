@@ -74,7 +74,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             let resp = ui.add(edit);
             resp.request_focus();
 
-            ui.add_space(theme::SPACE_1);
+            ui.add_space(theme::space_1());
 
             let paths = app.quick_open_paths();
             let shown = filter_paths(&paths, &app.quick_open_query);
@@ -84,7 +84,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
             egui::ScrollArea::vertical()
                 .id_salt("quick-open-list")
-                .max_height(theme::ROW_HEIGHT * MAX_ROWS as f32)
+                .max_height(theme::row_height() * MAX_ROWS as f32)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
                     for path in shown.iter().take(MAX_ROWS) {
@@ -109,7 +109,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     }
                 });
 
-            ui.add_space(theme::SPACE_1);
+            ui.add_space(theme::space_1());
             ui.colored_label(
                 theme::text_muted(),
                 egui::RichText::new("↵ open best match · esc close").size(theme::FONT_SMALL),

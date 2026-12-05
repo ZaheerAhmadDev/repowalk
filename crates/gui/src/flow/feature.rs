@@ -136,7 +136,7 @@ pub fn entrypoints(idx: &Index) -> Vec<String> {
 /// search, and the depth cap. A change rewinds the playhead.
 pub fn picker(ui: &mut egui::Ui, flow: &mut FlowState, idx: &Index) {
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::SPACE_2;
+        ui.spacing_mut().item_spacing.x = theme::space_2();
         ui.label(
             egui::RichText::new("entrypoint")
                 .size(theme::FONT_SMALL)
@@ -175,7 +175,7 @@ pub fn picker(ui: &mut egui::Ui, flow: &mut FlowState, idx: &Index) {
     let eps = entrypoints(idx);
     if !eps.is_empty() {
         ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::SPACE_2;
+            ui.spacing_mut().item_spacing.x = theme::space_2();
             ui.label(
                 egui::RichText::new("entrypoints")
                     .size(theme::FONT_SMALL)
@@ -242,14 +242,14 @@ pub fn ui(
     if let Some(id) = coverage_panel(ui, flow, idx, &symbols, selection) {
         pick = Some(FeaturePick::Symbol(id));
     }
-    ui.add_space(theme::SPACE_2);
+    ui.add_space(theme::space_2());
     theme::separator(ui);
 
     let selected = match selection {
         Some(Selection::Symbol(id)) => Some(id.as_str()),
         _ => None,
     };
-    let cap = (ui.available_height() - theme::SPACE_8).max(theme::ROW_HEIGHT * 3.0);
+    let cap = (ui.available_height() - theme::space_8()).max(theme::row_height() * 3.0);
     egui::ScrollArea::vertical()
         .id_salt("flow-feature-steps")
         .max_height(cap)
@@ -278,7 +278,7 @@ fn coverage_panel(
 ) -> Option<String> {
     let mut pick = None;
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::SPACE_2;
+        ui.spacing_mut().item_spacing.x = theme::space_2();
         ui.label(
             egui::RichText::new("coverage")
                 .size(theme::FONT_SMALL)
@@ -311,7 +311,7 @@ fn coverage_panel(
     let cov = coverage(idx, scope);
 
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::SPACE_1;
+        ui.spacing_mut().item_spacing.x = theme::space_1();
         ui.label(
             egui::RichText::new(cov.covered.to_string())
                 .size(theme::FONT_BODY)
@@ -376,7 +376,7 @@ fn step_row(
 ) -> egui::Response {
     let width = ui.available_width();
     let (rect, resp) =
-        ui.allocate_exact_size(egui::vec2(width, theme::ROW_HEIGHT), egui::Sense::click());
+        ui.allocate_exact_size(egui::vec2(width, theme::row_height()), egui::Sense::click());
 
     let corner = egui::CornerRadius::same(theme::CORNER_SM);
     let fill = if active {
@@ -400,10 +400,10 @@ fn step_row(
             .rect_filled(spine, egui::CornerRadius::ZERO, theme::accent());
     }
 
-    let indent = theme::SPACE_2 + step.depth as f32 * theme::TREE_INDENT;
+    let indent = theme::space_2() + step.depth as f32 * theme::TREE_INDENT;
     let inner = egui::Rect::from_min_max(
         egui::pos2(rect.min.x + indent, rect.min.y),
-        egui::pos2(rect.max.x - theme::SPACE_2, rect.max.y),
+        egui::pos2(rect.max.x - theme::space_2(), rect.max.y),
     );
     let name_color = if active || selected {
         theme::text_primary()
@@ -416,7 +416,7 @@ fn step_row(
             .max_rect(inner)
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
         |ui| {
-            ui.spacing_mut().item_spacing.x = theme::SPACE_2;
+            ui.spacing_mut().item_spacing.x = theme::space_2();
             depth_badge(ui, step.depth);
             ui.add(
                 egui::Label::new(
@@ -483,7 +483,7 @@ fn call_caption(step: &FeatureStep) -> String {
 
 /// Muted R-20 footnote: what the slice walks and what is never "confirmed".
 fn footnote(ui: &mut egui::Ui) {
-    ui.add_space(theme::SPACE_1);
+    ui.add_space(theme::space_1());
     ui.add(
         egui::Label::new(
             egui::RichText::new(

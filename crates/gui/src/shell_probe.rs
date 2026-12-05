@@ -503,3 +503,124 @@ fn graph_toolbar_controls_stay_on_screen_at_1280() {
         "layout/relayout control missing from graph legend:\n{tree}"
     );
 }
+
+/// U1: the durable session must survive a save/load cycle through eframe's
+/// storage exactly (repo, theme, sidebar, tabs, active tab, mode, panel).
+#[test]
+fn session_round_trips_through_storage() {
+    use std::collections::HashMap;
+
+    #[derive(Default)]
+    struct MemStorage(HashMap<String, String>);
+    impl eframe::Storage for MemStorage {
+        fn get_string(&self, key: &str) -> Option<String> {
+            self.0.get(key).cloned()
+        }
+        fn set_string(&mut self, key: &str, value: String) {
+            self.0.insert(key.to_owned(), value);
+        }
+        fn remove_string(&mut self, key: &str) {
+            self.0.remove(key);
+        }
+        fn flush(&mut self) {}
+    }
+
+    let session = Session {
+        repo: Some("/tmp/some-repo".to_owned()),
+        theme: theme::ThemeMode::Light,
+        show_sidebar: false,
+        tabs: vec![
+            crate::tabs::TabView {
+                file: Some("src/main.rs".to_owned()),
+                mode: Mode::Text,
+                diagrams: diagrams::DiagramsTab::Control,
+            },
+            crate::tabs::TabView {
+                file: Some("src/lib.rs".to_owned()),
+                mode: Mode::Graph,
+                diagrams: diagrams::DiagramsTab::Types,
+            },
+        ],
+        active_tab: 1,
+        mode: Mode::Graph,
+        sidebar_tab: sidebar::Tab::Health,
+        recent_repos: vec!["/tmp/a".to_owned(), "/tmp/b".to_owned()],
+        graph_layout: crate::graph::filter::GraphLayout::Layered,
+        density: theme::Density::Compact,
+    };
+
+    let mut storage = MemStorage::default();
+    eframe::set_value(&mut storage, SESSION_KEY, &session);
+    let restored: Session = eframe::get_value(&storage, SESSION_KEY)
+        .expect("a session written to storage must load back");
+    assert_eq!(restored, session);
+}
+
+/// U1: restoring a session puts the tab strip, active tab, mode and side panel
+/// back exactly as they were left.
+#[test]
+fn restore_reopens_the_saved_workspace() {
+    let mut harness = harness();
+    let session = Session {
+        repo: harness
+            .state()
+            .repo
+            .as_ref()
+            .map(|p| p.to_string_lossy().to_string()),
+        theme: theme::ThemeMode::Light,
+        show_sidebar: true,
+        tabs: vec![
+            crate::tabs::TabView {
+                file: None,
+                mode: Mode::Text,
+                diagrams: diagrams::DiagramsTab::Control,
+            },
+            crate::tabs::TabView {
+                file: None,
+                mode: Mode::Flow,
+                diagrams: diagrams::DiagramsTab::Modules,
+            },
+        ],
+        active_tab: 1,
+        mode: Mode::Flow,
+        sidebar_tab: sidebar::Tab::Map,
+        ..Session::default()
+    };
+
+    session.restore_tabs_into(harness.state_mut());
+    let app = harness.state();
+    assert_eq!(app.tabs.len(), 2);
+    assert_eq!(app.active_tab, 1);
+    assert_eq!(app.mode, Mode::Flow);
+    assert_eq!(app.sidebar_tab, sidebar::Tab::Map);
+}
+
+/// U1: the recent-repos list keeps the newest entries, never duplicates one,
+/// and never grows past its cap.
+#[test]
+fn recent_repos_are_deduped_and_capped() {
+    let mut harness = harness();
+    let app = harness.state_mut();
+    app.recent_repos.clear();
+    for i in 0..(RECENT_LIMIT + 3) {
+        app.remember_recent(std::path::Path::new(&format!("/tmp/repo-{i}")));
+    }
+    assert_eq!(app.recent_repos.len(), RECENT_LIMIT);
+    assert_eq!(
+        app.recent_repos[0],
+        format!("/tmp/repo-{}", RECENT_LIMIT + 2),
+        "the most recently opened repo must lead the list"
+    );
+
+    app.remember_recent(std::path::Path::new("/tmp/repo-3"));
+    assert_eq!(app.recent_repos[0], "/tmp/repo-3");
+    assert_eq!(
+        app.recent_repos
+            .iter()
+            .filter(|r| r.as_str() == "/tmp/repo-3")
+            .count(),
+        1,
+        "re-opening a repo must move it, not duplicate it"
+    );
+    assert_eq!(app.recent_repos.len(), RECENT_LIMIT);
+}

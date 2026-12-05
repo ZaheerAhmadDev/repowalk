@@ -74,7 +74,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 /// The tree keeps its collapse memory through all of it (egui memory keyed on
 /// the dir paths, not the container).
 fn files_header(ui: &mut egui::Ui, app: &mut App) {
-    ui.add_space(theme::SPACE_1);
+    ui.add_space(theme::space_1());
     ui.horizontal(|ui| {
         let docked = app.files_dock != FilesDock::Float;
         if docked {
@@ -127,7 +127,7 @@ fn files_header(ui: &mut egui::Ui, app: &mut App) {
             });
         }
     });
-    ui.add_space(theme::SPACE_1);
+    ui.add_space(theme::space_1());
 }
 
 /// Group repo-relative paths into a directory tree (deterministic: `BTreeMap`).

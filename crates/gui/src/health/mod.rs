@@ -698,14 +698,14 @@ fn muted(ui: &mut egui::Ui, text: &str) {
 
 /// Centered empty-state card (a landed view with no data to show).
 fn notice(ui: &mut egui::Ui, title: &str, lines: &[&str]) {
-    ui.add_space(theme::SPACE_8);
+    ui.add_space(theme::space_8());
     ui.vertical_centered(|ui| {
         ui.label(
             egui::RichText::new(title)
                 .size(theme::FONT_HEADING)
                 .color(theme::text_secondary()),
         );
-        ui.add_space(theme::SPACE_2);
+        ui.add_space(theme::space_2());
         for line in lines {
             ui.label(
                 egui::RichText::new(*line)

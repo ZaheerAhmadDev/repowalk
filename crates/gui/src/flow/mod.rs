@@ -212,7 +212,7 @@ pub fn ui(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut App) {
     app.flow.sync(&app.trace, app.selection.as_ref());
 
     sub_tabs(ui, &mut app.flow);
-    ui.add_space(theme::SPACE_2);
+    ui.add_space(theme::space_2());
     // The chooser lives where the empty canvas is, not in a sidebar section
     // the reader has to find first: the old hint pointed at a "sidebar Flow
     // panel" that only exists nested inside the Map activity.
@@ -221,7 +221,7 @@ pub fn ui(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut App) {
         FlowTab::Waves => waves_card(ui, app, &idx),
         FlowTab::Feature => feature::picker(ui, &mut app.flow, &idx),
     }
-    ui.add_space(theme::SPACE_2);
+    ui.add_space(theme::space_2());
 
     let seq = sequence(&idx, &app.flow);
     let steps = seq.step_count();
@@ -229,7 +229,7 @@ pub fn ui(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut App) {
     app.flow.playback.advance(ctx, steps);
     app.flow.playback.request_repaint_while_playing(ctx, steps);
     render::transport(ui, &mut app.flow, steps);
-    ui.add_space(theme::SPACE_2);
+    ui.add_space(theme::space_2());
 
     let (step, progress) = playback::step_pos(app.flow.playback.playhead, steps);
     // Frozen-at-progress while paused; looping PULSE_MS phase while playing.
@@ -339,8 +339,8 @@ fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
         .corner_radius(theme::CORNER_MD)
         .inner_margin(egui::Margin::symmetric(
-            theme::SPACE_3 as i8,
-            theme::SPACE_2 as i8,
+            theme::space_3() as i8,
+            theme::space_2() as i8,
         ))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -373,11 +373,11 @@ fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                 .size(theme::FONT_SMALL)
                 .color(theme::text_muted()),
             );
-            ui.add_space(theme::SPACE_1);
+            ui.add_space(theme::space_1());
             endpoint_row(ui, app, idx, "A", "Start (A)", TracePick::PickA);
             endpoint_row(ui, app, idx, "B", "End (B)", TracePick::PickB);
             if !matches!(app.flow.pick, TracePick::None) {
-                ui.add_space(theme::SPACE_1);
+                ui.add_space(theme::space_1());
                 let slot = if app.flow.pick == TracePick::PickA {
                     "A"
                 } else {
@@ -474,8 +474,8 @@ fn waves_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
         .corner_radius(theme::CORNER_MD)
         .inner_margin(egui::Margin::symmetric(
-            theme::SPACE_3 as i8,
-            theme::SPACE_2 as i8,
+            theme::space_3() as i8,
+            theme::space_2() as i8,
         ))
         .show(ui, |ui| {
             ui.label(
@@ -490,7 +490,7 @@ fn waves_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                 .size(theme::FONT_SMALL)
                 .color(theme::text_muted()),
             );
-            ui.add_space(theme::SPACE_1);
+            ui.add_space(theme::space_1());
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [74.0, 20.0],
@@ -529,7 +529,7 @@ fn waves_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                 });
             });
             if show_search {
-                ui.add_space(theme::SPACE_1);
+                ui.add_space(theme::space_1());
                 picker_search(
                     ui,
                     app,
@@ -596,7 +596,7 @@ fn picker_search(
     // especially on the small windows the shell has to survive.
     egui::ScrollArea::vertical()
         .id_salt(("flow-picker-hits", salt))
-        .max_height(theme::ROW_HEIGHT * 3.5)
+        .max_height(theme::row_height() * 3.5)
         .auto_shrink([false, true])
         .show(ui, |ui| {
             for (id, path) in &hits {
@@ -718,7 +718,7 @@ fn open_source(app: &mut App, idx: &Index, id: &str) {
 /// rewinds.
 fn sub_tabs(ui: &mut egui::Ui, flow: &mut FlowState) {
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::SPACE_2;
+        ui.spacing_mut().item_spacing.x = theme::space_2();
         if ui
             .selectable_value(&mut flow.tab, FlowTab::Trace, "A to B trace")
             .clicked()
@@ -758,7 +758,7 @@ fn sub_tabs(ui: &mut egui::Ui, flow: &mut FlowState) {
 
 /// Centered muted line for the honest empty/error states.
 fn hint(ui: &mut egui::Ui, text: impl AsRef<str>) {
-    ui.add_space(theme::SPACE_6);
+    ui.add_space(theme::space_6());
     ui.vertical_centered(|ui| {
         ui.label(
             egui::RichText::new(text.as_ref())
@@ -766,5 +766,5 @@ fn hint(ui: &mut egui::Ui, text: impl AsRef<str>) {
                 .color(theme::text_muted()),
         );
     });
-    ui.add_space(theme::SPACE_6);
+    ui.add_space(theme::space_6());
 }

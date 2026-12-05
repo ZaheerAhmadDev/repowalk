@@ -7,8 +7,7 @@ rust-version.workspace = true
 
 [dependencies]
 anyhow = "1"
-eframe = "0.36"
-egui = "0.37"
+eframe = { version = "0.36", features = ["persistence"] }
 # vendored patch: adds the missing serde derives on CursorState so the crate
 # compiles with egui_graphs' forced egui/persistence feature (see vendor/README.md)
 egui_code_editor = { version = "0.4.2", features = ["serde"] }

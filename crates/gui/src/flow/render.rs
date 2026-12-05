@@ -422,7 +422,7 @@ fn draw_chain_card(
     } else {
         theme::text_primary()
     };
-    let inner = rect.shrink2(egui::vec2(theme::SPACE_3 + 3.0, theme::SPACE_2));
+    let inner = rect.shrink2(egui::vec2(theme::space_3() + 3.0, theme::space_2()));
     ui.scope_builder(
         egui::UiBuilder::new()
             .id_salt(("flow-card", v.id))
@@ -650,8 +650,8 @@ pub fn step_detail(
         .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
         .corner_radius(egui::CornerRadius::same(theme::CORNER_MD))
         .inner_margin(egui::Margin::symmetric(
-            theme::SPACE_3 as i8,
-            theme::SPACE_3 as i8,
+            theme::space_3() as i8,
+            theme::space_3() as i8,
         ))
         .show(ui, |ui| {
             let sym = idx.symbols.iter().find(|s| s.id == id);

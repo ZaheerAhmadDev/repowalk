@@ -130,8 +130,8 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
             .fill(theme::surface_e1())
             .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
             .inner_margin(egui::Margin::symmetric(
-                theme::SPACE_3 as i8,
-                theme::SPACE_2 as i8,
+                theme::space_3() as i8,
+                theme::space_2() as i8,
             ))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {

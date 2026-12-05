@@ -18,7 +18,7 @@ pub const NO_ANALYSIS_HINT: &str = "no analysis yet — re-open the repository t
 /// yet — re-open the repository"); it must **not** claim the view is unbuilt,
 /// because every v2 view has shipped.
 pub fn empty_state(ui: &mut egui::Ui, title: &str, hint: &str) {
-    ui.add_space(theme::SPACE_8);
+    ui.add_space(theme::space_8());
     ui.vertical_centered(|ui| {
         ui.label(
             egui::RichText::new(title)
@@ -26,7 +26,7 @@ pub fn empty_state(ui: &mut egui::Ui, title: &str, hint: &str) {
                 .color(theme::text_secondary()),
         );
         if !hint.is_empty() {
-            ui.add_space(theme::SPACE_3);
+            ui.add_space(theme::space_3());
             ui.label(
                 egui::RichText::new(hint)
                     .size(theme::FONT_SMALL)
@@ -47,7 +47,7 @@ pub fn tab_strip<T: PartialEq + Copy>(
 ) -> Option<T> {
     let mut picked = None;
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::SPACE_3;
+        ui.spacing_mut().item_spacing.x = theme::space_3();
         for (tab, label) in tabs {
             if ui.selectable_label(*tab == current, *label).clicked() {
                 picked = Some(*tab);

@@ -88,7 +88,7 @@ pub fn matches_search(query: &str, fields: &[&str]) -> bool {
 }
 
 /// How the graph is laid out on the canvas.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum GraphLayout {
     /// Force-directed (Fruchterman–Reingold): organic clusters, best for
     /// spotting hubs, cycles and tightly-coupled groups.

@@ -14,7 +14,7 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
         .id_salt("explain-card")
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            ui.add_space(theme::SPACE_2);
+            ui.add_space(theme::space_2());
             theme::section_header(ui, "EXPLAIN");
 
             let Some(idx) = app.index.clone() else {
@@ -56,7 +56,7 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
                     .trim()
                     .to_string();
                 if !summary.is_empty() {
-                    ui.add_space(theme::SPACE_1);
+                    ui.add_space(theme::space_1());
                     ui.add(
                         egui::Label::new(
                             egui::RichText::new(summary).color(theme::text_secondary()),
@@ -67,13 +67,13 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
             }
 
             if !sym.signature.is_empty() {
-                ui.add_space(theme::SPACE_2);
+                ui.add_space(theme::space_2());
                 egui::Frame::new()
                     .fill(theme::surface_e2())
                     .corner_radius(egui::CornerRadius::same(theme::CORNER_SM))
                     .inner_margin(egui::Margin::symmetric(
-                        theme::SPACE_2 as i8,
-                        theme::SPACE_1 as i8,
+                        theme::space_2() as i8,
+                        theme::space_1() as i8,
                     ))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
@@ -88,7 +88,7 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
                     });
             }
 
-            ui.add_space(theme::SPACE_2);
+            ui.add_space(theme::space_2());
             ui.horizontal(|ui| {
                 let file = sym.file.clone();
                 let line = sym.start_line;
@@ -107,7 +107,7 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
                 );
             });
 
-            ui.add_space(theme::SPACE_2);
+            ui.add_space(theme::space_2());
             ui.horizontal(|ui| {
                 if ui
                     .small_button("Trace from here")
@@ -175,7 +175,7 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
                 });
             }
 
-            ui.add_space(theme::SPACE_3);
+            ui.add_space(theme::space_3());
         });
 }
 
@@ -189,7 +189,7 @@ fn hint(ui: &mut egui::Ui, text: &str) {
 
 /// Two-column row: muted small label, then content that wraps in the rest.
 fn section(ui: &mut egui::Ui, label: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
-    ui.add_space(theme::SPACE_2);
+    ui.add_space(theme::space_2());
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(
             egui::vec2(LABEL_WIDTH, ui.spacing().interact_size.y),

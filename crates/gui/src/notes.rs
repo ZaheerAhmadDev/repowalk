@@ -609,9 +609,9 @@ fn add_box(ui: &mut egui::Ui, state: &mut UiState, target: Option<&Target>) -> O
 }
 
 fn file_header(ui: &mut egui::Ui, file: &str, count: usize) {
-    ui.add_space(theme::SPACE_2);
+    ui.add_space(theme::space_2());
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::SPACE_1;
+        ui.spacing_mut().item_spacing.x = theme::space_1();
         ui.add(
             egui::Label::new(
                 egui::RichText::new(file)
@@ -678,14 +678,14 @@ fn note_meta_line(
 
 /// Invite the first note instead of showing a blank pane.
 fn empty_invite(ui: &mut egui::Ui) {
-    ui.add_space(theme::SPACE_6);
+    ui.add_space(theme::space_6());
     ui.vertical_centered(|ui| {
         ui.label(
             egui::RichText::new("No notes yet")
                 .size(theme::FONT_BODY)
                 .color(theme::text_secondary()),
         );
-        ui.add_space(theme::SPACE_2);
+        ui.add_space(theme::space_2());
         ui.label(
             egui::RichText::new(
                 "Pick a file or symbol in Text mode, then write the first note above.",
@@ -705,7 +705,7 @@ fn muted(ui: &mut egui::Ui, text: &str) {
 }
 
 fn placeholder(ui: &mut egui::Ui, text: &str) {
-    ui.add_space(theme::SPACE_6);
+    ui.add_space(theme::space_6());
     ui.vertical_centered(|ui| {
         ui.label(
             egui::RichText::new(text)

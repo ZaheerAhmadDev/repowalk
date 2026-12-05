@@ -192,7 +192,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
 
     let mut reset_requested = false;
     egui::Frame::new()
-        .inner_margin(egui::Margin::symmetric(theme::SPACE_3 as i8, 0))
+        .inner_margin(egui::Margin::symmetric(theme::space_3() as i8, 0))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("Directory structure").strong());
@@ -216,7 +216,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
                 }
             });
         });
-    ui.add_space(theme::SPACE_2);
+    ui.add_space(theme::space_2());
 
     let tree = explorer::build(&idx.files);
     if tree.files.is_empty() && tree.dirs.is_empty() {
@@ -242,7 +242,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
             .size(theme::FONT_SMALL)
             .color(theme::warning()),
         );
-        ui.add_space(theme::SPACE_2);
+        ui.add_space(theme::space_2());
     }
 
     // No ScrollArea (B5-02): pan — dragging empty canvas — replaced scrolling

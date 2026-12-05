@@ -94,7 +94,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     // The root is a directory too: same folder language as the rows below
     // (a bare "▾" rendered as tofu in the proportional font).
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::SPACE_1;
+        ui.spacing_mut().item_spacing.x = theme::space_1();
         ui.label(crate::icons::glyph(crate::icons::OPEN, 14.0).color(theme::text_secondary()));
         ui.label(
             egui::RichText::new(&name)

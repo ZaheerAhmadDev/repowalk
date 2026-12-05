@@ -14,8 +14,9 @@ use crate::{diagrams, flow, graph, icons, quick_open, sidebar, tabs, text, usage
 /// (edges, symbols, edge_calls, edge_imports) signature guarding graph rebuilds.
 pub type GraphState = ((usize, usize, bool, bool), crate::graph::render::WalkGraph);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Mode {
+    #[default]
     Text,
     Graph,
     Flow,
@@ -124,17 +125,123 @@ pub struct App {
     pub files_dock: text::FilesDock,
     /// The floating FILES panel's current screen position (undock target).
     pub files_float_pos: Option<egui::Pos2>,
+    /// U1: recently opened repositories, newest first (Open dialog list).
+    pub recent_repos: Vec<String>,
+    /// U1: last observed graph layout, persisted on exit.
+    pub graph_layout: crate::graph::filter::GraphLayout,
+    /// U1: session restored from eframe storage; the tab-related half is
+    /// applied once the background index lands (tabs reference indexed files).
+    restore: Option<Session>,
 }
+
+/// U1: the small slice of app state that survives a restart. Kept separate
+/// from [`App`] so only the durable fields (not the live index, buffers, or
+/// transient overlays) are serialized.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Session {
+    /// The repository last opened, so a bare launch resumes it.
+    pub repo: Option<String>,
+    /// Recently opened repositories, newest first (max [`RECENT_LIMIT`]).
+    #[serde(default)]
+    pub recent_repos: Vec<String>,
+    pub theme: theme::ThemeMode,
+    pub show_sidebar: bool,
+    pub tabs: Vec<tabs::TabView>,
+    pub active_tab: usize,
+    pub mode: Mode,
+    pub sidebar_tab: sidebar::Tab,
+    /// U1: the graph view's force/layered choice survives a restart.
+    #[serde(default)]
+    pub graph_layout: crate::graph::filter::GraphLayout,
+    /// U1: comfortable (default) or compact spacing.
+    #[serde(default)]
+    pub density: theme::Density,
+}
+
+/// How many recent repositories the Open dialog remembers.
+pub const RECENT_LIMIT: usize = 8;
+
+impl Default for Session {
+    fn default() -> Self {
+        Self {
+            repo: None,
+            recent_repos: Vec::new(),
+            theme: theme::ThemeMode::Dark,
+            show_sidebar: true,
+            tabs: vec![tabs::TabView::default()],
+            active_tab: 0,
+            mode: Mode::Text,
+            sidebar_tab: sidebar::Tab::default(),
+            graph_layout: crate::graph::filter::GraphLayout::default(),
+            density: theme::Density::default(),
+        }
+    }
+}
+
+impl Session {
+    /// The tab-related half of a restore, applied after indexing completes.
+    fn restore_tabs_into(&self, app: &mut App) {
+        if self.tabs.is_empty() {
+            return;
+        }
+        app.tabs = self.tabs.clone();
+        app.active_tab = self.active_tab.min(app.tabs.len() - 1);
+        app.mode = self.mode;
+        app.sidebar_tab = self.sidebar_tab;
+        if let Some(file) = app.tabs[app.active_tab].file.clone() {
+            app.open_file_with(file, None);
+        }
+    }
+}
+
+/// eframe storage key for the persisted [`Session`].
+const SESSION_KEY: &str = "repowalk_session";
 
 /// The egui context handle used by the indexing thread to request repaints.
 static APP_CTX: std::sync::OnceLock<egui::Context> = std::sync::OnceLock::new();
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        theme::apply(&cc.egui_ctx);
         let _ = APP_CTX.set(cc.egui_ctx.clone());
 
-        let repo = std::env::args().nth(1).map(PathBuf::from);
+        // U1: restore the durable session (theme, last repo, tabs, sidebar).
+        let session = cc
+            .storage
+            .and_then(|s| eframe::get_value::<Session>(s, SESSION_KEY))
+            .unwrap_or_default();
+        theme::set_density(session.density);
+        theme::apply_theme(&cc.egui_ctx, session.theme);
+        // Seed the graph view's remembered state so the first Graph visit uses
+        // the layout the reader left behind (render::load_state reads this).
+        crate::graph::render::save_state(
+            &cc.egui_ctx,
+            crate::graph::filter::GraphUiState {
+                layout: session.graph_layout,
+                ..Default::default()
+            },
+        );
+
+        // A repo passed on the command line wins; otherwise resume the last
+        // one if it still exists. Tabs are only restored for that same repo,
+        // so opening a different repo never resurrects stale documents.
+        let cli_repo = std::env::args().nth(1).map(PathBuf::from);
+        let repo = cli_repo.or_else(|| {
+            session
+                .repo
+                .as_ref()
+                .map(PathBuf::from)
+                .filter(|p| p.is_dir())
+        });
+        let same_repo = repo
+            .as_ref()
+            .map(|p| Some(p.to_string_lossy().to_string()) == session.repo)
+            .unwrap_or(false);
+        let restore = if same_repo {
+            Some(session.clone())
+        } else {
+            None
+        };
+
         let mut app = App {
             repo: None,
             repo_input: repo
@@ -173,21 +280,32 @@ impl App {
             active_tab: 0,
             show_quick_open: false,
             quick_open_query: String::new(),
-            show_sidebar: true,
+            show_sidebar: session.show_sidebar,
             graph_state: None,
             flow: Default::default(),
             analysis: None,
             sidebar_tab: sidebar::Tab::default(),
             usage: Default::default(),
             diagrams: Default::default(),
-            theme_mode: theme::ThemeMode::Dark,
+            theme_mode: session.theme,
             files_dock: text::FilesDock::default(),
             files_float_pos: None,
+            recent_repos: session.recent_repos.clone(),
+            graph_layout: session.graph_layout,
+            restore,
         };
         if let Some(repo) = repo {
             app.start_indexing(repo);
         }
         app
+    }
+
+    /// U1: push `repo` to the front of the recent list (deduped, capped).
+    fn remember_recent(&mut self, repo: &std::path::Path) {
+        let s = repo.to_string_lossy().to_string();
+        self.recent_repos.retain(|r| r != &s);
+        self.recent_repos.insert(0, s);
+        self.recent_repos.truncate(RECENT_LIMIT);
     }
 
     /// Kick off a background indexing run (plan §3.1: progress overlay).
@@ -196,6 +314,7 @@ impl App {
         let shared = Arc::clone(&progress);
         let ctx = APP_CTX.get().cloned();
         self.repo = Some(repo.clone());
+        self.remember_recent(&repo);
         self.error = None;
         self.selection = None;
         self.trace = None;
@@ -305,44 +424,62 @@ impl App {
     }
 
     pub fn poll_progress(&mut self) {
-        let mut p = self.progress.lock().unwrap();
-        if p.finished {
-            let mut learned: Option<usize> = None;
-            if let Some(idx) = p.index.take() {
-                learned = Some(idx.files.len());
-                // Compute the repo metrics ONCE per index (Tarjan SCC + p99
-                // sorts over the whole graph is not a per-frame cost): the
-                // toolbar strip, Map panel and Search symbol list used to
-                // each recompute it every repaint of the sidebar.
-                self.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
-                self.index = Some(idx);
-                // Land on Repo 101 once a fresh learn completes: its "where to
-                // start" census is the answer to the first question a new user
-                // has, and the empty editor is not.
-                self.sidebar_tab = sidebar::Tab::Onboard;
+        // U1: a restored session is applied after the progress lock is released
+        // (applying it borrows all of `self`, which the guard would forbid).
+        let mut pending_restore: Option<Session> = None;
+        {
+            let mut p = self.progress.lock().unwrap();
+            if p.finished {
+                let mut learned: Option<usize> = None;
+                if let Some(idx) = p.index.take() {
+                    learned = Some(idx.files.len());
+                    // Compute the repo metrics ONCE per index (Tarjan SCC + p99
+                    // sorts over the whole graph is not a per-frame cost): the
+                    // toolbar strip, Map panel and Search symbol list used to
+                    // each recompute it every repaint of the sidebar.
+                    self.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
+                    self.index = Some(idx);
+                    // Land on Repo 101 once a fresh learn completes: its "where to
+                    // start" census is the answer to the first question a new user
+                    // has, and the empty editor is not.
+                    self.sidebar_tab = sidebar::Tab::Onboard;
+                    // U1: re-open the tabs that were live when the app last
+                    // exited (the index is now ready to resolve them).
+                    pending_restore = self.restore.take();
+                }
+                if let Some(a) = p.analysis.take() {
+                    self.status = match learned {
+                        Some(files) => format!(
+                            "learned {files} files · {} variables · {} cfgs · {} types",
+                            a.variables.len(),
+                            a.cfgs.len(),
+                            a.types.len()
+                        ),
+                        None => format!("analysis ready: {} variables", a.variables.len()),
+                    };
+                    self.analysis = Some(a);
+                } else if let Some(files) = learned {
+                    self.status = format!("learned {files} files");
+                }
+                if let Some(w) = p.warning.take() {
+                    self.status = w;
+                }
+                if let Some(e) = p.error.take() {
+                    self.error = Some(e);
+                    self.status.clear();
+                }
+                p.finished = false;
             }
-            if let Some(a) = p.analysis.take() {
-                self.status = match learned {
-                    Some(files) => format!(
-                        "learned {files} files · {} variables · {} cfgs · {} types",
-                        a.variables.len(),
-                        a.cfgs.len(),
-                        a.types.len()
-                    ),
-                    None => format!("analysis ready: {} variables", a.variables.len()),
-                };
-                self.analysis = Some(a);
-            } else if let Some(files) = learned {
-                self.status = format!("learned {files} files");
+        }
+        if let Some(session) = pending_restore {
+            let same_repo = self
+                .repo
+                .as_ref()
+                .map(|p| Some(p.to_string_lossy().to_string()) == session.repo)
+                .unwrap_or(false);
+            if same_repo {
+                session.restore_tabs_into(self);
             }
-            if let Some(w) = p.warning.take() {
-                self.status = w;
-            }
-            if let Some(e) = p.error.take() {
-                self.error = Some(e);
-                self.status.clear();
-            }
-            p.finished = false;
         }
     }
 
@@ -896,7 +1033,7 @@ impl App {
     /// metrics strip. Recognition-over-recall: shortcuts shown in tooltips.
     fn toolbar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::SPACE_3;
+            ui.spacing_mut().item_spacing.x = theme::space_3();
 
             // Segmented mode control (Fitts: adjacent large targets).
             let text_active = self.mode == Mode::Text;
@@ -1074,9 +1211,26 @@ impl App {
                         theme::apply_theme(ui.ctx(), self.theme_mode);
                         ui.close();
                     }
+                    ui.separator();
+                    // U1 display polish: density is a theme token, so switching
+                    // it re-applies the whole style immediately.
+                    let compact = theme::active_density() == theme::Density::Compact;
+                    if ui
+                        .selectable_label(!compact, "Comfortable spacing")
+                        .clicked()
+                    {
+                        theme::set_density(theme::Density::Comfortable);
+                        theme::apply_theme(ui.ctx(), self.theme_mode);
+                        ui.close();
+                    }
+                    if ui.selectable_label(compact, "Compact spacing").clicked() {
+                        theme::set_density(theme::Density::Compact);
+                        theme::apply_theme(ui.ctx(), self.theme_mode);
+                        ui.close();
+                    }
                 },
             );
-            view.response.on_hover_text("View (theme, Ctrl+T)");
+            view.response.on_hover_text("View (theme, density, Ctrl+T)");
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.weak(repowalk_core::VERSION);
@@ -1097,7 +1251,7 @@ impl App {
     /// Bottom status bar: transient status / errors, always-visible feedback.
     fn status_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::SPACE_3;
+            ui.spacing_mut().item_spacing.x = theme::space_3();
             if let Some(err) = &self.error {
                 ui.colored_label(theme::danger(), format!("✕ {err}"));
                 if ui.small_button("dismiss").clicked() {
@@ -1150,7 +1304,7 @@ impl App {
                 ui.label(egui::RichText::new(format!(
                     "{file} has unsaved edits (Ctrl+S saves them)."
                 )));
-                ui.add_space(theme::SPACE_2);
+                ui.add_space(theme::space_2());
                 ui.horizontal(|ui| {
                     if ui.button(egui::RichText::new("Discard").strong()).clicked() {
                         self.pending_close = None;
@@ -1173,6 +1327,7 @@ impl App {
             return;
         }
         let mut open = true;
+        let mut chosen: Option<PathBuf> = None;
         egui::Window::new("Open repository")
             .open(&mut open)
             .collapsible(false)
@@ -1180,7 +1335,7 @@ impl App {
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
                 ui.label(egui::RichText::new("Path to a codebase:").color(theme::text_secondary()));
-                ui.add_space(theme::SPACE_2);
+                ui.add_space(theme::space_2());
                 let resp = ui.text_edit_singleline(&mut self.repo_input);
                 // The advertised keyboard flow (type a path, hit ↵) needs the
                 // field focused: without this, ↵ dead-ended (lost_focus never
@@ -1204,12 +1359,36 @@ impl App {
                 if go {
                     let path = PathBuf::from(self.repo_input.trim());
                     if !path.as_os_str().is_empty() {
-                        self.start_indexing(path);
-                        self.show_open_popup = false;
+                        chosen = Some(path);
+                    }
+                }
+                // U1: recent repositories, one click back into a codebase.
+                if !self.recent_repos.is_empty() {
+                    ui.add_space(theme::space_3());
+                    ui.separator();
+                    ui.label(
+                        egui::RichText::new("Recent repositories")
+                            .color(theme::text_secondary())
+                            .size(theme::FONT_SMALL),
+                    );
+                    ui.add_space(theme::space_1());
+                    for r in &self.recent_repos {
+                        let name = std::path::Path::new(r)
+                            .file_name()
+                            .map(|n| n.to_string_lossy().to_string())
+                            .unwrap_or_else(|| r.clone());
+                        if ui.selectable_label(false, name).on_hover_text(r).clicked() {
+                            chosen = Some(PathBuf::from(r));
+                        }
                     }
                 }
             });
         self.show_open_popup = open;
+        if let Some(path) = chosen {
+            self.repo_input = path.to_string_lossy().to_string();
+            self.start_indexing(path);
+            self.show_open_popup = false;
+        }
     }
 
     /// Ctrl+K command palette (Hick's-law overflow valve; recognition over recall).
@@ -1264,7 +1443,7 @@ impl App {
                     .saturating_add(down)
                     .saturating_sub(up)
                     .min(len - 1);
-                ui.add_space(theme::SPACE_2);
+                ui.add_space(theme::space_2());
                 for (idx, action) in actions.iter().enumerate() {
                     let selected = idx == self.palette_cursor;
                     let text = if action.hint.is_empty() {
@@ -1283,7 +1462,7 @@ impl App {
                 if actions.is_empty() {
                     ui.weak("no matching commands");
                 }
-                ui.add_space(theme::SPACE_1);
+                ui.add_space(theme::space_1());
                 ui.colored_label(theme::text_muted(), "↑↓ navigate · ↵ run · esc close");
                 // ↵ runs the CURSOR row — but only when the user actually
                 // typed a query: with an empty palette, Enter used to
@@ -1380,7 +1559,7 @@ impl App {
             .show(ctx, |ui| {
                 egui::Grid::new("shortcut-grid")
                     .num_columns(2)
-                    .spacing([theme::SPACE_6, theme::SPACE_1])
+                    .spacing([theme::space_6(), theme::space_1()])
                     .show(ui, |ui| {
                         for (keys, desc) in [
                             ("Tab", "Cycle Text / Graph / Flow / Diagrams"),
@@ -1435,7 +1614,7 @@ impl App {
                     });
                     // Live extraction counts (DSN-4 flagged these as missing).
                     if variables > 0 || cfgs > 0 {
-                        ui.add_space(theme::SPACE_1);
+                        ui.add_space(theme::space_1());
                         ui.label(
                             egui::RichText::new(format!(
                                 "{variables} variables · {cfgs} control-flow graphs so far"
@@ -1471,6 +1650,8 @@ impl eframe::App for App {
         }
 
         self.poll_progress();
+        // U1: keep the persisted graph layout in sync with the live view.
+        self.graph_layout = crate::graph::render::load_state(&ctx).layout;
         self.adopt_folder_pick();
         self.handle_keyboard(&ctx);
         self.consume_screenshot_event(&ctx);
@@ -1480,11 +1661,11 @@ impl eframe::App for App {
         egui::Frame::new()
             .fill(theme::surface_e0())
             .inner_margin(egui::Margin::symmetric(
-                theme::SPACE_3 as i8,
-                theme::SPACE_2 as i8,
+                theme::space_3() as i8,
+                theme::space_2() as i8,
             ))
             .show(ui, |ui| {
-                ui.set_min_height(theme::TOOLBAR_HEIGHT - theme::SPACE_4);
+                ui.set_min_height(theme::TOOLBAR_HEIGHT - theme::space_4());
                 self.toolbar(ui);
             });
         ui.separator();
@@ -1496,7 +1677,7 @@ impl eframe::App for App {
             .frame(
                 egui::Frame::new()
                     .fill(theme::surface_e1())
-                    .inner_margin(egui::Margin::symmetric(0, theme::SPACE_2 as i8)),
+                    .inner_margin(egui::Margin::symmetric(0, theme::space_2() as i8)),
             )
             .show(ui, |ui| {
                 activity_bar(self, ui);
@@ -1514,7 +1695,7 @@ impl eframe::App for App {
                 .min_size(theme::SIDEBAR_MIN)
                 .max_size(max_side)
                 .show(ui, |ui| {
-                    ui.add_space(theme::SPACE_1);
+                    ui.add_space(theme::space_1());
                     sidebar::ui(ui, self);
                 });
         }
@@ -1534,12 +1715,12 @@ impl eframe::App for App {
                 egui::vec2(ui.available_width(), theme::BREADCRUMB_HEIGHT),
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
-                    ui.add_space(theme::SPACE_3);
+                    ui.add_space(theme::space_3());
                     tabs::breadcrumbs(ui, self);
                 },
             );
             theme::separator(ui);
-            ui.add_space(theme::SPACE_1);
+            ui.add_space(theme::space_1());
             match mode {
                 Mode::Text => text::ui(ui, self),
                 Mode::Graph => graph::ui(ui, self),
@@ -1553,11 +1734,11 @@ impl eframe::App for App {
         egui::Frame::new()
             .fill(theme::surface_e0())
             .inner_margin(egui::Margin::symmetric(
-                theme::SPACE_3 as i8,
-                theme::SPACE_1 as i8,
+                theme::space_3() as i8,
+                theme::space_1() as i8,
             ))
             .show(ui, |ui| {
-                ui.set_min_height(theme::STATUS_BAR_HEIGHT - theme::SPACE_2);
+                ui.set_min_height(theme::STATUS_BAR_HEIGHT - theme::space_2());
                 self.status_bar(ui);
             });
 
@@ -1568,6 +1749,24 @@ impl eframe::App for App {
         self.discard_edits_confirm(&ctx);
         quick_open::ui(ui, self);
         self.progress_overlay(ui);
+    }
+
+    /// U1: persist the durable session on exit. eframe calls this on shutdown
+    /// (and periodically) when the `persistence` feature is on.
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        let session = Session {
+            repo: self.repo.as_ref().map(|p| p.to_string_lossy().to_string()),
+            recent_repos: self.recent_repos.clone(),
+            theme: self.theme_mode,
+            show_sidebar: self.show_sidebar,
+            tabs: self.tabs.clone(),
+            active_tab: self.active_tab,
+            mode: self.mode,
+            sidebar_tab: self.sidebar_tab,
+            graph_layout: self.graph_layout,
+            density: theme::active_density(),
+        };
+        eframe::set_value(storage, SESSION_KEY, &session);
     }
 }
 
@@ -1587,12 +1786,12 @@ fn activity_bar(app: &mut App, ui: &mut egui::Ui) {
         (sidebar::Tab::Onboard, icons::OWNER_GUIDE, "Repo 101"),
     ];
     ui.vertical(|ui| {
-        ui.spacing_mut().item_spacing.y = theme::SPACE_2;
+        ui.spacing_mut().item_spacing.y = theme::space_2();
         for (tab, icon, name) in items {
             let active = app.sidebar_tab == tab;
             let size = egui::vec2(
-                theme::ACTIVITY_BAR_WIDTH - 2.0 * theme::SPACE_2,
-                theme::SPACE_6,
+                theme::ACTIVITY_BAR_WIDTH - 2.0 * theme::space_2(),
+                theme::space_6(),
             );
             let (_, resp) = ui.allocate_exact_size(size, egui::Sense::click());
             let resp = resp.on_hover_text(format!(

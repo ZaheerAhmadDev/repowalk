@@ -15,7 +15,7 @@ use crate::theme;
 /// Sidebar view selector — one activity = one side-panel section. `Map` keeps
 /// the v1 stacked panels under itself; Explorer and Search are VS Code-shell
 /// additions (B5-04).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Tab {
     #[default]
     Explorer,
@@ -67,14 +67,14 @@ pub fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
 
 /// Muted hint shown while no repository is loaded (visibility of system status).
 fn empty_state(ui: &mut egui::Ui) {
-    ui.add_space(theme::SPACE_6);
+    ui.add_space(theme::space_6());
     ui.vertical_centered(|ui| {
         ui.label(
             egui::RichText::new("No repository loaded")
                 .size(theme::FONT_BODY)
                 .color(theme::text_secondary()),
         );
-        ui.add_space(theme::SPACE_2);
+        ui.add_space(theme::space_2());
         ui.label(
             egui::RichText::new("open a repo (Ctrl+K or Open…)")
                 .size(theme::FONT_SMALL)
@@ -178,15 +178,19 @@ fn data_row_marked(
             }
             None => 0.0,
         };
-        let gap = if meta.is_some() { theme::SPACE_2 } else { 0.0 };
-        // Reserve the right edge for `meta` and the left edge for the type
-        // chip, so the name elides instead of colliding.
-        let mark_w = if mark.is_some() {
-            FILE_MARK_SIZE * 1.15 + theme::SPACE_1
+        let gap = if meta.is_some() {
+            theme::space_2()
         } else {
             0.0
         };
-        let name_budget = (row.width() - meta_w - gap - mark_w).max(theme::SPACE_6);
+        // Reserve the right edge for `meta` and the left edge for the type
+        // chip, so the name elides instead of colliding.
+        let mark_w = if mark.is_some() {
+            FILE_MARK_SIZE * 1.15 + theme::space_1()
+        } else {
+            0.0
+        };
+        let name_budget = (row.width() - meta_w - gap - mark_w).max(theme::space_6());
 
         if let Some(path) = mark {
             let resp = crate::icons::file_mark(ui, path, FILE_MARK_SIZE);
@@ -194,7 +198,7 @@ fn data_row_marked(
         }
 
         ui.allocate_ui_with_layout(
-            egui::vec2(name_budget, theme::ROW_HEIGHT),
+            egui::vec2(name_budget, theme::row_height()),
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.add(egui::Label::new(name).truncate());

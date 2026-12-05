@@ -408,7 +408,7 @@ pub fn hover_tag(painter: &egui::Painter, anchor: Pos2, title: &str, lines: &[St
     let line_font = egui::FontId::proportional(theme::FONT_SMALL);
     let title_gal = painter.layout_no_wrap(title.to_owned(), title_font, theme::text_primary());
     let mut width = title_gal.size().x;
-    let mut height = title_gal.size().y + theme::SPACE_2;
+    let mut height = title_gal.size().y + theme::space_2();
     let mut line_galleys = Vec::with_capacity(lines.len());
     for line in lines {
         let gal = painter.layout_no_wrap(line.clone(), line_font.clone(), theme::text_secondary());
@@ -454,7 +454,7 @@ pub fn hover_tag(painter: &egui::Painter, anchor: Pos2, title: &str, lines: &[St
         title_gal.clone(),
         theme::text_primary(),
     );
-    y += title_gal.size().y + theme::SPACE_2;
+    y += title_gal.size().y + theme::space_2();
     for gal in &line_galleys {
         painter.galley(
             Pos2::new(min.x + PAD, y),

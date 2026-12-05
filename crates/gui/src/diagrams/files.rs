@@ -565,7 +565,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     egui::StrokeKind::Middle,
                 );
 
-                let pad = theme::SPACE_2 * s;
+                let pad = theme::space_2() * s;
                 let mut ty = crect.min.y + 3.0 * s;
                 // The head: the real file name (correct name, no ids), stars
                 // for entrypoints.
@@ -779,14 +779,14 @@ fn header(
 /// Centered empty-state card (the same local multi-line variant the other
 /// diagram panels use — this view has landed; only data is thin).
 fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
-    ui.add_space(theme::SPACE_8);
+    ui.add_space(theme::space_8());
     ui.vertical_centered(|ui| {
         ui.label(
             egui::RichText::new(title)
                 .size(theme::FONT_HEADING)
                 .color(theme::text_secondary()),
         );
-        ui.add_space(theme::SPACE_2);
+        ui.add_space(theme::space_2());
         for line in lines {
             ui.label(
                 egui::RichText::new(line)

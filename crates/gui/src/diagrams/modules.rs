@@ -301,14 +301,14 @@ fn arrow_head(painter: &egui::Painter, from: Pos2, to: Pos2, stroke: Stroke) {
 /// still "lands with" a card, because it has landed; only the pipeline data is
 /// missing.
 fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
-    ui.add_space(theme::SPACE_8);
+    ui.add_space(theme::space_8());
     ui.vertical_centered(|ui| {
         ui.label(
             egui::RichText::new(title)
                 .size(theme::FONT_HEADING)
                 .color(theme::text_secondary()),
         );
-        ui.add_space(theme::SPACE_2);
+        ui.add_space(theme::space_2());
         for line in lines {
             ui.label(
                 egui::RichText::new(line)
@@ -623,7 +623,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     egui::StrokeKind::Middle,
                 );
 
-                let pad = Vec2::new(theme::SPACE_2 * s, (theme::SPACE_1 + 1.0) * s);
+                let pad = Vec2::new(theme::space_2() * s, (theme::space_1() + 1.0) * s);
                 painter.text(
                     brect.min + pad,
                     Align2::LEFT_TOP,
@@ -632,14 +632,15 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     title_color,
                 );
                 painter.text(
-                    brect.right_top() + Vec2::new(-theme::SPACE_2 * s, (theme::SPACE_1 + 1.0) * s),
+                    brect.right_top()
+                        + Vec2::new(-theme::space_2() * s, (theme::space_1() + 1.0) * s),
                     Align2::RIGHT_TOP,
                     kind_label(b.kind),
                     font(theme::FONT_SMALL * s, false),
                     group_color,
                 );
                 painter.text(
-                    brect.min + Vec2::new(theme::SPACE_2 * s, 20.0 * s),
+                    brect.min + Vec2::new(theme::space_2() * s, 20.0 * s),
                     Align2::LEFT_TOP,
                     format!("{} loc · {} sym", b.loc, b.symbols),
                     font(theme::FONT_SMALL * s, false),
@@ -648,7 +649,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 if in_cycle {
                     painter.text(
                         brect.right_bottom()
-                            + Vec2::new(-theme::SPACE_2 * s, -(theme::SPACE_1 + 1.0) * s),
+                            + Vec2::new(-theme::space_2() * s, -(theme::space_1() + 1.0) * s),
                         Align2::RIGHT_BOTTOM,
                         "⟳",
                         font(theme::FONT_BODY * s, false),

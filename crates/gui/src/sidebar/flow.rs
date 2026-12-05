@@ -25,7 +25,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         pick_hits(ui, app, &idx);
     }
 
-    ui.add_space(theme::SPACE_2);
+    ui.add_space(theme::space_2());
 
     // Transport mirror + current-step readout.
     let seq = flow::sequence(&idx, &app.flow);

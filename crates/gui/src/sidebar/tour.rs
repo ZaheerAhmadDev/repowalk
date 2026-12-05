@@ -25,7 +25,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         return;
     }
 
-    let cap = ui.available_height().clamp(theme::ROW_HEIGHT * 3.0, 320.0);
+    let cap = ui
+        .available_height()
+        .clamp(theme::row_height() * 3.0, 320.0);
     egui::ScrollArea::vertical()
         .id_salt("sidebar-tour")
         .max_height(cap)
@@ -40,7 +42,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 }
                 // "Why this file" line, muted small so it reads as secondary text.
                 ui.horizontal(|ui| {
-                    ui.add_space(theme::SPACE_2);
+                    ui.add_space(theme::space_2());
                     ui.add(
                         egui::Label::new(
                             egui::RichText::new(&item.why)

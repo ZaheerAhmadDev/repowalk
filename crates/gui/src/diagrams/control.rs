@@ -125,7 +125,7 @@ fn picker(
             .hint_text("filter by name…")
             .desired_width(f32::INFINITY),
     );
-    ui.add_space(theme::SPACE_1);
+    ui.add_space(theme::space_1());
 
     // id → name lookup so the picker is linear, not O(functions × symbols).
     // This is the *index* (small, separate from the CFG graph we borrow).
@@ -161,7 +161,7 @@ fn picker(
     });
 
     if order.is_empty() {
-        ui.add_space(theme::SPACE_3);
+        ui.add_space(theme::space_3());
         ui.label(
             egui::RichText::new(if analysis.cfgs.is_empty() {
                 "analysis has no function CFGs yet"
@@ -178,7 +178,7 @@ fn picker(
     egui::ScrollArea::vertical()
         .id_salt("diagrams-cfg-picker")
         .auto_shrink([false, false])
-        .show_rows(ui, theme::ROW_HEIGHT, order.len(), |ui, range| {
+        .show_rows(ui, theme::row_height(), order.len(), |ui, range| {
             for i in range {
                 let cfg = &analysis.cfgs[order[i]];
                 let name = names
@@ -239,7 +239,7 @@ fn canvas(ui: &mut egui::Ui, cfg: &FunctionCfg, index: Option<&Index>) {
 
     let view = View::build(cfg);
     if view.capped {
-        ui.add_space(theme::SPACE_1);
+        ui.add_space(theme::space_1());
         ui.label(
             egui::RichText::new(format!(
                 "capped at {MAX_NODES} nodes — showing the entry-reachable subgraph of {} \
@@ -251,7 +251,7 @@ fn canvas(ui: &mut egui::Ui, cfg: &FunctionCfg, index: Option<&Index>) {
             .color(theme::warning()),
         );
     }
-    ui.add_space(theme::SPACE_2);
+    ui.add_space(theme::space_2());
 
     if view.nodes.is_empty() {
         ui.label(
@@ -415,10 +415,10 @@ fn badge(ui: &mut egui::Ui, label: &str, value: u32, color: egui::Color32) {
         .fill(theme::surface_e2())
         .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
         .corner_radius(egui::CornerRadius::same(theme::CORNER_SM))
-        .inner_margin(egui::Margin::symmetric(theme::SPACE_2 as i8, 3))
+        .inner_margin(egui::Margin::symmetric(theme::space_2() as i8, 3))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = theme::SPACE_1;
+                ui.spacing_mut().item_spacing.x = theme::space_1();
                 ui.label(
                     egui::RichText::new(label)
                         .size(theme::FONT_SMALL)
@@ -465,13 +465,13 @@ fn missing_cfg(
         ),
     };
     ui.vertical_centered(|ui| {
-        ui.add_space(theme::SPACE_8);
+        ui.add_space(theme::space_8());
         ui.label(
             egui::RichText::new(title)
                 .size(theme::FONT_HEADING)
                 .color(theme::text_secondary()),
         );
-        ui.add_space(theme::SPACE_2);
+        ui.add_space(theme::space_2());
         ui.label(
             egui::RichText::new(detail)
                 .size(theme::FONT_SMALL)

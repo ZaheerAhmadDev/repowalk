@@ -261,7 +261,7 @@ fn header(ui: &mut egui::Ui, target: &str, set: &RefSet) {
         .truncate(),
     );
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::SPACE_1;
+        ui.spacing_mut().item_spacing.x = theme::space_1();
         let (resolved, name_only) = (set.resolved.len(), set.by_name.len());
         ui.label(
             egui::RichText::new(format!("{resolved} resolved"))
@@ -293,7 +293,7 @@ fn header(ui: &mut egui::Ui, target: &str, set: &RefSet) {
 /// Resolution + kind filters.
 fn filters(ui: &mut egui::Ui, state: &mut RefsState) {
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::SPACE_1;
+        ui.spacing_mut().item_spacing.x = theme::space_1();
         ui.label(
             egui::RichText::new("Show")
                 .size(theme::FONT_SMALL)
@@ -331,9 +331,9 @@ fn filters(ui: &mut egui::Ui, state: &mut RefsState) {
 
 /// One file's header + its site rows.
 fn file_group(ui: &mut egui::Ui, app: &mut App, file: &str, sites: &[RefRow]) {
-    ui.add_space(theme::SPACE_2);
+    ui.add_space(theme::space_2());
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::SPACE_1;
+        ui.spacing_mut().item_spacing.x = theme::space_1();
         ui.add(
             egui::Label::new(
                 egui::RichText::new(file)
@@ -427,7 +427,7 @@ fn muted(ui: &mut egui::Ui, text: &str) {
 
 /// Centered muted placeholder for the empty / no-selection states.
 fn placeholder(ui: &mut egui::Ui, text: &str) {
-    ui.add_space(theme::SPACE_6);
+    ui.add_space(theme::space_6());
     ui.vertical_centered(|ui| {
         ui.label(
             egui::RichText::new(text)

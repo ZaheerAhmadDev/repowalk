@@ -257,7 +257,7 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
             );
             let half = galley.size() * 0.5;
             let shape = egui::epaint::TextShape::new(
-                center + egui::vec2(-half.x, radius + theme::SPACE_1),
+                center + egui::vec2(-half.x, radius + theme::space_1()),
                 galley,
                 label_color,
             );
@@ -1224,8 +1224,8 @@ fn caps_banner(ui: &mut egui::Ui, state: &GraphUiState) {
     egui::Frame::new()
         .fill(theme::with_alpha(theme::warning(), 22))
         .inner_margin(egui::Margin::symmetric(
-            theme::SPACE_3 as i8,
-            theme::SPACE_1 as i8,
+            theme::space_3() as i8,
+            theme::space_1() as i8,
         ))
         .show(ui, |ui| {
             ui.label(
@@ -1247,14 +1247,14 @@ fn empty_canvas(ui: &mut egui::Ui, app: &mut App, msg: &str) {
         .fill(theme::bg_base())
         .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
         .show(ui, |ui| {
-            ui.add_space(theme::SPACE_8);
+            ui.add_space(theme::space_8());
             ui.vertical_centered(|ui| {
                 ui.label(
                     egui::RichText::new(msg)
                         .size(theme::FONT_BODY)
                         .color(theme::text_secondary()),
                 );
-                ui.add_space(theme::SPACE_3);
+                ui.add_space(theme::space_3());
                 if ui
                     .button("Browse… — pick a codebase folder")
                     .on_hover_text("open the OS directory picker; the graph builds when it lands")
@@ -1283,7 +1283,7 @@ fn empty_canvas_inline(ui: &mut egui::Ui, state: &GraphUiState, app: &App) {
             "The index has symbols but no resolved edges (all edges may be unresolved).",
         )
     };
-    ui.add_space(theme::SPACE_6);
+    ui.add_space(theme::space_6());
     ui.vertical_centered(|ui| {
         ui.label(
             egui::RichText::new(head)
@@ -1331,8 +1331,8 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
     let response = egui::Frame::new()
         .fill(theme::surface_e0())
         .inner_margin(egui::Margin::symmetric(
-            theme::SPACE_3 as i8,
-            theme::SPACE_2 as i8,
+            theme::space_3() as i8,
+            theme::space_2() as i8,
         ))
         .show(ui, |ui| {
             // Row 1 — module swatches, encoding hints, edge-kind toggles.
@@ -1343,7 +1343,7 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                     modules.sort();
                     modules.dedup();
                     modules.truncate(8);
-                    ui.spacing_mut().item_spacing.x = theme::SPACE_1;
+                    ui.spacing_mut().item_spacing.x = theme::space_1();
                     for m in &modules {
                         let (rect, resp) =
                             ui.allocate_exact_size(egui::vec2(9.0, 9.0), egui::Sense::hover());
@@ -1351,8 +1351,8 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                             .circle_filled(rect.center(), 3.5, theme::module_color(m));
                         resp.on_hover_text(m.clone());
                     }
-                    ui.spacing_mut().item_spacing.x = theme::SPACE_2;
-                    ui.add_space(theme::SPACE_1);
+                    ui.spacing_mut().item_spacing.x = theme::space_2();
+                    ui.add_space(theme::space_1());
                 }
 
                 // Encoding/gesture hints live in their own wrapped row below
@@ -1405,7 +1405,7 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                     };
                 }
 
-                ui.add_space(theme::SPACE_1);
+                ui.add_space(theme::space_1());
                 ui.label(hint("module"));
                 egui::ComboBox::from_id_salt("graph-module-filter")
                     .selected_text(state.module.clone().unwrap_or_else(|| "all".to_string()))
@@ -1422,7 +1422,7 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                         }
                     });
 
-                ui.add_space(theme::SPACE_1);
+                ui.add_space(theme::space_1());
                 ui.label(hint("path"));
                 ui.add(
                     egui::TextEdit::singleline(&mut state.path)
@@ -1462,7 +1462,7 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                         .font(egui::TextStyle::Small),
                 );
 
-                ui.add_space(theme::SPACE_1);
+                ui.add_space(theme::space_1());
                 // Collapse/expand a module into a single super-node. Clicking an
                 // on-canvas cluster also expands it; this menu creates clusters.
                 ui.menu_button(
@@ -1491,7 +1491,7 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                 );
 
                 if !state.collapsed.is_empty() {
-                    ui.add_space(theme::SPACE_1);
+                    ui.add_space(theme::space_1());
                     if ui
                         .button(
                             egui::RichText::new(format!(
@@ -1507,11 +1507,11 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                 }
 
                 if let Some((_, g)) = &app.graph_state {
-                    ui.add_space(theme::SPACE_2);
+                    ui.add_space(theme::space_2());
                     let counts = format!("{} nodes · {} edges", g.node_count(), g.edge_count());
                     ui.label(hint(&counts));
                 }
-                ui.add_space(theme::SPACE_2);
+                ui.add_space(theme::space_2());
                 // Layout picker: force for hubs/cycles, layered for direction.
                 ui.label(hint("layout"));
                 let mut force_on = state.layout == GraphLayout::Force;

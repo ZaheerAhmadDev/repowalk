@@ -150,7 +150,7 @@ fn variables_ui(
     }
 
     theme::separator(ui);
-    let cap = ui.available_height().max(theme::ROW_HEIGHT * 3.0);
+    let cap = ui.available_height().max(theme::row_height() * 3.0);
     egui::ScrollArea::vertical()
         .id_salt("var-rows")
         .max_height(cap)
@@ -323,7 +323,7 @@ fn file_selector(
     );
 
     let mut picked = None;
-    let cap = ui.available_height().max(theme::ROW_HEIGHT * 3.0);
+    let cap = ui.available_height().max(theme::row_height() * 3.0);
     egui::ScrollArea::vertical()
         .id_salt("var-file-list")
         .max_height(cap)

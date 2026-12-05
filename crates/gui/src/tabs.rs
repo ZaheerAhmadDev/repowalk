@@ -12,7 +12,7 @@ use crate::theme;
 /// One open document. `file` distinguishes a file tab (`Some(path)`) from a
 /// repository-level view (`None`), and `mode` is how that document is being
 /// read (editor, call graph, flow trace, diagrams).
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct TabView {
     pub file: Option<String>,
     pub mode: Mode,
@@ -180,7 +180,7 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
         .max_height(theme::TAB_HEIGHT)
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = theme::SPACE_1;
+                ui.spacing_mut().item_spacing.x = theme::space_1();
                 ui.set_min_height(theme::TAB_HEIGHT);
                 let tabs = app.tabs.clone();
                 // Divider x-positions are painted after the loop: a later
@@ -205,7 +205,7 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
                     // ran together and the active accent line floated over
                     // the title glyphs instead of spanning the tab.
                     let bg = ui.painter().add(egui::Shape::Noop);
-                    let start_x = ui.cursor().min.x - theme::SPACE_1 * 0.5;
+                    let start_x = ui.cursor().min.x - theme::space_1() * 0.5;
 
                     // File-type icon, then the title, then the close affordance —
                     // dirty shows the filled dot (VS Code swaps × ↔ dot), not a
@@ -285,7 +285,7 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
                     let band = egui::Rect::from_min_max(
                         egui::pos2(start_x, center_y - theme::TAB_HEIGHT * 0.5),
                         egui::pos2(
-                            ui.cursor().min.x + theme::SPACE_1 * 0.5,
+                            ui.cursor().min.x + theme::space_1() * 0.5,
                             center_y + theme::TAB_HEIGHT * 0.5,
                         ),
                     );
@@ -335,8 +335,8 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
                         dividers.push((
                             band.max.x,
                             egui::Rangef::new(
-                                band.top() + theme::SPACE_2,
-                                band.bottom() - theme::SPACE_2,
+                                band.top() + theme::space_2(),
+                                band.bottom() - theme::space_2(),
                             ),
                         ));
                     }
@@ -368,7 +368,7 @@ pub fn breadcrumbs(ui: &mut egui::Ui, app: &App) {
     // Dynamic: the joined crumb must respect the pane it lives in — a deep
     // path collapses its middle (keeps the first segment and the file name,
     // the two things you actually need) instead of running off the edge.
-    let budget = (ui.available_width() - 2.0 * theme::SPACE_3).max(80.0);
+    let budget = (ui.available_width() - 2.0 * theme::space_3()).max(80.0);
     let font_id = egui::FontId::new(theme::FONT_SMALL, egui::FontFamily::Proportional);
     let width_of = |s: &str| {
         ui.painter()

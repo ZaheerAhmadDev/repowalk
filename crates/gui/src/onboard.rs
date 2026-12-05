@@ -99,7 +99,7 @@ fn what_this_is(ui: &mut egui::Ui, cen: &Census) {
         muted(ui, "languages: unknown");
     } else {
         ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::SPACE_2;
+            ui.spacing_mut().item_spacing.x = theme::space_2();
             for (lang, n) in &cen.langs {
                 ui.label(
                     egui::RichText::new(format!("{lang}: {n}"))
@@ -421,7 +421,7 @@ fn where_start(ui: &mut egui::Ui, app: &mut App, idx: &Index, cen: &Census) {
         }
         resp.on_hover_text(item.path.as_str());
         ui.horizontal(|ui| {
-            ui.add_space(theme::SPACE_2);
+            ui.add_space(theme::space_2());
             ui.add(
                 egui::Label::new(
                     egui::RichText::new(&item.why)

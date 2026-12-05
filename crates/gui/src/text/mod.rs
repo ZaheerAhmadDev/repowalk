@@ -49,8 +49,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
                         .corner_radius(egui::CornerRadius::same(theme::CORNER_MD))
                         .inner_margin(egui::Margin::symmetric(
-                            theme::SPACE_3 as i8,
-                            theme::SPACE_3 as i8,
+                            theme::space_3() as i8,
+                            theme::space_3() as i8,
                         )),
                 );
             if let Some(pos) = app.files_float_pos {
@@ -82,8 +82,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 .show(ui, |ui| {
                     eframe::egui::Frame::new()
                         .inner_margin(egui::Margin::symmetric(
-                            theme::SPACE_3 as i8,
-                            theme::SPACE_3 as i8,
+                            theme::space_3() as i8,
+                            theme::space_3() as i8,
                         ))
                         .show(ui, |ui| tree::ui(ui, app));
                 });
@@ -103,7 +103,7 @@ fn open_repository(ui: &mut egui::Ui, app: &mut App) {
     ui.centered_and_justified(|ui| {
         // Dynamic: the card never claims more than ~90% of a small window.
         let card_w = CARD_WIDTH.min((ui.available_width() * 0.9).max(320.0));
-        ui.add_space(((ui.available_height() - CARD_HEIGHT) * 0.5).max(theme::SPACE_6));
+        ui.add_space(((ui.available_height() - CARD_HEIGHT) * 0.5).max(theme::space_6()));
         ui.vertical_centered(|ui| {
             ui.allocate_ui(egui::vec2(card_w, 0.0), |ui| {
                 egui::Frame::new()
@@ -111,18 +111,18 @@ fn open_repository(ui: &mut egui::Ui, app: &mut App) {
                     .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
                     .corner_radius(egui::CornerRadius::same(theme::CORNER_MD))
                     .inner_margin(egui::Margin::symmetric(
-                        theme::SPACE_6 as i8,
-                        theme::SPACE_6 as i8,
+                        theme::space_6() as i8,
+                        theme::space_6() as i8,
                     ))
                     .show(ui, |ui| {
-                        ui.set_min_width(card_w * 0.7 - 2.0 * theme::SPACE_6);
+                        ui.set_min_width(card_w * 0.7 - 2.0 * theme::space_6());
                         ui.label(
                             egui::RichText::new("Open a repository")
                                 .size(theme::FONT_HEADING)
                                 .strong()
                                 .color(theme::text_primary()),
                         );
-                        ui.add_space(theme::SPACE_2);
+                        ui.add_space(theme::space_2());
                         ui.add(
                             egui::Label::new(
                                 egui::RichText::new(
@@ -134,7 +134,7 @@ fn open_repository(ui: &mut egui::Ui, app: &mut App) {
                             )
                             .wrap(),
                         );
-                        ui.add_space(theme::SPACE_4);
+                        ui.add_space(theme::space_4());
                         // Wrapped row: at the minimum window size the card is
                         // narrow, and a fixed 300px field + button used to
                         // overflow the right edge. The field shrinks to leave
@@ -157,7 +157,7 @@ fn open_repository(ui: &mut egui::Ui, app: &mut App) {
                                 app.start_indexing(path);
                             }
                         });
-                        ui.add_space(theme::SPACE_1);
+                        ui.add_space(theme::space_1());
                         // No path typing required: one click, pick a folder
                         // in the OS dialog, the index builds itself.
                         if ui

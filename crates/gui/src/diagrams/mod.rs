@@ -18,7 +18,7 @@ mod types;
 pub mod interact;
 
 /// Which diagram the Diagrams mode is showing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum DiagramsTab {
     #[default]
     Control,
