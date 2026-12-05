@@ -316,6 +316,10 @@ impl App {
                 // each recompute it every repaint of the sidebar.
                 self.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
                 self.index = Some(idx);
+                // Land on Repo 101 once a fresh learn completes: its "where to
+                // start" census is the answer to the first question a new user
+                // has, and the empty editor is not.
+                self.sidebar_tab = sidebar::Tab::Onboard;
             }
             if let Some(a) = p.analysis.take() {
                 self.status = match learned {
@@ -1401,7 +1405,9 @@ impl App {
 
     /// Centered progress overlay while indexing (feedback principle).
     fn progress_overlay(&mut self, ui: &egui::Ui) {
-        if self.index.is_some() || self.error.is_some() {
+        // No repository has been opened yet: there is no indexing run to report,
+        // so don't float a ghost "learning…" spinner over the open-repo card.
+        if self.repo.is_none() || self.index.is_some() || self.error.is_some() {
             return;
         }
         let (done, total, phase, variables, cfgs) = {
@@ -1442,6 +1448,24 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+
+        // Window title carries the repository name (and only changes when the
+        // open repo changes), so the OS task switcher can tell windows apart.
+        let want_title = match &self.repo {
+            Some(p) => {
+                let name = p
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| p.to_string_lossy().to_string());
+                format!("{name} — repowalk")
+            }
+            None => "repowalk".to_string(),
+        };
+        let current_title = ctx.input(|i| i.viewport().title.clone());
+        if current_title.as_deref() != Some(want_title.as_str()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(want_title));
+        }
+
         self.poll_progress();
         self.adopt_folder_pick();
         self.handle_keyboard(&ctx);

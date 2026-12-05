@@ -329,3 +329,60 @@ fn opening_files_reuses_a_clean_tab_but_keeps_a_dirty_one() {
         .iter()
         .any(|t| t.file.as_deref() == Some("src/lib.rs")));
 }
+
+/// First-run: with no repo selected there is no indexing run to report, so the
+/// ghost "learning…" spinner must not float over the open-repo card.
+#[test]
+fn first_run_has_no_ghost_learning_spinner() {
+    let mut harness = harness();
+    harness.run_steps(3);
+    let tree = dump_tree(&harness);
+    assert!(
+        tree.contains("Open a repository"),
+        "open card missing:\n{tree}"
+    );
+    assert!(
+        !tree.contains("learning…"),
+        "ghost learning spinner painted before any repo was opened:\n{tree}"
+    );
+}
+
+/// The empty-editor hint must send file-open to Quick open (Ctrl+P), not to
+/// the command palette (Ctrl+K).
+#[test]
+fn empty_editor_hint_names_quick_open() {
+    let mut harness = harness();
+    harness.state_mut().index = Some(std::sync::Arc::new(sample_index()));
+    harness.run_steps(3);
+    let tree = dump_tree(&harness);
+    assert!(
+        tree.contains("Ctrl+P"),
+        "file-open hint should name Ctrl+P:\n{tree}"
+    );
+    assert!(
+        !tree.contains("Ctrl+K"),
+        "hint must not send file-open to the command palette:\n{tree}"
+    );
+}
+
+/// A finished learn lands on Repo 101 ("where to start") rather than leaving
+/// the empty Explorer in front of a fresh index.
+#[test]
+fn finishing_a_learn_lands_on_repo_101() {
+    let mut harness = harness();
+    {
+        let app = harness.state_mut();
+        let mut p = app.progress.lock().unwrap();
+        p.finished = true;
+        p.total = 1;
+        p.index = Some(std::sync::Arc::new(sample_index()));
+        p.analysis = Some(std::sync::Arc::new(repowalk_core::analysis::Analysis::new()));
+    }
+    harness.state_mut().poll_progress();
+    harness.run_steps(2);
+    assert_eq!(
+        harness.state().sidebar_tab,
+        crate::sidebar::Tab::Onboard,
+        "a finished learn should land on Repo 101"
+    );
+}

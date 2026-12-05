@@ -48,7 +48,7 @@ pub fn compute(idx: &Index) -> Metrics {
     let mut entrypoints: Vec<String> = idx
         .files
         .iter()
-        .filter(|f| f.is_entrypoint)
+        .filter(|f| f.is_entrypoint && !crate::walk::is_auxiliary_path(&f.path))
         .map(|f| f.path.clone())
         .collect();
     entrypoints.sort();

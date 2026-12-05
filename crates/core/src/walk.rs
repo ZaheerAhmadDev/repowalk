@@ -7,6 +7,24 @@ use std::path::Path;
 
 const SKIP_DIRS: [&str; 5] = [".git", ".repowalk", "target", "node_modules", ".venv"];
 
+/// Directories whose contents are vendored, generated, or example material:
+/// indexed (so references resolve) but noise for a "read this codebase" tour or
+/// entrypoint list. Matched as whole path segments at any depth.
+const AUXILIARY_DIRS: [&str; 8] = [
+    "fixtures", "vendor", "vendored", "examples", "example", "tests", "test", "benches",
+];
+
+/// True when a repo-relative, `/`-separated `path` sits under an auxiliary
+/// directory. Used to keep fixtures/vendor/examples/tests out of the default
+/// reading order and entrypoint headline.
+pub fn is_auxiliary_path(path: &str) -> bool {
+    path.split('/').any(|seg| {
+        AUXILIARY_DIRS
+            .iter()
+            .any(|dir| seg.eq_ignore_ascii_case(dir))
+    })
+}
+
 /// Walk `root` (honors .gitignore; skips .git, target, node_modules, .venv).
 /// Fills path, lang (by extension), lines, mtime, is_entrypoint (main.rs/lib.rs/fn main/__main__).
 pub fn walk(root: &Path) -> anyhow::Result<Vec<FileEntry>> {
@@ -252,5 +270,20 @@ mod tests {
     #[test]
     fn missing_root_is_an_error() {
         assert!(walk(Path::new("/definitely-missing-rsk1")).is_err());
+    }
+
+    #[test]
+    fn auxiliary_paths_match_whole_directories_only() {
+        assert!(is_auxiliary_path("fixtures/sample/a.rs"));
+        assert!(is_auxiliary_path("vendor/egui_code_editor/src/lib.rs"));
+        assert!(is_auxiliary_path("crates/gui/tests/shell.rs"));
+        assert!(is_auxiliary_path("examples/demo/main.rs"));
+        assert!(is_auxiliary_path("benches/parse.rs"));
+        // Case-insensitive on the segment.
+        assert!(is_auxiliary_path("Vendor/lib.rs"));
+        // A file *named* like an auxiliary dir is not a directory.
+        assert!(!is_auxiliary_path("src/testing.rs"));
+        assert!(!is_auxiliary_path("src/tour.rs"));
+        assert!(!is_auxiliary_path("crates/core/src/main.rs"));
     }
 }

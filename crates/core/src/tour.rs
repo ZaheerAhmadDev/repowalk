@@ -18,14 +18,16 @@ pub fn tour(idx: &Index, limit: usize) -> Vec<TourItem> {
     if limit == 0 {
         return Vec::new();
     }
-    let paths: Vec<String> = idx
-        .files
-        .iter()
-        .map(|f| f.path.as_str())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .map(String::from)
-        .collect();
+    // Default reading order is production code: drop vendored, fixture,
+    // example, and test trees. If that leaves nothing (a repo that *is* a test
+    // suite or a vendor bundle), fall back to every file so the tour is never
+    // empty.
+    let paths = tour_paths(idx, true);
+    let paths = if paths.is_empty() {
+        tour_paths(idx, false)
+    } else {
+        paths
+    };
     if paths.is_empty() {
         return Vec::new();
     }
@@ -185,6 +187,19 @@ pub fn tour(idx: &Index, limit: usize) -> Vec<TourItem> {
         }
     }
     out
+}
+
+/// All indexed file paths as a sorted set, optionally excluding auxiliary trees
+/// (fixtures/vendor/examples/tests). Deterministic: a `BTreeSet` orders them.
+fn tour_paths(idx: &Index, exclude_auxiliary: bool) -> Vec<String> {
+    idx.files
+        .iter()
+        .map(|f| f.path.as_str())
+        .filter(|p| !exclude_auxiliary || !crate::walk::is_auxiliary_path(p))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(String::from)
+        .collect()
 }
 
 fn why_line(idx: &Index, path: &str, fan_in: usize, fan_out: usize) -> String {
@@ -418,5 +433,26 @@ mod tests {
             why.contains("calls 1"),
             "name-keyed caller still belongs to main: {why}"
         );
+    }
+
+    #[test]
+    fn auxiliary_trees_are_not_in_the_default_tour() {
+        let mut idx = diamond_index();
+        idx.files.push(file("fixtures/sample/a.rs", true));
+        idx.files.push(file("vendor/dep/lib.rs", true));
+        idx.symbols.push(symbol("fixtures/sample/a.rs", 1, "a", ""));
+        idx.symbols.push(symbol("vendor/dep/lib.rs", 1, "dep", ""));
+        let paths: Vec<String> = tour(&idx, 20).iter().map(|t| t.path.clone()).collect();
+        assert!(!paths.iter().any(|p| p.starts_with("fixtures/")));
+        assert!(!paths.iter().any(|p| p.starts_with("vendor/")));
+        assert!(paths.contains(&"src/main.rs".to_string()));
+    }
+
+    #[test]
+    fn an_all_auxiliary_repo_still_gets_a_tour() {
+        let mut idx = Index::new("/repo");
+        idx.files = vec![file("tests/a.rs", false), file("tests/b.rs", false)];
+        let paths: Vec<String> = tour(&idx, 10).iter().map(|t| t.path.clone()).collect();
+        assert_eq!(paths, vec!["tests/a.rs", "tests/b.rs"]);
     }
 }

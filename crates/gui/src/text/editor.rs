@@ -27,31 +27,33 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let lang = editor_language(&path);
     let jump = app.jump_line.take();
 
-    egui::ScrollArea::vertical()
+    let mut scroll = egui::ScrollArea::vertical()
         .id_salt(("editor", path.clone()))
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            if let Some(line) = jump {
-                // Approximate scroll target: line height × (line-1), top-aligned.
-                let top = ui.cursor().top();
-                let y = top + (line.saturating_sub(1)) as f32 * LINE_HEIGHT;
-                ui.scroll_to_rect(
-                    egui::Rect::from_min_size(
-                        egui::Pos2::new(ui.cursor().left(), y),
-                        egui::vec2(1.0, LINE_HEIGHT),
-                    ),
-                    Some(egui::Align::Min),
-                );
-            }
-            CodeEditor::default()
-                .id_source(format!("editor-{path}"))
-                .with_rows(24)
-                .with_fontsize(theme::FONT_CODE)
-                .with_theme(ColorTheme::AYU_DARK)
-                .with_numlines(true)
-                .with_wrap(false)
-                .show(ui, &mut text, &lang);
-        });
+        .auto_shrink([false, false]);
+    if let Some(line) = jump {
+        // The header is drawn outside this ScrollArea, so line 1 is the top of
+        // the scroll content and the target is a direct line-height multiple.
+        // Setting the offset (rather than scroll_to_rect) works on the first
+        // frame after a jump, before the new file's content height is known —
+        // which is why Health/Graph jumps used to land at line 1.
+        let offset = (line.saturating_sub(1)) as f32 * LINE_HEIGHT;
+        scroll = scroll.vertical_scroll_offset(offset);
+    }
+    scroll.show(ui, |ui| {
+        CodeEditor::default()
+            .id_source(format!("editor-{path}"))
+            .with_rows(24)
+            .with_fontsize(theme::FONT_CODE)
+            .with_theme(ColorTheme::AYU_DARK)
+            .with_numlines(true)
+            .with_wrap(false)
+            // The app's outer ScrollArea is the only vertical scroller. The
+            // CodeEditor's own vscroll nests a second viewport inside it, so
+            // scrolling the outer area left the code put — another reason
+            // jumps landed at line 1.
+            .vscroll(false)
+            .show(ui, &mut text, &lang);
+    });
 
     // Store the edited buffer back; dirty iff it drifted from the saved copy.
     if text != saved {
@@ -108,7 +110,7 @@ fn empty_state(ui: &mut egui::Ui) {
         ui.add_space(((ui.available_height() - HINT_HEIGHT) * 0.5).max(theme::SPACE_8));
         ui.vertical_centered(|ui| {
             ui.label(
-                egui::RichText::new("Select a file from the tree, or press Ctrl+K")
+                egui::RichText::new("Select a file from the tree, or press Ctrl+P")
                     .size(theme::FONT_BODY)
                     .color(theme::TEXT_MUTED),
             );
