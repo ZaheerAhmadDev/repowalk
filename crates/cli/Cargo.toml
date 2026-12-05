@@ -4,6 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+# Ship the CLI as `repowalk` (the name every doc and script uses), while the
+# package stays `repowalk-cli` alongside the `repowalk-gui` crate.
+autobins = false
+
+[[bin]]
+name = "repowalk"
+path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"

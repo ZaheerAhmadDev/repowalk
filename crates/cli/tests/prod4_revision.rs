@@ -13,7 +13,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-const BIN: &str = env!("CARGO_BIN_EXE_repowalk-cli");
+const BIN: &str = env!("CARGO_BIN_EXE_repowalk");
 
 fn temp_repo(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("rw-cli-prod4-{}-{}", std::process::id(), tag));

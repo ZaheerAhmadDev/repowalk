@@ -68,7 +68,9 @@ cd repowalk
 cargo build --release
 ```
 
-The binary will be at `target/release/repowalk`. To install it onto your `PATH`:
+The build produces `target/release/repowalk` (the CLI) and
+`target/release/repowalk-gui` (the desktop app). To install the CLI onto your
+`PATH`:
 
 ```bash
 cargo install --path crates/cli
@@ -81,7 +83,7 @@ cargo install --path crates/cli
 ### GUI
 
 ```bash
-repowalk ./some-repo      # launch the GUI on a repo
+repowalk-gui ./some-repo      # launch the GUI on a repo
 ```
 
 You can also pick a folder from inside the app.
