@@ -200,7 +200,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         .unwrap_or_default();
 
     let Some(analysis) = app.analysis.clone() else {
-        placeholder(ui, "no analysis yet — press Learn first");
+        placeholder(ui, crate::ui_kit::NO_ANALYSIS_HINT);
         ui.ctx().data_mut(|d| d.insert_temp(id, state));
         return;
     };

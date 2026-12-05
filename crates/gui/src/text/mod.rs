@@ -135,15 +135,22 @@ fn open_repository(ui: &mut egui::Ui, app: &mut App) {
                             .wrap(),
                         );
                         ui.add_space(theme::SPACE_4);
-                        ui.horizontal(|ui| {
+                        // Wrapped row: at the minimum window size the card is
+                        // narrow, and a fixed 300px field + button used to
+                        // overflow the right edge. The field shrinks to leave
+                        // room for the button; the button wraps if it must.
+                        ui.horizontal_wrapped(|ui| {
+                            let input_w = (ui.available_width() - 128.0).max(120.0);
                             let resp = egui::TextEdit::singleline(&mut app.repo_input)
                                 .hint_text("/path/to/repo")
-                                .desired_width(300.0)
+                                .desired_width(input_w)
                                 .show(ui);
                             let submitted = resp.response.lost_focus()
                                 && ui.input(|i| i.key_pressed(egui::Key::Enter));
                             let ready = !app.repo_input.trim().is_empty();
-                            if ui.add_enabled(ready, egui::Button::new("Index")).clicked()
+                            if ui
+                                .add_enabled(ready, egui::Button::new("Open repository"))
+                                .clicked()
                                 || (submitted && ready)
                             {
                                 let path = PathBuf::from(app.repo_input.trim());

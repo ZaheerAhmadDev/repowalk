@@ -393,7 +393,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         notice(
             ui,
             "Module diagrams",
-            &["no analysis yet — press Learn (or run `repowalk learn`) first".to_string()],
+            &[
+                "no analysis yet — re-open the repository (or run `repowalk learn`) first"
+                    .to_string(),
+            ],
         );
         return;
     };

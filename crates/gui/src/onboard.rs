@@ -241,7 +241,7 @@ fn module_row(ui: &mut egui::Ui, node: &ModuleNode, depth: usize) {
 fn where_risk(ui: &mut egui::Ui, app: &mut App, idx: &Index, analysis: Option<&Analysis>) {
     theme::section_header(ui, "Where the risk is");
     let Some(a) = analysis else {
-        muted(ui, "unknown — no analysis yet (press Learn)");
+        muted(ui, "unknown — no analysis yet");
         return;
     };
     let r = risk(a);
@@ -445,7 +445,7 @@ fn live_only(ui: &mut egui::Ui, app: &App) {
     theme::section_header(ui, "Repo 101");
     let (phase, done, total) = progress(app);
     if phase.is_empty() {
-        muted(ui, "no repository loaded — press Learn");
+        muted(ui, "no repository loaded — open a repository first");
     } else {
         muted(ui, &format!("learning · {phase} · {done}/{total} files"));
     }
@@ -472,7 +472,7 @@ fn live_state(ui: &mut egui::Ui, app: &App, analysis: Option<&Analysis>) {
             ),
         );
     } else {
-        muted(ui, "analysis not loaded — press Learn");
+        muted(ui, "analysis not loaded — re-open the repository");
     }
 }
 

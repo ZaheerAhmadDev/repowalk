@@ -379,7 +379,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         return;
     };
     if app.index.is_none() {
-        placeholder(ui, "no analysis yet — notes unlock once a repo is learned");
+        placeholder(ui, "no analysis yet — notes unlock once a repo is opened");
         ui.ctx().data_mut(|d| d.insert_temp(id, state));
         return;
     }

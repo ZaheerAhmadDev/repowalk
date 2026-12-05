@@ -826,7 +826,7 @@ impl App {
             self.error = Some(if self.index.is_none() {
                 "open a repository first".to_string()
             } else {
-                "no analysis yet — press Learn".to_string()
+                "no analysis yet — re-open the repository".to_string()
             });
             return None;
         };
@@ -924,13 +924,13 @@ impl App {
                 .add(egui::Button::new(
                     crate::icons::glyph(crate::icons::OPEN, 15.0).color(theme::TEXT_SECONDARY),
                 ))
-                .on_hover_text("Browse… — pick a codebase folder (or paste a path in the popup)")
+                .on_hover_text("Open repository — pick a folder, or paste a path in the dialog")
                 .clicked()
             {
-                // The promise is now literal: the toolbar button opens the
-                // OS directory picker. Users who prefer pasting a path can
-                // still use the typed-path popup it used to open.
-                self.browse_folder();
+                // Unify with the palette: both open the same "Open repository"
+                // dialog (typed path + OS browse), so the verb and the flow
+                // never diverge between surfaces.
+                self.show_open_popup = true;
             }
             if ui
                 .add(egui::Button::new(
@@ -1187,7 +1187,7 @@ impl App {
                 // became true because focus was never given).
                 resp.request_focus();
                 let go = (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
-                    || ui.button("Learn").clicked();
+                    || ui.button("Open repository").clicked();
                 ui.horizontal(|ui| {
                     // The other way in — no pasting local paths by hand:
                     // the native OS folder dialog.

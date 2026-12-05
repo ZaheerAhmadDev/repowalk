@@ -1355,19 +1355,9 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                     ui.add_space(theme::SPACE_1);
                 }
 
-                // Dynamic: the encoding/gesture hints step aside on a narrow
-                // pane — the hover cards carry the same explanations.
-                if ui.available_width() > 640.0 {
-                    ui.label(hint(
-                        "dots = code (symbols · files · modules) · arrows = \u{201c}uses\u{201d}",
-                    ));
-                    ui.label(hint("size = fan-in"));
-                    ui.label(hint("dashed ? = low confidence"));
-                    ui.label(hint("boxes = clusters · big dots = god files"));
-                    ui.label(hint(
-                        "drag nodes · drag empty space to pan · ctrl+scroll to zoom",
-                    ));
-                }
+                // Encoding/gesture hints live in their own wrapped row below
+                // (Row 3) so they can't squeeze the edge-kind toggles off the
+                // right edge at 1280px.
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
@@ -1398,6 +1388,10 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                     legend_toggle(ui, &mut app.edge_calls, "calls");
                 });
             });
+
+            // Capture the pane width before the wrapped rows: used to decide
+            // whether the legend hints have room.
+            let wide = ui.available_width() > 640.0;
 
             // Row 2 — filters: confidence, module, search, cluster reset.
             ui.horizontal_wrapped(|ui| {
@@ -1546,6 +1540,22 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                     arm_layout_for(ui, layout);
                 }
             });
+
+            // Row 3 — encoding/gesture legend. Its own wrapped row so the long
+            // hints never squeeze the filter/layout controls off the right edge.
+            if wide {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(hint(
+                        "dots = code (symbols · files · modules) · arrows = \u{201c}uses\u{201d}",
+                    ));
+                    ui.label(hint("size = fan-in"));
+                    ui.label(hint("dashed ? = low confidence"));
+                    ui.label(hint("boxes = clusters · big dots = god files"));
+                    ui.label(hint(
+                        "drag nodes · drag empty space to pan · ctrl+scroll to zoom",
+                    ));
+                });
+            }
         });
     // Hairline that separates the fixed strip from the canvas below.
     ui.painter().hline(

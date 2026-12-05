@@ -8,15 +8,15 @@ use crate::theme;
 /// The hint a panel shows when the index is loaded but the analysis artifact is
 /// not. One string for every caller, so the wording cannot drift — and so the
 /// wording can be asserted without a UI (see the test below).
-pub const NO_ANALYSIS_HINT: &str = "no analysis yet — press Learn first";
+pub const NO_ANALYSIS_HINT: &str = "no analysis yet — re-open the repository to analyze it";
 
 /// Centered empty-state card: what this view is, and why it has nothing to show.
 ///
 /// Every panel renders this when it cannot show its data (no analysis yet, an
 /// index-only open, a filter that matched nothing), so the app never shows a
 /// blank pane. `hint` must name the thing that is actually missing ("no analysis
-/// yet — press Learn first"); it must **not** claim the view is unbuilt, because
-/// every v2 view has shipped.
+/// yet — re-open the repository"); it must **not** claim the view is unbuilt,
+/// because every v2 view has shipped.
 pub fn empty_state(ui: &mut egui::Ui, title: &str, hint: &str) {
     ui.add_space(theme::SPACE_8);
     ui.vertical_centered(|ui| {
@@ -71,6 +71,7 @@ mod tests {
         assert!(!hint.contains("card"), "{hint}");
         assert!(!hint.contains("lands"), "{hint}");
         assert!(!hint.contains("not ready"), "{hint}");
-        assert!(hint.contains("learn"), "{hint}");
+        assert!(hint.contains("open"), "{hint}");
+        assert!(hint.contains("repository"), "{hint}");
     }
 }

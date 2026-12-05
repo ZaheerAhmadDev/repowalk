@@ -101,10 +101,10 @@ actually ask them:
    variables, with `hot functions: none (no control-flow data)` when that data is
    genuinely absent.
 
-Honest states are explicit and consistent: `no repository loaded — press Learn`,
-`analysis not loaded — press Learn`, `entry points: none detected`,
-`languages: unknown`. Each card is clickable into the rest of the app, so 101 is
-a starting point rather than a dead end.
+Honest states are explicit and consistent: `no repository loaded — open a
+repository first`, `analysis not loaded — re-open the repository`, `entry points:
+none detected`, `languages: unknown`. Each card is clickable into the rest of the
+app, so 101 is a starting point rather than a dead end.
 
 ---
 

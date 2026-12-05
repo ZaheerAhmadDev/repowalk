@@ -122,7 +122,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         });
 
     app.show_quick_open = close;
-    if close && picked.is_none() {
+    if !close && picked.is_none() {
         // Closed via ×/Esc without a pick; clear the stale query.
         app.quick_open_query.clear();
     }

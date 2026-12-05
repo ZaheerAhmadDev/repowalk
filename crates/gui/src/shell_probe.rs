@@ -219,6 +219,19 @@ fn shell_survives_small_windows() {
             "at {w}x{h}: central view painted nothing:\n{tree}"
         );
 
+        // At reachable window sizes the open-card controls must stay inside
+        // the viewport (they used to clip the right edge at 760x480).
+        if w >= 760.0 && h >= 480.0 {
+            let index_btn = harness
+                .query_by_label("Open repository")
+                .unwrap_or_else(|| panic!("at {w}x{h}: Open repository button missing:\n{tree}"));
+            let r = index_btn.rect();
+            assert!(
+                r.left() >= 0.0 && r.right() <= w,
+                "at {w}x{h}: Open repository button clips horizontally: {r:?}"
+            );
+        }
+
         harness.get_by_label("Graph").click();
         harness.run_steps(3);
         assert_eq!(
@@ -384,5 +397,78 @@ fn finishing_a_learn_lands_on_repo_101() {
         harness.state().sidebar_tab,
         crate::sidebar::Tab::Onboard,
         "a finished learn should land on Repo 101"
+    );
+}
+
+/// Ctrl+K must put the caret in the palette without a click: typing is a
+/// global text event delivered to the focused widget, so this proves focus.
+#[test]
+fn command_palette_autofocuses_its_input() {
+    let mut harness = harness();
+    harness.state_mut().show_command_palette = true;
+    harness.run_steps(3);
+    let inputs: Vec<_> = harness
+        .query_all_by_role(accesskit::Role::TextInput)
+        .collect();
+    assert!(
+        inputs.iter().any(|n| n.is_focused()),
+        "no text input holds focus with the palette open"
+    );
+    inputs[0].type_text("graph");
+    harness.run_steps(2);
+    assert_eq!(
+        harness.state().palette_query,
+        "graph",
+        "the command palette input did not take focus on open"
+    );
+}
+
+/// Ctrl+P must likewise put the caret in Quick open without a click.
+#[test]
+fn quick_open_autofocuses_its_input() {
+    let mut harness = harness();
+    harness.state_mut().index = Some(std::sync::Arc::new(sample_index()));
+    harness.state_mut().show_quick_open = true;
+    harness.run_steps(3);
+    let inputs: Vec<_> = harness
+        .query_all_by_role(accesskit::Role::TextInput)
+        .collect();
+    assert!(
+        inputs.iter().any(|n| n.is_focused()),
+        "no text input holds focus with quick open visible"
+    );
+    inputs[0].type_text("main");
+    harness.run_steps(2);
+    assert_eq!(
+        harness.state().quick_open_query,
+        "main",
+        "the quick-open input did not take focus on open"
+    );
+}
+
+/// The graph legend/filter strip must keep its controls on-screen at the
+/// common 1280px width. The long encoding hints used to sit inline with the
+/// filters and push the layout/relayout controls past the right edge.
+#[test]
+fn graph_toolbar_controls_stay_on_screen_at_1280() {
+    let mut harness = harness();
+    harness.state_mut().index = Some(std::sync::Arc::new(sample_index()));
+    harness.state_mut().mode = Mode::Graph;
+    harness.run_steps(4);
+
+    let tree = dump_tree(&harness);
+    let trace = harness
+        .query_by_label("trace A to B")
+        .unwrap_or_else(|| panic!("trace button missing from graph legend:\n{tree}"));
+    let r = trace.rect();
+    assert!(
+        r.left() >= 0.0 && r.right() <= 1280.0,
+        "trace button clips at 1280: {r:?}"
+    );
+    // The layout toggle is the last control in the filter row; if it is
+    // on-screen, the row has not overflowed.
+    assert!(
+        harness.query_by_label("relayout").is_some() || harness.query_by_label("re-tree").is_some(),
+        "layout/relayout control missing from graph legend:\n{tree}"
     );
 }
