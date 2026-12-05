@@ -56,14 +56,17 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
     let mut picked: Option<String> = None;
     let mut close = app.show_quick_open;
-
-    egui::Window::new("Quick open")
-        .open(&mut close)
-        .resizable(false)
-        .collapsible(false)
-        .default_width((ui.ctx().viewport_rect().width() * 0.9).min(420.0))
-        .anchor(Align2::CENTER_TOP, [0.0, 24.0])
-        .show(ui.ctx(), |ui| {
+    let ctx = ui.ctx().clone();
+    let width = (ctx.viewport_rect().width() * 0.9).min(420.0);
+    // Modal so an outside click dismisses the switcher instead of selecting
+    // the row behind it; the area is pinned to the top for the VS Code feel.
+    let area = egui::Modal::default_area(egui::Id::new("quick-open"))
+        .anchor(Align2::CENTER_TOP, [0.0, 24.0]);
+    let modal = egui::Modal::new(egui::Id::new("quick-open"))
+        .area(area)
+        .backdrop_color(egui::Color32::from_black_alpha(48))
+        .show(&ctx, |ui| {
+            ui.set_width(width);
             // The input keeps focus for the overlay's lifetime; Esc/Enter are
             // read at the context level so they work while the edit is focused.
             let edit = egui::TextEdit::singleline(&mut app.quick_open_query)
@@ -120,6 +123,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 picked = shown.first().cloned();
             }
         });
+    if modal.backdrop_response.clicked() {
+        close = false;
+    }
 
     app.show_quick_open = close;
     if !close && picked.is_none() {

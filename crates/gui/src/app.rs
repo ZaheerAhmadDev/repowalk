@@ -1235,15 +1235,15 @@ impl App {
         } else {
             self.palette_cursor.min(actions.len() - 1)
         };
-        let mut open = true;
         let mut run: Option<crate::app::PaletteAction> = None;
-        egui::Window::new("Command palette")
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .default_width((ctx.viewport_rect().width() * 0.9).min(380.0))
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, -60.0])
+        let width = (ctx.viewport_rect().width() * 0.9).min(380.0);
+        // A modal, not a floating Window: the backdrop blocks clicks from
+        // reaching the tree/canvas behind it, so dismissing the palette never
+        // also selects whatever was underneath the pointer.
+        let modal = egui::Modal::new(egui::Id::new("command-palette"))
+            .backdrop_color(egui::Color32::from_black_alpha(48))
             .show(ctx, |ui| {
+                ui.set_width(width);
                 let edit = egui::TextEdit::singleline(&mut self.palette_query)
                     .hint_text("type a command…");
                 let resp = ui.add(edit);
@@ -1294,7 +1294,11 @@ impl App {
                     run = actions.get(self.palette_cursor).cloned();
                 }
             });
-        self.show_command_palette = open;
+        if modal.backdrop_response.clicked() {
+            self.show_command_palette = false;
+            self.palette_query.clear();
+            self.palette_cursor = 0;
+        }
         if let Some(action) = run {
             self.show_command_palette = false;
             self.palette_query.clear();

@@ -446,6 +446,37 @@ fn quick_open_autofocuses_its_input() {
     );
 }
 
+/// An open overlay must swallow pointer input: clicking the dimmed background
+/// dismisses the overlay instead of activating the tree/canvas behind it.
+#[test]
+fn overlays_block_click_through() {
+    let mut harness = harness();
+    harness.state_mut().index = Some(std::sync::Arc::new(sample_index()));
+    harness.state_mut().show_quick_open = true;
+    harness.run_steps(3);
+    assert!(
+        harness.state().show_quick_open,
+        "quick open should be visible"
+    );
+
+    // A point far from the top-centred modal, over the sidebar/background.
+    let pos = egui::pos2(24.0, 760.0);
+    harness.hover_at(pos);
+    harness.drag_at(pos);
+    harness.drop_at(pos);
+    harness.run_steps(3);
+
+    assert!(
+        !harness.state().show_quick_open,
+        "a backdrop click should close quick open"
+    );
+    assert_eq!(
+        harness.state().mode,
+        Mode::Text,
+        "the background click must not reach the view behind the overlay"
+    );
+}
+
 /// The graph legend/filter strip must keep its controls on-screen at the
 /// common 1280px width. The long encoding hints used to sit inline with the
 /// filters and push the layout/relayout controls past the right edge.
