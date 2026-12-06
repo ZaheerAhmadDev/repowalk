@@ -595,6 +595,27 @@ fn restore_reopens_the_saved_workspace() {
     assert_eq!(app.sidebar_tab, sidebar::Tab::Map);
 }
 
+#[test]
+fn repo_101_links_to_entry_points_beyond_the_preview() {
+    let mut h = harness();
+    let mut idx = sample_index();
+    let template = idx.files.pop().unwrap();
+    for n in 1..=6 {
+        let mut file = template.clone();
+        file.path = format!("service{n}/main.rs");
+        idx.files.push(file);
+    }
+    let app = h.state_mut();
+    app.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
+    app.index = Some(Arc::new(idx));
+    app.sidebar_tab = sidebar::Tab::Onboard;
+    h.run_steps(3);
+    h.get_by_label("Show all 6 entry points").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().sidebar_tab, sidebar::Tab::Map);
+    assert!(h.query_all_by_label("service6/main.rs").next().is_some());
+}
+
 /// U1: the recent-repos list keeps the newest entries, never duplicates one,
 /// and never grows past its cap.
 #[test]
@@ -682,25 +703,4 @@ fn reading_view_footer_opens_the_selected_symbols_cfg() {
         Some(Selection::Symbol("src/main.rs:10".into())),
         "the diagram must stay centred on the selected symbol"
     );
-}
-
-#[test]
-fn repo_101_links_to_entry_points_beyond_the_preview() {
-    let mut h = harness();
-    let mut idx = sample_index();
-    let template = idx.files.pop().unwrap();
-    for n in 1..=6 {
-        let mut file = template.clone();
-        file.path = format!("service{n}/main.rs");
-        idx.files.push(file);
-    }
-    let app = h.state_mut();
-    app.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
-    app.index = Some(Arc::new(idx));
-    app.sidebar_tab = sidebar::Tab::Onboard;
-    h.run_steps(3);
-    h.get_by_label("Show all 6 entry points").click_accesskit();
-    h.run_steps(3);
-    assert_eq!(h.state().sidebar_tab, sidebar::Tab::Map);
-    assert!(h.query_all_by_label("service6/main.rs").next().is_some());
 }
