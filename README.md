@@ -8,12 +8,12 @@
 
 ## Quick start
 
-Install stable [Rust 1.95 or newer](https://rustup.rs/). Build and run this fork from a desktop session:
+Build this fork from source with [Rust 1.95 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
 
 ```sh
 git clone https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
-cargo run --release -p repowalk-gui -- ./fixtures
+cargo run --release -p repowalk-gui -- ./fixtures/sample
 ```
 
 Use `.` to explore RepoWalk itself, pass a different directory, or open one from the app. The first build downloads Rust dependencies; the analysis itself runs locally.
@@ -28,17 +28,19 @@ Use `.` to explore RepoWalk itself, pass a different directory, or open one from
 | How does it fit into the system? | Choose **Focus in Graph** to locate the symbol. Drill into a folder in the Layered layout and use breadcrumbs to return. |
 | What can I share? | Export diagrams to Mermaid, Graphviz DOT, or SVG, or generate an architecture report from the CLI. |
 
+**Try it in the sample:** search for `step_one` and choose **Show resolved call sites**. Open the caller `run` at [tool.py:6](fixtures/sample/tool.py#L6). Then return to the selected symbol and choose **Focus in Graph**. The sample’s [reference index](fixtures/golden/index.json) marks this call as exact.
+
 Rust, Python, TypeScript, JavaScript, and Go are supported. RepoWalk uses static analysis: exact, name-only, ambiguous, and unresolved edges are distinguished. Dynamic behavior and incomplete references still need to be checked against the source.
 
 ## CLI examples
 
-Run these from this checkout. Replace `./fixtures` with the directory you want to explore.
+Run these from this checkout. Replace `./fixtures/sample` with the directory you want to explore.
 
 ```sh
-cargo run --release -p repowalk-cli -- map ./fixtures
-cargo run --release -p repowalk-cli -- tour ./fixtures
-cargo run --release -p repowalk-cli -- find "main" ./fixtures --json
-cargo run --release -p repowalk-cli -- graph --format mermaid --scope call ./fixtures
+cargo run --release -p repowalk-cli -- map ./fixtures/sample
+cargo run --release -p repowalk-cli -- tour ./fixtures/sample
+cargo run --release -p repowalk-cli -- find "step_one" ./fixtures/sample --json
+cargo run --release -p repowalk-cli -- graph --format mermaid --scope call ./fixtures/sample
 ```
 
 Or install the terminal command with `cargo install --path crates/cli`. Run `repowalk --help` for `report`, `explain`, `flow`, `refs`, `variables`, and `complexity`. The `report` command exits nonzero for configured error-level guardrail findings.
@@ -63,7 +65,8 @@ The shared Rust core walks a repository, extracts definitions and references wit
 | [Core](crates/core) | Parsing, indexing, relationships, metrics, and exporters |
 | [Desktop GUI](crates/gui) | Guided reading, navigation, graphs, and editor |
 | [CLI](crates/cli) | Scriptable views over the same index |
-| [Fixtures](fixtures) | Sample code and regression inputs |
+| [Sample](fixtures/sample) | Small Rust and Python project used in the walkthrough |
+| [Fixtures](fixtures) | Other regression inputs for contributors |
 
 ## Development
 
