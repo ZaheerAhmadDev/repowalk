@@ -8,7 +8,7 @@ use repowalk_core::model::Index;
 use repowalk_core::search;
 
 /// Fuzzy hits shown while a query is typed.
-const MAX_HITS: usize = 20;
+pub(crate) const MAX_HITS: usize = 20;
 /// Symbol rows shown in the browsable list.
 const MAX_SYMBOLS: usize = 50;
 
@@ -23,6 +23,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         .hint_text("fuzzy search — press / to focus")
         .desired_width(ui.available_width())
         .show(ui);
+    if box_resp.response.changed() {
+        app.list_cursor = 0;
+    }
     if app.search_focus {
         app.search_focus = false;
         box_resp.response.request_focus();

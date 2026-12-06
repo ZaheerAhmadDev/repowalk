@@ -140,6 +140,39 @@ fn search_box_accepts_typed_text() {
     );
 }
 
+#[test]
+fn keyboard_can_open_the_last_ranked_search_hit() {
+    let mut h = harness();
+    let mut idx = sample_index();
+    let template = idx.symbols.pop().unwrap();
+    for line in 1..=12 {
+        let mut symbol = template.clone();
+        symbol.name = format!("run_{line}");
+        symbol.start_line = line;
+        symbol.end_line = line;
+        symbol.id = format!("src/main.rs:{line}");
+        idx.symbols.push(symbol);
+    }
+    let hits = repowalk_core::search::search(&idx, "run", 20);
+    assert_eq!(hits.len(), 12);
+    let app = h.state_mut();
+    app.index = Some(Arc::new(idx));
+    app.sidebar_tab = sidebar::Tab::Search;
+    app.query = "run".into();
+    h.run_steps(3);
+    for _ in 0..13 {
+        h.key_press(egui::Key::J);
+        h.run_steps(2);
+    }
+    h.key_press(egui::Key::Enter);
+    h.run_steps(2);
+    assert_eq!(h.state().list_cursor, 11);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::Symbol(hits[11].target.clone()))
+    );
+}
+
 /// The user's actual state: a real repo learned. Everything must paint and
 /// respond here — this is the state the "nothing shows up" report came from.
 #[test]
