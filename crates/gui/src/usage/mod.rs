@@ -9,6 +9,7 @@ use crate::ui_kit;
 
 mod refs;
 mod variables;
+pub(crate) use refs::show_call_sites;
 
 /// Which usage panel the sidebar is showing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
