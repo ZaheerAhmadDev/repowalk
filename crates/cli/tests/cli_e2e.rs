@@ -131,3 +131,20 @@ fn unknown_subcommand_exits_nonzero() {
         .expect("spawn repowalk-cli");
     assert!(!output.status.success(), "unknown command must fail");
 }
+
+#[test]
+fn find_json_reports_ranked_hits_and_empty_results() {
+    let repo = temp_repo("find-json");
+    let path = repo.to_str().unwrap();
+    let hits: Vec<repowalk_core::search::Hit> =
+        serde_json::from_str(&run(&["find", "e", path, "--json"])).unwrap();
+    assert!(hits
+        .iter()
+        .any(|h| h.path == "util.rs" && h.line == 9 && h.target == "util.rs:9"));
+    assert!(hits.len() >= 2);
+    assert!(hits.windows(2).all(|pair| pair[0].score >= pair[1].score));
+    for query in ["absent_symbol_zzz", " "] {
+        assert_eq!(run(&["find", "--json", query, path]).trim(), "[]");
+    }
+    fs::remove_dir_all(repo).unwrap();
+}

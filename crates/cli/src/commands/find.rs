@@ -5,9 +5,20 @@ use repowalk_core::pipeline;
 use repowalk_core::search;
 use std::path::Path;
 
-pub fn run(query: &str, path: &Path) -> anyhow::Result<()> {
+const HIT_LIMIT: usize = 20;
+
+pub fn run(query: &str, path: &Path, json: bool) -> anyhow::Result<()> {
     let idx = pipeline::build_index(path, &|_done| {})?;
-    print!("{}", render_find(&idx, query));
+    if json {
+        let hits = if query.trim().is_empty() {
+            Vec::new()
+        } else {
+            search::search(&idx, query, HIT_LIMIT)
+        };
+        println!("{}", serde_json::to_string(&hits)?);
+    } else {
+        print!("{}", render_find(&idx, query));
+    }
     Ok(())
 }
 
@@ -16,7 +27,7 @@ pub fn render_find(idx: &Index, query: &str) -> String {
     if query.trim().is_empty() {
         return "usage: repowalk find <query> <path>\n".to_string();
     }
-    let hits = search::search(idx, query, 20);
+    let hits = search::search(idx, query, HIT_LIMIT);
     if hits.is_empty() {
         return format!("No matches for {query:?}\n");
     }
