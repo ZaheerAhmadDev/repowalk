@@ -65,6 +65,12 @@ Implementation notes:
 
 ### U2 — "Explain this file" reading view (README roadmap item)
 
+> **Status:** shipped as `Mode::Read` (`crates/gui/src/read.rs`): header with
+> symbols/signatures + cached-metrics health verdict, source-order reading path,
+> selected-symbol Explain body, resolved/name-only usage strip, and CFG/Types/
+> Flow/source jumps. `Ctrl+E`, the toolbar **Read** segment and the palette entry
+> open it; two kittest tests cover the sections and the CFG cross-link.
+
 Problem: understanding one file today means consulting four separate surfaces —
 tour steps (`crates/core/src/tour.rs`), explain cards (`crates/gui/src/explain.rs`),
 usage/refs panels (`crates/gui/src/usage/`), and the CFG/types diagrams

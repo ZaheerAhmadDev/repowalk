@@ -189,11 +189,10 @@ cargo run --release -p repowalk-core --example bench_learn   # cold/warm learn t
 
 Shipped in 2.0: TypeScript / JavaScript, SVG graph export, control-flow / types / modules diagrams, usage and reference panels, notes, light theme, repo 101, a force ⇄ layered graph layout toggle, and CI guardrails.
 
-Shipped since 2.0: **U1 session persistence** — a relaunch reopens the last repository, its tabs, the chosen theme and the graph layout; the Open dialog lists recent repositories; a comfortable/compact density toggle lives in the View menu.
+Shipped since 2.0: **U1 session persistence** — a relaunch reopens the last repository, its tabs, the chosen theme and the graph layout; the Open dialog lists recent repositories; a comfortable/compact density toggle lives in the View menu. **U2 reading view** — `Ctrl+E` (or the **Read** segment) stitches a file's symbols, reading order, selected-symbol callers/callees, usage split and diagram/flow jumps into one page.
 
 Next, in rough order — specced in [`docs/v3-plan.md`](docs/v3-plan.md) (U1–U4, ready to implement):
 - U1 (remaining) a font-scale token alongside the shipped density toggle
-- U2 A single "explain this file" reading view that stitches tour + explain + usage + diagram
 - U3 Search upgrades: regex mode, call-site search, and search-result → graph focus
 - U4 Focus-zoom into clusters and breadcrumbs in the layered graph view
 - (deferred, largest effort: syntect-grade syntax highlighting and gutter caller markers)

@@ -4,7 +4,7 @@ use eframe::egui;
 
 use crate::app::{App, Mode, Selection, TracePick};
 use crate::theme;
-use repowalk_core::model::{EdgeKind, Index, SymbolKind};
+use repowalk_core::model::{EdgeKind, Index, Symbol, SymbolKind};
 
 /// Width of the fixed label column in the two-column sections.
 const LABEL_WIDTH: f32 = 80.0;
@@ -47,136 +47,141 @@ pub fn card(ui: &mut egui::Ui, app: &mut App) {
                 );
             });
 
-            if !sym.doc.is_empty() {
-                let summary = sym
-                    .doc
-                    .lines()
-                    .next()
-                    .unwrap_or_default()
-                    .trim()
-                    .to_string();
-                if !summary.is_empty() {
-                    ui.add_space(theme::space_1());
-                    ui.add(
-                        egui::Label::new(
-                            egui::RichText::new(summary).color(theme::text_secondary()),
-                        )
-                        .wrap(),
-                    );
-                }
-            }
-
-            if !sym.signature.is_empty() {
-                ui.add_space(theme::space_2());
-                egui::Frame::new()
-                    .fill(theme::surface_e2())
-                    .corner_radius(egui::CornerRadius::same(theme::CORNER_SM))
-                    .inner_margin(egui::Margin::symmetric(
-                        theme::space_2() as i8,
-                        theme::space_1() as i8,
-                    ))
-                    .show(ui, |ui| {
-                        ui.set_min_width(ui.available_width());
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(sym.signature.trim())
-                                    .monospace()
-                                    .color(theme::text_secondary()),
-                            )
-                            .wrap(),
-                        );
-                    });
-            }
-
-            ui.add_space(theme::space_2());
-            ui.horizontal(|ui| {
-                let file = sym.file.clone();
-                let line = sym.start_line;
-                let loc = format!("{file}:{line}");
-                if ui
-                    .link(egui::RichText::new(loc).monospace().color(theme::accent()))
-                    .clicked()
-                {
-                    app.select(Selection::File(file));
-                    app.jump_line = Some(line);
-                }
-                ui.label(
-                    egui::RichText::new(format!("· module {}", App::module_of(&sym.file)))
-                        .size(theme::FONT_SMALL)
-                        .color(theme::text_muted()),
-                );
-            });
-
-            ui.add_space(theme::space_2());
-            ui.horizontal(|ui| {
-                if ui
-                    .small_button("Trace from here")
-                    .on_hover_text(
-                        "Set A to this symbol and open Flow mode — \
-                         then pick B to play the workflow.",
-                    )
-                    .clicked()
-                {
-                    let b = app
-                        .trace
-                        .as_ref()
-                        .map(|(_, b)| b.clone())
-                        .unwrap_or_default();
-                    app.trace = Some((sym.id.clone(), b.clone()));
-                    app.flow.pick = if b.is_empty() {
-                        TracePick::PickB
-                    } else {
-                        TracePick::None
-                    };
-                    app.mode = Mode::Flow;
-                }
-                if ui
-                    .small_button("Trace to here")
-                    .on_hover_text(
-                        "Set B to this symbol and open Flow mode — \
-                         then pick A to play the workflow.",
-                    )
-                    .clicked()
-                {
-                    let a = app
-                        .trace
-                        .as_ref()
-                        .map(|(a, _)| a.clone())
-                        .unwrap_or_default();
-                    app.trace = Some((a.clone(), sym.id.clone()));
-                    app.flow.pick = if a.is_empty() {
-                        TracePick::PickA
-                    } else {
-                        TracePick::None
-                    };
-                    app.mode = Mode::Flow;
-                }
-            });
-
-            section(ui, "called by", |ui| callers(ui, app, &idx, &sym.id));
-            section(ui, "calls", |ui| callees(ui, app, &idx, &sym.id));
-
-            let nested: Vec<_> = idx
-                .symbols
-                .iter()
-                .filter(|s| s.container.as_deref() == Some(sym.name.as_str()))
-                .cloned()
-                .collect();
-            if !nested.is_empty() {
-                section(ui, "nested", |ui| {
-                    for n in nested {
-                        if ui
-                            .link(format!("{} ({}:{})", n.name, n.file, n.start_line))
-                            .clicked()
-                        {
-                            app.select(Selection::Symbol(n.id));
-                        }
-                    }
-                });
-            }
+            symbol_body(ui, app, &idx, &sym);
 
             ui.add_space(theme::space_3());
         });
+}
+
+/// The selected symbol's detail block — doc, signature, location, trace
+/// actions, callers, callees and nested items. Shared by the Explain card and
+/// the U2 reading view so both read from the same data path.
+pub(crate) fn symbol_body(ui: &mut egui::Ui, app: &mut App, idx: &Index, sym: &Symbol) {
+    if !sym.doc.is_empty() {
+        let summary = sym
+            .doc
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        if !summary.is_empty() {
+            ui.add_space(theme::space_1());
+            ui.add(
+                egui::Label::new(egui::RichText::new(summary).color(theme::text_secondary()))
+                    .wrap(),
+            );
+        }
+    }
+
+    if !sym.signature.is_empty() {
+        ui.add_space(theme::space_2());
+        egui::Frame::new()
+            .fill(theme::surface_e2())
+            .corner_radius(egui::CornerRadius::same(theme::CORNER_SM))
+            .inner_margin(egui::Margin::symmetric(
+                theme::space_2() as i8,
+                theme::space_1() as i8,
+            ))
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(sym.signature.trim())
+                            .monospace()
+                            .color(theme::text_secondary()),
+                    )
+                    .wrap(),
+                );
+            });
+    }
+
+    ui.add_space(theme::space_2());
+    ui.horizontal(|ui| {
+        let file = sym.file.clone();
+        let line = sym.start_line;
+        let loc = format!("{file}:{line}");
+        if ui
+            .link(egui::RichText::new(loc).monospace().color(theme::accent()))
+            .clicked()
+        {
+            app.select(Selection::File(file));
+            app.jump_line = Some(line);
+        }
+        ui.label(
+            egui::RichText::new(format!("· module {}", App::module_of(&sym.file)))
+                .size(theme::FONT_SMALL)
+                .color(theme::text_muted()),
+        );
+    });
+
+    ui.add_space(theme::space_2());
+    ui.horizontal(|ui| {
+        if ui
+            .small_button("Trace from here")
+            .on_hover_text(
+                "Set A to this symbol and open Flow mode — \
+                 then pick B to play the workflow.",
+            )
+            .clicked()
+        {
+            let b = app
+                .trace
+                .as_ref()
+                .map(|(_, b)| b.clone())
+                .unwrap_or_default();
+            app.trace = Some((sym.id.clone(), b.clone()));
+            app.flow.pick = if b.is_empty() {
+                TracePick::PickB
+            } else {
+                TracePick::None
+            };
+            app.mode = Mode::Flow;
+        }
+        if ui
+            .small_button("Trace to here")
+            .on_hover_text(
+                "Set B to this symbol and open Flow mode — \
+                 then pick A to play the workflow.",
+            )
+            .clicked()
+        {
+            let a = app
+                .trace
+                .as_ref()
+                .map(|(a, _)| a.clone())
+                .unwrap_or_default();
+            app.trace = Some((a.clone(), sym.id.clone()));
+            app.flow.pick = if a.is_empty() {
+                TracePick::PickA
+            } else {
+                TracePick::None
+            };
+            app.mode = Mode::Flow;
+        }
+    });
+
+    section(ui, "called by", |ui| callers(ui, app, idx, &sym.id));
+    section(ui, "calls", |ui| callees(ui, app, idx, &sym.id));
+
+    let nested: Vec<_> = idx
+        .symbols
+        .iter()
+        .filter(|s| s.container.as_deref() == Some(sym.name.as_str()))
+        .cloned()
+        .collect();
+    if !nested.is_empty() {
+        section(ui, "nested", |ui| {
+            for n in nested {
+                if ui
+                    .link(format!("{} ({}:{})", n.name, n.file, n.start_line))
+                    .clicked()
+                {
+                    app.select(Selection::Symbol(n.id));
+                }
+            }
+        });
+    }
 }
 
 fn hint(ui: &mut egui::Ui, text: &str) {
@@ -188,7 +193,7 @@ fn hint(ui: &mut egui::Ui, text: &str) {
 }
 
 /// Two-column row: muted small label, then content that wraps in the rest.
-fn section(ui: &mut egui::Ui, label: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
+pub(crate) fn section(ui: &mut egui::Ui, label: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(theme::space_2());
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(
@@ -207,7 +212,7 @@ fn section(ui: &mut egui::Ui, label: &str, add_contents: impl FnOnce(&mut egui::
     });
 }
 
-fn callers(ui: &mut egui::Ui, app: &mut App, idx: &Index, symbol_id: &str) {
+pub(crate) fn callers(ui: &mut egui::Ui, app: &mut App, idx: &Index, symbol_id: &str) {
     let mut callers: Vec<(String, usize)> = idx
         .edges
         .iter()
@@ -248,7 +253,7 @@ fn callers(ui: &mut egui::Ui, app: &mut App, idx: &Index, symbol_id: &str) {
     }
 }
 
-fn callees(ui: &mut egui::Ui, app: &mut App, idx: &Index, symbol_id: &str) {
+pub(crate) fn callees(ui: &mut egui::Ui, app: &mut App, idx: &Index, symbol_id: &str) {
     let mut callees: Vec<(String, usize)> = idx
         .edges
         .iter()
@@ -303,7 +308,7 @@ fn none(ui: &mut egui::Ui) {
     );
 }
 
-fn kind_label(kind: SymbolKind) -> &'static str {
+pub(crate) fn kind_label(kind: SymbolKind) -> &'static str {
     match kind {
         SymbolKind::Function => "fn",
         SymbolKind::Method => "method",

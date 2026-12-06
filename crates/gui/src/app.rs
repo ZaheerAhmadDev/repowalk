@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use crate::theme;
-use crate::{diagrams, flow, graph, icons, quick_open, sidebar, tabs, text, usage};
+use crate::{diagrams, flow, graph, icons, quick_open, read, sidebar, tabs, text, usage};
 
 /// (edges, symbols, edge_calls, edge_imports) signature guarding graph rebuilds.
 pub type GraphState = ((usize, usize, bool, bool), crate::graph::render::WalkGraph);
@@ -22,6 +22,8 @@ pub enum Mode {
     Flow,
     /// v2: CFG / type / module diagrams (F2, F3).
     Diagrams,
+    /// v3 U2: the stitched "explain this file" reading view.
+    Read,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -651,6 +653,7 @@ impl App {
             ctrl_b,
             ctrl_w,
             ctrl_tab,
+            ctrl_e,
         ) = ctx.input(|i| {
             (
                 i.key_pressed(egui::Key::Tab) && i.modifiers.is_none(),
@@ -669,6 +672,7 @@ impl App {
                 i.key_pressed(egui::Key::B) && i.modifiers.ctrl && !i.modifiers.shift,
                 i.key_pressed(egui::Key::W) && i.modifiers.ctrl && !i.modifiers.shift,
                 i.key_pressed(egui::Key::Tab) && i.modifiers.ctrl,
+                i.key_pressed(egui::Key::E) && i.modifiers.ctrl && !i.modifiers.shift,
             )
         });
         // When a text field holds focus, the vim-ish bare keys (`g`, Tab,
@@ -726,7 +730,8 @@ impl App {
                 Mode::Text => Mode::Graph,
                 Mode::Graph => Mode::Flow,
                 Mode::Flow => Mode::Diagrams,
-                Mode::Diagrams => Mode::Text,
+                Mode::Diagrams => Mode::Read,
+                Mode::Read => Mode::Text,
             });
         }
         if slash && !editing {
@@ -750,6 +755,11 @@ impl App {
         }
         if ctrl_s {
             self.save_open_file();
+        }
+        if ctrl_e && !editing {
+            // U2: open the reading view for the current document. It falls back
+            // to the selection when no file buffer is open yet.
+            self.set_mode(Mode::Read);
         }
         if j && !editing {
             self.list_cursor = self.list_cursor.saturating_add(1);
@@ -832,6 +842,7 @@ impl App {
                     "graph" => Some(Mode::Graph),
                     "flow" => Some(Mode::Flow),
                     "diagrams" => Some(Mode::Diagrams),
+                    "read" => Some(Mode::Read),
                     "text" => Some(Mode::Text),
                     _ => None,
                 };
@@ -1040,6 +1051,7 @@ impl App {
             let graph_active = self.mode == Mode::Graph;
             let flow_active = self.mode == Mode::Flow;
             let diagrams_active = self.mode == Mode::Diagrams;
+            let read_active = self.mode == Mode::Read;
             if mode_segment(ui, "Text", "Tab", text_active).clicked() {
                 self.set_mode(Mode::Text);
             }
@@ -1051,6 +1063,9 @@ impl App {
             }
             if mode_segment(ui, "Diagrams", "Tab", diagrams_active).clicked() {
                 self.set_mode(Mode::Diagrams);
+            }
+            if mode_segment(ui, "Read", "Ctrl+E", read_active).clicked() {
+                self.set_mode(Mode::Read);
             }
 
             ui.separator();
@@ -1487,6 +1502,7 @@ impl App {
                 PaletteKind::ModeGraph => self.set_mode(Mode::Graph),
                 PaletteKind::ModeFlow => self.set_mode(Mode::Flow),
                 PaletteKind::ModeDiagrams => self.set_mode(Mode::Diagrams),
+                PaletteKind::ModeRead => self.set_mode(Mode::Read),
                 PaletteKind::PanelExplorer => {
                     self.sidebar_tab = sidebar::Tab::Explorer;
                     self.show_sidebar = true;
@@ -1562,7 +1578,8 @@ impl App {
                     .spacing([theme::space_6(), theme::space_1()])
                     .show(ui, |ui| {
                         for (keys, desc) in [
-                            ("Tab", "Cycle Text / Graph / Flow / Diagrams"),
+                            ("Tab", "Cycle Text / Graph / Flow / Diagrams / Read"),
+                            ("Ctrl+E", "Reading view for the open file"),
                             ("Ctrl+K", "Command palette"),
                             ("Ctrl+P", "Quick open a file"),
                             ("/", "Raise the Search panel and focus it"),
@@ -1726,6 +1743,7 @@ impl eframe::App for App {
                 Mode::Graph => graph::ui(ui, self),
                 Mode::Flow => flow::ui(&ctx, ui, self),
                 Mode::Diagrams => diagrams::ui(ui, self),
+                Mode::Read => read::ui(ui, self),
             }
         });
 
@@ -1878,6 +1896,7 @@ enum PaletteKind {
     ModeGraph,
     ModeFlow,
     ModeDiagrams,
+    ModeRead,
     PanelExplorer,
     PanelSearch,
     QuickOpen,
@@ -1900,124 +1919,139 @@ enum PaletteKind {
 
 #[derive(Clone)]
 struct PaletteAction {
-    label: &'static str,
+    label: String,
     hint: &'static str,
     kind: PaletteKind,
 }
 
-fn palette_actions(_app: &App) -> Vec<PaletteAction> {
-    vec![
+fn palette_actions(app: &App) -> Vec<PaletteAction> {
+    let mut actions = vec![
         PaletteAction {
-            label: "Switch to Text mode",
+            label: "Switch to Text mode".to_string(),
             hint: "Tab",
             kind: PaletteKind::ModeText,
         },
         PaletteAction {
-            label: "Switch to Graph mode",
+            label: "Switch to Graph mode".to_string(),
             hint: "Tab / g",
             kind: PaletteKind::ModeGraph,
         },
         PaletteAction {
-            label: "Switch to Flow mode",
+            label: "Switch to Flow mode".to_string(),
             hint: "Tab",
             kind: PaletteKind::ModeFlow,
         },
         PaletteAction {
-            label: "Switch to Diagrams mode",
+            label: "Switch to Diagrams mode".to_string(),
             hint: "Tab",
             kind: PaletteKind::ModeDiagrams,
         },
         PaletteAction {
-            label: "Show variables panel",
+            label: "Show variables panel".to_string(),
             hint: "",
             kind: PaletteKind::PanelUsage,
         },
         PaletteAction {
-            label: "Show Explorer",
+            label: "Show Explorer".to_string(),
             hint: "Ctrl+B to toggle the sidebar",
             kind: PaletteKind::PanelExplorer,
         },
         PaletteAction {
-            label: "Show search panel",
+            label: "Show search panel".to_string(),
             hint: "/",
             kind: PaletteKind::PanelSearch,
         },
         PaletteAction {
-            label: "Show repository health panel",
+            label: "Show repository health panel".to_string(),
             hint: "",
             kind: PaletteKind::PanelHealth,
         },
         PaletteAction {
-            label: "Show notes panel",
+            label: "Show notes panel".to_string(),
             hint: "",
             kind: PaletteKind::PanelNotes,
         },
         PaletteAction {
-            label: "Show Repo 101 (onboarding)",
+            label: "Show Repo 101 (onboarding)".to_string(),
             hint: "",
             kind: PaletteKind::PanelOnboard,
         },
         PaletteAction {
-            label: "Focus search",
+            label: "Focus search".to_string(),
             hint: "/",
             kind: PaletteKind::FocusSearch,
         },
         PaletteAction {
-            label: "Open repository…",
+            label: "Open repository…".to_string(),
             hint: "",
             kind: PaletteKind::OpenRepo,
         },
         PaletteAction {
-            label: "Quick open a file",
+            label: "Quick open a file".to_string(),
             hint: "Ctrl+P",
             kind: PaletteKind::QuickOpen,
         },
         PaletteAction {
-            label: "Export window to PNG",
+            label: "Export window to PNG".to_string(),
             hint: "",
             kind: PaletteKind::ExportPng,
         },
         PaletteAction {
-            label: "Export tour+health to Markdown",
+            label: "Export tour+health to Markdown".to_string(),
             hint: "",
             kind: PaletteKind::ExportMd,
         },
         PaletteAction {
-            label: "Export architecture report to Markdown",
+            label: "Export architecture report to Markdown".to_string(),
             hint: "",
             kind: PaletteKind::ExportArchitecture,
         },
         PaletteAction {
-            label: "Export call graph to Mermaid",
+            label: "Export call graph to Mermaid".to_string(),
             hint: "",
             kind: PaletteKind::ExportMermaid,
         },
         PaletteAction {
-            label: "Export call graph to Graphviz DOT",
+            label: "Export call graph to Graphviz DOT".to_string(),
             hint: "",
             kind: PaletteKind::ExportDot,
         },
         PaletteAction {
-            label: "Export call graph to SVG",
+            label: "Export call graph to SVG".to_string(),
             hint: "",
             kind: PaletteKind::ExportSvg,
         },
         PaletteAction {
-            label: "Toggle light / dark theme",
+            label: "Toggle light / dark theme".to_string(),
             hint: "Ctrl+T",
             kind: PaletteKind::ToggleTheme,
         },
         PaletteAction {
-            label: "Toggle keyboard shortcuts",
+            label: "Toggle keyboard shortcuts".to_string(),
             hint: "?",
             kind: PaletteKind::Shortcuts,
         },
         PaletteAction {
-            label: "Clear selection / trace",
+            label: "Clear selection / trace".to_string(),
             hint: "Esc",
             kind: PaletteKind::ClearSelection,
         },
-    ]
+    ];
+
+    // U2: the reading view entry names the open document when there is one.
+    let label = match app.open_file.as_deref() {
+        Some(file) => format!("Reading view for {file}"),
+        None => "Switch to Reading view".to_string(),
+    };
+    actions.insert(
+        4,
+        PaletteAction {
+            label,
+            hint: "Ctrl+E",
+            kind: PaletteKind::ModeRead,
+        },
+    );
+    actions
 }
 
 #[cfg(test)]

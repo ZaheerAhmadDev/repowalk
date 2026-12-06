@@ -46,6 +46,8 @@ impl TabView {
                     .unwrap_or(path);
                 if base.is_empty() {
                     "(untitled)".into()
+                } else if self.mode == Mode::Read {
+                    format!("Reading · {base}")
                 } else {
                     base.to_string()
                 }
@@ -55,6 +57,7 @@ impl TabView {
                 Mode::Graph => "Call graph".into(),
                 Mode::Flow => "Flow trace".into(),
                 Mode::Diagrams => format!("Diagrams · {}", diagram_label(self.diagrams)),
+                Mode::Read => "Reading view".into(),
             },
         }
     }
@@ -219,6 +222,7 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
                                 crate::app::Mode::Graph => crate::icons::GRAPH,
                                 crate::app::Mode::Flow => crate::icons::ARROW_RIGHT,
                                 crate::app::Mode::Diagrams => crate::icons::BEAKER,
+                                crate::app::Mode::Read => crate::icons::OWNER_GUIDE,
                                 crate::app::Mode::Text => crate::icons::FILE,
                             };
                             ui.label(crate::icons::glyph(icon, 13.0).color(if active {

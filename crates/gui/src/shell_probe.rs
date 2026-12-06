@@ -624,3 +624,62 @@ fn recent_repos_are_deduped_and_capped() {
     );
     assert_eq!(app.recent_repos.len(), RECENT_LIMIT);
 }
+
+/// U2: the reading view stitches all five sections for the open file.
+#[test]
+fn reading_view_stitches_the_file_sections() {
+    let mut harness = harness();
+    harness.state_mut().index = Some(std::sync::Arc::new(sample_index()));
+    harness.state_mut().open_file = Some("src/main.rs".into());
+    harness.state_mut().set_mode(Mode::Read);
+    harness.run_steps(4);
+
+    let tree = dump_tree(&harness);
+    for label in ["SYMBOLS", "READING ORDER", "SELECTED SYMBOL"] {
+        assert!(
+            tree.contains(label),
+            "reading view is missing {label:?}:\n{tree}"
+        );
+    }
+    for label in [
+        "Open CFG",
+        "Open Types",
+        "Flow for this file",
+        "Open source",
+    ] {
+        assert!(
+            harness.query_by_label(label).is_some(),
+            "reading view is missing the {label:?} button:\n{tree}"
+        );
+    }
+    assert!(
+        tree.contains("run"),
+        "the file's symbol `run` should be listed:\n{tree}"
+    );
+}
+
+/// U2 accept 2: "Open CFG" carries the selected symbol into the diagram view.
+#[test]
+fn reading_view_footer_opens_the_selected_symbols_cfg() {
+    let mut harness = harness();
+    harness.state_mut().index = Some(std::sync::Arc::new(sample_index()));
+    harness.state_mut().open_file = Some("src/main.rs".into());
+    harness.state_mut().selection = Some(Selection::Symbol("src/main.rs:10".into()));
+    harness.state_mut().set_mode(Mode::Read);
+    harness.run_steps(4);
+
+    harness.get_by_label("Open CFG").click();
+    harness.run_steps(2);
+
+    assert_eq!(harness.state().mode, Mode::Diagrams);
+    assert_eq!(
+        harness.state().diagrams.tab,
+        diagrams::DiagramsTab::Control,
+        "CFG must open the control-flow sub-tab"
+    );
+    assert_eq!(
+        harness.state().selection,
+        Some(Selection::Symbol("src/main.rs:10".into())),
+        "the diagram must stay centred on the selected symbol"
+    );
+}

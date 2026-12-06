@@ -12,6 +12,7 @@ mod icons;
 mod notes;
 mod onboard;
 mod quick_open;
+mod read;
 mod sidebar;
 mod tabs;
 mod text;
