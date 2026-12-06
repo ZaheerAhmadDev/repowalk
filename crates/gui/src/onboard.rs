@@ -393,6 +393,13 @@ fn where_start(ui: &mut egui::Ui, app: &mut App, idx: &Index, cen: &Census) {
             }
             resp.on_hover_text(path.as_str());
         }
+        if cen.entrypoints.len() > MAX_ENTRYPOINTS
+            && ui
+                .link(format!("Show all {} entry points", cen.entrypoints.len()))
+                .clicked()
+        {
+            app.sidebar_tab = crate::sidebar::Tab::Map;
+        }
     }
 
     // Then the tour's ranked order (fan-in + entrypoint + docs − depth, SCCs
