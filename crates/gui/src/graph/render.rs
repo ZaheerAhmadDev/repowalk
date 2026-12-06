@@ -699,6 +699,7 @@ pub struct BuildParams<'a> {
     pub confidence: ConfidenceFilter,
     pub module: Option<&'a str>,
     pub path: &'a str,
+    pub folder: &'a str,
     pub symbol_kind: Option<repowalk_core::model::SymbolKind>,
     pub collapsed: &'a BTreeSet<String>,
     pub god_files: &'a BTreeSet<String>,
@@ -884,8 +885,14 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
         {
             continue;
         }
-        let a = ensure_node(&caller, &a_info, p.collapsed, &mut meta, &mut members);
-        let b = ensure_node(&e.callee, &b_info, p.collapsed, &mut meta, &mut members);
+        // A crossing edge still contributes its endpoint inside the folder.
+        let a = filter::path_kept(&a_info.module, p.folder)
+            .then(|| ensure_node(&caller, &a_info, p.collapsed, &mut meta, &mut members));
+        let b = filter::path_kept(&b_info.module, p.folder)
+            .then(|| ensure_node(&e.callee, &b_info, p.collapsed, &mut meta, &mut members));
+        let (Some(a), Some(b)) = (a, b) else {
+            continue;
+        };
         if a == b {
             continue;
         }
@@ -1012,6 +1019,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         confidence: state.confidence,
         module: state.module.clone(),
         path: state.path.clone(),
+        folder: state.folder.clone(),
         symbol_kind: state.symbol_kind,
         collapsed: state.collapsed.clone(),
     };
@@ -1026,6 +1034,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     .collect()
             })
             .unwrap_or_default();
+        let mut collapsed = state.collapsed.clone();
+        collapsed.remove(&state.folder);
         let built = build_graph(
             &idx,
             &BuildParams {
@@ -1035,7 +1045,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 module: state.module.as_deref(),
                 path: &state.path,
                 symbol_kind: state.symbol_kind,
-                collapsed: &state.collapsed,
+                folder: &state.folder,
+                collapsed: &collapsed,
                 god_files: &god,
                 cap: NODE_CAP,
             },
@@ -1093,6 +1104,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 let mut interacted = false;
                 let interactions = egui_graphs::SettingsInteraction::new()
                     .with_dragging_enabled(true)
+                    .with_node_clicking_enabled(true)
                     .with_node_selection_enabled(true);
                 let navigations = egui_graphs::SettingsNavigation::new()
                     .with_zoom_and_pan_enabled(true)
@@ -1295,8 +1307,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             // by `interaction::handle` (single source).
             if let Some(module) = toggle_cluster {
                 let mut st = load_state(ui.ctx());
-                if !st.collapsed.remove(&module) {
-                    st.collapsed.insert(module);
+                if st.layout == GraphLayout::Layered && module != "(root)" {
+                    st.folder = module;
+                } else {
+                    st.collapsed.remove(&module);
                 }
                 save_state(ui.ctx(), st);
             }
@@ -1358,7 +1372,8 @@ fn empty_canvas(ui: &mut egui::Ui, app: &mut App, msg: &str) {
 
 /// Empty-filter state drawn inside the canvas frame (not a blank surface).
 fn empty_canvas_inline(ui: &mut egui::Ui, state: &GraphUiState, app: &App) {
-    let filtered = state.module.is_some()
+    let filtered = !state.folder.is_empty()
+        || state.module.is_some()
         || state.confidence == ConfidenceFilter::ExactOnly
         || !app.edge_calls
         || !app.edge_imports;
@@ -1714,6 +1729,7 @@ mod tests {
             confidence: ConfidenceFilter::All,
             module: None,
             path: "",
+            folder: "",
             symbol_kind: None,
             collapsed,
             god_files: &EMPTY_GOD,

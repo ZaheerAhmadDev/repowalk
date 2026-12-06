@@ -667,6 +667,104 @@ fn graph_toolbar_controls_stay_on_screen_at_1280() {
     );
 }
 
+#[test]
+fn layered_folder_breadcrumbs_use_the_full_cluster_path() {
+    use crate::graph::{filter::GraphLayout, render};
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+
+    let mut ctx = None;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 800.0))
+        .build_eframe(|cc| {
+            ctx = Some(cc.egui_ctx.clone());
+            App::new(cc)
+        });
+    let ctx = ctx.unwrap();
+    let mut state = render::load_state(&ctx);
+    state.layout = GraphLayout::Layered;
+    let mut index = sample_index();
+    let template = index.symbols.pop().unwrap();
+    for folder in ["client/src", "server/src"] {
+        state.collapsed.insert(folder.into());
+        let mut caller = template.clone();
+        caller.file = format!("{folder}/lib.rs");
+        caller.id = format!("{}:10", caller.file);
+        let mut callee = caller.clone();
+        callee.id = format!("{}:20", caller.file);
+        index.edges.push(Edge {
+            caller: caller.id.clone(),
+            callee: "client/src/lib.rs:20".into(),
+            kind: EdgeKind::Call,
+            confidence: Confidence::Exact,
+            line: 10,
+        });
+        index.symbols.extend([caller, callee]);
+    }
+    render::save_state(&ctx, state);
+    h.state_mut().index = Some(Arc::new(index));
+    h.state_mut().set_mode(Mode::Graph);
+    h.run_steps(5);
+    let graph = |app: &App| {
+        app.graph_state
+            .as_ref()
+            .unwrap()
+            .1
+            .g()
+            .node_weights()
+            .map(|node| (node.payload().id.clone(), node.location()))
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let nodes = graph(h.state());
+    assert_eq!(nodes.len(), 2);
+    let edge_count = |app: &App| app.graph_state.as_ref().unwrap().1.edge_count();
+    assert_eq!(edge_count(h.state()), 1);
+    let fill = crate::theme::with_alpha(crate::theme::module_color("server/src"), 46);
+    let pos = h
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|shape| match &shape.shape {
+            egui::Shape::Rect(rect) if rect.fill == fill => Some(rect.rect.center()),
+            _ => None,
+        })
+        .max_by(|a, b| a.x.total_cmp(&b.x))
+        .expect("server/src cluster is painted");
+    h.hover_at(pos);
+    h.drag_at(pos);
+    h.run_steps(1);
+    h.event(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.run_steps(4);
+
+    assert_eq!(
+        render::load_state(&ctx).folder,
+        "server/src",
+        "{pos:?} {nodes:?}"
+    );
+    let focused = graph(h.state());
+    assert_eq!(
+        focused.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["server/src/lib.rs:10"]
+    );
+    assert_eq!(edge_count(h.state()), 0);
+    h.get_by_label("server").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(render::load_state(&ctx).folder, "server");
+    assert!(graph(h.state()).contains_key("cluster:server/src"));
+    assert_eq!(graph(h.state()).len(), 1);
+    h.get_by_label("Repository").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(
+        graph(h.state()).keys().collect::<Vec<_>>(),
+        nodes.keys().collect::<Vec<_>>()
+    );
+    assert_eq!(edge_count(h.state()), 1);
+}
+
 /// U1: the durable session must survive a save/load cycle through eframe's
 /// storage exactly (repo, theme, sidebar, tabs, active tab, mode, panel).
 #[test]

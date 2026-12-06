@@ -129,6 +129,7 @@ pub struct GraphUiState {
     pub search: String,
     /// Repo-relative path prefix. Empty means every path.
     pub path: String,
+    pub folder: String,
     /// When set, only symbols of this kind stay in the graph.
     pub symbol_kind: Option<SymbolKind>,
     /// Which layout algorithm positions the nodes.
@@ -159,6 +160,7 @@ pub struct BuildSig {
     pub confidence: ConfidenceFilter,
     pub module: Option<String>,
     pub path: String,
+    pub folder: String,
     pub symbol_kind: Option<SymbolKind>,
     pub collapsed: BTreeSet<String>,
 }
