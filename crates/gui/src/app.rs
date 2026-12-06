@@ -763,6 +763,11 @@ impl App {
         }
         if j && !editing {
             self.list_cursor = self.list_cursor.saturating_add(1);
+            if self.sidebar_tab == sidebar::Tab::Search && !self.query.trim().is_empty() {
+                self.list_cursor = self
+                    .list_cursor
+                    .min(self.sidebar_list_entries().len().saturating_sub(1));
+            }
         }
         if k && !editing {
             self.list_cursor = self.list_cursor.saturating_sub(1);
@@ -788,7 +793,7 @@ impl App {
         // hits"; cursor 0 used to select tour[0] no matter what you typed,
         // and file-path hits were pushed as symbol ids that never opened.
         if !self.query.trim().is_empty() {
-            return repowalk_core::search::search(idx, &self.query, 10)
+            return repowalk_core::search::search(idx, &self.query, sidebar::search::MAX_HITS)
                 .into_iter()
                 .map(|h| match idx.symbols.iter().find(|s| s.id == h.target) {
                     Some(_) => Selection::Symbol(h.target.clone()),
