@@ -693,7 +693,7 @@ fn layered_folder_breadcrumbs_use_the_full_cluster_path() {
         callee.id = format!("{}:20", caller.file);
         index.edges.push(Edge {
             caller: caller.id.clone(),
-            callee: callee.id.clone(),
+            callee: "client/src/lib.rs:20".into(),
             kind: EdgeKind::Call,
             confidence: Confidence::Exact,
             line: 10,
@@ -716,6 +716,8 @@ fn layered_folder_breadcrumbs_use_the_full_cluster_path() {
     };
     let nodes = graph(h.state());
     assert_eq!(nodes.len(), 2);
+    let edge_count = |app: &App| app.graph_state.as_ref().unwrap().1.edge_count();
+    assert_eq!(edge_count(h.state()), 1);
     let fill = crate::theme::with_alpha(crate::theme::module_color("server/src"), 46);
     let pos = h
         .output()
@@ -744,8 +746,11 @@ fn layered_folder_breadcrumbs_use_the_full_cluster_path() {
         "{pos:?} {nodes:?}"
     );
     let focused = graph(h.state());
-    assert_eq!(focused.len(), 2);
-    assert!(focused.keys().all(|id| id.starts_with("server/src/")));
+    assert_eq!(
+        focused.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["server/src/lib.rs:10"]
+    );
+    assert_eq!(edge_count(h.state()), 0);
     h.get_by_label("server").click_accesskit();
     h.run_steps(3);
     assert_eq!(render::load_state(&ctx).folder, "server");
@@ -757,6 +762,7 @@ fn layered_folder_breadcrumbs_use_the_full_cluster_path() {
         graph(h.state()).keys().collect::<Vec<_>>(),
         nodes.keys().collect::<Vec<_>>()
     );
+    assert_eq!(edge_count(h.state()), 1);
 }
 
 /// U1: the durable session must survive a save/load cycle through eframe's

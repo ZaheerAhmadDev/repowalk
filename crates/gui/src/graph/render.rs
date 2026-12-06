@@ -880,15 +880,19 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
                 continue;
             }
         }
-        if !filter::path_kept(&a_info.module, p.folder)
-            || !filter::path_kept(&b_info.module, p.folder)
-            || !endpoint_kept(&caller, &sym_of, p.path, p.symbol_kind)
+        if !endpoint_kept(&caller, &sym_of, p.path, p.symbol_kind)
             || !endpoint_kept(&e.callee, &sym_of, p.path, p.symbol_kind)
         {
             continue;
         }
-        let a = ensure_node(&caller, &a_info, p.collapsed, &mut meta, &mut members);
-        let b = ensure_node(&e.callee, &b_info, p.collapsed, &mut meta, &mut members);
+        // A crossing edge still contributes its endpoint inside the folder.
+        let a = filter::path_kept(&a_info.module, p.folder)
+            .then(|| ensure_node(&caller, &a_info, p.collapsed, &mut meta, &mut members));
+        let b = filter::path_kept(&b_info.module, p.folder)
+            .then(|| ensure_node(&e.callee, &b_info, p.collapsed, &mut meta, &mut members));
+        let (Some(a), Some(b)) = (a, b) else {
+            continue;
+        };
         if a == b {
             continue;
         }
