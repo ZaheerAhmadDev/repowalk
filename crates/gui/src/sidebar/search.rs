@@ -66,8 +66,22 @@ fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                 let selected = app.selection.as_ref() == Some(&sel) || i == app.list_cursor;
                 let meta = loc.as_deref().map(Meta::muted);
                 let resp = data_row(ui, selected, ("search-hit", i), name, meta);
+                resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::WidgetType::Button,
+                        true,
+                        format!("Open {}", hit.target),
+                    )
+                });
                 if resp.clicked() {
-                    app.select(sel);
+                    app.select(sel.clone());
+                }
+                if sym.is_some()
+                    && app.analysis.is_some()
+                    && app.selection.as_ref() == Some(&sel)
+                    && ui.small_button("Show resolved call sites").clicked()
+                {
+                    crate::usage::show_call_sites(ui.ctx(), app);
                 }
             }
         });

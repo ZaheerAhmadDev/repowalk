@@ -683,3 +683,61 @@ fn reading_view_footer_opens_the_selected_symbols_cfg() {
         "the diagram must stay centred on the selected symbol"
     );
 }
+
+#[test]
+fn search_opens_resolved_call_site_in_source() {
+    use repowalk_core::analysis::{FunctionCfg, UseKind, UseSite};
+    let mut h = harness();
+    let idx = sample_index();
+    let target = idx.symbols[0].id.clone();
+    let mut analysis = Analysis::new();
+    analysis.cfgs.push(FunctionCfg {
+        symbol: target.clone(),
+        nodes: vec![],
+        edges: vec![],
+        cyclomatic: 1,
+        max_nesting: 0,
+        cognitive: 0,
+    });
+    for (line, kind, id) in [
+        (20, UseKind::Call, target.as_str()),
+        (21, UseKind::Call, "run"),
+        (22, UseKind::VarRead, target.as_str()),
+    ] {
+        analysis.uses.push(UseSite {
+            target: id.into(),
+            file: "src/caller.rs".into(),
+            line,
+            col: 4,
+            kind,
+            snippet: String::new(),
+        });
+    }
+    let app = h.state_mut();
+    let caller_source = format!("{}    run();", "\n".repeat(19));
+    app.editor_buffers
+        .insert("src/caller.rs".into(), caller_source.clone());
+    app.editor_buffers
+        .insert("src/main.rs".into(), "\n".repeat(9) + "fn run() {}");
+    app.index = Some(Arc::new(idx));
+    app.analysis = Some(Arc::new(analysis));
+    app.sidebar_tab = crate::sidebar::Tab::Search;
+    app.query = "run".into();
+    h.run_steps(3);
+    h.get_by_label("Open src/main.rs:10").click_accesskit();
+    h.run_steps(3);
+    h.get_by_label("Show resolved call sites").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Open src/caller.rs:21:4").is_none());
+    assert!(h.query_by_label("Open src/caller.rs:22:4").is_none());
+    h.get_by_label("Open src/caller.rs:20:4").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/caller.rs"));
+    assert_eq!(h.state().editor_buffers["src/caller.rs"], caller_source);
+    assert!(
+        h.state().jump_line.is_none(),
+        "editor must consume the line jump"
+    );
+    assert!(h.query_by_label("Save (Ctrl+S)").is_some());
+    assert_eq!(h.state().selection, Some(Selection::Symbol(target)));
+}
