@@ -458,15 +458,12 @@ fn live_only(ui: &mut egui::Ui, app: &App) {
     }
 }
 
-/// The learn phase (driven by `app.progress`) plus the analysis counts once they
+/// The active learn phase plus the analysis counts once they
 /// land. When there is no analysis yet, say so instead of showing empty numbers.
 fn live_state(ui: &mut egui::Ui, app: &App, analysis: Option<&Analysis>) {
     theme::section_header(ui, "Status");
-    let (phase, done, total, finished) = {
-        let p = app.progress.lock().unwrap();
-        (p.phase.clone(), p.done, p.total, p.finished)
-    };
-    if !finished && !phase.is_empty() && done < total {
+    let (phase, done, total) = progress(app);
+    if !phase.is_empty() && done < total {
         muted(ui, &format!("learning · {phase} · {done}/{total} files"));
     } else if let Some(a) = analysis {
         muted(
@@ -483,9 +480,10 @@ fn live_state(ui: &mut egui::Ui, app: &App, analysis: Option<&Analysis>) {
     }
 }
 
-fn progress(app: &App) -> (String, usize, usize) {
-    let p = app.progress.lock().unwrap();
-    (p.phase.clone(), p.done, p.total)
+fn progress(app: &App) -> (&'static str, usize, usize) {
+    app.indexing_progress()
+        .map(|p| (p.phase, p.done, p.total))
+        .unwrap_or_default()
 }
 
 // ── Pure census / risk reads (unit-testable, no egui) ───────────────────────

@@ -6,7 +6,11 @@ use repowalk_core::analysis::Analysis;
 use repowalk_core::export::Diagram;
 use repowalk_core::model::Index;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+#[path = "repository_open.rs"]
+mod repository_open;
+use repository_open::{LearnedRepository, OpenEvent, RepositoryOpen};
 
 use crate::theme;
 use crate::{diagrams, flow, graph, icons, quick_open, read, sidebar, tabs, text, usage};
@@ -48,27 +52,6 @@ pub enum TracePick {
     PickB,
 }
 
-/// Background indexing progress shared with the worker thread.
-#[derive(Default)]
-pub struct IndexProgress {
-    pub done: usize,
-    pub total: usize,
-    pub finished: bool,
-    pub error: Option<String>,
-    /// Current learn phase (`walk` / `parse` / `resolve` / `analyze` / `cache`).
-    pub phase: String,
-    /// Non-fatal degradation note, e.g. analysis unavailable on a read-only repo.
-    pub warning: Option<String>,
-    /// Running extraction counts while learning (zero until the analyze phase).
-    pub variables: usize,
-    pub cfgs: usize,
-    pub types: usize,
-    pub uses: usize,
-    pub index: Option<Arc<Index>>,
-    /// The v2 analysis artifact, produced by the same `learn` pass as the index.
-    pub analysis: Option<Arc<Analysis>>,
-}
-
 pub struct App {
     pub repo: Option<PathBuf>,
     pub repo_input: String,
@@ -102,9 +85,7 @@ pub struct App {
     pub dirty_edits: std::collections::HashSet<String>,
     pub editor_buffers: std::collections::HashMap<String, String>,
     pub error: Option<String>,
-    pub progress: Arc<Mutex<IndexProgress>>,
-    learning_repo: Option<PathBuf>,
-    ready_switch: Option<(PathBuf, IndexProgress)>,
+    repository_open: RepositoryOpen,
     pub pending_screenshot: Option<(u64, PathBuf)>,
     pub status: String,
     /// B5-04: open documents for the VS Code tab strip, and which is active.
@@ -201,13 +182,8 @@ impl Session {
 /// eframe storage key for the persisted [`Session`].
 const SESSION_KEY: &str = "repowalk_session";
 
-/// The egui context handle used by the indexing thread to request repaints.
-static APP_CTX: std::sync::OnceLock<egui::Context> = std::sync::OnceLock::new();
-
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let _ = APP_CTX.set(cc.egui_ctx.clone());
-
         // U1: restore the durable session (theme, last repo, tabs, sidebar).
         let session = cc
             .storage
@@ -277,9 +253,7 @@ impl App {
             dirty_edits: Default::default(),
             editor_buffers: Default::default(),
             error: None,
-            learning_repo: None,
-            ready_switch: None,
-            progress: Arc::new(Mutex::new(IndexProgress::default())),
+            repository_open: RepositoryOpen::new(cc.egui_ctx.clone()),
             pending_screenshot: None,
             status: String::new(),
             tabs: vec![crate::tabs::TabView::default()],
@@ -316,65 +290,9 @@ impl App {
 
     /// Kick off a background indexing run (plan §3.1: progress overlay).
     pub fn start_indexing(&mut self, repo: PathBuf) {
-        let progress = Arc::new(Mutex::new(IndexProgress::default()));
-        let shared = Arc::clone(&progress);
-        let ctx = APP_CTX.get().cloned();
-        self.learning_repo = Some(repo.clone());
-        self.ready_switch = None;
+        self.repository_open.start(repo);
         self.error = None;
         self.status = "learning…".to_string();
-        std::thread::spawn(move || {
-            // F1: `learn` walks, parses, resolves and analyzes in one pass, then
-            // caches both artifacts. The phases are surfaced so "open a codebase"
-            // also says what the app is doing, and how far it has got.
-            let notify = |p: repowalk_core::learn::LearnProgress| {
-                if let Ok(mut s) = shared.lock() {
-                    s.phase = p.phase.to_string();
-                    s.done = p.done;
-                    s.total = p.total;
-                    s.variables = p.variables;
-                    s.cfgs = p.cfgs;
-                    s.types = p.types;
-                    s.uses = p.uses;
-                }
-                if let Some(ctx) = &ctx {
-                    ctx.request_repaint();
-                }
-            };
-            let mut warning = None;
-            let result = match repowalk_core::learn::learn(&repo, &notify) {
-                Ok(pair) => Ok(pair),
-                Err(e) => {
-                    // `learn` persists its caches, so a read-only repo (or a full
-                    // disk) would otherwise fail to open at all. Fall back to the
-                    // index-only path and say what degraded instead of refusing.
-                    match repowalk_core::pipeline::build_index(&repo, &|_: usize| {}) {
-                        Ok(idx) => {
-                            warning = Some(format!(
-                                "analysis unavailable ({e:#}) — showing the index only"
-                            ));
-                            Ok((idx, Analysis::new()))
-                        }
-                        Err(_) => Err(e),
-                    }
-                }
-            };
-            let mut p = shared.lock().unwrap();
-            p.finished = true;
-            p.warning = warning;
-            match result {
-                Ok((idx, analysis)) => {
-                    p.total = idx.files.len();
-                    p.index = Some(Arc::new(idx));
-                    p.analysis = Some(Arc::new(analysis));
-                }
-                Err(e) => p.error = Some(format!("{e:#}")),
-            }
-            if let Some(ctx) = &ctx {
-                ctx.request_repaint();
-            }
-        });
-        self.progress = progress;
     }
 
     /// Open the OS directory picker on a worker thread; the result lands in
@@ -410,33 +328,25 @@ impl App {
         }
     }
 
+    pub(crate) fn indexing_progress(&self) -> Option<repowalk_core::learn::LearnProgress> {
+        self.repository_open.progress()
+    }
+
     /// Keep the active workspace intact until the destination is ready to adopt.
     pub fn poll_progress(&mut self) {
-        let result = {
-            let mut progress = self.progress.lock().unwrap();
-            if !progress.finished {
-                return;
+        match self.repository_open.poll(!self.dirty_edits.is_empty()) {
+            Some(OpenEvent::Adopt(repo, learned)) => self.adopt_repository(repo, *learned),
+            Some(OpenEvent::ConfirmDiscard) => self.status.clear(),
+            Some(OpenEvent::Failed(error)) => {
+                self.error = Some(error);
+                self.status.clear();
             }
-            std::mem::take(&mut *progress)
-        };
-        let Some(repo) = self.learning_repo.take() else {
-            return;
-        };
-        if let Some(error) = result.error {
-            self.error = Some(error);
-            self.status.clear();
-            return;
-        }
-        if self.dirty_edits.is_empty() {
-            self.adopt_repository(repo, result);
-        } else {
-            self.ready_switch = Some((repo, result));
-            self.status.clear();
+            None => {}
         }
     }
 
-    fn adopt_repository(&mut self, repo: PathBuf, mut p: IndexProgress) {
-        let Some(idx) = p.index.take() else { return };
+    fn adopt_repository(&mut self, repo: PathBuf, learned: LearnedRepository) {
+        let idx = Arc::new(learned.index);
         self.remember_recent(&repo);
         self.repo = Some(repo);
         self.error = None;
@@ -461,19 +371,16 @@ impl App {
         self.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
         self.index = Some(idx);
         self.sidebar_tab = sidebar::Tab::Onboard;
-        self.analysis = p.analysis;
-        self.status = match &self.analysis {
-            Some(a) => format!(
+        let analysis = learned.analysis;
+        self.status = learned.warning.unwrap_or_else(|| {
+            format!(
                 "learned {files} files · {} variables · {} cfgs · {} types",
-                a.variables.len(),
-                a.cfgs.len(),
-                a.types.len()
-            ),
-            None => format!("learned {files} files"),
-        };
-        if let Some(w) = p.warning.take() {
-            self.status = w;
-        }
+                analysis.variables.len(),
+                analysis.cfgs.len(),
+                analysis.types.len(),
+            )
+        });
+        self.analysis = Some(Arc::new(analysis));
         if let Some(session) = self.restore.take() {
             let same_repo = self
                 .repo
@@ -638,7 +545,7 @@ impl App {
     }
 
     fn handle_keyboard(&mut self, ctx: &egui::Context) {
-        if self.ready_switch.is_some() {
+        if self.repository_open.pending_discard_path().is_some() {
             return;
         }
         let (
@@ -1613,7 +1520,7 @@ impl App {
     }
 
     fn confirm_repository_switch(&mut self, ctx: &egui::Context) {
-        let Some((repo, _)) = &self.ready_switch else {
+        let Some(repo) = self.repository_open.pending_discard_path() else {
             return;
         };
         let modal = egui::Modal::new(egui::Id::new("switch-repository")).show(ctx, |ui| {
@@ -1632,11 +1539,11 @@ impl App {
         });
         let (keep, discard) = modal.inner;
         if discard {
-            if let Some((repo, result)) = self.ready_switch.take() {
-                self.adopt_repository(repo, result);
+            if let Some((repo, result)) = self.repository_open.confirm_discard() {
+                self.adopt_repository(repo, *result);
             }
         } else if keep || modal.should_close() {
-            self.ready_switch = None;
+            self.repository_open.cancel();
         }
     }
 
@@ -1644,13 +1551,17 @@ impl App {
     fn progress_overlay(&mut self, ui: &egui::Ui) {
         // No repository has been opened yet: there is no indexing run to report,
         // so don't float a ghost "learning…" spinner over the open-repo card.
-        if self.learning_repo.is_none() {
+        let Some(progress) = self.indexing_progress() else {
             return;
-        }
-        let (done, total, phase, variables, cfgs) = {
-            let p = self.progress.lock().unwrap();
-            (p.done, p.total, p.phase.clone(), p.variables, p.cfgs)
         };
+        let repowalk_core::learn::LearnProgress {
+            done,
+            total,
+            phase,
+            variables,
+            cfgs,
+            ..
+        } = progress;
         egui::Area::new(egui::Id::new("progress-overlay"))
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ui.ctx(), |ui| {
@@ -1667,9 +1578,7 @@ impl App {
                         });
                     });
                     if ui.button("Cancel opening").clicked() {
-                        // Detach this worker. A late result cannot replace the current repository.
-                        self.progress = Default::default();
-                        self.learning_repo = None;
+                        self.repository_open.cancel();
                         self.status.clear();
                     }
                     // Live extraction counts (DSN-4 flagged these as missing).

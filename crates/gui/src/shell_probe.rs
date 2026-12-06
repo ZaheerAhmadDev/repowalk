@@ -399,39 +399,38 @@ fn switching_repositories_preserves_dirty_tabs_until_commit() {
             assert!(app.tabs.iter().any(|tab| tab.file.as_deref() == Some(path)));
         }
     };
-    app.start_indexing(PathBuf::from("missing-destination"));
+    let detached = app.repository_open.start_controlled("cancelled".into());
     assert_original(app);
-    // Control the worker's completion so each stage is deterministic.
-    app.progress = Default::default();
-    let detached = app.progress.clone();
     h.run_steps(3);
     h.get_by_label("Cancel opening").click();
     h.run_steps(3);
-    let ready = || IndexProgress {
-        finished: true,
-        index: Some(Arc::new(sample_index())),
-        ..Default::default()
+    let ready = || LearnedRepository {
+        index: sample_index(),
+        analysis: Analysis::new(),
+        warning: None,
     };
-    *detached.lock().unwrap() = ready();
+    assert!(detached.send(Ok(ready())).is_err());
     h.run_steps(2);
     assert_original(h.state());
-    assert!(h.state().learning_repo.is_none());
+    assert!(h.query_by_label("Cancel opening").is_none());
 
     let app = h.state_mut();
-    app.learning_repo = Some("failed".into());
-    *app.progress.lock().unwrap() = IndexProgress {
-        finished: true,
-        error: Some("index failed".into()),
-        ..Default::default()
-    };
+    assert!(app
+        .repository_open
+        .start_controlled("failed".into())
+        .send(Err("index failed".into()))
+        .is_ok());
     app.poll_progress();
     assert_original(app);
     assert_eq!(app.error.as_deref(), Some("index failed"));
 
     for action in ["Keep editing", "Discard edits and switch"] {
         let app = h.state_mut();
-        app.learning_repo = Some("next".into());
-        *app.progress.lock().unwrap() = ready();
+        assert!(app
+            .repository_open
+            .start_controlled("next".into())
+            .send(Ok(ready()))
+            .is_ok());
         h.run_steps(3);
         assert_original(h.state());
         h.get_by_label(action).click();
@@ -487,15 +486,16 @@ fn empty_editor_hint_names_quick_open() {
 #[test]
 fn finishing_a_learn_lands_on_repo_101() {
     let mut harness = harness();
-    {
-        let app = harness.state_mut();
-        app.learning_repo = Some(PathBuf::from("sample"));
-        let mut p = app.progress.lock().unwrap();
-        p.finished = true;
-        p.total = 1;
-        p.index = Some(std::sync::Arc::new(sample_index()));
-        p.analysis = Some(std::sync::Arc::new(repowalk_core::analysis::Analysis::new()));
-    }
+    assert!(harness
+        .state_mut()
+        .repository_open
+        .start_controlled("sample".into())
+        .send(Ok(LearnedRepository {
+            index: sample_index(),
+            analysis: Analysis::new(),
+            warning: None,
+        }))
+        .is_ok());
     harness.state_mut().poll_progress();
     harness.run_steps(2);
     assert_eq!(
