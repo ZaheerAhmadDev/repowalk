@@ -888,7 +888,8 @@ fn search_focus_centers_and_pulses_in_both_graph_layouts() {
         render::save_state(&ctx, state);
         let mut idx = sample_index();
         let mut caller = idx.symbols[0].clone();
-        caller.id = "src/main.rs:20".into();
+        caller.file = "lib/caller.rs".into();
+        caller.id = "lib/caller.rs:20".into();
         caller.name = "caller".into();
         idx.edges.push(Edge {
             caller: caller.id.clone(),
@@ -926,13 +927,49 @@ fn search_focus_centers_and_pulses_in_both_graph_layouts() {
             )
         });
         assert_eq!((&started.0[..], started.1), ("src/main.rs:10", layout));
+        let target_color = crate::theme::module_color("src");
+        assert_ne!(target_color, crate::theme::module_color("lib"));
+        let target = h
+            .output()
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Circle(circle)
+                    if circle.stroke.color == target_color
+                        && circle.fill != egui::Color32::TRANSPARENT =>
+                {
+                    Some(circle)
+                }
+                _ => None,
+            })
+            .expect("the selected symbol's node must be painted");
+        let (ring, canvas) = h
+            .output()
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Circle(circle)
+                    if circle.stroke.width == 2.0
+                        && circle.fill == egui::Color32::TRANSPARENT
+                        && circle.radius >= target.radius + 5.0 =>
+                {
+                    Some((circle, shape.clip_rect))
+                }
+                _ => None,
+            })
+            .expect("the focus pulse must be painted");
+        assert!(canvas.min.x > 100.0 && canvas.min.y > 100.0, "{canvas:?}");
         assert!(
-            h.output().shapes.iter().any(|shape| {
-                matches!(&shape.shape, egui::Shape::Circle(circle)
-                if circle.stroke.width == 2.0 && circle.fill == egui::Color32::TRANSPARENT
-                && circle.center.distance(shape.clip_rect.center()) < 1.0)
-            }),
-            "{layout:?} pulse should be painted at the canvas center"
+            target.center.distance(canvas.center()) < 1.0,
+            "{layout:?} node at {:?}, visible canvas centered at {:?}",
+            target.center,
+            canvas.center()
+        );
+        assert!(
+            ring.center.distance(target.center) < 1.0,
+            "{layout:?} pulse at {:?}, node at {:?}",
+            ring.center,
+            target.center
         );
         h.run_steps(3);
         assert_eq!(pulse(), Some(started));

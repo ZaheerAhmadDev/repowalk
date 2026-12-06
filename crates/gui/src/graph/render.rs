@@ -1240,7 +1240,11 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 }
                 let pulse_id = egui::Id::new(FOCUS_PULSE);
                 let now = ui.input(|input| input.time);
-                let canvas = response.response.rect.intersect(ui.clip_rect());
+                let viewport = response.response.rect;
+                let canvas = viewport.intersect(ui.clip_rect());
+                // egui_graphs applies the widget origin when drawing; stored
+                // pan and its position transform are both widget-local.
+                let origin = viewport.min.to_vec2();
                 let graph_id = match state.layout {
                     GraphLayout::Force => GRAPH_ID,
                     GraphLayout::Layered => GRAPH_ID_LAYERED,
@@ -1254,8 +1258,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         let key = node.payload().id.clone();
                         let mut meta =
                             egui_graphs::MetadataFrame::new(Some(graph_id.into())).load(ui);
-                        meta.pan =
-                            canvas.center().to_vec2() - node.location().to_vec2() * meta.zoom;
+                        meta.pan = canvas.center().to_vec2()
+                            - origin
+                            - node.location().to_vec2() * meta.zoom;
                         meta.save(ui);
                         flags.user_adjusted = true;
                         save_nav_flags(ui, flags);
@@ -1271,7 +1276,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     }) {
                         let meta = egui_graphs::MetadataFrame::new(Some(graph_id.into())).load(ui);
                         ui.painter().with_clip_rect(canvas).circle_stroke(
-                            meta.canvas_to_screen_pos(node.location()),
+                            meta.canvas_to_screen_pos(node.location()) + origin,
                             meta.canvas_to_screen_size(node.display().radius)
                                 + 5.0
                                 + 17.0 * progress,
