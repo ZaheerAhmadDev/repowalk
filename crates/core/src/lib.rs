@@ -1,6 +1,7 @@
 //! repowalk core — indexing, model, and algorithms. No GUI/CLI deps.
 pub mod analysis;
 pub mod analyze;
+mod cache_lock;
 pub mod cognitive;
 pub mod complexity;
 pub mod export;
