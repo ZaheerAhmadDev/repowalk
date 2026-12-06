@@ -88,10 +88,10 @@ counts so the GUI progress view can show per-phase progress.
   tree-sitter parser per grammar, and each query is compiled once.
 - Progress type: `LearnProgress { phase, done, total, variables, cfgs, types,
   uses }` is emitted by `learn::learn` at every phase boundary and once per file.
-  The GUI additionally drives the v1 window through
-  `IndexProgress { done, total, finished, error, index }`
-  (`crates/gui/src/app.rs`).
-- Callers: the GUI worker in `App::start_indexing` calls `learn::learn`.
+  The GUI snapshots progress in the [repository open module](../crates/gui/src/repository_open.rs)
+  and receives the terminal result separately. See [ADR 0001](adr/0001-gui-repository-open.md)
+  for cancellation, adoption, and unsaved-edit confirmation.
+- The GUI delegates repository opens to that module, whose worker calls learn.
   If that cannot write its cache (a read-only tree, a full disk) it falls
   back to `pipeline::build_index` and shows the index only. Every v2 CLI
   query command (`report` / `graph` / `variables` / `complexity` / `refs`)
