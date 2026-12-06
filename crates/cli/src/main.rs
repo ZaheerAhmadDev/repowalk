@@ -16,6 +16,8 @@ pub struct Cli {
 pub enum Cmd {
     /// Orientation in one screen: metrics, tree, health
     Map { path: PathBuf },
+    /// Build or refresh the repository index and analysis cache
+    Learn { path: PathBuf },
     /// Numbered reading order with why-lines
     Tour { path: PathBuf },
     /// Explain a symbol: signature, docs, callers, callees
@@ -27,6 +29,9 @@ pub enum Cmd {
         /// Print ranked hits as a JSON array.
         #[arg(long)]
         json: bool,
+        /// Maximum number of hits (0 returns none).
+        #[arg(long, default_value_t = commands::find::DEFAULT_LIMIT)]
+        limit: usize,
     },
     /// Call flow: A→B trace with hop confidence, or wave report from a source
     Flow {
@@ -114,9 +119,15 @@ mod render;
 fn main() -> anyhow::Result<()> {
     match Cli::parse().cmd {
         Cmd::Map { path } => commands::map::run(&path),
+        Cmd::Learn { path } => commands::artifacts::run_learn(&path),
         Cmd::Tour { path } => commands::tour::run(&path),
         Cmd::Explain { symbol, path } => commands::explain::run(&symbol, &path),
-        Cmd::Find { query, path, json } => commands::find::run(&query, &path, json),
+        Cmd::Find {
+            query,
+            path,
+            json,
+            limit,
+        } => commands::find::run(&query, &path, json, limit),
         Cmd::Flow {
             a,
             b,

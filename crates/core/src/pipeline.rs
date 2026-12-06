@@ -98,10 +98,9 @@ fn build_index_report_from_files(
 ) -> anyhow::Result<IndexReport> {
     let total = files.len();
     let unsupported = unsupported_languages(&files);
-    if crate::store::cache_valid(root, &files) {
+    if let Some(index) = crate::store::load_valid(root, &files) {
         progress("parse", total, total);
         progress("resolve", total, total);
-        let index = crate::store::load(root).expect("cache_valid implies a loadable cache");
         return Ok(IndexReport { index, unsupported });
     }
 
@@ -401,6 +400,19 @@ mod tests {
         )
         .unwrap();
         std::fs::write(root.join("src/tool.py"), "def run():\n    pass\n").unwrap();
+    }
+
+    #[test]
+    fn warm_index_survives_cache_removal_during_progress_callback() {
+        let root = temp_root("cache-removed");
+        write_sample(&root);
+        let first = build_index(&root, &|_| {}).unwrap();
+        let cache = crate::store::cache_path(&root);
+        let cached = build_index(&root, &|_| std::fs::remove_file(&cache).unwrap()).unwrap();
+        assert_eq!(cached.indexed_at, first.indexed_at);
+        assert_eq!(cached.symbols.len(), first.symbols.len());
+        assert!(!cache.exists());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

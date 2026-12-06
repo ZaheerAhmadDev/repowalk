@@ -148,3 +148,31 @@ fn find_json_reports_ranked_hits_and_empty_results() {
     }
     fs::remove_dir_all(repo).unwrap();
 }
+
+#[test]
+fn learn_creates_index_and_analysis_caches() {
+    let repo = temp_repo("learn");
+    let path = repo.to_str().unwrap();
+    assert!(run(&["learn", path]).contains("Learned"));
+    assert!(repowalk_core::store::cache_path(&repo).is_file());
+    assert!(repowalk_core::analysis::analysis_path(&repo).is_file());
+    assert!(run(&["learn", path]).contains("Learned"));
+    fs::remove_dir_all(repo).unwrap();
+}
+
+#[test]
+fn find_limit_applies_to_text_and_json() {
+    let repo = temp_repo("find-limit");
+    let path = repo.to_str().unwrap();
+    let text = run(&["find", "e", path, "--limit", "1"]);
+    assert_eq!(text.lines().count(), 1);
+    let json = run(&["find", "e", path, "--json", "--limit", "1"]);
+    let hits: Vec<repowalk_core::search::Hit> = serde_json::from_str(&json).unwrap();
+    assert_eq!(hits.len(), 1);
+    assert!(text.starts_with(&format!("{}:{}", hits[0].path, hits[0].line)));
+    assert_eq!(
+        run(&["find", "e", path, "--json", "--limit", "0"]).trim(),
+        "[]"
+    );
+    fs::remove_dir_all(repo).unwrap();
+}
