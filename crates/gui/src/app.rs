@@ -72,8 +72,6 @@ pub struct App {
     pub palette_cursor: usize,
     /// Audit fix: a tab close that needs a "discard unsaved edits?" answer.
     pub pending_close: Option<usize>,
-    /// Native folder-picker thread result (Browse…; polled every frame).
-    pub folder_pick: Option<std::sync::mpsc::Receiver<Option<std::path::PathBuf>>>,
     /// Metrics computed once per adopted index (poll_progress), shared by
     /// the toolbar strip / Map panel / Search symbol list / Repo 101.
     pub cached_metrics: Option<Arc<repowalk_core::metrics::Metrics>>,
@@ -243,7 +241,6 @@ impl App {
             palette_query: String::new(),
             palette_cursor: 0,
             pending_close: None,
-            folder_pick: None,
             cached_metrics: None,
             show_open_popup: false,
             search_focus: false,
@@ -295,36 +292,14 @@ impl App {
         self.status = "learning…".to_string();
     }
 
-    /// Open the OS directory picker on a worker thread; the result lands in
-    /// `folder_pick` and is adopted next update. The dialog must not block
-    /// the UI thread (egui repaints while it is open — the window stays
-    /// interactive), and rfd's sync dialog is a blocking call.
     pub fn browse_folder(&mut self) {
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            // rfd's sync pick_folder blocks — that's why it lives on its own
-            // thread and reports back over a channel.
-            let picked = rfd::FileDialog::new()
-                .set_title("Open a codebase folder")
-                .pick_folder()
-                .map(|p| p.to_path_buf());
-            let _ = tx.send(picked);
-        });
-        self.folder_pick = Some(rx);
+        self.repository_open.browse();
     }
 
-    /// Adopt a finished folder-pick: start learning the chosen directory.
     fn adopt_folder_pick(&mut self) {
-        if let Some(rx) = &self.folder_pick {
-            if let Ok(Some(dir)) = rx.try_recv() {
-                self.folder_pick = None;
-                if dir.as_os_str().is_empty() {
-                    // Cancelled.
-                } else {
-                    self.repo_input = dir.to_string_lossy().to_string();
-                    self.start_indexing(dir);
-                }
-            }
+        if let Some(path) = self.repository_open.poll_folder_pick() {
+            self.repo_input = path.to_string_lossy().into_owned();
+            self.start_indexing(path);
         }
     }
 

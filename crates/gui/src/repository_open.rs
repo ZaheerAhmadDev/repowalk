@@ -24,6 +24,7 @@ enum OpenState {
 
 pub(super) struct RepositoryOpen {
     state: OpenState,
+    folder_pick: Option<mpsc::Receiver<Option<PathBuf>>>,
     ctx: egui::Context,
 }
 
@@ -37,8 +38,44 @@ impl RepositoryOpen {
     pub fn new(ctx: egui::Context) -> Self {
         Self {
             state: OpenState::Idle,
+            folder_pick: None,
             ctx,
         }
+    }
+
+    pub fn browse(&mut self) {
+        let Some(sender) = self.begin_folder_pick() else {
+            return;
+        };
+        let ctx = self.ctx.clone();
+        std::thread::spawn(move || {
+            let path = rfd::FileDialog::new()
+                .set_title("Open a codebase folder")
+                .pick_folder();
+            let _ = sender.send(path);
+            ctx.request_repaint();
+        });
+    }
+
+    fn begin_folder_pick(&mut self) -> Option<mpsc::Sender<Option<PathBuf>>> {
+        if self.folder_pick.is_some() {
+            return None;
+        }
+        let (sender, receiver) = mpsc::channel();
+        self.folder_pick = Some(receiver);
+        Some(sender)
+    }
+
+    pub fn poll_folder_pick(&mut self) -> Option<PathBuf> {
+        let result = self.folder_pick.as_ref()?.try_recv();
+        if matches!(result, Err(mpsc::TryRecvError::Empty)) {
+            return None;
+        }
+        self.folder_pick = None;
+        result
+            .ok()
+            .flatten()
+            .filter(|path| !path.as_os_str().is_empty())
     }
 
     pub fn start(&mut self, path: PathBuf) {
@@ -75,6 +112,8 @@ impl RepositoryOpen {
         &mut self,
         path: PathBuf,
     ) -> (Arc<Mutex<learn::LearnProgress>>, mpsc::Sender<LearnResult>) {
+        // A direct open supersedes an older native dialog result.
+        self.folder_pick = None;
         let progress = Arc::new(Mutex::new(learn::LearnProgress {
             phase: "",
             done: 0,
@@ -154,6 +193,29 @@ impl RepositoryOpen {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folder_picker_releases_terminal_results_and_ignores_superseded_choices() {
+        let mut opening = RepositoryOpen::new(egui::Context::default());
+        let picker = opening.begin_folder_pick().unwrap();
+        assert!(opening.poll_folder_pick().is_none());
+        assert!(opening.begin_folder_pick().is_none());
+        picker.send(None).unwrap();
+        assert!(opening.poll_folder_pick().is_none());
+
+        drop(opening.begin_folder_pick().unwrap());
+        assert!(opening.poll_folder_pick().is_none());
+
+        let picker = opening.begin_folder_pick().unwrap();
+        picker.send(Some("chosen".into())).unwrap();
+        assert_eq!(opening.poll_folder_pick(), Some("chosen".into()));
+        assert!(opening.poll_folder_pick().is_none());
+
+        let picker = opening.begin_folder_pick().unwrap();
+        let _worker = opening.start_controlled("direct".into());
+        assert!(picker.send(Some("stale".into())).is_err());
+        assert!(opening.poll_folder_pick().is_none());
+    }
 
     #[test]
     fn a_new_attempt_detaches_the_old_result_and_detects_worker_disconnect() {
