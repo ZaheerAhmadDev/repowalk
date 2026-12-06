@@ -103,6 +103,8 @@ pub struct App {
     pub editor_buffers: std::collections::HashMap<String, String>,
     pub error: Option<String>,
     pub progress: Arc<Mutex<IndexProgress>>,
+    learning_repo: Option<PathBuf>,
+    ready_switch: Option<(PathBuf, IndexProgress)>,
     pub pending_screenshot: Option<(u64, PathBuf)>,
     pub status: String,
     /// B5-04: open documents for the VS Code tab strip, and which is active.
@@ -275,6 +277,8 @@ impl App {
             dirty_edits: Default::default(),
             editor_buffers: Default::default(),
             error: None,
+            learning_repo: None,
+            ready_switch: None,
             progress: Arc::new(Mutex::new(IndexProgress::default())),
             pending_screenshot: None,
             status: String::new(),
@@ -315,27 +319,9 @@ impl App {
         let progress = Arc::new(Mutex::new(IndexProgress::default()));
         let shared = Arc::clone(&progress);
         let ctx = APP_CTX.get().cloned();
-        self.repo = Some(repo.clone());
-        self.remember_recent(&repo);
+        self.learning_repo = Some(repo.clone());
+        self.ready_switch = None;
         self.error = None;
-        self.selection = None;
-        self.trace = None;
-        self.trace_pick = TracePick::None;
-        self.pending_trace_a = None;
-        self.jump_line = None;
-        self.list_cursor = 0;
-        self.search_focus = false;
-        self.pending_close = None;
-        self.editor_buffers.clear();
-        self.dirty_edits.clear();
-        self.open_file = None;
-        self.tabs = vec![crate::tabs::TabView::default()];
-        self.active_tab = 0;
-        self.show_quick_open = false;
-        self.quick_open_query.clear();
-        self.graph_state = None;
-        self.flow = Default::default();
-        self.analysis = None;
         self.status = "learning…".to_string();
         std::thread::spawn(move || {
             // F1: `learn` walks, parses, resolves and analyzes in one pass, then
@@ -391,7 +377,6 @@ impl App {
         self.progress = progress;
     }
 
-    /// Poll the background worker; adopt the index when it lands.
     /// Open the OS directory picker on a worker thread; the result lands in
     /// `folder_pick` and is adopted next update. The dialog must not block
     /// the UI thread (egui repaints while it is open — the window stays
@@ -425,55 +410,71 @@ impl App {
         }
     }
 
+    /// Keep the active workspace intact until the destination is ready to adopt.
     pub fn poll_progress(&mut self) {
-        // U1: a restored session is applied after the progress lock is released
-        // (applying it borrows all of `self`, which the guard would forbid).
-        let mut pending_restore: Option<Session> = None;
-        {
-            let mut p = self.progress.lock().unwrap();
-            if p.finished {
-                let mut learned: Option<usize> = None;
-                if let Some(idx) = p.index.take() {
-                    learned = Some(idx.files.len());
-                    // Compute the repo metrics ONCE per index (Tarjan SCC + p99
-                    // sorts over the whole graph is not a per-frame cost): the
-                    // toolbar strip, Map panel and Search symbol list used to
-                    // each recompute it every repaint of the sidebar.
-                    self.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
-                    self.index = Some(idx);
-                    // Land on Repo 101 once a fresh learn completes: its "where to
-                    // start" census is the answer to the first question a new user
-                    // has, and the empty editor is not.
-                    self.sidebar_tab = sidebar::Tab::Onboard;
-                    // U1: re-open the tabs that were live when the app last
-                    // exited (the index is now ready to resolve them).
-                    pending_restore = self.restore.take();
-                }
-                if let Some(a) = p.analysis.take() {
-                    self.status = match learned {
-                        Some(files) => format!(
-                            "learned {files} files · {} variables · {} cfgs · {} types",
-                            a.variables.len(),
-                            a.cfgs.len(),
-                            a.types.len()
-                        ),
-                        None => format!("analysis ready: {} variables", a.variables.len()),
-                    };
-                    self.analysis = Some(a);
-                } else if let Some(files) = learned {
-                    self.status = format!("learned {files} files");
-                }
-                if let Some(w) = p.warning.take() {
-                    self.status = w;
-                }
-                if let Some(e) = p.error.take() {
-                    self.error = Some(e);
-                    self.status.clear();
-                }
-                p.finished = false;
+        let result = {
+            let mut progress = self.progress.lock().unwrap();
+            if !progress.finished {
+                return;
             }
+            std::mem::take(&mut *progress)
+        };
+        let Some(repo) = self.learning_repo.take() else {
+            return;
+        };
+        if let Some(error) = result.error {
+            self.error = Some(error);
+            self.status.clear();
+            return;
         }
-        if let Some(session) = pending_restore {
+        if self.dirty_edits.is_empty() {
+            self.adopt_repository(repo, result);
+        } else {
+            self.ready_switch = Some((repo, result));
+            self.status.clear();
+        }
+    }
+
+    fn adopt_repository(&mut self, repo: PathBuf, mut p: IndexProgress) {
+        let Some(idx) = p.index.take() else { return };
+        self.remember_recent(&repo);
+        self.repo = Some(repo);
+        self.error = None;
+        self.selection = None;
+        self.trace = None;
+        self.trace_pick = TracePick::None;
+        self.pending_trace_a = None;
+        self.jump_line = None;
+        self.list_cursor = 0;
+        self.search_focus = false;
+        self.pending_close = None;
+        self.editor_buffers.clear();
+        self.dirty_edits.clear();
+        self.open_file = None;
+        self.tabs = vec![crate::tabs::TabView::default()];
+        self.active_tab = 0;
+        self.show_quick_open = false;
+        self.quick_open_query.clear();
+        self.graph_state = None;
+        self.flow = Default::default();
+        let files = idx.files.len();
+        self.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
+        self.index = Some(idx);
+        self.sidebar_tab = sidebar::Tab::Onboard;
+        self.analysis = p.analysis;
+        self.status = match &self.analysis {
+            Some(a) => format!(
+                "learned {files} files · {} variables · {} cfgs · {} types",
+                a.variables.len(),
+                a.cfgs.len(),
+                a.types.len()
+            ),
+            None => format!("learned {files} files"),
+        };
+        if let Some(w) = p.warning.take() {
+            self.status = w;
+        }
+        if let Some(session) = self.restore.take() {
             let same_repo = self
                 .repo
                 .as_ref()
@@ -637,6 +638,9 @@ impl App {
     }
 
     fn handle_keyboard(&mut self, ctx: &egui::Context) {
+        if self.ready_switch.is_some() {
+            return;
+        }
         let (
             tab,
             slash,
@@ -1603,11 +1607,39 @@ impl App {
         self.show_shortcuts = open;
     }
 
+    fn confirm_repository_switch(&mut self, ctx: &egui::Context) {
+        let Some((repo, _)) = &self.ready_switch else {
+            return;
+        };
+        let modal = egui::Modal::new(egui::Id::new("switch-repository")).show(ctx, |ui| {
+            ui.heading("Switch repositories?");
+            ui.label(format!(
+                "Opening {} will discard unsaved edits in {} files.",
+                repo.display(),
+                self.dirty_edits.len()
+            ));
+            ui.horizontal(|ui| {
+                let keep = ui.button("Keep editing").clicked();
+                let discard = ui.button("Discard edits and switch").clicked();
+                (keep, discard)
+            })
+            .inner
+        });
+        let (keep, discard) = modal.inner;
+        if discard {
+            if let Some((repo, result)) = self.ready_switch.take() {
+                self.adopt_repository(repo, result);
+            }
+        } else if keep || modal.should_close() {
+            self.ready_switch = None;
+        }
+    }
+
     /// Centered progress overlay while indexing (feedback principle).
     fn progress_overlay(&mut self, ui: &egui::Ui) {
         // No repository has been opened yet: there is no indexing run to report,
         // so don't float a ghost "learning…" spinner over the open-repo card.
-        if self.repo.is_none() || self.index.is_some() || self.error.is_some() {
+        if self.learning_repo.is_none() {
             return;
         }
         let (done, total, phase, variables, cfgs) = {
@@ -1629,6 +1661,12 @@ impl App {
                             format!("{phase}…")
                         });
                     });
+                    if ui.button("Cancel opening").clicked() {
+                        // Detach this worker. A late result cannot replace the current repository.
+                        self.progress = Default::default();
+                        self.learning_repo = None;
+                        self.status.clear();
+                    }
                     // Live extraction counts (DSN-4 flagged these as missing).
                     if variables > 0 || cfgs > 0 {
                         ui.add_space(theme::space_1());
@@ -1767,6 +1805,7 @@ impl eframe::App for App {
         self.discard_edits_confirm(&ctx);
         quick_open::ui(ui, self);
         self.progress_overlay(ui);
+        self.confirm_repository_switch(&ctx);
     }
 
     /// U1: persist the durable session on exit. eframe calls this on shutdown

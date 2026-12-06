@@ -343,6 +343,77 @@ fn opening_files_reuses_a_clean_tab_but_keeps_a_dirty_one() {
         .any(|t| t.file.as_deref() == Some("src/lib.rs")));
 }
 
+#[test]
+fn switching_repositories_preserves_dirty_tabs_until_commit() {
+    let mut h = harness();
+    let app = h.state_mut();
+    app.repo = Some(PathBuf::from("original"));
+    app.index = Some(Arc::new(sample_index()));
+    for path in ["one.rs", "two.rs"] {
+        app.open_in_tabs(path.into());
+        app.editor_buffers
+            .insert(path.into(), format!("edited {path}"));
+        app.dirty_edits.insert(path.into());
+    }
+    let original_index = app.index.clone().unwrap();
+    let assert_original = |app: &App| {
+        assert_eq!(app.repo.as_deref(), Some(std::path::Path::new("original")));
+        assert!(Arc::ptr_eq(app.index.as_ref().unwrap(), &original_index));
+        assert_eq!(app.dirty_edits.len(), 2);
+        for path in ["one.rs", "two.rs"] {
+            assert!(app.dirty_edits.contains(path));
+            assert_eq!(app.editor_buffers[path], format!("edited {path}"));
+            assert!(app.tabs.iter().any(|tab| tab.file.as_deref() == Some(path)));
+        }
+    };
+    app.start_indexing(PathBuf::from("missing-destination"));
+    assert_original(app);
+    // Control the worker's completion so each stage is deterministic.
+    app.progress = Default::default();
+    let detached = app.progress.clone();
+    h.run_steps(3);
+    h.get_by_label("Cancel opening").click();
+    h.run_steps(3);
+    let ready = || IndexProgress {
+        finished: true,
+        index: Some(Arc::new(sample_index())),
+        ..Default::default()
+    };
+    *detached.lock().unwrap() = ready();
+    h.run_steps(2);
+    assert_original(h.state());
+    assert!(h.state().learning_repo.is_none());
+
+    let app = h.state_mut();
+    app.learning_repo = Some("failed".into());
+    *app.progress.lock().unwrap() = IndexProgress {
+        finished: true,
+        error: Some("index failed".into()),
+        ..Default::default()
+    };
+    app.poll_progress();
+    assert_original(app);
+    assert_eq!(app.error.as_deref(), Some("index failed"));
+
+    for action in ["Keep editing", "Discard edits and switch"] {
+        let app = h.state_mut();
+        app.learning_repo = Some("next".into());
+        *app.progress.lock().unwrap() = ready();
+        h.run_steps(3);
+        assert_original(h.state());
+        h.get_by_label(action).click();
+        h.run_steps(3);
+        if action == "Keep editing" {
+            assert_original(h.state());
+        }
+    }
+    let app = h.state();
+    assert_eq!(app.repo.as_deref(), Some(std::path::Path::new("next")));
+    assert!(app.dirty_edits.is_empty());
+    assert!(app.editor_buffers.is_empty());
+    assert_eq!(app.recent_repos.first().map(String::as_str), Some("next"));
+}
+
 /// First-run: with no repo selected there is no indexing run to report, so the
 /// ghost "learning…" spinner must not float over the open-repo card.
 #[test]
@@ -385,6 +456,7 @@ fn finishing_a_learn_lands_on_repo_101() {
     let mut harness = harness();
     {
         let app = harness.state_mut();
+        app.learning_repo = Some(PathBuf::from("sample"));
         let mut p = app.progress.lock().unwrap();
         p.finished = true;
         p.total = 1;
