@@ -867,3 +867,76 @@ fn reading_view_footer_opens_the_selected_symbols_cfg() {
         "the diagram must stay centred on the selected symbol"
     );
 }
+
+#[test]
+fn search_focus_centers_and_pulses_in_both_graph_layouts() {
+    use crate::graph::{filter::GraphLayout, render};
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+
+    for layout in [GraphLayout::Force, GraphLayout::Layered] {
+        let mut ctx = None;
+        let mut h = Harness::builder()
+            .with_step_dt(1.0 / 60.0)
+            .with_size(egui::vec2(1280.0, 800.0))
+            .build_eframe(|cc| {
+                ctx = Some(cc.egui_ctx.clone());
+                App::new(cc)
+            });
+        let ctx = ctx.unwrap();
+        let mut state = render::load_state(&ctx);
+        state.layout = layout;
+        render::save_state(&ctx, state);
+        let mut idx = sample_index();
+        let mut caller = idx.symbols[0].clone();
+        caller.id = "src/main.rs:20".into();
+        caller.name = "caller".into();
+        idx.edges.push(Edge {
+            caller: caller.id.clone(),
+            callee: idx.symbols[0].id.clone(),
+            line: 20,
+            kind: EdgeKind::Call,
+            confidence: Confidence::Exact,
+        });
+        idx.symbols.push(caller);
+        let app = h.state_mut();
+        app.index = Some(Arc::new(idx));
+        app.sidebar_tab = sidebar::Tab::Search;
+        app.query = "run".into();
+        h.run_steps(3);
+        h.get_by_label("Open src/main.rs:10").click_accesskit();
+        h.run_steps(3);
+        h.get_by_label("Focus in Graph").click();
+        h.run_steps(4);
+        assert_eq!(h.state().mode, Mode::Graph);
+        assert_eq!(
+            h.state().selection,
+            Some(Selection::Symbol("src/main.rs:10".into()))
+        );
+        let pulse_id = egui::Id::new("graph-focus-pulse");
+        let pulse = || ctx.data(|data| data.get_temp::<(String, GraphLayout, f64)>(pulse_id));
+        let started = pulse().unwrap_or_else(|| {
+            panic!(
+                "{layout:?}: {} {:?}",
+                h.state().status,
+                h.state().graph_state.as_ref().map(|(_, g)| g
+                    .g()
+                    .node_weights()
+                    .map(|n| n.payload().id.clone())
+                    .collect::<Vec<_>>())
+            )
+        });
+        assert_eq!((&started.0[..], started.1), ("src/main.rs:10", layout));
+        assert!(
+            h.output().shapes.iter().any(|shape| {
+                matches!(&shape.shape, egui::Shape::Circle(circle)
+                if circle.stroke.width == 2.0 && circle.fill == egui::Color32::TRANSPARENT
+                && circle.center.distance(shape.clip_rect.center()) < 1.0)
+            }),
+            "{layout:?} pulse should be painted at the canvas center"
+        );
+        h.run_steps(3);
+        assert_eq!(pulse(), Some(started));
+        h.run_steps(60);
+        assert!(pulse().is_none(), "the pulse should expire");
+    }
+}

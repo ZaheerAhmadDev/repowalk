@@ -978,9 +978,20 @@ fn basename(path: &str) -> String {
 
 // ── Render ──────────────────────────────────────────────────────────────────
 
+const FOCUS_REQUEST: &str = "graph-focus-request";
+const FOCUS_PULSE: &str = "graph-focus-pulse";
+const PULSE_SECONDS: f64 = 0.65;
+
+pub(crate) fn request_focus(ctx: &egui::Context) {
+    ctx.data_mut(|data| data.insert_temp(egui::Id::new(FOCUS_REQUEST), true));
+}
+
 /// The graph canvas. Rebuilds only when the graph signature changes; otherwise
 /// reuses the graph already in `App::graph_state`.
 pub fn ui(ui: &mut egui::Ui, app: &mut App) {
+    let mut focus_requested = ui
+        .data_mut(|data| data.remove_temp::<bool>(egui::Id::new(FOCUS_REQUEST)))
+        .unwrap_or(false);
     let mut state = load_state(ui.ctx());
     let Some(idx) = app.index.clone() else {
         empty_canvas(
@@ -1051,6 +1062,12 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         // Fresh graph, fresh positions: re-run (and re-fit) the chosen layout.
         arm_layout_for(ui, state.layout);
         save_state(ui.ctx(), state.clone());
+        if focus_requested && state.shown_nodes > 0 {
+            // The legend adds counts after a rebuild, changing the canvas size.
+            request_focus(ui.ctx());
+            ui.ctx().request_repaint();
+            focus_requested = false;
+        }
     }
 
     egui::Frame::new()
@@ -1061,6 +1078,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 caps_banner(ui, &state);
             }
             if state.shown_nodes == 0 {
+                if focus_requested {
+                    app.status = "Selected symbol is outside the current graph".into();
+                }
                 empty_canvas_inline(ui, &state, app);
                 return;
             }
@@ -1112,7 +1132,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                             // whenever the canvas settles at a new size, otherwise the
                             // tree stays glued to the old, smaller viewport.
                             let size = response.response.rect.size();
-                            if tree_was_pending || framed_size(ui, GRAPH_ID_LAYERED) != Some(size) {
+                            if tree_was_pending
+                                || (!load_nav_flags(ui).user_adjusted
+                                    && framed_size(ui, GRAPH_ID_LAYERED) != Some(size))
+                            {
                                 normalize_positions(ui, g, size, GRAPH_ID_LAYERED);
                                 set_framed_size(ui, GRAPH_ID_LAYERED, size);
                             }
@@ -1177,6 +1200,17 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     ui,
                     Some(GRAPH_ID.to_string()),
                 );
+                let target = match &app.selection {
+                    Some(crate::app::Selection::Symbol(id)) => g
+                        .g()
+                        .node_indices()
+                        .find(|&index| g.g()[index].payload().id == *id),
+                    _ => None,
+                };
+                let focus = focus_requested && target.is_some();
+                if focus_requested && !focus {
+                    app.status = "Selected symbol is outside the current graph".into();
+                }
                 if state.layout == GraphLayout::Force {
                     let size = response.response.rect.size();
                     // Keep the *positions* canvassed while it runs, and
@@ -1189,7 +1223,11 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         set_framed_size(ui, GRAPH_ID, size);
                     }
                     if settle.is_running
-                        && layout_should_freeze(settle.step_count, settle.last_avg_displacement)
+                        && (focus
+                            || layout_should_freeze(
+                                settle.step_count,
+                                settle.last_avg_displacement,
+                            ))
                     {
                         let mut st = settle;
                         st.is_running = false;
@@ -1198,6 +1236,53 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                             st,
                             Some(GRAPH_ID.to_string()),
                         );
+                    }
+                }
+                let pulse_id = egui::Id::new(FOCUS_PULSE);
+                let now = ui.input(|input| input.time);
+                let canvas = response.response.rect.intersect(ui.clip_rect());
+                let graph_id = match state.layout {
+                    GraphLayout::Force => GRAPH_ID,
+                    GraphLayout::Layered => GRAPH_ID_LAYERED,
+                };
+                let target = target.and_then(|index| g.node(index));
+                if focus {
+                    // Normalize first, then center the resulting position. The
+                    // normal force freeze and manual-navigation flag keep the
+                    // automatic fit from overwriting this explicit camera pan.
+                    if let Some(node) = target {
+                        let key = node.payload().id.clone();
+                        let mut meta =
+                            egui_graphs::MetadataFrame::new(Some(graph_id.into())).load(ui);
+                        meta.pan =
+                            canvas.center().to_vec2() - node.location().to_vec2() * meta.zoom;
+                        meta.save(ui);
+                        flags.user_adjusted = true;
+                        save_nav_flags(ui, flags);
+                        ui.data_mut(|data| data.insert_temp(pulse_id, (key, state.layout, now)));
+                        ui.ctx().request_repaint();
+                    }
+                } else if let Some((id, layout, start)) =
+                    ui.data(|data| data.get_temp::<(String, GraphLayout, f64)>(pulse_id))
+                {
+                    let progress = ((now - start) / PULSE_SECONDS) as f32;
+                    if let Some(node) = target.filter(|node| {
+                        node.payload().id == id && layout == state.layout && progress < 1.0
+                    }) {
+                        let meta = egui_graphs::MetadataFrame::new(Some(graph_id.into())).load(ui);
+                        ui.painter().with_clip_rect(canvas).circle_stroke(
+                            meta.canvas_to_screen_pos(node.location()),
+                            meta.canvas_to_screen_size(node.display().radius)
+                                + 5.0
+                                + 17.0 * progress,
+                            egui::Stroke::new(
+                                2.0,
+                                theme::text_primary().gamma_multiply(1.0 - progress),
+                            ),
+                        );
+                        ui.ctx().request_repaint();
+                    } else {
+                        ui.data_mut(|data| data.remove::<(String, GraphLayout, f64)>(pulse_id));
                     }
                 }
             }

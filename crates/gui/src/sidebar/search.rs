@@ -79,12 +79,16 @@ fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                 if resp.clicked() {
                     app.select(sel.clone());
                 }
-                if sym.is_some()
-                    && app.analysis.is_some()
-                    && app.selection.as_ref() == Some(&sel)
-                    && ui.small_button("Show resolved call sites").clicked()
-                {
-                    crate::usage::show_call_sites(ui.ctx(), app);
+                if sym.is_some() && app.selection.as_ref() == Some(&sel) {
+                    if ui.small_button("Focus in Graph").clicked() {
+                        crate::graph::render::request_focus(ui.ctx());
+                        app.set_mode(crate::app::Mode::Graph);
+                    }
+                    if app.analysis.is_some()
+                        && ui.small_button("Show resolved call sites").clicked()
+                    {
+                        crate::usage::show_call_sites(ui.ctx(), app);
+                    }
                 }
             }
         });
