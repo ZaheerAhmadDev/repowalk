@@ -672,22 +672,17 @@ impl App {
             // to the selection when no file buffer is open yet.
             self.set_mode(Mode::Read);
         }
-        if j && !editing {
-            self.list_cursor = self.list_cursor.saturating_add(1);
-            if self.sidebar_tab == sidebar::Tab::Search && !self.query.trim().is_empty() {
-                self.list_cursor = self
-                    .list_cursor
-                    .min(self.sidebar_list_entries().len().saturating_sub(1));
+        if !editing && (j || k || (enter && self.mode == Mode::Text)) {
+            let items = self.sidebar_list_entries();
+            if j {
+                self.list_cursor = self.list_cursor.saturating_add(1);
             }
-        }
-        if k && !editing {
-            self.list_cursor = self.list_cursor.saturating_sub(1);
-        }
-        if enter && !editing {
-            let cursor = self.list_cursor;
-            if self.mode == Mode::Text {
-                let items = self.sidebar_list_entries();
-                if let Some(sel) = items.get(cursor) {
+            if k {
+                self.list_cursor = self.list_cursor.saturating_sub(1);
+            }
+            self.list_cursor = self.list_cursor.min(items.len().saturating_sub(1));
+            if enter && self.mode == Mode::Text {
+                if let Some(sel) = items.get(self.list_cursor) {
                     self.select(sel.clone());
                 }
             }
@@ -699,17 +694,10 @@ impl App {
         let Some(idx) = &self.index else {
             return Vec::new();
         };
-        // While a search query is live, the j/k/Enter cursor walks THE
-        // RESULT LIST — the one the panel draws — not "tour files, then
-        // hits"; cursor 0 used to select tour[0] no matter what you typed,
-        // and file-path hits were pushed as symbol ids that never opened.
-        if !self.query.trim().is_empty() {
-            return repowalk_core::search::search(idx, &self.query, sidebar::search::MAX_HITS)
-                .into_iter()
-                .map(|h| match idx.symbols.iter().find(|s| s.id == h.target) {
-                    Some(_) => Selection::Symbol(h.target.clone()),
-                    None => Selection::File(h.path.clone()),
-                })
+        if self.sidebar_tab == sidebar::Tab::Search {
+            return sidebar::search::rows(self, idx)
+                .iter()
+                .map(sidebar::search::Row::selection)
                 .collect();
         }
         let mut entries: Vec<Selection> = repowalk_core::tour::tour(idx, 20)

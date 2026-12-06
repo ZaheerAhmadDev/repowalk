@@ -453,3 +453,9 @@ integrator from the analyzer handoffs, not inferred:
   (`UnsupportedLanguage`, e.g. `1 files not analyzed (go)`) instead of silently
   contributing zero symbols. `build_index`'s signature is unchanged;
   `build_index_with_report` is the additive variant that carries the report.
+
+### Search sidebar row ordering
+
+The [Search sidebar](../crates/gui/src/sidebar/search.rs) produces one ordered row list for rendering and keyboard navigation. A nonblank query uses the core fuzzy ranking. A blank query uses the active symbol sort and cached metrics. Each row determines the selection used by both mouse clicks and Enter.
+
+The shell uses the Search row list only while the Search sidebar is active. Headless probes cover each symbol sort, a hit beyond the first ten results, and Enter with a hidden query.

@@ -173,6 +173,65 @@ fn keyboard_can_open_the_last_ranked_search_hit() {
     );
 }
 
+#[test]
+fn keyboard_opens_the_first_symbol_in_each_search_sort_order() {
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+
+    let mut idx = sample_index();
+    let template = idx.symbols.pop().unwrap();
+    for (file, name, lines) in [
+        ("fan.rs", "middle", 30),
+        ("name.rs", "alpha", 20),
+        ("loc.rs", "zulu", 10),
+    ] {
+        let mut symbol = template.clone();
+        symbol.file = file.into();
+        symbol.id = format!("{file}:10");
+        symbol.name = name.into();
+        let mut entry = idx.files[0].clone();
+        entry.path = file.into();
+        entry.lines = lines;
+        idx.files.push(entry);
+        idx.symbols.push(symbol);
+    }
+    idx.edges.push(Edge {
+        caller: "name.rs:10".into(),
+        callee: "fan.rs:10".into(),
+        kind: EdgeKind::Call,
+        confidence: Confidence::Exact,
+        line: 10,
+    });
+
+    let mut h = harness();
+    let app = h.state_mut();
+    app.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
+    app.index = Some(Arc::new(idx));
+    app.sidebar_tab = sidebar::Tab::Search;
+
+    for (sort, expected) in [
+        (SortBy::Name, "name.rs:10"),
+        (SortBy::Loc, "loc.rs:10"),
+        (SortBy::FanIn, "fan.rs:10"),
+    ] {
+        h.state_mut().sort = sort;
+        h.run_steps(3);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(2);
+        assert_eq!(
+            h.state().selection,
+            Some(Selection::Symbol(expected.into())),
+            "{sort:?}"
+        );
+    }
+
+    h.state_mut().sidebar_tab = sidebar::Tab::Onboard;
+    h.state_mut().query = "alpha".into();
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(2);
+    assert!(matches!(h.state().selection, Some(Selection::File(_))));
+}
+
 /// The user's actual state: a real repo learned. Everything must paint and
 /// respond here — this is the state the "nothing shows up" report came from.
 #[test]
