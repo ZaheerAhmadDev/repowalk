@@ -4,13 +4,79 @@ use eframe::egui;
 use crate::app::{App, Selection, SortBy};
 use crate::sidebar::{data_row, Meta};
 use crate::theme;
-use repowalk_core::model::Index;
+use repowalk_core::model::{Index, Symbol};
 use repowalk_core::search;
+use std::collections::HashMap;
 
 /// Fuzzy hits shown while a query is typed.
-pub(crate) const MAX_HITS: usize = 20;
+const MAX_HITS: usize = 20;
 /// Symbol rows shown in the browsable list.
 const MAX_SYMBOLS: usize = 50;
+
+pub(crate) enum Row<'a> {
+    Hit(search::Hit, Option<&'a Symbol>),
+    Symbol(&'a Symbol, usize),
+}
+
+impl Row<'_> {
+    pub(crate) fn selection(&self) -> Selection {
+        match self {
+            Self::Hit(hit, None) => Selection::File(hit.path.clone()),
+            Self::Hit(_, Some(symbol)) | Self::Symbol(symbol, _) => {
+                Selection::Symbol(symbol.id.clone())
+            }
+        }
+    }
+}
+
+/// The rows in display order, shared by mouse and keyboard activation.
+pub(crate) fn rows<'a>(app: &App, idx: &'a Index) -> Vec<Row<'a>> {
+    if !app.query.trim().is_empty() {
+        return search::search(idx, &app.query, MAX_HITS)
+            .into_iter()
+            .map(|hit| {
+                let symbol = idx.symbols.iter().find(|s| s.id == hit.target);
+                Row::Hit(hit, symbol)
+            })
+            .collect();
+    }
+
+    let fan_in: HashMap<_, _> = app
+        .cached_metrics
+        .iter()
+        .flat_map(|m| m.fan_in.iter())
+        .map(|(id, count)| (id.as_str(), *count))
+        .collect();
+    let mut symbols: Vec<_> = idx
+        .symbols
+        .iter()
+        .map(|symbol| (symbol, fan_in.get(symbol.id.as_str()).copied().unwrap_or(0)))
+        .collect();
+    match app.sort {
+        SortBy::FanIn => {
+            symbols.sort_by(|(a, ac), (b, bc)| bc.cmp(ac).then_with(|| a.id.cmp(&b.id)))
+        }
+        SortBy::Name => symbols.sort_by(|(a, _), (b, _)| a.name.cmp(&b.name)),
+        SortBy::Loc => {
+            let lines: HashMap<_, _> = idx
+                .files
+                .iter()
+                .map(|f| (f.path.as_str(), f.lines))
+                .collect();
+            symbols.sort_by_key(|(s, _)| {
+                (
+                    lines.get(s.file.as_str()).copied().unwrap_or(0),
+                    s.id.as_str(),
+                )
+            });
+        }
+    }
+    symbols
+        .into_iter()
+        .take(MAX_SYMBOLS)
+        .map(|(s, fan)| Row::Symbol(s, fan))
+        .collect()
+}
 
 pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let Some(idx) = app.index.clone() else {
@@ -40,7 +106,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
 /// Fuzzy hits: bold name left, muted `path:line` right.
 fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
-    let hits = search::search(idx, &app.query, MAX_HITS);
+    let hits = rows(app, idx);
     if hits.is_empty() {
         ui.add_space(theme::space_2());
         muted(ui, &format!("no matches for “{}”", app.query.trim()));
@@ -52,19 +118,15 @@ fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         .id_salt("search-results")
         .max_height(cap)
         .show(ui, |ui| {
-            for (i, hit) in hits.iter().enumerate() {
-                let sym = idx.symbols.iter().find(|s| s.id == hit.target);
-                let (name, sel, loc) = match &sym {
+            for (i, row) in hits.iter().enumerate() {
+                let Row::Hit(hit, sym) = row else { continue };
+                let sel = row.selection();
+                let (name, loc) = match sym {
                     Some(s) => (
                         egui::RichText::new(&s.name).strong(),
-                        Selection::Symbol(hit.target.clone()),
                         Some(format!("{}:{}", hit.path, hit.line)),
                     ),
-                    None => (
-                        egui::RichText::new(&hit.path).strong(),
-                        Selection::File(hit.target.clone()),
-                        None,
-                    ),
+                    None => (egui::RichText::new(&hit.path).strong(), None),
                 };
                 let selected = app.selection.as_ref() == Some(&sel) || i == app.list_cursor;
                 let meta = loc.as_deref().map(Meta::muted);
@@ -77,6 +139,7 @@ fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                     )
                 });
                 if resp.clicked() {
+                    app.list_cursor = i;
                     app.select(sel.clone());
                 }
                 if sym.is_some() && app.selection.as_ref() == Some(&sel) {
@@ -125,32 +188,7 @@ fn symbols(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         });
     });
 
-    // Cached once per index (poll_progress) — not a per-frame recompute.
-    let Some(m) = app.cached_metrics.clone() else {
-        return;
-    };
-    let mut rows: Vec<(String, usize)> = idx
-        .symbols
-        .iter()
-        .map(|s| {
-            let fan = m
-                .fan_in
-                .iter()
-                .find(|(id, _)| *id == s.id)
-                .map(|(_, n)| *n)
-                .unwrap_or(0);
-            (s.id.clone(), fan)
-        })
-        .collect();
-    match app.sort {
-        SortBy::FanIn => rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0))),
-        SortBy::Name => rows.sort_by_key(|(id, _)| symbol_name(idx, id)),
-        SortBy::Loc => rows.sort_by(|a, b| {
-            file_lines(idx, file_of(&a.0))
-                .cmp(&file_lines(idx, file_of(&b.0)))
-                .then_with(|| a.0.cmp(&b.0))
-        }),
-    }
+    let rows = rows(app, idx);
 
     if rows.is_empty() {
         muted(ui, "no symbols indexed");
@@ -162,10 +200,13 @@ fn symbols(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         .id_salt("symbol-list")
         .max_height(cap)
         .show(ui, |ui| {
-            for (i, (id, fan)) in rows.iter().take(MAX_SYMBOLS).enumerate() {
-                let name = symbol_name(idx, id);
-                let selected = app.selection.as_ref() == Some(&Selection::Symbol(id.clone()))
-                    || i == app.list_cursor;
+            for (i, row) in rows.iter().enumerate() {
+                let Row::Symbol(symbol, fan) = row else {
+                    continue;
+                };
+                let name = &symbol.name;
+                let sel = row.selection();
+                let selected = app.selection.as_ref() == Some(&sel) || i == app.list_cursor;
                 let fan_text = fan.to_string();
                 let meta = if *fan > 0 {
                     Meta::badge(&fan_text)
@@ -174,8 +215,8 @@ fn symbols(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                 };
                 let resp = data_row(ui, selected, ("symbol-row", i), name, Some(meta));
                 if resp.clicked() {
-                    let id = id.clone();
-                    app.select(Selection::Symbol(id));
+                    app.list_cursor = i;
+                    app.select(sel);
                 }
             }
         });
@@ -189,24 +230,4 @@ fn muted(ui: &mut egui::Ui, text: &str) {
             .size(theme::FONT_SMALL)
             .color(theme::text_muted()),
     );
-}
-
-fn symbol_name(idx: &Index, id: &str) -> String {
-    idx.symbols
-        .iter()
-        .find(|s| s.id == id)
-        .map(|s| s.name.clone())
-        .unwrap_or_else(|| id.to_string())
-}
-
-fn file_of(id: &str) -> &str {
-    id.rsplit_once(':').map(|(f, _)| f).unwrap_or(id)
-}
-
-fn file_lines(idx: &Index, path: &str) -> usize {
-    idx.files
-        .iter()
-        .find(|f| f.path == path)
-        .map(|f| f.lines)
-        .unwrap_or(0)
 }
