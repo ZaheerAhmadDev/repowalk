@@ -42,6 +42,42 @@ pub struct Artifacts {
 /// on a query, but silently — a query never paints progress onto stdout, so
 /// `--json` output stays clean.
 pub fn load(root: &Path) -> anyhow::Result<Artifacts> {
+    let Artifacts {
+        index,
+        analysis,
+        root,
+    } = learn_repository(root)?;
+    if analysis_is_empty(&analysis) && analyzable_files(&index) > 0 {
+        return Err(anyhow!(
+            "no analysis data for {}: analyzers produced no variables, CFGs, types, or uses \
+             for {} analyzable file(s)",
+            root.display(),
+            analyzable_files(&index)
+        ));
+    }
+    Ok(Artifacts {
+        index,
+        analysis,
+        root: root.to_path_buf(),
+    })
+}
+
+pub fn run_learn(root: &Path) -> anyhow::Result<()> {
+    let Artifacts {
+        index, analysis, ..
+    } = learn_repository(root)?;
+    println!(
+        "Learned {} files · {} symbols · {} variables · {} CFGs · {} types",
+        index.files.len(),
+        index.symbols.len(),
+        analysis.variables.len(),
+        analysis.cfgs.len(),
+        analysis.types.len()
+    );
+    Ok(())
+}
+
+fn learn_repository(root: &Path) -> anyhow::Result<Artifacts> {
     if !root.is_dir() {
         bail!("repo path not found or not a directory: {}", root.display());
     }
@@ -52,19 +88,10 @@ pub fn load(root: &Path) -> anyhow::Result<Artifacts> {
     let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
 
     let (index, analysis) = learn::learn(&root, &|_| {})?;
-    if analysis_is_empty(&analysis) && analyzable_files(&index) > 0 {
-        return Err(anyhow!(
-            "no analysis yet for {}: analyzers produced no variables/CFGs/uses \
-             for {} analyzable file(s); index the repo first (e.g. `repowalk map {}`)",
-            root.display(),
-            analyzable_files(&index),
-            root.display()
-        ));
-    }
     Ok(Artifacts {
         index,
         analysis,
-        root: root.to_path_buf(),
+        root,
     })
 }
 

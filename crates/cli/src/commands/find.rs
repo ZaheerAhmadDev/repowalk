@@ -5,29 +5,30 @@ use repowalk_core::pipeline;
 use repowalk_core::search;
 use std::path::Path;
 
-const HIT_LIMIT: usize = 20;
+pub(crate) const DEFAULT_LIMIT: usize = 20;
 
-pub fn run(query: &str, path: &Path, json: bool) -> anyhow::Result<()> {
+pub fn run(query: &str, path: &Path, json: bool, limit: usize) -> anyhow::Result<()> {
     let idx = pipeline::build_index(path, &|_done| {})?;
-    if json {
-        let hits = if query.trim().is_empty() {
-            Vec::new()
-        } else {
-            search::search(&idx, query, HIT_LIMIT)
-        };
-        println!("{}", serde_json::to_string(&hits)?);
+    let hits = if query.trim().is_empty() {
+        Vec::new()
     } else {
-        print!("{}", render_find(&idx, query));
+        search::search(&idx, query, limit)
+    };
+    if json {
+        println!("{}", serde_json::to_string(&hits)?);
+    } else if limit == 0 && !query.trim().is_empty() {
+        println!("No results requested (--limit 0).");
+    } else {
+        print!("{}", render_find(&idx, query, &hits));
     }
     Ok(())
 }
 
-/// Ranked hits, one per line: `path:line  name  score`. Empty query → hint.
-pub fn render_find(idx: &Index, query: &str) -> String {
+/// Ranked hits, one per line: path:line, name, and score.
+fn render_find(idx: &Index, query: &str, hits: &[search::Hit]) -> String {
     if query.trim().is_empty() {
         return "usage: repowalk find <query> <path>\n".to_string();
     }
-    let hits = search::search(idx, query, HIT_LIMIT);
     if hits.is_empty() {
         return format!("No matches for {query:?}\n");
     }
@@ -73,7 +74,7 @@ mod tests {
     fn find_lists_ranked_hits_path_line_name_score() {
         let root = temp_root("content");
         let idx = sample_index(&root);
-        let out = render_find(&idx, "index");
+        let out = render_find(&idx, "index", &search::search(&idx, "index", DEFAULT_LIMIT));
 
         assert!(out.contains("src/store.rs:"), "path:line: {out}");
         assert!(
@@ -90,7 +91,7 @@ mod tests {
     fn find_ranking_is_score_descending() {
         let root = temp_root("rank");
         let idx = sample_index(&root);
-        let out = render_find(&idx, "index");
+        let out = render_find(&idx, "index", &search::search(&idx, "index", DEFAULT_LIMIT));
         let scores: Vec<f64> = out
             .lines()
             .filter(|l| l.contains("src/store.rs:"))
@@ -104,7 +105,7 @@ mod tests {
     fn find_no_hits_is_honest() {
         let root = temp_root("none");
         let idx = sample_index(&root);
-        let out = render_find(&idx, "zzz_no_match");
+        let out = render_find(&idx, "zzz_no_match", &[]);
         assert!(out.contains("No matches"), "{out}");
         let _ = std::fs::remove_dir_all(&root);
     }

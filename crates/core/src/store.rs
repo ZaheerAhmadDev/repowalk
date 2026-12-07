@@ -111,26 +111,27 @@ fn load_header(root: &Path) -> Option<CacheHeader> {
 /// Any addition, removal, or per-file mtime(ns)/size change is a miss. There
 /// is deliberately no global-max or whole-second comparison (R-14).
 pub fn cache_valid(root: &Path, files: &[FileEntry]) -> bool {
-    let Some(idx) = load(root) else {
-        return false;
-    };
+    load_valid(root, files).is_some()
+}
+
+/// Load and validate one snapshot so the caller can reuse that exact value.
+pub(crate) fn load_valid(root: &Path, files: &[FileEntry]) -> Option<Index> {
+    let idx = load(root)?;
     if idx.version != SCHEMA_VERSION {
-        return false;
+        return None;
     }
-    let Some(header) = load_header(root) else {
-        return false;
-    };
+    let header = load_header(root)?;
 
     // The current file set must have exactly the recorded cardinality, and every
     // path must match by stamp — compared as a set so ordering cannot matter.
     if files.len() != header.files.len() {
-        return false;
+        return None;
     }
     let mut current: Vec<FileStamp> = files.iter().map(|f| stamp_of(root, &f.path)).collect();
     current.sort_by(|a, b| a.path.cmp(&b.path));
     let mut recorded = header.files;
     recorded.sort_by(|a, b| a.path.cmp(&b.path));
-    current == recorded
+    (current == recorded).then_some(idx)
 }
 
 #[cfg(test)]
