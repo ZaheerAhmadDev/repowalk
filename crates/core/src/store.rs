@@ -17,6 +17,7 @@
 //! `index.json` (not inside it) so the frozen `Index` / `index.json` schema is
 //! untouched; it can be rewritten or discarded without touching the artifact
 //! that GUI/CLI consumers read. `walk::mtime_secs` is *not* used here.
+use crate::cache_lock::{invalidate_sidecar, CacheLock};
 use crate::model::{FileEntry, Index, SCHEMA_VERSION};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -75,12 +76,16 @@ pub fn load(root: &Path) -> Option<Index> {
 /// Writes the frozen `index.json` **and** the per-file stamp sidecar derived
 /// from the index's file list, so the two always describe the same snapshot.
 pub fn save(root: &Path, idx: &Index) -> anyhow::Result<()> {
-    let dir = root.join(".repowalk");
-    std::fs::create_dir_all(&dir)?;
+    let lock = CacheLock::acquire(root)?;
+    save_locked(&lock, root, idx)
+}
 
+pub(crate) fn save_locked(_lock: &CacheLock, root: &Path, idx: &Index) -> anyhow::Result<()> {
+    let dir = root.join(".repowalk");
     let dest = dir.join("index.json");
     let tmp = dir.join("index.json.tmp");
     std::fs::write(&tmp, serde_json::to_vec(idx)?)?;
+    invalidate_sidecar(&header_path(root))?;
     std::fs::rename(&tmp, &dest)?;
 
     let header = CacheHeader {

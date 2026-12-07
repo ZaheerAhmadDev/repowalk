@@ -14,6 +14,7 @@
 //! "N files not analyzed (language)" instead of showing 0 symbols.
 use crate::analysis::{Analysis, FunctionCfg, TypeKind, UseKind};
 use crate::analyze::Lang;
+use crate::cache_lock::CacheLock;
 use crate::model::{CallSite, FileEntry, Import, Index, Symbol, SymbolKind};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -66,8 +67,9 @@ pub fn build_index_with_report(
     root: &Path,
     progress: &dyn Fn(usize),
 ) -> anyhow::Result<IndexReport> {
+    let lock = CacheLock::acquire(root)?;
     let files = crate::walk::walk(root)?;
-    build_index_report_from_files(root, files, &|phase, done, _total| {
+    build_index_report_from_files(&lock, root, files, &|phase, done, _total| {
         if phase == "parse" {
             progress(done);
         }
@@ -81,17 +83,19 @@ pub fn build_index_with_report(
 /// already needed for its incremental stamps (F10) instead of walking twice,
 /// while keeping all resolve/timestamp/cache logic in one place.
 pub(crate) fn build_index_from_files(
+    lock: &CacheLock,
     root: &Path,
     files: Vec<FileEntry>,
     progress: &dyn Fn(&'static str, usize, usize),
 ) -> anyhow::Result<Index> {
-    Ok(build_index_report_from_files(root, files, progress)?.index)
+    Ok(build_index_report_from_files(lock, root, files, progress)?.index)
 }
 
 /// Shared implementation behind [`build_index_from_files`] /
 /// [`build_index_with_report`]: same phases and cache behaviour, plus the
 /// unsupported-language list.
 fn build_index_report_from_files(
+    lock: &CacheLock,
     root: &Path,
     files: Vec<FileEntry>,
     progress: &dyn Fn(&'static str, usize, usize),
@@ -121,7 +125,7 @@ fn build_index_report_from_files(
     edges.extend(crate::resolve::resolve_imports(&idx.files, &idx.imports));
     idx.edges = edges;
     idx.indexed_at = timestamp_now_utc();
-    crate::store::save(root, &idx)?;
+    crate::store::save_locked(lock, root, &idx)?;
     progress("resolve", total, total);
     Ok(IndexReport {
         index: idx,

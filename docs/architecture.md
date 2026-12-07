@@ -59,6 +59,29 @@ repo ──walk(ignore, skip .git/.repowalk/target/node_modules/.venv)──►
 is what every v2 CLI query command calls. Indexing runs on a background thread in
 the GUI with a progress overlay; the CLI reports to stdout.
 
+## Cache publisher coordination
+
+Index builds and learn runs take an exclusive OS file lock on
+`.repowalk/cache.lock` before walking the repository. Both GUI and CLI use
+the same core entry points. The lock covers reads used for cache reuse
+and writes of the index, analysis, and their stamp sidecars. Learn passes
+the lock into the nested index build. Separate repositories open separate
+lock files and can run concurrently.
+
+Cancellation in the GUI detaches the result. The worker may still write
+its cache, and a later worker for the same repository waits for it. The
+lock is released when the owning descriptor closes, including on process
+exit. Leave the lock file in place during cache cleanup so all running
+processes coordinate through the same file. Cache writers remove the previous
+sidecar before replacing its payload and publish the new sidecar last. An
+interrupted publication with a missing sidecar triggers a rebuild on the next
+run.
+
+Progress callbacks run while the lock is held. Callbacks may display progress
+or record telemetry, and must avoid starting another synchronous build for
+the same repository. A legacy read-only cache needs a writable first run
+to create its lock file.
+
 ## Learn pipeline (v2, F1)
 
 > Status: **☑ landed (CORE-7; module wiring CORE-9)**. `crates/core/src/learn.rs`

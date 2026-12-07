@@ -248,14 +248,21 @@ pub fn load(root: &Path) -> Option<Analysis> {
 
 /// Persist the artifact atomically (write temp, then rename).
 pub fn save(root: &Path, analysis: &Analysis) -> anyhow::Result<()> {
+    let lock = crate::cache_lock::CacheLock::acquire(root)?;
+    save_locked(&lock, root, analysis)
+}
+
+pub(crate) fn save_locked(
+    _lock: &crate::cache_lock::CacheLock,
+    root: &Path,
+    analysis: &Analysis,
+) -> anyhow::Result<()> {
     let path = analysis_path(root);
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
     let mut a = analysis.clone();
     a.version = ANALYSIS_VERSION;
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, serde_json::to_vec(&a)?)?;
+    crate::cache_lock::invalidate_sidecar(&crate::learn::stamps_path(root))?;
     std::fs::rename(&tmp, &path)?;
     Ok(())
 }
