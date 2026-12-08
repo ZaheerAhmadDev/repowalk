@@ -98,6 +98,7 @@ repowalk map ./repo                  # metrics, tree, and health in one screen
 repowalk tour ./repo                 # numbered reading order with why-lines
 repowalk explain build_index ./repo  # signature, docs, callers, callees
 repowalk find "index json" ./repo    # ranked fuzzy hits: path:line  name  score
+repowalk find "index json" ./repo --json   # the same ranked hits as JSON
 repowalk flow A B ./repo             # A→B trace with hop confidence (--from S --depth N, --md)
 
 # the v2 surface (--json where noted, for scripts)
@@ -191,11 +192,9 @@ Shipped in 2.0: TypeScript / JavaScript, SVG graph export, control-flow / types 
 
 Shipped since 2.0: **U1 session persistence** — a relaunch reopens the last repository, its tabs, the chosen theme and the graph layout; the Open dialog lists recent repositories; a comfortable/compact density toggle lives in the View menu. **U2 reading view** — `Ctrl+E` (or the **Read** segment) stitches a file's symbols, reading order, selected-symbol callers/callees, usage split and diagram/flow jumps into one page.
 
-Next, in rough order — specced in [`docs/v3-plan.md`](docs/v3-plan.md) (U1–U4, ready to implement):
-- U1 (remaining) a font-scale token alongside the shipped density toggle
-- U3 Search upgrades: regex mode, call-site search, and search-result → graph focus
-- U4 Focus-zoom into clusters and breadcrumbs in the layered graph view
-- (deferred, largest effort: syntect-grade syntax highlighting and gutter caller markers)
+**U3 Search and U4 graph navigation** — use **Regex (.*)** in Search for symbol names and file paths, or the `.*` toggle in `Ctrl+P` for file paths. Right-click a symbol result to find its call sites, split into resolved and name-only matches. Double-click a result to center it in Graph. In the layered layout, click a collapsed module to zoom into it, then use the breadcrumbs to go back. **Browse folders** also works without collapsed modules.
+
+Remaining work in the [v3 plan](docs/v3-plan.md) includes font scaling, richer syntax highlighting, and caller markers.
 
 Deliberately **not** planned — these would make repowalk something it is not:
 - AI/LLM summaries (the whole point is ground truth you can verify yourself)

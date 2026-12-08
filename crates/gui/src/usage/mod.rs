@@ -22,6 +22,7 @@ pub enum UsageTab {
 #[derive(Default)]
 pub struct UsageState {
     pub tab: UsageTab,
+    pub show_calls: bool,
 }
 
 pub fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {

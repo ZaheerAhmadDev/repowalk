@@ -7,7 +7,7 @@
 use repowalk_core::model::{Confidence, EdgeKind, SymbolKind};
 use std::collections::BTreeSet;
 
-/// Hard cap for legibility. Above this the graph is truncated (top fan-in kept)
+/// Hard cap for legibility. Above this the graph is truncated (focus and highest fan-in kept)
 /// and says so — it never silently drops nodes.
 pub const NODE_CAP: usize = 400;
 
@@ -64,7 +64,10 @@ pub fn path_kept(path: &str, prefix: &str) -> bool {
         return true;
     }
     let path = path.trim_matches('/');
-    path == prefix || path.starts_with(&format!("{prefix}/"))
+    path == prefix
+        || path
+            .strip_prefix(prefix)
+            .is_some_and(|rest| rest.starts_with('/'))
 }
 
 /// `None` keeps every symbol. A set kind keeps only symbols of that kind;
@@ -129,12 +132,15 @@ pub struct GraphUiState {
     pub search: String,
     /// Repo-relative path prefix. Empty means every path.
     pub path: String,
+    pub directory: String,
+    pub language: Option<String>,
     /// When set, only symbols of this kind stay in the graph.
     pub symbol_kind: Option<SymbolKind>,
     /// Which layout algorithm positions the nodes.
     pub layout: GraphLayout,
     /// Modules currently collapsed into a single super-node.
     pub collapsed: BTreeSet<String>,
+    pub focus_target: Option<String>,
     /// Signature of the graph currently stored in `App::graph_state`; only a
     /// change here forces a rebuild.
     pub last_sig: Option<BuildSig>,
@@ -159,7 +165,10 @@ pub struct BuildSig {
     pub confidence: ConfidenceFilter,
     pub module: Option<String>,
     pub path: String,
+    pub directory: String,
+    pub language: Option<String>,
     pub symbol_kind: Option<SymbolKind>,
+    pub focus_target: Option<String>,
     pub collapsed: BTreeSet<String>,
 }
 

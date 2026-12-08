@@ -21,7 +21,13 @@ pub enum Cmd {
     /// Explain a symbol: signature, docs, callers, callees
     Explain { symbol: String, path: PathBuf },
     /// Ranked fuzzy hits: path:line  name  score
-    Find { query: String, path: PathBuf },
+    Find {
+        query: String,
+        /// Emit JSON instead of a table
+        #[arg(long)]
+        json: bool,
+        path: PathBuf,
+    },
     /// Call flow: A→B trace with hop confidence, or wave report from a source
     Flow {
         /// First endpoint (trace mode); with --from, the repo path
@@ -110,7 +116,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::Map { path } => commands::map::run(&path),
         Cmd::Tour { path } => commands::tour::run(&path),
         Cmd::Explain { symbol, path } => commands::explain::run(&symbol, &path),
-        Cmd::Find { query, path } => commands::find::run(&query, &path),
+        Cmd::Find { query, json, path } => commands::find::run(&query, json, &path),
         Cmd::Flow {
             a,
             b,

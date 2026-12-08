@@ -78,6 +78,7 @@ pub struct WalkNodeShape {
     pub pos: egui::Pos2,
     pub radius: f32,
     pub color: egui::Color32,
+    pub id: String,
     pub label: String,
     pub short: String,
     pub entrypoint: bool,
@@ -100,6 +101,7 @@ impl From<NodeProps<NodeInfo>> for WalkNodeShape {
                 node_radius(p.payload.fan_in)
             },
             color: theme::module_color(&p.payload.module),
+            id: p.payload.id.clone(),
             label: p.label.clone(),
             short: p.payload.short.clone(),
             entrypoint: p.payload.entrypoint,
@@ -248,6 +250,17 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
             ));
         }
 
+        // U3: one expanding, fading ring marks the node a search focused.
+        if let Some(t) = pulse_progress(ctx.painter.ctx(), &self.id) {
+            let ring = radius + 3.0 + 12.0 * t;
+            let alpha = ((1.0 - t) * 200.0).round() as u8;
+            res.push(egui::Shape::circle_stroke(
+                center,
+                ring,
+                egui::Stroke::new(2.0, theme::with_alpha(theme::accent(), alpha)),
+            ));
+        }
+
         // Label below the node in monospace, small; muted when dimmed.
         if let Some(text) = caption {
             let galley = ctx.painter.layout_no_wrap(
@@ -373,6 +386,67 @@ fn load_nav_flags(ui: &egui::Ui) -> NavFlags {
 
 fn save_nav_flags(ui: &egui::Ui, flags: NavFlags) {
     ui.ctx().data_mut(|d| d.insert_temp(nav_flags_id(), flags));
+}
+
+/// U3: a one-shot pulse on the node a search focused, so the eye can find it
+/// after the camera jumps. Stored in egui temp memory and consumed by the
+/// custom node shape.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NodePulse {
+    pub id: String,
+    pub start: f64,
+    pub duration: f64,
+}
+
+fn pulse_key() -> egui::Id {
+    egui::Id::new("repowalk_graph_pulse")
+}
+
+/// Start (or restart) a pulse on `id` at the current frame time.
+pub fn start_pulse(ctx: &egui::Context, id: String) {
+    let start = ctx.input(|i| i.time);
+    ctx.data_mut(|d| {
+        d.insert_temp(
+            pulse_key(),
+            NodePulse {
+                id,
+                start,
+                duration: 0.7,
+            },
+        )
+    });
+}
+
+/// Pulse progress in `0..=1` for `id`, or `None` when it has finished (or a
+/// different node is pulsing).
+fn pulse_progress(ctx: &egui::Context, id: &str) -> Option<f32> {
+    let pulse = ctx.data(|d| d.get_temp::<NodePulse>(pulse_key()))?;
+    if pulse.id != id {
+        return None;
+    }
+    let now = ctx.input(|i| i.time);
+    let t = (now - pulse.start) / pulse.duration;
+    (0.0..=1.0).contains(&t).then_some(t as f32)
+}
+
+/// Whether any pulse is still animating (drives `request_repaint`).
+pub fn pulse_active(ctx: &egui::Context) -> bool {
+    let Some(pulse) = ctx.data(|d| d.get_temp::<NodePulse>(pulse_key())) else {
+        return false;
+    };
+    let now = ctx.input(|i| i.time);
+    if now > pulse.start + pulse.duration {
+        ctx.data_mut(|data| data.remove::<NodePulse>(pulse_key()));
+        return false;
+    }
+    now >= pulse.start
+}
+
+/// The camera pan that puts `node` at the centre of a `canvas`-sized view at
+/// `zoom` (egui_graphs semantics: `screen = pan + canvas_pos·zoom`). Pure so
+/// the search→graph jump is testable without a widget.
+pub fn pan_to_center(node: egui::Pos2, canvas: egui::Vec2, zoom: f32) -> egui::Vec2 {
+    canvas * 0.5 - node.to_vec2() * zoom
 }
 
 /// Seed every node on a deterministic golden-angle spiral around the origin.
@@ -699,6 +773,9 @@ pub struct BuildParams<'a> {
     pub confidence: ConfidenceFilter,
     pub module: Option<&'a str>,
     pub path: &'a str,
+    pub directory: &'a str,
+    pub language: Option<&'a str>,
+    pub focus_target: Option<&'a str>,
     pub symbol_kind: Option<repowalk_core::model::SymbolKind>,
     pub collapsed: &'a BTreeSet<String>,
     pub god_files: &'a BTreeSet<String>,
@@ -739,13 +816,20 @@ struct RawInfo {
 /// the same function appearing twice. Mirrors core::flow::CallGraph::caller_key:
 /// ids round-trip; a unique same-name symbol whose range contains the call line
 /// wins; anything ambiguous stays raw (honest partial resolution, no guessing).
-fn canonical_caller(sym_of: &BTreeMap<&str, &Symbol>, raw: &str, line: usize) -> String {
+fn canonical_caller(
+    sym_of: &BTreeMap<&str, &Symbol>,
+    by_name: &BTreeMap<&str, Vec<&Symbol>>,
+    raw: &str,
+    line: usize,
+) -> String {
     if sym_of.contains_key(raw) {
         return raw.to_owned();
     }
-    let mut cands = sym_of
-        .values()
-        .filter(|s| s.name == raw && s.start_line <= line && line <= s.end_line);
+    let mut cands = by_name
+        .get(raw)
+        .into_iter()
+        .flatten()
+        .filter(|s| s.start_line <= line && line <= s.end_line);
     match (cands.next(), cands.next()) {
         (Some(hit), None) => hit.id.clone(),
         _ => raw.to_owned(),
@@ -755,15 +839,19 @@ fn canonical_caller(sym_of: &BTreeMap<&str, &Symbol>, raw: &str, line: usize) ->
 fn endpoint_kept(
     id: &str,
     sym_of: &BTreeMap<&str, &Symbol>,
-    path_prefix: &str,
-    kind: Option<repowalk_core::model::SymbolKind>,
+    languages: &BTreeMap<&str, &str>,
+    p: &BuildParams<'_>,
 ) -> bool {
     let sym = sym_of.get(id).copied();
     let path = sym
         .map(|s| s.file.as_str())
         .or_else(|| id.strip_prefix("file:"))
         .unwrap_or(id);
-    filter::path_kept(path, path_prefix) && filter::symbol_kind_kept(sym.map(|s| s.kind), kind)
+    filter::path_kept(path, p.path)
+        && filter::path_kept(path, p.directory)
+        && p.language
+            .is_none_or(|lang| languages.get(path) == Some(&lang))
+        && filter::symbol_kind_kept(sym.map(|s| s.kind), p.symbol_kind)
 }
 
 fn raw_info(
@@ -804,11 +892,14 @@ fn raw_info(
 fn ensure_node(
     raw: &str,
     info: &RawInfo,
-    collapsed: &BTreeSet<String>,
+    p: &BuildParams<'_>,
     meta: &mut BTreeMap<String, NodeMeta>,
     members: &mut BTreeMap<String, BTreeSet<String>>,
 ) -> String {
-    match filter::cluster_key(&info.module, collapsed) {
+    let cluster = (p.focus_target != Some(raw) && p.directory != info.module)
+        .then(|| filter::cluster_key(&info.module, p.collapsed))
+        .flatten();
+    match cluster {
         Some(cluster) => {
             members
                 .entry(cluster.clone())
@@ -846,7 +937,7 @@ fn ensure_node(
 ///
 /// Drops `Unresolved` edges (no trustworthy endpoint), applies the kind,
 /// confidence and module filters, reroutes collapsed modules to super-nodes,
-/// and — when the node count would exceed `cap` — keeps the top-fan-in nodes
+/// and — when the node count would exceed `cap` — keeps the focus and top-fan-in nodes
 /// and reports `truncated`. Node and edge order is deterministic.
 pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
     let entry_files: BTreeSet<&str> = idx
@@ -856,6 +947,16 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
         .map(|f| f.path.as_str())
         .collect();
     let sym_of: BTreeMap<&str, &Symbol> = idx.symbols.iter().map(|s| (s.id.as_str(), s)).collect();
+
+    let languages: BTreeMap<_, _> = idx
+        .files
+        .iter()
+        .map(|f| (f.path.as_str(), f.lang.as_str()))
+        .collect();
+    let mut by_name = BTreeMap::<_, Vec<_>>::new();
+    for sym in &idx.symbols {
+        by_name.entry(sym.name.as_str()).or_default().push(sym);
+    }
 
     let mut meta: BTreeMap<String, NodeMeta> = BTreeMap::new();
     let mut members: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -871,7 +972,12 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
         if !p.confidence.keeps(e.confidence) {
             continue;
         }
-        let caller = canonical_caller(&sym_of, &e.caller, e.line);
+        let caller = canonical_caller(&sym_of, &by_name, &e.caller, e.line);
+        if !endpoint_kept(&caller, &sym_of, &languages, p)
+            || !endpoint_kept(&e.callee, &sym_of, &languages, p)
+        {
+            continue;
+        }
         let a_info = raw_info(&caller, &sym_of, &entry_files, p.god_files);
         let b_info = raw_info(&e.callee, &sym_of, &entry_files, p.god_files);
         if let Some(m) = p.module {
@@ -879,17 +985,27 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
                 continue;
             }
         }
-        if !endpoint_kept(&caller, &sym_of, p.path, p.symbol_kind)
-            || !endpoint_kept(&e.callee, &sym_of, p.path, p.symbol_kind)
-        {
-            continue;
-        }
-        let a = ensure_node(&caller, &a_info, p.collapsed, &mut meta, &mut members);
-        let b = ensure_node(&e.callee, &b_info, p.collapsed, &mut meta, &mut members);
+        let a = ensure_node(&caller, &a_info, p, &mut meta, &mut members);
+        let b = ensure_node(&e.callee, &b_info, p, &mut meta, &mut members);
         if a == b {
             continue;
         }
         edges.entry((a, b)).or_insert((e.kind, e.confidence));
+    }
+
+    // Keep an explicitly requested indexed node even if it has no visible edges.
+    if let Some(id) = p.focus_target.filter(|&id| {
+        (p.calls || p.imports)
+            && (sym_of.contains_key(id)
+                || id
+                    .strip_prefix("file:")
+                    .is_some_and(|path| languages.contains_key(path)))
+            && endpoint_kept(id, &sym_of, &languages, p)
+    }) {
+        let info = raw_info(id, &sym_of, &entry_files, p.god_files);
+        if p.module.is_none_or(|module| module == info.module) {
+            ensure_node(id, &info, p, &mut meta, &mut members);
+        }
     }
 
     // Fan-in over deduplicated display edges.
@@ -898,18 +1014,28 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
         *fan_in.entry(callee.clone()).or_insert(0) += 1;
     }
 
-    // Deterministic cap: top fan-in, ties broken by id.
+    // Keep the focus, then rank by fan-in and id.
     let total_nodes = meta.len();
     let mut keep: BTreeSet<String> = meta.keys().cloned().collect();
     let mut truncated = false;
     if p.cap > 0 && keep.len() > p.cap {
-        let mut ranked: Vec<(usize, String)> = keep
+        let mut ranked: Vec<(bool, usize, String)> = keep
             .iter()
-            .map(|id| (fan_in.get(id).copied().unwrap_or(0), id.clone()))
+            .map(|id| {
+                (
+                    p.focus_target == Some(id.as_str()),
+                    fan_in.get(id).copied().unwrap_or(0),
+                    id.clone(),
+                )
+            })
             .collect();
-        ranked.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        ranked.sort_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then_with(|| b.1.cmp(&a.1))
+                .then_with(|| a.2.cmp(&b.2))
+        });
         ranked.truncate(p.cap);
-        keep = ranked.into_iter().map(|(_, id)| id).collect();
+        keep = ranked.into_iter().map(|(_, _, id)| id).collect();
         truncated = true;
     }
 
@@ -991,6 +1117,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         return;
     };
 
+    if let Some(id) = &app.pending_graph_focus {
+        state.focus_target = Some(id.clone());
+    }
+
     let sig = BuildSig {
         repo: idx.repo_root.clone(),
         indexed_at: idx.indexed_at.clone(),
@@ -1001,6 +1131,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         confidence: state.confidence,
         module: state.module.clone(),
         path: state.path.clone(),
+        directory: state.directory.clone(),
+        language: state.language.clone(),
+        focus_target: state.focus_target.clone(),
         symbol_kind: state.symbol_kind,
         collapsed: state.collapsed.clone(),
     };
@@ -1023,6 +1156,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 confidence: state.confidence,
                 module: state.module.as_deref(),
                 path: &state.path,
+                directory: &state.directory,
+                language: state.language.as_deref(),
+                focus_target: state.focus_target.as_deref(),
                 symbol_kind: state.symbol_kind,
                 collapsed: &state.collapsed,
                 god_files: &god,
@@ -1061,6 +1197,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 caps_banner(ui, &state);
             }
             if state.shown_nodes == 0 {
+                if app.pending_graph_focus.take().is_some() {
+                    app.status = "The search result is outside the current graph filters.".into();
+                }
                 empty_canvas_inline(ui, &state, app);
                 return;
             }
@@ -1129,6 +1268,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         }
                     })
                     .inner;
+                let canvas_size = response.response.rect.size();
                 for change in &response.changes {
                     if let egui_graphs::GraphChange::NodeClicked { node } = change {
                         if let Some(n) = g.node(*node) {
@@ -1169,7 +1309,11 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 // freeze the simulation once it settles so dragged nodes stay
                 // exactly where the user put them.
                 let mut flags = load_nav_flags(ui);
-                if interacted && !flags.user_adjusted {
+                let focusing = app
+                    .pending_graph_focus
+                    .as_ref()
+                    .is_some_and(|id| g.g().node_weights().any(|node| node.payload().id == *id));
+                if (interacted || focusing) && !flags.user_adjusted {
                     flags.user_adjusted = true;
                     save_nav_flags(ui, flags.clone());
                 }
@@ -1200,15 +1344,70 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         );
                     }
                 }
+
+                // U3: search → graph. Jump the camera to the requested node and
+                // pulse it once; the layout is frozen above so it stays put.
+                if let Some(target) = app.pending_graph_focus.take() {
+                    let node = g
+                        .g()
+                        .node_weights()
+                        .find(|n| n.payload().id == target)
+                        .map(|n| n.location());
+                    match node {
+                        Some(pos) => {
+                            let id = if state.layout == GraphLayout::Layered {
+                                GRAPH_ID_LAYERED
+                            } else {
+                                GRAPH_ID
+                            };
+                            let mut meta =
+                                egui_graphs::MetadataFrame::new(Some(id.to_string())).load(ui);
+                            // Keep the reader's zoom unless it is too far out
+                            // to read the node's name.
+                            let zoom = if meta.zoom < 0.6 { 1.0 } else { meta.zoom };
+                            meta.zoom = zoom;
+                            meta.pan = pan_to_center(pos, canvas_size, zoom);
+                            meta.save(ui);
+                            start_pulse(ui.ctx(), target);
+                            if state.layout == GraphLayout::Force {
+                                let mut st = egui_graphs::get_layout_state::<
+                                    egui_graphs::FruchtermanReingoldState,
+                                >(
+                                    ui, Some(GRAPH_ID.to_string())
+                                );
+                                if st.is_running {
+                                    st.is_running = false;
+                                    egui_graphs::set_layout_state::<
+                                        egui_graphs::FruchtermanReingoldState,
+                                    >(
+                                        ui, st, Some(GRAPH_ID.to_string())
+                                    );
+                                }
+                            }
+                        }
+                        None => {
+                            app.status =
+                                "The search result is outside the current graph filters.".into();
+                        }
+                    }
+                }
             }
-            // Cluster nodes toggle their module; symbols/files are selected
-            // by `interaction::handle` (single source).
+            // Keep the focus pulse animating until it fades out.
+            if pulse_active(ui.ctx()) {
+                ui.ctx().request_repaint();
+            }
+            // Cluster clicks navigate in Layered and expand in Force.
+            // Other node clicks go through interaction::handle.
             if let Some(module) = toggle_cluster {
                 let mut st = load_state(ui.ctx());
-                if !st.collapsed.remove(&module) {
-                    st.collapsed.insert(module);
+                if st.layout == GraphLayout::Layered && module != "(root)" {
+                    st.directory = module;
+                    st.focus_target = None;
+                } else {
+                    st.collapsed.remove(&module);
                 }
                 save_state(ui.ctx(), st);
+                ui.ctx().request_repaint();
             }
             if let Some(id) = relayed_click {
                 // Handed to `interaction::handle` next frame (it runs before
@@ -1230,7 +1429,7 @@ fn caps_banner(ui: &mut egui::Ui, state: &GraphUiState) {
         .show(ui, |ui| {
             ui.label(
                 egui::RichText::new(format!(
-                    "showing {} of {} nodes — capped at {} for legibility (top fan-in kept)",
+                    "showing {} of {} nodes · cap {}",
                     state.shown_nodes, state.total_nodes, NODE_CAP
                 ))
                 .size(theme::FONT_SMALL)
@@ -1269,13 +1468,17 @@ fn empty_canvas(ui: &mut egui::Ui, app: &mut App, msg: &str) {
 /// Empty-filter state drawn inside the canvas frame (not a blank surface).
 fn empty_canvas_inline(ui: &mut egui::Ui, state: &GraphUiState, app: &App) {
     let filtered = state.module.is_some()
+        || !state.directory.is_empty()
+        || !state.path.trim().is_empty()
+        || state.language.is_some()
+        || state.symbol_kind.is_some()
         || state.confidence == ConfidenceFilter::ExactOnly
         || !app.edge_calls
         || !app.edge_imports;
     let (head, sub) = if filtered {
         (
             "No nodes match the current filters.",
-            "Clear the module/confidence filter or re-enable calls/imports above.",
+            "Try a parent folder or loosen the filters above.",
         )
     } else {
         (
@@ -1323,11 +1526,87 @@ fn hint(text: &str) -> egui::RichText {
         .color(theme::text_muted())
 }
 
+fn directory_navigation(ui: &mut egui::Ui, idx: &Index, state: &mut GraphUiState) {
+    ui.horizontal_wrapped(|ui| {
+        let mut picked = None;
+        let repo = std::path::Path::new(&idx.repo_root)
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .unwrap_or("Repository");
+        if ui
+            .button(repo)
+            .on_hover_text("Show the entire repository")
+            .clicked()
+        {
+            picked = Some(String::new());
+        }
+        let mut prefix = String::new();
+        for segment in state.directory.split('/').filter(|part| !part.is_empty()) {
+            ui.label(hint("›"));
+            if !prefix.is_empty() {
+                prefix.push('/');
+            }
+            prefix.push_str(segment);
+            if ui.button(segment).on_hover_text(&prefix).clicked() {
+                picked = Some(prefix.clone());
+            }
+        }
+        ui.menu_button("Browse folders", |ui| {
+            let children: BTreeSet<_> = idx
+                .files
+                .iter()
+                .filter_map(|file| {
+                    let remainder = if state.directory.is_empty() {
+                        file.path.as_str()
+                    } else {
+                        file.path
+                            .strip_prefix(&state.directory)?
+                            .strip_prefix('/')?
+                    };
+                    remainder.split_once('/').map(|(child, _)| child)
+                })
+                .collect();
+            if children.is_empty() {
+                ui.weak("No subfolders");
+            }
+            egui::ScrollArea::vertical()
+                .max_height(260.0)
+                .show(ui, |ui| {
+                    for child in children {
+                        if ui.button(child).clicked() {
+                            picked = Some(if state.directory.is_empty() {
+                                child.to_owned()
+                            } else {
+                                format!("{}/{child}", state.directory)
+                            });
+                            ui.close();
+                        }
+                    }
+                });
+        });
+        if let Some(directory) = picked.filter(|path| *path != state.directory) {
+            state.directory = directory;
+            state.focus_target = None;
+        }
+    });
+}
+
 /// Legend / filter strip (plan §3.2 pick 3): module swatches, encoding hints,
 /// edge toggles, filters (confidence / module / search), cluster controls, and
 /// the trace entry point. Fixed above the canvas; never scrolls with the graph.
 pub fn legend(ui: &mut egui::Ui, app: &mut App) {
     let mut state = load_state(ui.ctx());
+    if state
+        .last_sig
+        .as_ref()
+        .zip(app.index.as_ref())
+        .is_some_and(|(sig, idx)| sig.repo != idx.repo_root)
+    {
+        state = GraphUiState {
+            layout: state.layout,
+            ..Default::default()
+        };
+    }
     let response = egui::Frame::new()
         .fill(theme::surface_e0())
         .inner_margin(egui::Margin::symmetric(
@@ -1454,6 +1733,23 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                             );
                         }
                     });
+                ui.label(hint("language"));
+                egui::ComboBox::from_id_salt("graph-language-filter")
+                    .selected_text(state.language.as_deref().unwrap_or("all"))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut state.language, None, "all languages");
+                        if let Some(idx) = &app.index {
+                            let languages: BTreeSet<_> =
+                                idx.files.iter().map(|f| f.lang.as_str()).collect();
+                            for lang in languages {
+                                ui.selectable_value(
+                                    &mut state.language,
+                                    Some(lang.to_owned()),
+                                    lang,
+                                );
+                            }
+                        }
+                    });
                 ui.label(hint("find"));
                 ui.add(
                     egui::TextEdit::singleline(&mut state.search)
@@ -1464,7 +1760,7 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
 
                 ui.add_space(theme::space_1());
                 // Collapse/expand a module into a single super-node. Clicking an
-                // on-canvas cluster also expands it; this menu creates clusters.
+                // on-canvas cluster expands it in Force or opens it in Layered.
                 ui.menu_button(
                     egui::RichText::new("cluster…").size(theme::FONT_SMALL),
                     |ui| {
@@ -1540,6 +1836,10 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                     arm_layout_for(ui, layout);
                 }
             });
+
+            if let Some(idx) = &app.index {
+                directory_navigation(ui, idx, &mut state);
+            }
 
             // Row 3 — encoding/gesture legend. Its own wrapped row so the long
             // hints never squeeze the filter/layout controls off the right edge.
@@ -1624,6 +1924,9 @@ mod tests {
             confidence: ConfidenceFilter::All,
             module: None,
             path: "",
+            directory: "",
+            language: None,
+            focus_target: None,
             symbol_kind: None,
             collapsed,
             god_files: &EMPTY_GOD,
@@ -1633,6 +1936,103 @@ mod tests {
 
     // A function-local `&'static` empty set keeps `params` borrow-clean.
     static EMPTY_GOD: BTreeSet<String> = BTreeSet::new();
+
+    #[test]
+    fn directory_focus_intersects_manual_filters_and_expands_its_cluster() {
+        use repowalk_core::model::FileEntry;
+        let mut idx = Index::new("/demo");
+        for (id, name, lang) in [
+            ("src/auth/a.rs:1", "a", "rust"),
+            ("src/auth/b.rs:1", "b", "rust"),
+            ("src/auth/token/c.py:1", "c", "py"),
+            ("src/other/d.rs:1", "d", "rust"),
+        ] {
+            let symbol = sym(id, name);
+            idx.files.push(FileEntry {
+                path: symbol.file.clone(),
+                lang: lang.into(),
+                lines: 1,
+                mtime: 0,
+                is_entrypoint: false,
+            });
+            idx.symbols.push(symbol);
+        }
+        for id in [
+            "src/auth/b.rs:1",
+            "src/auth/token/c.py:1",
+            "src/other/d.rs:1",
+        ] {
+            idx.edges
+                .push(ed("src/auth/a.rs:1", id, EdgeKind::Call, Confidence::Exact));
+        }
+
+        let collapsed = BTreeSet::from(["src/auth".to_owned()]);
+        let mut p = params(&collapsed);
+        let overview = build_graph(&idx, &p);
+        assert!(overview
+            .graph
+            .g()
+            .node_weights()
+            .any(|n| n.payload().id == "cluster:src/auth"));
+
+        p.directory = "src/auth";
+        p.path = "src";
+        p.language = Some("rust");
+        let focused = build_graph(&idx, &p);
+        let ids: Vec<_> = focused
+            .graph
+            .g()
+            .node_weights()
+            .map(|n| n.payload().id.as_str())
+            .collect();
+        assert_eq!(ids, ["src/auth/a.rs:1", "src/auth/b.rs:1"]);
+        assert_eq!(focused.graph.edge_count(), 1);
+
+        p.calls = false;
+        assert_eq!(build_graph(&idx, &p).shown_nodes, 0);
+        p.calls = true;
+        p.path = "src/other";
+        assert_eq!(build_graph(&idx, &p).shown_nodes, 0);
+    }
+
+    #[test]
+    fn explicit_search_target_survives_clustering_and_the_cap() {
+        let mut idx = Index::new("/demo");
+        idx.symbols.push(sym("src/a.rs:1", "a"));
+        idx.symbols.push(sym("src/b.rs:1", "b"));
+        idx.edges.push(ed(
+            "src/a.rs:1",
+            "src/b.rs:1",
+            EdgeKind::Call,
+            Confidence::Exact,
+        ));
+
+        let mut p = params(&EMPTY_GOD);
+        p.focus_target = Some("src/a.rs:1");
+        p.cap = 1;
+        let graph = build_graph(&idx, &p);
+        assert!(graph.truncated);
+        assert_eq!(
+            graph.graph.g().node_weights().next().unwrap().payload().id,
+            "src/a.rs:1"
+        );
+
+        let collapsed = BTreeSet::from(["src".to_owned()]);
+        p.collapsed = &collapsed;
+        p.cap = 2;
+        let graph = build_graph(&idx, &p);
+        assert!(graph
+            .graph
+            .g()
+            .node_weights()
+            .any(|n| n.payload().id == "src/a.rs:1"));
+        assert!(graph
+            .graph
+            .g()
+            .node_weights()
+            .any(|n| n.payload().id == "cluster:src"));
+        assert_eq!(graph.graph.edge_count(), 1);
+    }
 
     #[test]
     fn path_and_kind_filters_drop_edges_outside_the_selection() {
@@ -1901,6 +2301,21 @@ mod tests {
         // Hard cap freezes regardless of displacement.
         assert!(layout_should_freeze(LAYOUT_STEPS_CAP, Some(100.0)));
         assert!(layout_should_freeze(LAYOUT_STEPS_CAP, None));
+    }
+
+    #[test]
+    fn pan_to_center_puts_the_node_at_the_canvas_centre() {
+        use eframe::egui::{pos2, vec2};
+        let canvas = vec2(400.0, 300.0);
+        let node = pos2(37.0, -12.0);
+        for zoom in [0.5, 1.0, 2.5] {
+            let pan = pan_to_center(node, canvas, zoom);
+            let screen = pan + node.to_vec2() * zoom;
+            assert!(
+                (screen - canvas * 0.5).length() < 1e-4,
+                "zoom {zoom} must land the node at the centre"
+            );
+        }
     }
 
     #[test]

@@ -96,6 +96,7 @@ pub struct App {
     pub cached_metrics: Option<Arc<repowalk_core::metrics::Metrics>>,
     pub show_open_popup: bool,
     pub search_focus: bool,
+    pub search_regex: bool,
     pub list_cursor: usize,
     pub open_file: Option<String>,
     pub jump_line: Option<usize>,
@@ -111,6 +112,8 @@ pub struct App {
     /// B5-04: Ctrl+P quick-open overlay state.
     pub show_quick_open: bool,
     pub quick_open_query: String,
+    /// U3: quick open matches with a regex instead of a literal substring.
+    pub quick_open_regex: bool,
     /// B5-04: Ctrl+B hides the sidebar; the activity bar itself stays.
     pub show_sidebar: bool,
     pub graph_state: Option<GraphState>,
@@ -134,6 +137,8 @@ pub struct App {
     /// U1: session restored from eframe storage; the tab-related half is
     /// applied once the background index lands (tabs reference indexed files).
     restore: Option<Session>,
+    /// U3: a node id the graph should centre on next frame (search → graph).
+    pub pending_graph_focus: Option<String>,
 }
 
 /// U1: the small slice of app state that survives a restart. Kept separate
@@ -269,6 +274,7 @@ impl App {
             cached_metrics: None,
             show_open_popup: false,
             search_focus: false,
+            search_regex: false,
             list_cursor: 0,
             open_file: None,
             jump_line: None,
@@ -282,6 +288,7 @@ impl App {
             active_tab: 0,
             show_quick_open: false,
             quick_open_query: String::new(),
+            quick_open_regex: false,
             show_sidebar: session.show_sidebar,
             graph_state: None,
             flow: Default::default(),
@@ -295,6 +302,7 @@ impl App {
             recent_repos: session.recent_repos.clone(),
             graph_layout: session.graph_layout,
             restore,
+            pending_graph_focus: None,
         };
         if let Some(repo) = repo {
             app.start_indexing(repo);
@@ -334,6 +342,7 @@ impl App {
         self.show_quick_open = false;
         self.quick_open_query.clear();
         self.graph_state = None;
+        self.pending_graph_focus = None;
         self.flow = Default::default();
         self.analysis = None;
         self.status = "learning…".to_string();
@@ -531,6 +540,30 @@ impl App {
             }
         }
         self.selection = Some(sel);
+    }
+
+    /// U3: adopt `sel` and centre the graph on its node. Search hits and the
+    /// palette call this; `graph::render` consumes [`Self::pending_graph_focus`]
+    /// on the next frame (after the layout has placed the nodes).
+    pub fn focus_in_graph(&mut self, sel: Selection) {
+        let node = match &sel {
+            Selection::Symbol(id) => id.clone(),
+            Selection::File(path) => format!("file:{path}"),
+        };
+        self.selection = Some(sel);
+        self.set_mode(Mode::Graph);
+        self.pending_graph_focus = Some(node);
+    }
+
+    /// U3: show the selected symbol's call sites. The References panel already
+    /// owns the resolved / name-only split (the CLI `refs` contract), so the
+    /// search verb routes there instead of duplicating it.
+    pub fn show_call_sites(&mut self, id: &str) {
+        self.select(Selection::Symbol(id.to_string()));
+        self.usage.tab = usage::UsageTab::Refs;
+        self.usage.show_calls = true;
+        self.sidebar_tab = sidebar::Tab::Usage;
+        self.show_sidebar = true;
     }
 
     /// Open a file at `line` in the editor from any sidebar panel while
@@ -743,6 +776,7 @@ impl App {
             self.search_focus = true;
         }
         if esc {
+            self.pending_graph_focus = None;
             self.clear_transient();
             self.show_shortcuts = false;
             self.show_open_popup = false;
@@ -788,11 +822,15 @@ impl App {
         // hits"; cursor 0 used to select tour[0] no matter what you typed,
         // and file-path hits were pushed as symbol ids that never opened.
         if !self.query.trim().is_empty() {
-            return repowalk_core::search::search(idx, &self.query, 10)
+            return sidebar::search::find(idx, &self.query, self.search_regex)
+                .0
                 .into_iter()
-                .map(|h| match idx.symbols.iter().find(|s| s.id == h.target) {
-                    Some(_) => Selection::Symbol(h.target.clone()),
-                    None => Selection::File(h.path.clone()),
+                .map(|h| {
+                    if h.line == 0 {
+                        Selection::File(h.path)
+                    } else {
+                        Selection::Symbol(h.target)
+                    }
                 })
                 .collect();
         }
@@ -1558,6 +1596,8 @@ impl App {
                 }
                 PaletteKind::Shortcuts => self.show_shortcuts = !self.show_shortcuts,
                 PaletteKind::ClearSelection => self.clear_transient(),
+                PaletteKind::FocusGraph(sel) => self.focus_in_graph(sel),
+                PaletteKind::CallSites(id) => self.show_call_sites(&id),
             }
         }
     }
@@ -1915,6 +1955,10 @@ enum PaletteKind {
     ToggleTheme,
     Shortcuts,
     ClearSelection,
+    /// U3: centre the graph on the current selection.
+    FocusGraph(Selection),
+    /// U3: open the References panel for a symbol (call-site search).
+    CallSites(String),
 }
 
 #[derive(Clone)]
@@ -2051,6 +2095,32 @@ fn palette_actions(app: &App) -> Vec<PaletteAction> {
             kind: PaletteKind::ModeRead,
         },
     );
+
+    // U3: selection verbs — centre the graph on the current hit, and open its
+    // call sites in the References panel (resolved vs name-only split).
+    if let Some(sel) = app.selection.clone() {
+        let name = match &sel {
+            Selection::Symbol(id) => app
+                .index
+                .as_ref()
+                .and_then(|idx| idx.symbols.iter().find(|s| s.id == *id))
+                .map(|s| s.name.clone())
+                .unwrap_or_else(|| id.clone()),
+            Selection::File(path) => path.clone(),
+        };
+        actions.push(PaletteAction {
+            label: format!("Focus {name} in the graph"),
+            hint: "Graph",
+            kind: PaletteKind::FocusGraph(sel.clone()),
+        });
+        if let Selection::Symbol(id) = sel {
+            actions.push(PaletteAction {
+                label: format!("Find call sites of {name}"),
+                hint: "Usage",
+                kind: PaletteKind::CallSites(id),
+            });
+        }
+    }
     actions
 }
 

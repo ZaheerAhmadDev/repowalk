@@ -5,12 +5,53 @@ use crate::app::{App, Selection, SortBy};
 use crate::sidebar::{data_row, Meta};
 use crate::theme;
 use repowalk_core::model::Index;
-use repowalk_core::search;
+use repowalk_core::search::{self, Hit};
 
 /// Fuzzy hits shown while a query is typed.
 const MAX_HITS: usize = 20;
 /// Symbol rows shown in the browsable list.
 const MAX_SYMBOLS: usize = 50;
+
+/// Regex search covers symbol names and file paths in index order.
+pub(crate) fn find(idx: &Index, query: &str, regex: bool) -> (Vec<Hit>, bool) {
+    let query = query.trim();
+    if !regex || query.is_empty() {
+        return (search::search(idx, query, MAX_HITS), false);
+    }
+
+    let pattern = regex::RegexBuilder::new(query)
+        .case_insensitive(true)
+        .build();
+    let literal = query.to_lowercase();
+    let matches = |text: &str| match &pattern {
+        Ok(regex) => regex.is_match(text),
+        Err(_) => text.to_lowercase().contains(&literal),
+    };
+    let symbols = idx
+        .symbols
+        .iter()
+        .filter(|symbol| matches(&symbol.name))
+        .map(|symbol| Hit {
+            target: symbol.id.clone(),
+            path: symbol.file.clone(),
+            line: symbol.start_line,
+            score: 0.0,
+        });
+    let files = idx
+        .files
+        .iter()
+        .filter(|file| matches(&file.path))
+        .map(|file| Hit {
+            target: file.path.clone(),
+            path: file.path.clone(),
+            line: 0,
+            score: 0.0,
+        });
+    (
+        symbols.chain(files).take(MAX_HITS).collect(),
+        pattern.is_err(),
+    )
+}
 
 pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let Some(idx) = app.index.clone() else {
@@ -18,11 +59,26 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     };
 
     theme::section_header(ui, "Search");
+    if ui
+        .selectable_label(app.search_regex, "Regex (.*)")
+        .clicked()
+    {
+        app.search_regex = !app.search_regex;
+        app.list_cursor = 0;
+        app.search_focus = true;
+    }
     let box_resp = egui::TextEdit::singleline(&mut app.query)
         .id(egui::Id::new("search-box"))
-        .hint_text("fuzzy search — press / to focus")
+        .hint_text(if app.search_regex {
+            "symbol or path pattern"
+        } else {
+            "fuzzy search — press / to focus"
+        })
         .desired_width(ui.available_width())
         .show(ui);
+    if box_resp.response.changed() {
+        app.list_cursor = 0;
+    }
     if app.search_focus {
         app.search_focus = false;
         box_resp.response.request_focus();
@@ -37,7 +93,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
 /// Fuzzy hits: bold name left, muted `path:line` right.
 fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
-    let hits = search::search(idx, &app.query, MAX_HITS);
+    let (hits, invalid) = find(idx, &app.query, app.search_regex);
+    if invalid {
+        ui.colored_label(theme::warning(), "Invalid regex. Matching literally.");
+    }
     if hits.is_empty() {
         ui.add_space(theme::space_2());
         muted(ui, &format!("no matches for “{}”", app.query.trim()));
@@ -65,8 +124,23 @@ fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                 };
                 let selected = app.selection.as_ref() == Some(&sel) || i == app.list_cursor;
                 let meta = loc.as_deref().map(Meta::muted);
-                let resp = data_row(ui, selected, ("search-hit", i), name, meta);
-                if resp.clicked() {
+                let resp = data_row(ui, selected, ("search-hit", i), name, meta)
+                    .on_hover_text("Click to open source. Double-click to focus in Graph.");
+                resp.context_menu(|ui| {
+                    if ui.button("Focus in Graph").clicked() {
+                        app.focus_in_graph(sel.clone());
+                        ui.close();
+                    }
+                    if let Selection::Symbol(id) = &sel {
+                        if ui.button("Find call sites").clicked() {
+                            app.show_call_sites(id);
+                            ui.close();
+                        }
+                    }
+                });
+                if resp.double_clicked() {
+                    app.focus_in_graph(sel);
+                } else if resp.clicked() {
                     app.select(sel);
                 }
             }
@@ -152,7 +226,9 @@ fn symbols(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                     Meta::muted("0")
                 };
                 let resp = data_row(ui, selected, ("symbol-row", i), name, Some(meta));
-                if resp.clicked() {
+                if resp.double_clicked() {
+                    app.focus_in_graph(Selection::Symbol(id.clone()));
+                } else if resp.clicked() {
                     let id = id.clone();
                     app.select(Selection::Symbol(id));
                 }

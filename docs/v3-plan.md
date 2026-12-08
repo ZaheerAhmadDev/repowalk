@@ -109,6 +109,11 @@ Implementation notes:
 
 ### U3 — Search upgrades: regex, call-sites, search→graph focus (F12 partial ships)
 
+> **Status:** implemented. Search matches symbol names and paths, and Quick
+> Open matches paths. Both regex modes fall back to literal matching for
+> invalid patterns. Search results offer graph focus and symbol call sites.
+> `repowalk find --json` emits the ranked hits.
+
 Problem: quick open (`crates/gui/src/quick_open.rs`) does literal file/symbol
 matching only. F12 promised regex mode, call-site search, and search-to-graph
 focus; none shipped. The data for call-sites already exists (`refs.rs`
@@ -141,6 +146,10 @@ Implementation notes:
   (both layouts); `cargo test` + kittest round-trip green.
 
 ### U4 — Graph focus-zoom into clusters + breadcrumbs (README roadmap item)
+
+> **Status:** implemented. A layered cluster click or the folder picker scopes
+> and refits the graph. Breadcrumbs move up the directory tree while preserving
+> manual filters, including edge kind and language.
 
 Problem: the layered layout draws the whole repo; on a large repo the reader
 cannot drill into one module cluster and back out. The README's first "next"

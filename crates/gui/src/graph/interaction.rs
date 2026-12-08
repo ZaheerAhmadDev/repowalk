@@ -77,7 +77,7 @@ fn node_tag(idx: &Index, id: &str, info: &NodeInfo) -> (String, Vec<String>) {
                     "a collapsed box: the {} symbol(s) of this module, merged",
                     info.cluster_size.max(1)
                 ),
-                "click to expand it into its symbols".to_string(),
+                "click to explore this module".to_string(),
                 "arrows crossing it = imports/calls to or from other modules".to_string(),
             ],
         )

@@ -1,11 +1,8 @@
-# How-to: the connection graph (Graph v2)
+# How to explore the connection graph
 
-**What it answers:** *How is everything connected?* The call/import graph in
-**Graph** mode. v2 keeps a node label that is **always a real symbol name**
-(zoom-aware level-of-detail), lets you **cluster by module/crate/dir**, switch
-**layout** (force / hierarchical / radial), and **filter** by edge kind,
-confidence, module, language or entrypoint-only. Unresolved or ambiguous edges
-stay **dashed with a `?`** — honesty over fake precision.
+The Graph view shows call and import relationships. Node size reflects fan-in,
+color identifies the module, and a ring marks entry points. Dashed edges marked
+with a question mark indicate lower-confidence relationships.
 
 ## How to open it
 
@@ -40,28 +37,19 @@ stay **dashed with a `?`** — honesty over fake precision.
   `--format dot` gives Graphviz source (`digraph repowalk { … }`), `--format svg`
   a standalone `<svg …>`. `--symbol` is rejected outside `--scope cfg` (exit 1).
 
-- **Today in the GUI (v1 graph — working):**
+## Explore in the desktop app
 
-  ```bash
-  repowalk ./some-repo        # open the GUI, press Tab to cycle Text / Graph / Flow / Diagrams
-  ```
+1. Launch `repowalk-gui ./some-repo` and open **Graph**. Use **Force** to
+   inspect hubs and **Layered** to follow the direction of calls and imports.
+2. Use **Browse folders** to narrow the graph one directory at a time. In
+   Layered, you can also open a collapsed module by clicking its cluster.
+   Either action fits the camera to the scoped graph.
+3. Select an ancestor in the breadcrumb to zoom back out. The repository name
+   restores the whole repository scope. Path, language, confidence, symbol
+   kind, and edge filters still apply.
 
-  v1 already draws the force graph with **size = fan-in**, **color = module**,
-  an entrypoint ring, hover = signature preview, click = neighborhood highlight,
-  and dashed `?` edges for low-confidence calls.
-
-- **In progress (Graph v2):** the real-name LOD, clustering toggle, layout modes
-  and the filter bar live in `crates/gui/src/graph/**`, owner card **GRAPH-4**.
-  The data they need is already in the index (guided by `resolve` confidence; see
-  `docs/architecture.md`).
-
-## Status at this release (v2.0.0, 2026-10-16)
-
-- **working:** v1 graph — force layout, fan-in sizing, module colour, entrypoint
-  ring, dashed `?` for non-`Exact` edges — plus the `graph --scope call` CLI for
-  all three backends.
-- **shipped (card GRAPH-4):** always-readable real names with zoom level-of-detail
-  (full name at zoom ≥1.15, a short leaf name down to 0.55, ids only in the
-  tooltip), module clustering, an `exact only` confidence filter,
-  search-to-highlight, and a 400-node cap that says what it hid instead of
-  drawing a blank canvas.
+Open the **Search** sidebar with `/`. Use **Regex (.*)** to match a symbol
+name or file path, then double-click a result to center it in the graph. The
+requested node has priority when the graph reaches its 400-node cap. If the
+current filters exclude it, the status bar tells you. Right-click a symbol
+result and select **Find call sites** to see the resolved and name-only groups.

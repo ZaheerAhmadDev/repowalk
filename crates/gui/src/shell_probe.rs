@@ -80,6 +80,152 @@ fn shell_exposes_toolbar_and_central_content() {
 }
 
 #[test]
+fn focus_in_graph_arms_the_camera_jump() {
+    let mut harness = harness();
+    harness.state_mut().index = Some(std::sync::Arc::new(sample_index()));
+    let sel = Selection::Symbol("src/main.rs:10".into());
+    harness.state_mut().focus_in_graph(sel.clone());
+
+    assert_eq!(harness.state().mode, Mode::Graph);
+    assert_eq!(harness.state().selection, Some(sel));
+    assert_eq!(
+        harness.state().pending_graph_focus.as_deref(),
+        Some("src/main.rs:10"),
+        "the renderer must receive the node to centre on"
+    );
+}
+
+#[test]
+fn palette_offers_graph_focus_and_call_sites_for_a_symbol() {
+    let mut harness = harness();
+    harness.state_mut().index = Some(std::sync::Arc::new(sample_index()));
+    harness.state_mut().selection = Some(Selection::Symbol("src/main.rs:10".into()));
+
+    let labels: Vec<String> = palette_actions(harness.state())
+        .into_iter()
+        .map(|a| a.label)
+        .collect();
+    assert!(
+        labels.iter().any(|l| l == "Focus run in the graph"),
+        "missing focus verb: {labels:?}"
+    );
+    assert!(
+        labels.iter().any(|l| l == "Find call sites of run"),
+        "missing call-site verb: {labels:?}"
+    );
+}
+
+#[test]
+fn regex_search_covers_symbols_and_paths_with_literal_fallback() {
+    let idx = sample_index();
+    let (hits, invalid) = sidebar::search::find(&idx, r"^R.N$|\.rs$", true);
+    assert!(!invalid);
+    assert_eq!(
+        hits.iter()
+            .map(|hit| hit.target.as_str())
+            .collect::<Vec<_>>(),
+        ["src/main.rs:10", "src/main.rs"]
+    );
+    let mut idx = idx;
+    idx.files[0].path = "src/[draft].rs".into();
+    let (hits, invalid) = sidebar::search::find(&idx, "[draft", true);
+    assert!(invalid);
+    assert_eq!(hits[0].path, "src/[draft].rs");
+}
+
+#[test]
+fn graph_search_focus_lands_in_both_layouts_even_for_an_isolated_symbol() {
+    use crate::graph::{filter::GraphLayout, render};
+
+    for layout in [GraphLayout::Force, GraphLayout::Layered] {
+        let mut harness = harness();
+        harness.state_mut().index = Some(Arc::new(sample_index()));
+        harness.run_steps(2);
+        let mut graph = render::load_state(&harness.ctx);
+        graph.layout = layout;
+        render::save_state(&harness.ctx, graph);
+        harness
+            .state_mut()
+            .focus_in_graph(Selection::Symbol("src/main.rs:10".into()));
+        harness.run_steps(2);
+        assert!(harness.state().pending_graph_focus.is_none());
+        assert!(render::pulse_active(&harness.ctx));
+        assert_eq!(render::load_state(&harness.ctx).shown_nodes, 1);
+    }
+}
+
+#[test]
+fn graph_directory_breadcrumb_returns_to_the_repository() {
+    use crate::graph::{filter::GraphLayout, render};
+
+    let mut harness = harness();
+    harness.state_mut().index = Some(Arc::new(sample_index()));
+    let mut graph = render::load_state(&harness.ctx);
+    graph.layout = GraphLayout::Layered;
+    graph.path = "src/main.rs".into();
+    render::save_state(&harness.ctx, graph);
+    harness.state_mut().set_mode(Mode::Graph);
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(accesskit::Role::Button, "Browse folders")
+        .click();
+    harness.run_steps(2);
+    harness
+        .get_by_role_and_label(accesskit::Role::Button, "src")
+        .click();
+    harness.run_steps(3);
+    assert_eq!(render::load_state(&harness.ctx).directory, "src");
+
+    harness
+        .get_by_role_and_label(accesskit::Role::Button, "sample")
+        .click();
+    harness.run_steps(3);
+    let graph = render::load_state(&harness.ctx);
+    assert!(graph.directory.is_empty());
+    assert_eq!(graph.path, "src/main.rs");
+    assert_eq!(graph.layout, GraphLayout::Layered);
+}
+
+#[test]
+fn call_sites_panel_counts_only_calls_and_keeps_resolution_classes() {
+    use repowalk_core::analysis::{Analysis, FunctionCfg, UseKind, UseSite};
+
+    let mut harness = harness();
+    let mut analysis = Analysis::new();
+    // A declaration makes the symbol id "resolved" (the pipeline always emits
+    // CFGs for functions; the split keys off declaration ids).
+    analysis.cfgs.push(FunctionCfg {
+        symbol: "src/main.rs:10".into(),
+        nodes: Vec::new(),
+        edges: Vec::new(),
+        cyclomatic: 1,
+        max_nesting: 0,
+        cognitive: 0,
+    });
+    for (target, line, kind) in [
+        ("src/main.rs:10", 20, UseKind::Call),
+        ("run", 22, UseKind::Call),
+        ("src/main.rs:10", 24, UseKind::TypeRef),
+    ] {
+        analysis.uses.push(UseSite {
+            target: target.into(),
+            file: "src/main.rs".into(),
+            line,
+            col: 4,
+            kind,
+            snippet: "run()".into(),
+        });
+    }
+    harness.state_mut().index = Some(Arc::new(sample_index()));
+    harness.state_mut().analysis = Some(Arc::new(analysis));
+    harness.state_mut().show_call_sites("src/main.rs:10");
+    harness.run_steps(4);
+    for label in ["CALL SITES", "1 resolved", "1 name-only"] {
+        assert!(harness.query_by_label(label).is_some(), "Missing {label}");
+    }
+}
+
+#[test]
 fn clicking_mode_segments_switches_mode() {
     let mut harness = harness();
     harness.run_steps(3);

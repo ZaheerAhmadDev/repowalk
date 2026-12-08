@@ -15,6 +15,7 @@ egui_graphs = "0.32.0"
 # same version eframe pulls; declared directly to configure backend selection
 egui-wgpu = "0.36"
 petgraph = "0.8"
+regex = "1"
 repowalk-core = { path = "../core" }
 serde = { version = "1", features = ["derive"] }
 rfd = "0.18"

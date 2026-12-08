@@ -199,6 +199,13 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         .data_mut(|d| d.get_temp::<RefsState>(id))
         .unwrap_or_default();
 
+    if std::mem::take(&mut app.usage.show_calls) {
+        state = RefsState {
+            res: ResFilter::All,
+            kind: Some(UseKind::Call),
+        };
+    }
+
     let Some(analysis) = app.analysis.clone() else {
         placeholder(ui, crate::ui_kit::NO_ANALYSIS_HINT);
         ui.ctx().data_mut(|d| d.insert_temp(id, state));
@@ -215,10 +222,19 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         return;
     };
 
-    let set = refs_for(app, &analysis, &target);
-    let total = set.len();
-    header(ui, &target, &set);
+    let mut set = refs_for(app, &analysis, &target);
+    let name = app
+        .index
+        .as_ref()
+        .and_then(|idx| idx.symbols.iter().find(|symbol| symbol.id == target))
+        .map_or(target.as_str(), |symbol| &symbol.name);
     filters(ui, &mut state);
+    if let Some(kind) = state.kind {
+        set.resolved.retain(|site| site.kind == kind);
+        set.by_name.retain(|site| site.kind == kind);
+    }
+    let total = set.len();
+    header(ui, name, &set, state.kind);
     theme::separator(ui);
 
     let rows = grouped_rows(&set);
@@ -226,6 +242,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let shown_count: usize = shown.iter().map(|(_, sites)| sites.len()).sum();
 
     match panel_state(true, true, total, shown_count) {
+        PanelState::NoRefs if state.kind == Some(UseKind::Call) => {
+            placeholder(ui, "No call sites found for this symbol.");
+        }
         PanelState::NoRefs => placeholder(ui, &no_refs_hint(&target)),
         PanelState::FilteredOut => {
             placeholder(ui, "no sites match the current filters");
@@ -249,8 +268,15 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 }
 
 /// Target + `N resolved · M name-only`, driven by `references_ex`.
-fn header(ui: &mut egui::Ui, target: &str, set: &RefSet) {
-    theme::section_header(ui, "REFERENCES");
+fn header(ui: &mut egui::Ui, target: &str, set: &RefSet, kind: Option<UseKind>) {
+    theme::section_header(
+        ui,
+        if kind == Some(UseKind::Call) {
+            "CALL SITES"
+        } else {
+            "REFERENCES"
+        },
+    );
     ui.add(
         egui::Label::new(
             egui::RichText::new(target)
