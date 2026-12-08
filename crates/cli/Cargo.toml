@@ -17,3 +17,4 @@ anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 colored = "3"
 repowalk-core = { path = "../core" }
+serde_json = "1"

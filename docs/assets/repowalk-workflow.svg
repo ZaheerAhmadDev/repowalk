@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" role="img" aria-labelledby="title desc">
+<title id="title">RepoWalk</title>
+<desc id="desc">Understand unfamiliar code, one verified hop at a time. OPEN A REPO. FIND A START. FOLLOW THE CODE.</desc>
+<rect width="1000" height="300" rx="20" fill="#101b1d"/>
+<path d="M48 194H952" stroke="#a4f5cc" stroke-opacity=".22"/>
+<g font-family="system-ui, sans-serif">
+<text x="48" y="57" fill="#a4f5cc" font-size="14" font-weight="700" letter-spacing="2.6">OFFLINE CODEBASE EXPLORER</text>
+<text x="45" y="126" fill="#fffdf8" font-size="66" font-weight="750" letter-spacing="-2.8">RepoWalk</text>
+<text x="48" y="163" fill="#e1e3e3" font-size="20">Understand unfamiliar code, one verified hop at a time.</text>
+<rect x="48" y="222" width="276" height="44" rx="9" fill="#162a2b" stroke="#a4f5cc" stroke-opacity=".28"/><text x="66" y="249" fill="#a4f5cc" font-size="13" font-weight="700" letter-spacing="1.1">01</text><text x="100" y="249" fill="#f4f2ef" font-size="13" letter-spacing=".8">OPEN A REPO</text><rect x="350" y="222" width="276" height="44" rx="9" fill="#162a2b" stroke="#a4f5cc" stroke-opacity=".28"/><text x="368" y="249" fill="#a4f5cc" font-size="13" font-weight="700" letter-spacing="1.1">02</text><text x="402" y="249" fill="#f4f2ef" font-size="13" letter-spacing=".8">FIND A START</text><rect x="652" y="222" width="276" height="44" rx="9" fill="#162a2b" stroke="#a4f5cc" stroke-opacity=".28"/><text x="670" y="249" fill="#a4f5cc" font-size="13" font-weight="700" letter-spacing="1.1">03</text><text x="704" y="249" fill="#f4f2ef" font-size="13" letter-spacing=".8">FOLLOW THE CODE</text>
+</g>
+<g transform="translate(818 108)"><g stroke="#a4f5cc" stroke-width="2.4" opacity=".62" fill="none"><path d="M-88-39 -31 29 25-38 80 23 M-31 29 25 56 80 23 M-88-39 25-38"/></g><g fill="#a4f5cc"><circle cx="-88" cy="-39" r="7"/><circle cx="-31" cy="29" r="12"/><circle cx="25" cy="-38" r="9"/><circle cx="25" cy="56" r="6"/><circle cx="80" cy="23" r="9"/></g></g>
+</svg>

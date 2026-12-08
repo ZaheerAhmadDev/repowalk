@@ -78,7 +78,6 @@ pub struct WalkNodeShape {
     pub pos: egui::Pos2,
     pub radius: f32,
     pub color: egui::Color32,
-    pub id: String,
     pub label: String,
     pub short: String,
     pub entrypoint: bool,
@@ -101,7 +100,6 @@ impl From<NodeProps<NodeInfo>> for WalkNodeShape {
                 node_radius(p.payload.fan_in)
             },
             color: theme::module_color(&p.payload.module),
-            id: p.payload.id.clone(),
             label: p.label.clone(),
             short: p.payload.short.clone(),
             entrypoint: p.payload.entrypoint,
@@ -250,17 +248,6 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
             ));
         }
 
-        // U3: one expanding, fading ring marks the node a search focused.
-        if let Some(t) = pulse_progress(ctx.painter.ctx(), &self.id) {
-            let ring = radius + 3.0 + 12.0 * t;
-            let alpha = ((1.0 - t) * 200.0).round() as u8;
-            res.push(egui::Shape::circle_stroke(
-                center,
-                ring,
-                egui::Stroke::new(2.0, theme::with_alpha(theme::accent(), alpha)),
-            ));
-        }
-
         // Label below the node in monospace, small; muted when dimmed.
         if let Some(text) = caption {
             let galley = ctx.painter.layout_no_wrap(
@@ -301,6 +288,8 @@ const GRAPH_ID: &str = "repowalk-graph";
 /// The layered view keeps its own crate id, so its layout/pan/zoom state never
 /// clobbers the force view's — switching layouts restores the framing you left.
 const GRAPH_ID_LAYERED: &str = "repowalk-graph-layered";
+/// U3: how long the search-focus ring takes to expand and fade.
+const PULSE_SECONDS: f64 = 0.65;
 
 // ── Interaction knobs (B5-03) ───────────────────────────────────────────────
 //
@@ -388,65 +377,20 @@ fn save_nav_flags(ui: &egui::Ui, flags: NavFlags) {
     ui.ctx().data_mut(|d| d.insert_temp(nav_flags_id(), flags));
 }
 
-/// U3: a one-shot pulse on the node a search focused, so the eye can find it
-/// after the camera jumps. Stored in egui temp memory and consumed by the
-/// custom node shape.
-#[derive(Clone, Debug, PartialEq)]
-pub struct NodePulse {
-    pub id: String,
-    pub start: f64,
-    pub duration: f64,
-}
-
+/// U3: key + seconds for the search-focus ring (id, layout, start time).
 fn pulse_key() -> egui::Id {
-    egui::Id::new("repowalk_graph_pulse")
+    egui::Id::new("graph-focus-pulse")
 }
 
-/// Start (or restart) a pulse on `id` at the current frame time.
-pub fn start_pulse(ctx: &egui::Context, id: String) {
-    let start = ctx.input(|i| i.time);
-    ctx.data_mut(|d| {
-        d.insert_temp(
-            pulse_key(),
-            NodePulse {
-                id,
-                start,
-                duration: 0.7,
-            },
-        )
-    });
-}
-
-/// Pulse progress in `0..=1` for `id`, or `None` when it has finished (or a
-/// different node is pulsing).
-fn pulse_progress(ctx: &egui::Context, id: &str) -> Option<f32> {
-    let pulse = ctx.data(|d| d.get_temp::<NodePulse>(pulse_key()))?;
-    if pulse.id != id {
-        return None;
-    }
-    let now = ctx.input(|i| i.time);
-    let t = (now - pulse.start) / pulse.duration;
-    (0.0..=1.0).contains(&t).then_some(t as f32)
-}
-
-/// Whether any pulse is still animating (drives `request_repaint`).
+/// Whether the search-focus ring is still animating (drives `request_repaint`).
 pub fn pulse_active(ctx: &egui::Context) -> bool {
-    let Some(pulse) = ctx.data(|d| d.get_temp::<NodePulse>(pulse_key())) else {
+    let Some((_, _, start)) =
+        ctx.data(|d| d.get_temp::<(String, crate::graph::filter::GraphLayout, f64)>(pulse_key()))
+    else {
         return false;
     };
     let now = ctx.input(|i| i.time);
-    if now > pulse.start + pulse.duration {
-        ctx.data_mut(|data| data.remove::<NodePulse>(pulse_key()));
-        return false;
-    }
-    now >= pulse.start
-}
-
-/// The camera pan that puts `node` at the centre of a `canvas`-sized view at
-/// `zoom` (egui_graphs semantics: `screen = pan + canvas_pos·zoom`). Pure so
-/// the search→graph jump is testable without a widget.
-pub fn pan_to_center(node: egui::Pos2, canvas: egui::Vec2, zoom: f32) -> egui::Vec2 {
-    canvas * 0.5 - node.to_vec2() * zoom
+    now >= start && (now - start) < PULSE_SECONDS
 }
 
 /// Seed every node on a deterministic golden-angle spiral around the origin.
@@ -836,22 +780,40 @@ fn canonical_caller(
     }
 }
 
-fn endpoint_kept(
+/// The repo-relative path an endpoint stands for: a symbol's file, a bare
+/// `file:` node's path, or the raw id.
+fn endpoint_path<'a>(id: &'a str, sym_of: &BTreeMap<&str, &'a Symbol>) -> &'a str {
+    sym_of
+        .get(id)
+        .map(|s| s.file.as_str())
+        .or_else(|| id.strip_prefix("file:"))
+        .unwrap_or(id)
+}
+
+/// Filters shared by every endpoint, excluding the directory scope (so a
+/// crossing edge can still contribute its in-scope endpoint).
+fn endpoint_kept_base(
     id: &str,
     sym_of: &BTreeMap<&str, &Symbol>,
     languages: &BTreeMap<&str, &str>,
     p: &BuildParams<'_>,
 ) -> bool {
     let sym = sym_of.get(id).copied();
-    let path = sym
-        .map(|s| s.file.as_str())
-        .or_else(|| id.strip_prefix("file:"))
-        .unwrap_or(id);
+    let path = endpoint_path(id, sym_of);
     filter::path_kept(path, p.path)
-        && filter::path_kept(path, p.directory)
         && p.language
             .is_none_or(|lang| languages.get(path) == Some(&lang))
         && filter::symbol_kind_kept(sym.map(|s| s.kind), p.symbol_kind)
+}
+
+fn endpoint_kept(
+    id: &str,
+    sym_of: &BTreeMap<&str, &Symbol>,
+    languages: &BTreeMap<&str, &str>,
+    p: &BuildParams<'_>,
+) -> bool {
+    endpoint_kept_base(id, sym_of, languages, p)
+        && filter::path_kept(endpoint_path(id, sym_of), p.directory)
 }
 
 fn raw_info(
@@ -973,8 +935,8 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
             continue;
         }
         let caller = canonical_caller(&sym_of, &by_name, &e.caller, e.line);
-        if !endpoint_kept(&caller, &sym_of, &languages, p)
-            || !endpoint_kept(&e.callee, &sym_of, &languages, p)
+        if !endpoint_kept_base(&caller, &sym_of, &languages, p)
+            || !endpoint_kept_base(&e.callee, &sym_of, &languages, p)
         {
             continue;
         }
@@ -985,12 +947,21 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
                 continue;
             }
         }
-        let a = ensure_node(&caller, &a_info, p, &mut meta, &mut members);
-        let b = ensure_node(&e.callee, &b_info, p, &mut meta, &mut members);
-        if a == b {
+        // Directory scope: an edge is drawn only when both endpoints are in
+        // scope, but a crossing edge still contributes its in-scope endpoint
+        // as a node (closing a folder must not blank the canvas).
+        let a_in = filter::path_kept(endpoint_path(&caller, &sym_of), p.directory);
+        let b_in = filter::path_kept(endpoint_path(&e.callee, &sym_of), p.directory);
+        if !a_in && !b_in {
             continue;
         }
-        edges.entry((a, b)).or_insert((e.kind, e.confidence));
+        let a = a_in.then(|| ensure_node(&caller, &a_info, p, &mut meta, &mut members));
+        let b = b_in.then(|| ensure_node(&e.callee, &b_info, p, &mut meta, &mut members));
+        if let (Some(a), Some(b)) = (a, b) {
+            if a != b {
+                edges.entry((a, b)).or_insert((e.kind, e.confidence));
+            }
+        }
     }
 
     // Keep an explicitly requested indexed node even if it has no visible edges.
@@ -1212,6 +1183,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 let mut interacted = false;
                 let interactions = egui_graphs::SettingsInteraction::new()
                     .with_dragging_enabled(true)
+                    .with_node_clicking_enabled(true)
                     .with_node_selection_enabled(true);
                 let navigations = egui_graphs::SettingsNavigation::new()
                     .with_zoom_and_pan_enabled(true)
@@ -1251,7 +1223,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                             // whenever the canvas settles at a new size, otherwise the
                             // tree stays glued to the old, smaller viewport.
                             let size = response.response.rect.size();
-                            if tree_was_pending || framed_size(ui, GRAPH_ID_LAYERED) != Some(size) {
+                            if tree_was_pending
+                                || (!load_nav_flags(ui).user_adjusted
+                                    && framed_size(ui, GRAPH_ID_LAYERED) != Some(size))
+                            {
                                 normalize_positions(ui, g, size, GRAPH_ID_LAYERED);
                                 set_framed_size(ui, GRAPH_ID_LAYERED, size);
                             }
@@ -1268,7 +1243,6 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         }
                     })
                     .inner;
-                let canvas_size = response.response.rect.size();
                 for change in &response.changes {
                     if let egui_graphs::GraphChange::NodeClicked { node } = change {
                         if let Some(n) = g.node(*node) {
@@ -1333,7 +1307,11 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         set_framed_size(ui, GRAPH_ID, size);
                     }
                     if settle.is_running
-                        && layout_should_freeze(settle.step_count, settle.last_avg_displacement)
+                        && (focusing
+                            || layout_should_freeze(
+                                settle.step_count,
+                                settle.last_avg_displacement,
+                            ))
                     {
                         let mut st = settle;
                         st.is_running = false;
@@ -1345,50 +1323,70 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     }
                 }
 
-                // U3: search → graph. Jump the camera to the requested node and
-                // pulse it once; the layout is frozen above so it stays put.
-                if let Some(target) = app.pending_graph_focus.take() {
+                // U3: search → graph. Jump the camera to the requested node,
+                // then draw a one-shot ring while it settles. Units are
+                // widget-local: egui_graphs adds the widget origin when it
+                // paints, so both pan and the pulse share it.
+                let pulse_id = pulse_key();
+                let now = ui.input(|input| input.time);
+                let viewport = response.response.rect;
+                let canvas = viewport.intersect(ui.clip_rect());
+                let origin = viewport.min.to_vec2();
+                let graph_id = match state.layout {
+                    GraphLayout::Force => GRAPH_ID,
+                    GraphLayout::Layered => GRAPH_ID_LAYERED,
+                };
+                if let Some(target) = app.pending_graph_focus.clone() {
                     let node = g
                         .g()
-                        .node_weights()
-                        .find(|n| n.payload().id == target)
-                        .map(|n| n.location());
-                    match node {
-                        Some(pos) => {
-                            let id = if state.layout == GraphLayout::Layered {
-                                GRAPH_ID_LAYERED
-                            } else {
-                                GRAPH_ID
-                            };
+                        .node_indices()
+                        .find(|&index| g.g()[index].payload().id == target);
+                    match node.and_then(|index| g.node(index)) {
+                        Some(node) => {
+                            let key = node.payload().id.clone();
                             let mut meta =
-                                egui_graphs::MetadataFrame::new(Some(id.to_string())).load(ui);
-                            // Keep the reader's zoom unless it is too far out
-                            // to read the node's name.
-                            let zoom = if meta.zoom < 0.6 { 1.0 } else { meta.zoom };
-                            meta.zoom = zoom;
-                            meta.pan = pan_to_center(pos, canvas_size, zoom);
+                                egui_graphs::MetadataFrame::new(Some(graph_id.to_string()))
+                                    .load(ui);
+                            meta.pan = canvas.center().to_vec2()
+                                - origin
+                                - node.location().to_vec2() * meta.zoom;
                             meta.save(ui);
-                            start_pulse(ui.ctx(), target);
-                            if state.layout == GraphLayout::Force {
-                                let mut st = egui_graphs::get_layout_state::<
-                                    egui_graphs::FruchtermanReingoldState,
-                                >(
-                                    ui, Some(GRAPH_ID.to_string())
-                                );
-                                if st.is_running {
-                                    st.is_running = false;
-                                    egui_graphs::set_layout_state::<
-                                        egui_graphs::FruchtermanReingoldState,
-                                    >(
-                                        ui, st, Some(GRAPH_ID.to_string())
-                                    );
-                                }
-                            }
+                            flags.user_adjusted = true;
+                            save_nav_flags(ui, flags);
+                            ui.data_mut(|data| {
+                                data.insert_temp(pulse_id, (key, state.layout, now))
+                            });
+                            ui.ctx().request_repaint();
                         }
                         None => {
                             app.status =
                                 "The search result is outside the current graph filters.".into();
                         }
+                    }
+                    app.pending_graph_focus = None;
+                } else if let Some((id, layout, start)) =
+                    ui.data(|data| data.get_temp::<(String, GraphLayout, f64)>(pulse_id))
+                {
+                    let progress = ((now - start) / PULSE_SECONDS) as f32;
+                    let node = g.g().node_weights().find(|node| {
+                        node.payload().id == id && layout == state.layout && progress < 1.0
+                    });
+                    if let Some(node) = node {
+                        let meta =
+                            egui_graphs::MetadataFrame::new(Some(graph_id.to_string())).load(ui);
+                        ui.painter().with_clip_rect(canvas).circle_stroke(
+                            meta.canvas_to_screen_pos(node.location()) + origin,
+                            meta.canvas_to_screen_size(node.display().radius)
+                                + 5.0
+                                + 17.0 * progress,
+                            egui::Stroke::new(
+                                2.0,
+                                theme::text_primary().gamma_multiply(1.0 - progress),
+                            ),
+                        );
+                        ui.ctx().request_repaint();
+                    } else {
+                        ui.data_mut(|data| data.remove::<(String, GraphLayout, f64)>(pulse_id));
                     }
                 }
             }
@@ -1529,28 +1527,6 @@ fn hint(text: &str) -> egui::RichText {
 fn directory_navigation(ui: &mut egui::Ui, idx: &Index, state: &mut GraphUiState) {
     ui.horizontal_wrapped(|ui| {
         let mut picked = None;
-        let repo = std::path::Path::new(&idx.repo_root)
-            .file_name()
-            .and_then(std::ffi::OsStr::to_str)
-            .unwrap_or("Repository");
-        if ui
-            .button(repo)
-            .on_hover_text("Show the entire repository")
-            .clicked()
-        {
-            picked = Some(String::new());
-        }
-        let mut prefix = String::new();
-        for segment in state.directory.split('/').filter(|part| !part.is_empty()) {
-            ui.label(hint("›"));
-            if !prefix.is_empty() {
-                prefix.push('/');
-            }
-            prefix.push_str(segment);
-            if ui.button(segment).on_hover_text(&prefix).clicked() {
-                picked = Some(prefix.clone());
-            }
-        }
         ui.menu_button("Browse folders", |ui| {
             let children: BTreeSet<_> = idx
                 .files
@@ -2301,21 +2277,6 @@ mod tests {
         // Hard cap freezes regardless of displacement.
         assert!(layout_should_freeze(LAYOUT_STEPS_CAP, Some(100.0)));
         assert!(layout_should_freeze(LAYOUT_STEPS_CAP, None));
-    }
-
-    #[test]
-    fn pan_to_center_puts_the_node_at_the_canvas_centre() {
-        use eframe::egui::{pos2, vec2};
-        let canvas = vec2(400.0, 300.0);
-        let node = pos2(37.0, -12.0);
-        for zoom in [0.5, 1.0, 2.5] {
-            let pan = pan_to_center(node, canvas, zoom);
-            let screen = pan + node.to_vec2() * zoom;
-            assert!(
-                (screen - canvas * 0.5).length() < 1e-4,
-                "zoom {zoom} must land the node at the centre"
-            );
-        }
     }
 
     #[test]

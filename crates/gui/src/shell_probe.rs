@@ -176,9 +176,7 @@ fn graph_directory_breadcrumb_returns_to_the_repository() {
     harness.run_steps(3);
     assert_eq!(render::load_state(&harness.ctx).directory, "src");
 
-    harness
-        .get_by_role_and_label(accesskit::Role::Button, "sample")
-        .click();
+    harness.get_by_label("Repository").click();
     harness.run_steps(3);
     let graph = render::load_state(&harness.ctx);
     assert!(graph.directory.is_empty());
@@ -284,6 +282,98 @@ fn search_box_accepts_typed_text() {
         "run",
         "typing into the search box did not reach app.query"
     );
+}
+
+#[test]
+fn keyboard_can_open_the_last_ranked_search_hit() {
+    let mut h = harness();
+    let mut idx = sample_index();
+    let template = idx.symbols.pop().unwrap();
+    for line in 1..=12 {
+        let mut symbol = template.clone();
+        symbol.name = format!("run_{line}");
+        symbol.start_line = line;
+        symbol.end_line = line;
+        symbol.id = format!("src/main.rs:{line}");
+        idx.symbols.push(symbol);
+    }
+    let hits = repowalk_core::search::search(&idx, "run", 20);
+    assert_eq!(hits.len(), 12);
+    let app = h.state_mut();
+    app.index = Some(Arc::new(idx));
+    app.sidebar_tab = sidebar::Tab::Search;
+    app.query = "run".into();
+    h.run_steps(3);
+    for _ in 0..13 {
+        h.key_press(egui::Key::J);
+        h.run_steps(2);
+    }
+    h.key_press(egui::Key::Enter);
+    h.run_steps(2);
+    assert_eq!(h.state().list_cursor, 11);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::Symbol(hits[11].target.clone()))
+    );
+}
+
+#[test]
+fn keyboard_opens_the_first_symbol_in_each_search_sort_order() {
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+
+    let mut idx = sample_index();
+    let template = idx.symbols.pop().unwrap();
+    for (file, name, lines) in [
+        ("fan.rs", "middle", 30),
+        ("name.rs", "alpha", 20),
+        ("loc.rs", "zulu", 10),
+    ] {
+        let mut symbol = template.clone();
+        symbol.file = file.into();
+        symbol.id = format!("{file}:10");
+        symbol.name = name.into();
+        let mut entry = idx.files[0].clone();
+        entry.path = file.into();
+        entry.lines = lines;
+        idx.files.push(entry);
+        idx.symbols.push(symbol);
+    }
+    idx.edges.push(Edge {
+        caller: "name.rs:10".into(),
+        callee: "fan.rs:10".into(),
+        kind: EdgeKind::Call,
+        confidence: Confidence::Exact,
+        line: 10,
+    });
+
+    let mut h = harness();
+    let app = h.state_mut();
+    app.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
+    app.index = Some(Arc::new(idx));
+    app.sidebar_tab = sidebar::Tab::Search;
+
+    for (sort, expected) in [
+        (SortBy::Name, "name.rs:10"),
+        (SortBy::Loc, "loc.rs:10"),
+        (SortBy::FanIn, "fan.rs:10"),
+    ] {
+        h.state_mut().sort = sort;
+        h.run_steps(3);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(2);
+        assert_eq!(
+            h.state().selection,
+            Some(Selection::Symbol(expected.into())),
+            "{sort:?}"
+        );
+    }
+
+    h.state_mut().sidebar_tab = sidebar::Tab::Onboard;
+    h.state_mut().query = "alpha".into();
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(2);
+    assert!(matches!(h.state().selection, Some(Selection::File(_))));
 }
 
 /// The user's actual state: a real repo learned. Everything must paint and
@@ -489,6 +579,76 @@ fn opening_files_reuses_a_clean_tab_but_keeps_a_dirty_one() {
         .any(|t| t.file.as_deref() == Some("src/lib.rs")));
 }
 
+#[test]
+fn switching_repositories_preserves_dirty_tabs_until_commit() {
+    let mut h = harness();
+    let app = h.state_mut();
+    app.repo = Some(PathBuf::from("original"));
+    app.index = Some(Arc::new(sample_index()));
+    for path in ["one.rs", "two.rs"] {
+        app.open_in_tabs(path.into());
+        app.editor_buffers
+            .insert(path.into(), format!("edited {path}"));
+        app.dirty_edits.insert(path.into());
+    }
+    let original_index = app.index.clone().unwrap();
+    let assert_original = |app: &App| {
+        assert_eq!(app.repo.as_deref(), Some(std::path::Path::new("original")));
+        assert!(Arc::ptr_eq(app.index.as_ref().unwrap(), &original_index));
+        assert_eq!(app.dirty_edits.len(), 2);
+        for path in ["one.rs", "two.rs"] {
+            assert!(app.dirty_edits.contains(path));
+            assert_eq!(app.editor_buffers[path], format!("edited {path}"));
+            assert!(app.tabs.iter().any(|tab| tab.file.as_deref() == Some(path)));
+        }
+    };
+    let detached = app.repository_open.start_controlled("cancelled".into());
+    assert_original(app);
+    h.run_steps(3);
+    h.get_by_label("Cancel opening").click();
+    h.run_steps(3);
+    let ready = || LearnedRepository {
+        index: sample_index(),
+        analysis: Analysis::new(),
+        warning: None,
+    };
+    assert!(detached.send(Ok(ready())).is_err());
+    h.run_steps(2);
+    assert_original(h.state());
+    assert!(h.query_by_label("Cancel opening").is_none());
+
+    let app = h.state_mut();
+    assert!(app
+        .repository_open
+        .start_controlled("failed".into())
+        .send(Err("index failed".into()))
+        .is_ok());
+    app.poll_progress();
+    assert_original(app);
+    assert_eq!(app.error.as_deref(), Some("index failed"));
+
+    for action in ["Keep editing", "Discard edits and switch"] {
+        let app = h.state_mut();
+        assert!(app
+            .repository_open
+            .start_controlled("next".into())
+            .send(Ok(ready()))
+            .is_ok());
+        h.run_steps(3);
+        assert_original(h.state());
+        h.get_by_label(action).click();
+        h.run_steps(3);
+        if action == "Keep editing" {
+            assert_original(h.state());
+        }
+    }
+    let app = h.state();
+    assert_eq!(app.repo.as_deref(), Some(std::path::Path::new("next")));
+    assert!(app.dirty_edits.is_empty());
+    assert!(app.editor_buffers.is_empty());
+    assert_eq!(app.recent_repos.first().map(String::as_str), Some("next"));
+}
+
 /// First-run: with no repo selected there is no indexing run to report, so the
 /// ghost "learning…" spinner must not float over the open-repo card.
 #[test]
@@ -529,14 +689,16 @@ fn empty_editor_hint_names_quick_open() {
 #[test]
 fn finishing_a_learn_lands_on_repo_101() {
     let mut harness = harness();
-    {
-        let app = harness.state_mut();
-        let mut p = app.progress.lock().unwrap();
-        p.finished = true;
-        p.total = 1;
-        p.index = Some(std::sync::Arc::new(sample_index()));
-        p.analysis = Some(std::sync::Arc::new(repowalk_core::analysis::Analysis::new()));
-    }
+    assert!(harness
+        .state_mut()
+        .repository_open
+        .start_controlled("sample".into())
+        .send(Ok(LearnedRepository {
+            index: sample_index(),
+            analysis: Analysis::new(),
+            warning: None,
+        }))
+        .is_ok());
     harness.state_mut().poll_progress();
     harness.run_steps(2);
     assert_eq!(
@@ -567,6 +729,64 @@ fn command_palette_autofocuses_its_input() {
         "graph",
         "the command palette input did not take focus on open"
     );
+}
+
+#[test]
+fn search_opens_resolved_call_site_in_source() {
+    use repowalk_core::analysis::{FunctionCfg, UseKind, UseSite};
+    let mut h = harness();
+    let idx = sample_index();
+    let target = idx.symbols[0].id.clone();
+    let mut analysis = Analysis::new();
+    analysis.cfgs.push(FunctionCfg {
+        symbol: target.clone(),
+        nodes: vec![],
+        edges: vec![],
+        cyclomatic: 1,
+        max_nesting: 0,
+        cognitive: 0,
+    });
+    for (line, kind, id) in [
+        (20, UseKind::Call, target.as_str()),
+        (21, UseKind::Call, "run"),
+        (22, UseKind::VarRead, target.as_str()),
+    ] {
+        analysis.uses.push(UseSite {
+            target: id.into(),
+            file: "src/caller.rs".into(),
+            line,
+            col: 4,
+            kind,
+            snippet: String::new(),
+        });
+    }
+    let app = h.state_mut();
+    let caller_source = format!("{}    run();", "\n".repeat(19));
+    app.editor_buffers
+        .insert("src/caller.rs".into(), caller_source.clone());
+    app.editor_buffers
+        .insert("src/main.rs".into(), "\n".repeat(9) + "fn run() {}");
+    app.index = Some(Arc::new(idx));
+    app.analysis = Some(Arc::new(analysis));
+    app.sidebar_tab = crate::sidebar::Tab::Search;
+    app.query = "run".into();
+    h.run_steps(3);
+    h.get_by_label("Open src/main.rs:10").click_accesskit();
+    h.run_steps(3);
+    h.get_by_label("Show resolved call sites").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Open src/caller.rs:21:4").is_none());
+    assert!(h.query_by_label("Open src/caller.rs:22:4").is_none());
+    h.get_by_label("Open src/caller.rs:20:4").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/caller.rs"));
+    assert_eq!(h.state().editor_buffers["src/caller.rs"], caller_source);
+    assert!(
+        h.state().jump_line.is_none(),
+        "editor must consume the line jump"
+    );
+    assert!(h.query_by_label("Save (Ctrl+S)").is_some());
+    assert_eq!(h.state().selection, Some(Selection::Symbol(target)));
 }
 
 /// Ctrl+P must likewise put the caret in Quick open without a click.
@@ -648,6 +868,104 @@ fn graph_toolbar_controls_stay_on_screen_at_1280() {
         harness.query_by_label("relayout").is_some() || harness.query_by_label("re-tree").is_some(),
         "layout/relayout control missing from graph legend:\n{tree}"
     );
+}
+
+#[test]
+fn layered_folder_breadcrumbs_use_the_full_cluster_path() {
+    use crate::graph::{filter::GraphLayout, render};
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+
+    let mut ctx = None;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 800.0))
+        .build_eframe(|cc| {
+            ctx = Some(cc.egui_ctx.clone());
+            App::new(cc)
+        });
+    let ctx = ctx.unwrap();
+    let mut state = render::load_state(&ctx);
+    state.layout = GraphLayout::Layered;
+    let mut index = sample_index();
+    let template = index.symbols.pop().unwrap();
+    for folder in ["client/src", "server/src"] {
+        state.collapsed.insert(folder.into());
+        let mut caller = template.clone();
+        caller.file = format!("{folder}/lib.rs");
+        caller.id = format!("{}:10", caller.file);
+        let mut callee = caller.clone();
+        callee.id = format!("{}:20", caller.file);
+        index.edges.push(Edge {
+            caller: caller.id.clone(),
+            callee: "client/src/lib.rs:20".into(),
+            kind: EdgeKind::Call,
+            confidence: Confidence::Exact,
+            line: 10,
+        });
+        index.symbols.extend([caller, callee]);
+    }
+    render::save_state(&ctx, state);
+    h.state_mut().index = Some(Arc::new(index));
+    h.state_mut().set_mode(Mode::Graph);
+    h.run_steps(5);
+    let graph = |app: &App| {
+        app.graph_state
+            .as_ref()
+            .unwrap()
+            .1
+            .g()
+            .node_weights()
+            .map(|node| (node.payload().id.clone(), node.location()))
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let nodes = graph(h.state());
+    assert_eq!(nodes.len(), 2);
+    let edge_count = |app: &App| app.graph_state.as_ref().unwrap().1.edge_count();
+    assert_eq!(edge_count(h.state()), 1);
+    let fill = crate::theme::with_alpha(crate::theme::module_color("server/src"), 46);
+    let pos = h
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|shape| match &shape.shape {
+            egui::Shape::Rect(rect) if rect.fill == fill => Some(rect.rect.center()),
+            _ => None,
+        })
+        .max_by(|a, b| a.x.total_cmp(&b.x))
+        .expect("server/src cluster is painted");
+    h.hover_at(pos);
+    h.drag_at(pos);
+    h.run_steps(1);
+    h.event(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.run_steps(4);
+
+    assert_eq!(
+        render::load_state(&ctx).directory,
+        "server/src",
+        "{pos:?} {nodes:?}"
+    );
+    let focused = graph(h.state());
+    assert_eq!(
+        focused.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["server/src/lib.rs:10"]
+    );
+    assert_eq!(edge_count(h.state()), 0);
+    h.get_by_label("server").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(render::load_state(&ctx).directory, "server");
+    assert!(graph(h.state()).contains_key("cluster:server/src"));
+    assert_eq!(graph(h.state()).len(), 1);
+    h.get_by_label("Repository").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(
+        graph(h.state()).keys().collect::<Vec<_>>(),
+        nodes.keys().collect::<Vec<_>>()
+    );
+    assert_eq!(edge_count(h.state()), 1);
 }
 
 /// U1: the durable session must survive a save/load cycle through eframe's
@@ -741,6 +1059,27 @@ fn restore_reopens_the_saved_workspace() {
     assert_eq!(app.sidebar_tab, sidebar::Tab::Map);
 }
 
+#[test]
+fn repo_101_links_to_entry_points_beyond_the_preview() {
+    let mut h = harness();
+    let mut idx = sample_index();
+    let template = idx.files.pop().unwrap();
+    for n in 1..=6 {
+        let mut file = template.clone();
+        file.path = format!("service{n}/main.rs");
+        idx.files.push(file);
+    }
+    let app = h.state_mut();
+    app.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
+    app.index = Some(Arc::new(idx));
+    app.sidebar_tab = sidebar::Tab::Onboard;
+    h.run_steps(3);
+    h.get_by_label("Show all 6 entry points").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().sidebar_tab, sidebar::Tab::Map);
+    assert!(h.query_all_by_label("service6/main.rs").next().is_some());
+}
+
 /// U1: the recent-repos list keeps the newest entries, never duplicates one,
 /// and never grows past its cap.
 #[test]
@@ -828,4 +1167,114 @@ fn reading_view_footer_opens_the_selected_symbols_cfg() {
         Some(Selection::Symbol("src/main.rs:10".into())),
         "the diagram must stay centred on the selected symbol"
     );
+}
+
+#[test]
+fn search_focus_centers_and_pulses_in_both_graph_layouts() {
+    use crate::graph::{filter::GraphLayout, render};
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+
+    for layout in [GraphLayout::Force, GraphLayout::Layered] {
+        let mut ctx = None;
+        let mut h = Harness::builder()
+            .with_step_dt(1.0 / 60.0)
+            .with_size(egui::vec2(1280.0, 800.0))
+            .build_eframe(|cc| {
+                ctx = Some(cc.egui_ctx.clone());
+                App::new(cc)
+            });
+        let ctx = ctx.unwrap();
+        let mut state = render::load_state(&ctx);
+        state.layout = layout;
+        render::save_state(&ctx, state);
+        let mut idx = sample_index();
+        let mut caller = idx.symbols[0].clone();
+        caller.file = "lib/caller.rs".into();
+        caller.id = "lib/caller.rs:20".into();
+        caller.name = "caller".into();
+        idx.edges.push(Edge {
+            caller: caller.id.clone(),
+            callee: idx.symbols[0].id.clone(),
+            line: 20,
+            kind: EdgeKind::Call,
+            confidence: Confidence::Exact,
+        });
+        idx.symbols.push(caller);
+        let app = h.state_mut();
+        app.index = Some(Arc::new(idx));
+        app.sidebar_tab = sidebar::Tab::Search;
+        app.query = "run".into();
+        h.run_steps(3);
+        h.get_by_label("Open src/main.rs:10").click_accesskit();
+        h.run_steps(3);
+        h.get_by_label("Focus in Graph").click();
+        h.run_steps(4);
+        assert_eq!(h.state().mode, Mode::Graph);
+        assert_eq!(
+            h.state().selection,
+            Some(Selection::Symbol("src/main.rs:10".into()))
+        );
+        let pulse_id = egui::Id::new("graph-focus-pulse");
+        let pulse = || ctx.data(|data| data.get_temp::<(String, GraphLayout, f64)>(pulse_id));
+        let started = pulse().unwrap_or_else(|| {
+            panic!(
+                "{layout:?}: {} {:?}",
+                h.state().status,
+                h.state().graph_state.as_ref().map(|(_, g)| g
+                    .g()
+                    .node_weights()
+                    .map(|n| n.payload().id.clone())
+                    .collect::<Vec<_>>())
+            )
+        });
+        assert_eq!((&started.0[..], started.1), ("src/main.rs:10", layout));
+        let target_color = crate::theme::module_color("src");
+        assert_ne!(target_color, crate::theme::module_color("lib"));
+        let target = h
+            .output()
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Circle(circle)
+                    if circle.stroke.color == target_color
+                        && circle.fill != egui::Color32::TRANSPARENT =>
+                {
+                    Some(circle)
+                }
+                _ => None,
+            })
+            .expect("the selected symbol's node must be painted");
+        let (ring, canvas) = h
+            .output()
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Circle(circle)
+                    if circle.stroke.width == 2.0
+                        && circle.fill == egui::Color32::TRANSPARENT
+                        && circle.radius >= target.radius + 5.0 =>
+                {
+                    Some((circle, shape.clip_rect))
+                }
+                _ => None,
+            })
+            .expect("the focus pulse must be painted");
+        assert!(canvas.min.x > 100.0 && canvas.min.y > 100.0, "{canvas:?}");
+        assert!(
+            target.center.distance(canvas.center()) < 1.0,
+            "{layout:?} node at {:?}, visible canvas centered at {:?}",
+            target.center,
+            canvas.center()
+        );
+        assert!(
+            ring.center.distance(target.center) < 1.0,
+            "{layout:?} pulse at {:?}, node at {:?}",
+            ring.center,
+            target.center
+        );
+        h.run_steps(3);
+        assert_eq!(pulse(), Some(started));
+        h.run_steps(60);
+        assert!(pulse().is_none(), "the pulse should expire");
+    }
 }

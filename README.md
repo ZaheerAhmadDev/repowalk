@@ -1,79 +1,46 @@
-# repowalk
+# RepoWalk
 
-**Open a folder → see the architecture → know where to start reading.**
+![RepoWalk. Open a repository, find a starting point, and follow the code.](docs/assets/repowalk-workflow.svg)
 
-`repowalk` is a GUI-first desktop app (with a small CLI) that makes an unfamiliar codebase make sense. It uses pure static analysis, graphs, and guided reading. **No AI, no network, no API keys.**
+**A local-first desktop explorer for unfamiliar codebases.** Start with a suggested reading tour, inspect the source behind a symbol, then trace its callers and dependencies. No AI service, account, or API key is required.
 
-> AI writes your code. You still have to understand it.
-> No model, no key, no hallucination: just ground truth about your codebase, in under a second.
+[Try the bundled example](#quick-start) · [Explore the workflow](#a-first-walkthrough) · [Architecture and internals](docs/architecture.md) · [Upstream project](https://github.com/ZaheerAhmadDev/repowalk)
 
-<!-- TODO: add a screenshot or demo GIF here -->
-<!-- ![repowalk demo](docs/demo.gif) -->
+## Quick start
 
----
+Build this fork from source with [Rust 1.95 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
 
-## Why repowalk?
-
-Repositories now grow faster than people can read them, and AI summaries of code are hard to verify. Opening a large repo usually means hitting four walls. Each one maps to a feature:
-
-| The wall                      | How repowalk breaks it                                         |
-| ----------------------------- | -------------------------------------------------------------- |
-| "Where do I even start?"      | **Tour** (reading order) and **Map** (orientation)             |
-| "What does this do, and why?" | **Explain cards** and an editable, highlighted **Text mode**   |
-| "How does it connect?"        | **Graph mode**, **A→B flow trace**, and dynamic **Flow playback**  |
-| "What parts matter?"          | **Legend encoding** (size = fan-in) and the **Health report**  |
-
-repowalk is a complement to AI: the verification layer you can check AI-generated claims against.
-
----
-
-## Features
-
-### Orientation
-- **Open-folder learning**: one pass walks the tree (respects `.gitignore`, skips `target/`, `.venv`, `node_modules`), parses code with [tree-sitter](https://tree-sitter.github.io/), resolves edges and analyzes it — then caches two artifacts in `.repowalk/`: `index.json` (structure) and `analysis.json` (the v2 understanding data).
-- **Repo map and metrics strip**: languages, total LOC, entrypoints, module tree, largest files, and the hottest symbols.
-- **Tour / "start here" panel**: a computed reading order, with a one-line "why" for each item.
-- **Repo 101**: what the repo is, how to build and run it, and where its entrypoints live.
-
-### Understanding
-- **Text mode**: file tree plus a syntax-highlighted pane with line numbers; `Ctrl+S` saves your edits.
-- **Explain cards**: docstring, full signature, `file:line`, callers, callees, module role. Everything is clickable.
-- **Usage panel**: a per-file variable table (name, kind, type, reads/writes/uses, declaration line) and an all-use-sites view for any symbol or variable.
-- **Search and symbol list**: fuzzy subsequence matching over symbols and file paths, sortable by fan-in, LOC, or name.
-- **Notes**: bookmarks with free text, stored in `<repo>/.repowalk/notes.json`; a note whose target disappears is marked stale, never dropped.
-
-### Relationships
-- **Graph mode**: interactive call/import graph — pan, zoom, drag, real names on labels, cluster and confidence filters. Hover for a signature, click to highlight a neighborhood, double-click to jump to source.
-- **Flow mode**: an A→B trace, animated stage playback (playhead, step, 0.5×–2×), and a **Feature tab** that slices the call tree from an entrypoint with a depth cap and reports call coverage.
-- **Diagrams mode**: per-function control-flow graphs, a type/class structure diagram, and a module dependency diagram.
-- **Honest edges**: unresolved or ambiguous edges are drawn dashed and marked `?`; a name-only hop is never shown as confirmed.
-
-### Health
-- **Health report**: dependency cycles (Tarjan SCC, tinted in the graph), god-files with the rule that named them, complexity hotspots and per-module roll-ups, unused variables, and **guardrail findings** from `rules.json` — an `Error` finding makes `repowalk report` exit non-zero.
-
-### Export
-- Window to **PNG**; tour + health, or the **architecture report**, to Markdown; and the call-graph, types and modules diagrams to **Mermaid**, **Graphviz DOT** or **SVG**. The GUI and the CLI render from the same core emitters, so a file you export and what the terminal prints cannot drift.
-
-**Supported languages:** Rust, Python, TypeScript, JavaScript, and Go — each with tests that run in `cargo test`.
-
----
-
-## Installation
-
-You need a recent stable [Rust toolchain](https://rustup.rs/).
-
-```bash
-git clone https://github.com/ZaheerAhmadDev/repowalk.git
+```sh
+git clone https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
-cargo build --release
+cargo run --release -p repowalk-gui -- ./fixtures/sample
 ```
 
-The build produces `target/release/repowalk` (the CLI) and
-`target/release/repowalk-gui` (the desktop app). To install the CLI onto your
-`PATH`:
+Use `.` to explore RepoWalk itself, pass a different directory, or open one from the app. The first build downloads Rust dependencies; the analysis itself runs locally.
 
-```bash
-cargo install --path crates/cli
+## A first walkthrough
+
+| Start with a question | Try this |
+| --- | --- |
+| Where do I begin? | Open **Repo 101**, then use **Tour** to get a reading order with a reason for each stop. |
+| What does this function do? | Search for the symbol, open its source, then use **Read** to connect the file outline, references, and diagrams. |
+| Who actually calls it? | Select the symbol and choose **Show resolved call sites**. Open a caller directly at the indexed line. |
+| How does it fit into the system? | Choose **Focus in Graph** to locate the symbol. Drill into a folder in the Layered layout and use breadcrumbs to return. |
+| What can I share? | Export diagrams to Mermaid, Graphviz DOT, or SVG, or generate an architecture report from the CLI. |
+
+**Try it in the sample:** search for `step_one` and choose **Show resolved call sites**. Open the caller `run` at [tool.py:6](fixtures/sample/tool.py#L6). Then return to the selected symbol and choose **Focus in Graph**. The sample’s [reference index](fixtures/golden/index.json) marks this call as exact.
+
+Rust, Python, TypeScript, JavaScript, and Go are supported. RepoWalk uses static analysis: exact, name-only, ambiguous, and unresolved edges are distinguished. Dynamic behavior and incomplete references still need to be checked against the source.
+
+## CLI examples
+
+Run these from this checkout. Replace `./fixtures/sample` with the directory you want to explore.
+
+```sh
+cargo run --release -p repowalk-cli -- map ./fixtures/sample
+cargo run --release -p repowalk-cli -- tour ./fixtures/sample
+cargo run --release -p repowalk-cli -- find "step_one" ./fixtures/sample --json
+cargo run --release -p repowalk-cli -- graph --format mermaid --scope call ./fixtures/sample
 ```
 
 ---
@@ -112,76 +79,37 @@ repowalk refs index.json ./repo --json
 
 `report` also runs the guardrails in `rules.json` and **exits non-zero** when a rule at `Error` severity fires, so it drops straight into CI.
 
+Or install the terminal command with `cargo install --path crates/cli`. Run `repowalk --help` for `report`, `explain`, `flow`, `refs`, `variables`, and `complexity`.
+
 ### Keyboard shortcuts
 
-| Key       | Action                                       |
-| --------- | -------------------------------------------- |
-| `Tab`     | Cycle Text → Graph → Flow → Diagrams         |
-| `Ctrl+K`  | Command palette                              |
-| `/`       | Focus search                                 |
-| `j` / `k` | Move through sidebar lists                   |
-| `Enter`   | Jump to / select                             |
-| `g`       | Focus graph                                  |
-| `Ctrl+T`  | Toggle light / dark theme                    |
-| `Esc`     | Clear selection / trace / dialogs            |
-| `Ctrl+S`  | Save the edited file                         |
-| `?`       | Show shortcuts overlay                       |
-
-One selection drives every pane: click a caller in an explain card and the text view jumps to that line, the graph highlights that node, and the sidebar follows. Toggling modes with `Tab` preserves your selection.
-
----
+| Key | Action |
+| --- | --- |
+| `Ctrl+P` | Quick Open a file |
+| `Ctrl+K` | Open the command palette |
+| `/` | Focus Search |
+| `j` / `k`, then `Enter` | Navigate and open a result |
+| `Ctrl+E` | Show the reading view |
+| `?` | Show the shortcuts overlay |
 
 ## How it works
 
-```
-repo ──walk(ignore)──► tree-sitter ──► resolve ──► analyze ──► Index + Analysis
-                                                                 │  ├─► .repowalk/index.json     (structure cache)
-                                                                 │  ├─► .repowalk/analysis.json  (v2 understanding cache)
-                                                                 │  ├─► .repowalk/analysis-stamps.json (per-file + revision key)
-                                                                 │  ├─► tour / metrics / search / complexity (derived at runtime)
-                                                                 │  ├─► gui (eframe + egui_graphs + code editor)
-                                                                 │  └─► cli (colored text)
-```
+The shared Rust core walks a repository, extracts definitions and references with tree-sitter, resolves what it can, and builds the data used by both the desktop and terminal interfaces. Analyses are cached under `.repowalk/` in the inspected directory. Notes also live there.
 
-- **One pass, two artifacts:** `learn()` walks, parses, resolves and analyzes in a single pass, then saves `index.json` (the v1 structure model, unchanged) and `analysis.json` (the v2 model: variables, control-flow graphs, types, modules, use sites). Both carry a version; a version mismatch is a cache miss, never a misread.
-- **Parsing:** tree-sitter extracts definitions, doc comments, calls, and imports into a shared `Symbol` / `Edge` model.
-- **Edge resolution:** call sites are resolved heuristically into confidence tiers: `exact`, `name-only`, `ambiguous`, `unresolved`. The UI renders low-confidence edges as dashed.
-- **Analysis:** variables (reads/writes/uses per file), per-function control-flow graphs, type/class structure, module boundaries, entrypoints and feature slices, cyclomatic complexity, and guardrail rules.
-- **Tour:** a topological sort of the import graph, ranked by fan-in, entrypoint status, docstring coverage, and depth.
-- **Health:** strongly connected components (Tarjan) find cycles; LOC percentiles find god-files; rules from `rules.json` produce addressable findings.
-- **Incremental:** the cache is keyed per file (nanosecond mtime + size) *and* on the revision of the pipeline that produced it, so a one-file edit re-analyzes one file and an analyzer change can never silently serve old output.
-- **Deterministic:** the same repo always gives the same result. There is no network code at all.
-
-### Project layout
-
-```
-repowalk/
-├── Cargo.toml              # workspace
-├── crates/
-│   ├── core/               # model, walk, parsing (rust/python/ts-js), resolver,
-│   │                       # analysis + aggregates, learn, store, rules, tour,
-│   │                       # metrics, search, export (mermaid/dot/svg/report)
-│   ├── gui/                # eframe app: sidebar panels, text view, graph, flow,
-│   │                       # diagrams, health, notes, export
-│   └── cli/                # clap subcommands over core
-├── fixtures/               # sample repo, variable fixtures and golden tests
-├── docs/                   # how-tos, architecture map, execution plan, release notes
-└── board/                  # the org's task cards + live agent message log
-```
-
-### Built with
-
-[`egui` / `eframe`](https://github.com/emilk/egui) · [`egui_graphs`](https://github.com/blitzarx1/egui_graphs) · [`egui_code_editor`](https://github.com/p4ymak/egui_code_editor) · [`petgraph`](https://github.com/petgraph/petgraph) · [`tree-sitter`](https://tree-sitter.github.io/) · [`ignore`](https://github.com/BurntSushi/ripgrep/tree/master/crates/ignore) · [`clap`](https://github.com/clap-rs/clap) · `serde`
-
----
+| Area | Role |
+| --- | --- |
+| [Core](crates/core) | Parsing, indexing, relationships, metrics, and exporters |
+| [Desktop GUI](crates/gui) | Guided reading, navigation, graphs, and editor |
+| [CLI](crates/cli) | Scriptable views over the same index |
+| [Sample](fixtures/sample) | Small Rust and Python project used in the walkthrough |
+| [Fixtures](fixtures) | Other regression inputs for contributors |
 
 ## Development
 
-```bash
-cargo test                      # includes golden-file tests against fixtures/
-UPDATE_GOLDEN=1 cargo test      # regenerate fixtures/golden/index.json
-cargo clippy -- -D warnings
-cargo run --release -p repowalk-core --example bench_learn   # cold/warm learn timing
+```sh
+cargo fmt --all -- --check
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 ---
@@ -206,9 +134,8 @@ Deliberately **not** planned — these would make repowalk something it is not:
 
 ## Contributing
 
-Contributions are welcome. Look for small, labeled issues to get started, and open an issue before large changes. Please run `cargo test` and `cargo clippy -- -D warnings` before opening a PR.
+Contributions are welcome. Look for small, labeled issues to get started, and open an issue before large changes. Please run `cargo test` and `cargo clippy -- -D warnings` before opening a PR. See also the [architecture map](docs/architecture.md) and [v3 design plan](docs/v3-plan.md).
 
 ## License
 
-
-Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+[Apache-2.0](LICENSE). This is Hassan Raza’s fork of [RepoWalk by Zaheer Ahmad and contributors](https://github.com/ZaheerAhmadDev/repowalk).

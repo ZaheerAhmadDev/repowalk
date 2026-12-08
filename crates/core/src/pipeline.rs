@@ -14,6 +14,7 @@
 //! "N files not analyzed (language)" instead of showing 0 symbols.
 use crate::analysis::{Analysis, FunctionCfg, TypeKind, UseKind};
 use crate::analyze::Lang;
+use crate::cache_lock::CacheLock;
 use crate::model::{CallSite, FileEntry, Import, Index, Symbol, SymbolKind};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -66,8 +67,9 @@ pub fn build_index_with_report(
     root: &Path,
     progress: &dyn Fn(usize),
 ) -> anyhow::Result<IndexReport> {
+    let lock = CacheLock::acquire(root)?;
     let files = crate::walk::walk(root)?;
-    build_index_report_from_files(root, files, &|phase, done, _total| {
+    build_index_report_from_files(&lock, root, files, &|phase, done, _total| {
         if phase == "parse" {
             progress(done);
         }
@@ -81,27 +83,28 @@ pub fn build_index_with_report(
 /// already needed for its incremental stamps (F10) instead of walking twice,
 /// while keeping all resolve/timestamp/cache logic in one place.
 pub(crate) fn build_index_from_files(
+    lock: &CacheLock,
     root: &Path,
     files: Vec<FileEntry>,
     progress: &dyn Fn(&'static str, usize, usize),
 ) -> anyhow::Result<Index> {
-    Ok(build_index_report_from_files(root, files, progress)?.index)
+    Ok(build_index_report_from_files(lock, root, files, progress)?.index)
 }
 
 /// Shared implementation behind [`build_index_from_files`] /
 /// [`build_index_with_report`]: same phases and cache behaviour, plus the
 /// unsupported-language list.
 fn build_index_report_from_files(
+    lock: &CacheLock,
     root: &Path,
     files: Vec<FileEntry>,
     progress: &dyn Fn(&'static str, usize, usize),
 ) -> anyhow::Result<IndexReport> {
     let total = files.len();
     let unsupported = unsupported_languages(&files);
-    if crate::store::cache_valid(root, &files) {
+    if let Some(index) = crate::store::load_valid(root, &files) {
         progress("parse", total, total);
         progress("resolve", total, total);
-        let index = crate::store::load(root).expect("cache_valid implies a loadable cache");
         return Ok(IndexReport { index, unsupported });
     }
 
@@ -121,7 +124,7 @@ fn build_index_report_from_files(
     edges.extend(crate::resolve::resolve_imports(&idx.files, &idx.imports));
     idx.edges = edges;
     idx.indexed_at = timestamp_now_utc();
-    crate::store::save(root, &idx)?;
+    crate::store::save_locked(lock, root, &idx)?;
     progress("resolve", total, total);
     Ok(IndexReport {
         index: idx,
@@ -401,6 +404,19 @@ mod tests {
         )
         .unwrap();
         std::fs::write(root.join("src/tool.py"), "def run():\n    pass\n").unwrap();
+    }
+
+    #[test]
+    fn warm_index_survives_cache_removal_during_progress_callback() {
+        let root = temp_root("cache-removed");
+        write_sample(&root);
+        let first = build_index(&root, &|_| {}).unwrap();
+        let cache = crate::store::cache_path(&root);
+        let cached = build_index(&root, &|_| std::fs::remove_file(&cache).unwrap()).unwrap();
+        assert_eq!(cached.indexed_at, first.indexed_at);
+        assert_eq!(cached.symbols.len(), first.symbols.len());
+        assert!(!cache.exists());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

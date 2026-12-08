@@ -6,7 +6,11 @@ use repowalk_core::analysis::Analysis;
 use repowalk_core::export::Diagram;
 use repowalk_core::model::Index;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+#[path = "repository_open.rs"]
+mod repository_open;
+use repository_open::{LearnedRepository, OpenEvent, RepositoryOpen};
 
 use crate::theme;
 use crate::{diagrams, flow, graph, icons, quick_open, read, sidebar, tabs, text, usage};
@@ -48,27 +52,6 @@ pub enum TracePick {
     PickB,
 }
 
-/// Background indexing progress shared with the worker thread.
-#[derive(Default)]
-pub struct IndexProgress {
-    pub done: usize,
-    pub total: usize,
-    pub finished: bool,
-    pub error: Option<String>,
-    /// Current learn phase (`walk` / `parse` / `resolve` / `analyze` / `cache`).
-    pub phase: String,
-    /// Non-fatal degradation note, e.g. analysis unavailable on a read-only repo.
-    pub warning: Option<String>,
-    /// Running extraction counts while learning (zero until the analyze phase).
-    pub variables: usize,
-    pub cfgs: usize,
-    pub types: usize,
-    pub uses: usize,
-    pub index: Option<Arc<Index>>,
-    /// The v2 analysis artifact, produced by the same `learn` pass as the index.
-    pub analysis: Option<Arc<Analysis>>,
-}
-
 pub struct App {
     pub repo: Option<PathBuf>,
     pub repo_input: String,
@@ -89,8 +72,6 @@ pub struct App {
     pub palette_cursor: usize,
     /// Audit fix: a tab close that needs a "discard unsaved edits?" answer.
     pub pending_close: Option<usize>,
-    /// Native folder-picker thread result (Browse…; polled every frame).
-    pub folder_pick: Option<std::sync::mpsc::Receiver<Option<std::path::PathBuf>>>,
     /// Metrics computed once per adopted index (poll_progress), shared by
     /// the toolbar strip / Map panel / Search symbol list / Repo 101.
     pub cached_metrics: Option<Arc<repowalk_core::metrics::Metrics>>,
@@ -103,7 +84,7 @@ pub struct App {
     pub dirty_edits: std::collections::HashSet<String>,
     pub editor_buffers: std::collections::HashMap<String, String>,
     pub error: Option<String>,
-    pub progress: Arc<Mutex<IndexProgress>>,
+    repository_open: RepositoryOpen,
     pub pending_screenshot: Option<(u64, PathBuf)>,
     pub status: String,
     /// B5-04: open documents for the VS Code tab strip, and which is active.
@@ -204,13 +185,8 @@ impl Session {
 /// eframe storage key for the persisted [`Session`].
 const SESSION_KEY: &str = "repowalk_session";
 
-/// The egui context handle used by the indexing thread to request repaints.
-static APP_CTX: std::sync::OnceLock<egui::Context> = std::sync::OnceLock::new();
-
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let _ = APP_CTX.set(cc.egui_ctx.clone());
-
         // U1: restore the durable session (theme, last repo, tabs, sidebar).
         let session = cc
             .storage
@@ -270,7 +246,6 @@ impl App {
             palette_query: String::new(),
             palette_cursor: 0,
             pending_close: None,
-            folder_pick: None,
             cached_metrics: None,
             show_open_popup: false,
             search_focus: false,
@@ -281,7 +256,7 @@ impl App {
             dirty_edits: Default::default(),
             editor_buffers: Default::default(),
             error: None,
-            progress: Arc::new(Mutex::new(IndexProgress::default())),
+            repository_open: RepositoryOpen::new(cc.egui_ctx.clone()),
             pending_screenshot: None,
             status: String::new(),
             tabs: vec![crate::tabs::TabView::default()],
@@ -320,11 +295,43 @@ impl App {
 
     /// Kick off a background indexing run (plan §3.1: progress overlay).
     pub fn start_indexing(&mut self, repo: PathBuf) {
-        let progress = Arc::new(Mutex::new(IndexProgress::default()));
-        let shared = Arc::clone(&progress);
-        let ctx = APP_CTX.get().cloned();
-        self.repo = Some(repo.clone());
+        self.repository_open.start(repo);
+        self.error = None;
+        self.status = "learning…".to_string();
+    }
+
+    pub fn browse_folder(&mut self) {
+        self.repository_open.browse();
+    }
+
+    fn adopt_folder_pick(&mut self) {
+        if let Some(path) = self.repository_open.poll_folder_pick() {
+            self.repo_input = path.to_string_lossy().into_owned();
+            self.start_indexing(path);
+        }
+    }
+
+    pub(crate) fn indexing_progress(&self) -> Option<repowalk_core::learn::LearnProgress> {
+        self.repository_open.progress()
+    }
+
+    /// Keep the active workspace intact until the destination is ready to adopt.
+    pub fn poll_progress(&mut self) {
+        match self.repository_open.poll(!self.dirty_edits.is_empty()) {
+            Some(OpenEvent::Adopt(repo, learned)) => self.adopt_repository(repo, *learned),
+            Some(OpenEvent::ConfirmDiscard) => self.status.clear(),
+            Some(OpenEvent::Failed(error)) => {
+                self.error = Some(error);
+                self.status.clear();
+            }
+            None => {}
+        }
+    }
+
+    fn adopt_repository(&mut self, repo: PathBuf, learned: LearnedRepository) {
+        let idx = Arc::new(learned.index);
         self.remember_recent(&repo);
+        self.repo = Some(repo);
         self.error = None;
         self.selection = None;
         self.trace = None;
@@ -344,145 +351,21 @@ impl App {
         self.graph_state = None;
         self.pending_graph_focus = None;
         self.flow = Default::default();
-        self.analysis = None;
-        self.status = "learning…".to_string();
-        std::thread::spawn(move || {
-            // F1: `learn` walks, parses, resolves and analyzes in one pass, then
-            // caches both artifacts. The phases are surfaced so "open a codebase"
-            // also says what the app is doing, and how far it has got.
-            let notify = |p: repowalk_core::learn::LearnProgress| {
-                if let Ok(mut s) = shared.lock() {
-                    s.phase = p.phase.to_string();
-                    s.done = p.done;
-                    s.total = p.total;
-                    s.variables = p.variables;
-                    s.cfgs = p.cfgs;
-                    s.types = p.types;
-                    s.uses = p.uses;
-                }
-                if let Some(ctx) = &ctx {
-                    ctx.request_repaint();
-                }
-            };
-            let mut warning = None;
-            let result = match repowalk_core::learn::learn(&repo, &notify) {
-                Ok(pair) => Ok(pair),
-                Err(e) => {
-                    // `learn` persists its caches, so a read-only repo (or a full
-                    // disk) would otherwise fail to open at all. Fall back to the
-                    // index-only path and say what degraded instead of refusing.
-                    match repowalk_core::pipeline::build_index(&repo, &|_: usize| {}) {
-                        Ok(idx) => {
-                            warning = Some(format!(
-                                "analysis unavailable ({e:#}) — showing the index only"
-                            ));
-                            Ok((idx, Analysis::new()))
-                        }
-                        Err(_) => Err(e),
-                    }
-                }
-            };
-            let mut p = shared.lock().unwrap();
-            p.finished = true;
-            p.warning = warning;
-            match result {
-                Ok((idx, analysis)) => {
-                    p.total = idx.files.len();
-                    p.index = Some(Arc::new(idx));
-                    p.analysis = Some(Arc::new(analysis));
-                }
-                Err(e) => p.error = Some(format!("{e:#}")),
-            }
-            if let Some(ctx) = &ctx {
-                ctx.request_repaint();
-            }
+        let files = idx.files.len();
+        self.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
+        self.index = Some(idx);
+        self.sidebar_tab = sidebar::Tab::Onboard;
+        let analysis = learned.analysis;
+        self.status = learned.warning.unwrap_or_else(|| {
+            format!(
+                "learned {files} files · {} variables · {} cfgs · {} types",
+                analysis.variables.len(),
+                analysis.cfgs.len(),
+                analysis.types.len(),
+            )
         });
-        self.progress = progress;
-    }
-
-    /// Poll the background worker; adopt the index when it lands.
-    /// Open the OS directory picker on a worker thread; the result lands in
-    /// `folder_pick` and is adopted next update. The dialog must not block
-    /// the UI thread (egui repaints while it is open — the window stays
-    /// interactive), and rfd's sync dialog is a blocking call.
-    pub fn browse_folder(&mut self) {
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            // rfd's sync pick_folder blocks — that's why it lives on its own
-            // thread and reports back over a channel.
-            let picked = rfd::FileDialog::new()
-                .set_title("Open a codebase folder")
-                .pick_folder()
-                .map(|p| p.to_path_buf());
-            let _ = tx.send(picked);
-        });
-        self.folder_pick = Some(rx);
-    }
-
-    /// Adopt a finished folder-pick: start learning the chosen directory.
-    fn adopt_folder_pick(&mut self) {
-        if let Some(rx) = &self.folder_pick {
-            if let Ok(Some(dir)) = rx.try_recv() {
-                self.folder_pick = None;
-                if dir.as_os_str().is_empty() {
-                    // Cancelled.
-                } else {
-                    self.repo_input = dir.to_string_lossy().to_string();
-                    self.start_indexing(dir);
-                }
-            }
-        }
-    }
-
-    pub fn poll_progress(&mut self) {
-        // U1: a restored session is applied after the progress lock is released
-        // (applying it borrows all of `self`, which the guard would forbid).
-        let mut pending_restore: Option<Session> = None;
-        {
-            let mut p = self.progress.lock().unwrap();
-            if p.finished {
-                let mut learned: Option<usize> = None;
-                if let Some(idx) = p.index.take() {
-                    learned = Some(idx.files.len());
-                    // Compute the repo metrics ONCE per index (Tarjan SCC + p99
-                    // sorts over the whole graph is not a per-frame cost): the
-                    // toolbar strip, Map panel and Search symbol list used to
-                    // each recompute it every repaint of the sidebar.
-                    self.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
-                    self.index = Some(idx);
-                    // Land on Repo 101 once a fresh learn completes: its "where to
-                    // start" census is the answer to the first question a new user
-                    // has, and the empty editor is not.
-                    self.sidebar_tab = sidebar::Tab::Onboard;
-                    // U1: re-open the tabs that were live when the app last
-                    // exited (the index is now ready to resolve them).
-                    pending_restore = self.restore.take();
-                }
-                if let Some(a) = p.analysis.take() {
-                    self.status = match learned {
-                        Some(files) => format!(
-                            "learned {files} files · {} variables · {} cfgs · {} types",
-                            a.variables.len(),
-                            a.cfgs.len(),
-                            a.types.len()
-                        ),
-                        None => format!("analysis ready: {} variables", a.variables.len()),
-                    };
-                    self.analysis = Some(a);
-                } else if let Some(files) = learned {
-                    self.status = format!("learned {files} files");
-                }
-                if let Some(w) = p.warning.take() {
-                    self.status = w;
-                }
-                if let Some(e) = p.error.take() {
-                    self.error = Some(e);
-                    self.status.clear();
-                }
-                p.finished = false;
-            }
-        }
-        if let Some(session) = pending_restore {
+        self.analysis = Some(Arc::new(analysis));
+        if let Some(session) = self.restore.take() {
             let same_repo = self
                 .repo
                 .as_ref()
@@ -559,9 +442,18 @@ impl App {
     /// owns the resolved / name-only split (the CLI `refs` contract), so the
     /// search verb routes there instead of duplicating it.
     pub fn show_call_sites(&mut self, id: &str) {
+        self.show_call_sites_mode(id, usage::CallSitesMode::All);
+    }
+
+    /// The search row's stricter verb: only call sites the index resolved.
+    pub fn show_resolved_call_sites(&mut self, id: &str) {
+        self.show_call_sites_mode(id, usage::CallSitesMode::Resolved);
+    }
+
+    fn show_call_sites_mode(&mut self, id: &str, mode: usage::CallSitesMode) {
         self.select(Selection::Symbol(id.to_string()));
         self.usage.tab = usage::UsageTab::Refs;
-        self.usage.show_calls = true;
+        self.usage.show_calls = Some(mode);
         self.sidebar_tab = sidebar::Tab::Usage;
         self.show_sidebar = true;
     }
@@ -670,6 +562,9 @@ impl App {
     }
 
     fn handle_keyboard(&mut self, ctx: &egui::Context) {
+        if self.repository_open.pending_discard_path().is_some() {
+            return;
+        }
         let (
             tab,
             slash,
@@ -795,17 +690,17 @@ impl App {
             // to the selection when no file buffer is open yet.
             self.set_mode(Mode::Read);
         }
-        if j && !editing {
-            self.list_cursor = self.list_cursor.saturating_add(1);
-        }
-        if k && !editing {
-            self.list_cursor = self.list_cursor.saturating_sub(1);
-        }
-        if enter && !editing {
-            let cursor = self.list_cursor;
-            if self.mode == Mode::Text {
-                let items = self.sidebar_list_entries();
-                if let Some(sel) = items.get(cursor) {
+        if !editing && (j || k || (enter && self.mode == Mode::Text)) {
+            let items = self.sidebar_list_entries();
+            if j {
+                self.list_cursor = self.list_cursor.saturating_add(1);
+            }
+            if k {
+                self.list_cursor = self.list_cursor.saturating_sub(1);
+            }
+            self.list_cursor = self.list_cursor.min(items.len().saturating_sub(1));
+            if enter && self.mode == Mode::Text {
+                if let Some(sel) = items.get(self.list_cursor) {
                     self.select(sel.clone());
                 }
             }
@@ -817,21 +712,10 @@ impl App {
         let Some(idx) = &self.index else {
             return Vec::new();
         };
-        // While a search query is live, the j/k/Enter cursor walks THE
-        // RESULT LIST — the one the panel draws — not "tour files, then
-        // hits"; cursor 0 used to select tour[0] no matter what you typed,
-        // and file-path hits were pushed as symbol ids that never opened.
-        if !self.query.trim().is_empty() {
-            return sidebar::search::find(idx, &self.query, self.search_regex)
-                .0
-                .into_iter()
-                .map(|h| {
-                    if h.line == 0 {
-                        Selection::File(h.path)
-                    } else {
-                        Selection::Symbol(h.target)
-                    }
-                })
+        if self.sidebar_tab == sidebar::Tab::Search {
+            return sidebar::search::rows(self, idx)
+                .iter()
+                .map(sidebar::search::Row::selection)
                 .collect();
         }
         let mut entries: Vec<Selection> = repowalk_core::tour::tour(idx, 20)
@@ -1643,17 +1527,49 @@ impl App {
         self.show_shortcuts = open;
     }
 
+    fn confirm_repository_switch(&mut self, ctx: &egui::Context) {
+        let Some(repo) = self.repository_open.pending_discard_path() else {
+            return;
+        };
+        let modal = egui::Modal::new(egui::Id::new("switch-repository")).show(ctx, |ui| {
+            ui.heading("Switch repositories?");
+            ui.label(format!(
+                "Opening {} will discard unsaved edits in {} files.",
+                repo.display(),
+                self.dirty_edits.len()
+            ));
+            ui.horizontal(|ui| {
+                let keep = ui.button("Keep editing").clicked();
+                let discard = ui.button("Discard edits and switch").clicked();
+                (keep, discard)
+            })
+            .inner
+        });
+        let (keep, discard) = modal.inner;
+        if discard {
+            if let Some((repo, result)) = self.repository_open.confirm_discard() {
+                self.adopt_repository(repo, *result);
+            }
+        } else if keep || modal.should_close() {
+            self.repository_open.cancel();
+        }
+    }
+
     /// Centered progress overlay while indexing (feedback principle).
     fn progress_overlay(&mut self, ui: &egui::Ui) {
         // No repository has been opened yet: there is no indexing run to report,
         // so don't float a ghost "learning…" spinner over the open-repo card.
-        if self.repo.is_none() || self.index.is_some() || self.error.is_some() {
+        let Some(progress) = self.indexing_progress() else {
             return;
-        }
-        let (done, total, phase, variables, cfgs) = {
-            let p = self.progress.lock().unwrap();
-            (p.done, p.total, p.phase.clone(), p.variables, p.cfgs)
         };
+        let repowalk_core::learn::LearnProgress {
+            done,
+            total,
+            phase,
+            variables,
+            cfgs,
+            ..
+        } = progress;
         egui::Area::new(egui::Id::new("progress-overlay"))
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ui.ctx(), |ui| {
@@ -1669,6 +1585,10 @@ impl App {
                             format!("{phase}…")
                         });
                     });
+                    if ui.button("Cancel opening").clicked() {
+                        self.repository_open.cancel();
+                        self.status.clear();
+                    }
                     // Live extraction counts (DSN-4 flagged these as missing).
                     if variables > 0 || cfgs > 0 {
                         ui.add_space(theme::space_1());
@@ -1807,6 +1727,7 @@ impl eframe::App for App {
         self.discard_edits_confirm(&ctx);
         quick_open::ui(ui, self);
         self.progress_overlay(ui);
+        self.confirm_repository_switch(&ctx);
     }
 
     /// U1: persist the durable session on exit. eframe calls this on shutdown

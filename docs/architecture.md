@@ -59,6 +59,29 @@ repo ──walk(ignore, skip .git/.repowalk/target/node_modules/.venv)──►
 is what every v2 CLI query command calls. Indexing runs on a background thread in
 the GUI with a progress overlay; the CLI reports to stdout.
 
+## Cache publisher coordination
+
+Index builds and learn runs take an exclusive OS file lock on
+`.repowalk/cache.lock` before walking the repository. Both GUI and CLI use
+the same core entry points. The lock covers reads used for cache reuse
+and writes of the index, analysis, and their stamp sidecars. Learn passes
+the lock into the nested index build. Separate repositories open separate
+lock files and can run concurrently.
+
+Cancellation in the GUI detaches the result. The worker may still write
+its cache, and a later worker for the same repository waits for it. The
+lock is released when the owning descriptor closes, including on process
+exit. Leave the lock file in place during cache cleanup so all running
+processes coordinate through the same file. Cache writers remove the previous
+sidecar before replacing its payload and publish the new sidecar last. An
+interrupted publication with a missing sidecar triggers a rebuild on the next
+run.
+
+Progress callbacks run while the lock is held. Callbacks may display progress
+or record telemetry, and must avoid starting another synchronous build for
+the same repository. A legacy read-only cache needs a writable first run
+to create its lock file.
+
 ## Learn pipeline (v2, F1)
 
 > Status: **☑ landed (CORE-7; module wiring CORE-9)**. `crates/core/src/learn.rs`
@@ -88,10 +111,10 @@ counts so the GUI progress view can show per-phase progress.
   tree-sitter parser per grammar, and each query is compiled once.
 - Progress type: `LearnProgress { phase, done, total, variables, cfgs, types,
   uses }` is emitted by `learn::learn` at every phase boundary and once per file.
-  The GUI additionally drives the v1 window through
-  `IndexProgress { done, total, finished, error, index }`
-  (`crates/gui/src/app.rs`).
-- Callers: the GUI worker in `App::start_indexing` calls `learn::learn`.
+  The GUI snapshots progress in the [repository open module](../crates/gui/src/repository_open.rs)
+  and receives the terminal result separately. See [ADR 0001](adr/0001-gui-repository-open.md)
+  for cancellation, adoption, and unsaved-edit confirmation.
+- The GUI delegates repository opens to that module, whose worker calls learn.
   If that cannot write its cache (a read-only tree, a full disk) it falls
   back to `pipeline::build_index` and shows the index only. Every v2 CLI
   query command (`report` / `graph` / `variables` / `complexity` / `refs`)
@@ -453,3 +476,9 @@ integrator from the analyzer handoffs, not inferred:
   (`UnsupportedLanguage`, e.g. `1 files not analyzed (go)`) instead of silently
   contributing zero symbols. `build_index`'s signature is unchanged;
   `build_index_with_report` is the additive variant that carries the report.
+
+### Search sidebar row ordering
+
+The [Search sidebar](../crates/gui/src/sidebar/search.rs) produces one ordered row list for rendering and keyboard navigation. A nonblank query uses the core fuzzy ranking. A blank query uses the active symbol sort and cached metrics. Each row determines the selection used by both mouse clicks and Enter.
+
+The shell uses the Search row list only while the Search sidebar is active. Headless probes cover each symbol sort, a hit beyond the first ten results, and Enter with a hidden query.

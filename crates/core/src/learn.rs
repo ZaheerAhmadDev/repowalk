@@ -144,6 +144,7 @@ pub fn analysis_for(root: &Path) -> Option<Analysis> {
 /// Reuses the cached analysis for unchanged files; only changed/added files are
 /// re-analyzed. A missing/unreadable `root` is an `Err` (never a panic).
 pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(Index, Analysis)> {
+    let lock = crate::cache_lock::CacheLock::acquire(root)?;
     let empty = Analysis::new();
 
     // ---- walk -------------------------------------------------------------
@@ -170,10 +171,14 @@ pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(I
         .collect();
 
     // ---- parse + resolve (delegated to the pipeline) ----------------------
-    let idx =
-        crate::pipeline::build_index_from_files(root, files.clone(), &|phase, done, total| {
+    let idx = crate::pipeline::build_index_from_files(
+        &lock,
+        root,
+        files.clone(),
+        &|phase, done, total| {
             emit(progress, phase, done, total, &empty);
-        })?;
+        },
+    )?;
 
     // ---- analyze (incremental) -------------------------------------------
     // The cached artifact is the other half of the cache key, so load it before
@@ -310,7 +315,7 @@ pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(I
 
     // ---- cache ------------------------------------------------------------
     emit(progress, "cache", 0, 1, &analysis);
-    crate::analysis::save(root, &analysis)?;
+    crate::analysis::save_locked(&lock, root, &analysis)?;
     save_stamps(
         root,
         &StampFile {
@@ -397,6 +402,83 @@ mod tests {
             "def run():\n    y = 2\n    return y\n",
         )
         .unwrap();
+    }
+
+    #[test]
+    fn same_repository_learn_and_index_wait_for_cache_publication() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let root = temp_root("concurrent-learn");
+        write_fixture(&root);
+        std::thread::scope(|scope| {
+            let (publishing, publication) = mpsc::channel();
+            let (release, released) = mpsc::channel();
+            let root = &root;
+            let first = scope.spawn(move || {
+                learn(root, &|p| {
+                    if p.phase == "cache" && p.done == 0 {
+                        publishing.send(()).unwrap();
+                        let _ = released.recv();
+                    }
+                })
+                .unwrap()
+            });
+            publication.recv_timeout(Duration::from_secs(5)).unwrap();
+
+            let (attempted, attempts) = mpsc::channel();
+            let (entered, entries) = mpsc::channel();
+            let attempted_by_learner = attempted.clone();
+            let entered_by_learner = entered.clone();
+            let second = scope.spawn(move || {
+                attempted_by_learner.send(()).unwrap();
+                learn(root, &|p| {
+                    if p.phase == "walk" && p.done == 0 {
+                        entered_by_learner.send(()).unwrap();
+                    }
+                })
+                .unwrap()
+            });
+            let indexer = scope.spawn(move || {
+                attempted.send(()).unwrap();
+                crate::pipeline::build_index(root, &|_| entered.send(()).unwrap()).unwrap()
+            });
+            for _ in 0..2 {
+                attempts.recv_timeout(Duration::from_secs(5)).unwrap();
+            }
+            let blocked = matches!(
+                entries.recv_timeout(Duration::from_millis(100)),
+                Err(mpsc::RecvTimeoutError::Timeout)
+            );
+            release.send(()).unwrap();
+            let (first_index, first_analysis) = first.join().unwrap();
+            let (second_index, second_analysis) = second.join().unwrap();
+            let index_only = indexer.join().unwrap();
+            assert!(
+                blocked,
+                "another worker entered the pipeline before publication finished"
+            );
+            assert_eq!(first_index.indexed_at, second_index.indexed_at);
+            assert_eq!(first_index.indexed_at, index_only.indexed_at);
+            assert_eq!(first_analysis, second_analysis);
+            assert_eq!(analysis_for(root), Some(second_analysis));
+            assert_eq!(reanalyzed(root), 0);
+        });
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn publishing_standalone_analysis_invalidates_incremental_stamps() {
+        let root = temp_root("standalone-analysis");
+        write_fixture(&root);
+        let (_, original) = learn(&root, &|_| {}).unwrap();
+        assert!(stamps_path(&root).is_file());
+        crate::analysis::save(&root, &Analysis::new()).unwrap();
+        assert!(!stamps_path(&root).exists());
+        let (_, rebuilt) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(rebuilt, original);
+        assert_eq!(reanalyzed(&root), 2);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     /// Run learn and return every progress event it emitted.

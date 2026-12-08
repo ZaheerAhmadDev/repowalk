@@ -192,16 +192,23 @@ fn no_refs_hint(target: &str) -> String {
     format!("no references found for {target}")
 }
 
+fn state_id() -> egui::Id {
+    egui::Id::new("usage-refs-state")
+}
+
 pub fn ui(ui: &mut egui::Ui, app: &mut App) {
-    let id = egui::Id::new("usage-refs-state");
+    let id = state_id();
     let mut state = ui
         .ctx()
         .data_mut(|d| d.get_temp::<RefsState>(id))
         .unwrap_or_default();
 
-    if std::mem::take(&mut app.usage.show_calls) {
+    if let Some(mode) = app.usage.show_calls.take() {
         state = RefsState {
-            res: ResFilter::All,
+            res: match mode {
+                super::CallSitesMode::All => ResFilter::All,
+                super::CallSitesMode::Resolved => ResFilter::Resolved,
+            },
             kind: Some(UseKind::Call),
         };
     }
@@ -424,6 +431,13 @@ fn site_row(ui: &mut egui::Ui, app: &mut App, file: &str, index: usize, row: &Re
         label,
         Some(meta),
     );
+    resp.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::WidgetType::Button,
+            true,
+            format!("Open {file}:{}:{}", site.line, site.col),
+        )
+    });
     if resp.clicked() {
         // Jump to the site but keep `app.selection` on the target, so the
         // references stay up and one selection still drives every pane.

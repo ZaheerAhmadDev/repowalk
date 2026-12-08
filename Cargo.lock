@@ -2985,6 +2985,7 @@ dependencies = [
  "clap",
  "colored",
  "repowalk-core",
+ "serde_json",
 ]
 
 [[package]]
