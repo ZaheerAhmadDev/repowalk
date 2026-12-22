@@ -11,7 +11,7 @@ eframe = { version = "0.36", features = ["persistence"] }
 # vendored patch: adds the missing serde derives on CursorState so the crate
 # compiles with egui_graphs' forced egui/persistence feature (see vendor/README.md)
 egui_code_editor = { version = "0.4.2", features = ["serde"] }
-egui_graphs = "0.32.0"
+egui_graphs = "0.33.0"
 # same version eframe pulls; declared directly to configure backend selection
 egui-wgpu = "0.36"
 petgraph = "0.8"
