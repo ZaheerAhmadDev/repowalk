@@ -1,0 +1,13 @@
+{
+  "id": "RW-WORKSPACE",
+  "title": "Understand large codebases and review changes visually",
+  "description": "Follow docs/workspace-roadmap.md in order. Record evidence and the next action after every verified slice.",
+  "status": "in_progress",
+  "assignee": "Codex",
+  "phase": "implementation",
+  "base": "e92d772",
+  "skill": "skills/repowalk/repowalk-atlas/SKILL.md",
+  "artifacts": ["docs/workspace-roadmap.md"],
+  "created": "2026-12-26T04:30:29Z",
+  "updated": "2026-12-26T04:30:29Z"
+}
