@@ -20,17 +20,31 @@ Use `.` to explore RepoWalk itself, pass a different directory, or open one from
 
 ## Explore in Atlas
 
-Fresh repositories open at a production entry point when possible. Atlas favors files with more mapped links and breaks ties by path. A restored session keeps its previous mode. Select **Atlas** in the toolbar to return.
+Fresh repositories open in **Overview**. Choose **Explore dependencies** to start at a likely production entry point. Atlas favors files with more mapped links and breaks ties by path. A restored session keeps its previous mode. Select **Explore** and **Atlas** in the toolbar to return.
 
 1. Click the repository name above the map for a size overview and full contents. Browse folders, files and symbols. **Tour** suggests a reading order and **Repo 101** explains structure and health.
 2. Follow **Used by** to callers and importers, or **Uses** to dependencies. File views show internal calls by target symbol. Folder views show links across the folder boundary. Select a neighbor to refocus, or use **Back** and breadcrumbs. The lists below the map include every mapped neighbor.
 3. Filter calls and imports. **Exact only** uses static resolution, including unique matches in a shared directory. This cannot establish runtime behavior. Ambiguous and missing endpoints stay out of traversal. Click **Evidence** rows to open the caller at its indexed line, or the importing file when line data is absent.
-4. **File impact** follows reverse dependencies through cycles and lists potential dependents by shortest hop count. A symbol uses its containing file for this view. Changing filters also changes the impact analysis.
+4. **File impact** follows reverse dependencies through cycles and lists potential dependents by shortest hop count. Select **Symbol impact** to restrict traversal to that definition. Use **Path** to inspect individual hops and confidence. Test names only suggest associations. Changing filters also changes the impact analysis.
 5. Use **/** to search and right-click a result for **Explore in Atlas**. Reopen the repository to refresh after changes.
+
+## Investigate a feature
+
+Use **Find evidence** in Overview, Search or Quick Open. Enter a name like `checkout` to find definitions, calls, imports and variables. Choose **Trace** on a variable to step through that binding’s indexed reads and writes. Reverse order helps trace back from a return statement. These references cannot establish which branches ran or track a value through arbitrary transformations.
+
+**Scan disk and find** reads supported source files on demand. Leave the query blank to list inferred routes, requests, flags, environment and config keys, and storage names. The scan recognizes limited literal patterns such as `app.post("/checkout")`, `fetch("/checkout")` and `os.getenv("REGION")`. Check the source for similarly named APIs. Each file is limited to 2 MiB, the scan to 50,000 references and the results to the best 300 matches. The scan excludes unsaved buffers.
+
+Open **Inspector** beside an Atlas map to browse source. Select a line to focus its innermost definition. **Pin map** saves the current location and filters under **Saved**, scoped to this checkout.
+
+## Review local changes
+
+**Changes** uses the installed Git command. Compare local commits, branches, staged files or disk changes including untracked files. **History** lists up to 100 commits affecting the opened project. **Remember HEAD** stores a commit ID as a baseline. Select **Compare** to refresh. Review only repositories you trust with your local Git configuration.
+
+**Before / after** aligns definitions, calls and imports within the selected file. Related calls match changed names and may refer to different definitions. **Source diff** shows the patch. **Explore file impact** uses the currently indexed repository. Reopen after editing to refresh the index. Deleted definitions and other revisions may have different callers.
 
 ## Optional explanations
 
-**Ask AI** previews an editable excerpt of indexed facts, paths, signatures, documentation and links. Edit the question, redact anything sensitive and choose **Send**. **Copy prompt** also works offline. Generated text can be wrong. Check it against Evidence. The index and reports never consume model output.
+**Ask AI** starts with an offline summary and source links. Its editable context includes names, paths and static links. Check these for sensitive identifiers. Edit the question, redact anything sensitive and choose **Send**. **Copy prompt** also works offline. Cancel stops the local request process. A provider may already have received the prompt. Generated text can be wrong. Check it against Evidence. The index and reports never consume model output.
 
 Sending uses Python 3.10+ on PATH and an OpenAI-compatible chat completions endpoint. No Python packages or model weights ship with the app. Configure the environment before launching.
 
@@ -150,7 +164,7 @@ Shipped since 2.0: **U1 session persistence** — a relaunch reopens the last re
 
 Remaining work in the [v3 plan](docs/v3-plan.md) includes font scaling, richer syntax highlighting, and caller markers.
 
-The roadmap includes read-only Git review. Automatic refactoring and web ports remain outside this desktop workflow.
+Automatic refactoring and web ports remain outside this desktop workflow.
 
 ---
 

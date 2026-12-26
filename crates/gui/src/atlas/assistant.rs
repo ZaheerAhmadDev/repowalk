@@ -5,15 +5,18 @@ use crate::theme as t;
 use eframe::egui;
 use std::{
     env,
-    io::Write,
+    io::{Read, Write},
     process::{Command, Stdio},
-    sync::mpsc,
+    sync::{mpsc, Arc, Weak},
 };
 
 type Answer = Result<String, String>;
 #[derive(Default)]
 pub struct Assistant {
     open: bool,
+    links: Vec<(String, usize)>,
+    summary: String,
+    cancel: Option<Arc<()>>,
     hosted: bool,
     models: [String; 2],
     context: String,
@@ -23,7 +26,7 @@ pub struct Assistant {
     pending: Option<mpsc::Receiver<Answer>>,
 }
 
-fn run(hosted: bool, url: String, model: String, prompt: String) -> Answer {
+fn run(hosted: bool, url: String, model: String, prompt: String, cancelled: Weak<()>) -> Answer {
     let mut cmd = Command::new(if cfg!(windows) { "python" } else { "python3" });
     cmd.args([
         "-I",
@@ -44,13 +47,40 @@ fn run(hosted: bool, url: String, model: String, prompt: String) -> Answer {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|_| "Install Python 3 to enable model requests.".to_string())?;
+    let mut stdout = child.stdout.take().unwrap();
+    let mut stderr = child.stderr.take().unwrap();
+    // Drain both pipes while polling cancellation. Waiting for exit before
+    // reading can deadlock when a multibyte response fills the OS pipe.
+    let out = std::thread::spawn(move || {
+        let mut text = String::new();
+        stdout.read_to_string(&mut text).map(|_| text)
+    });
+    let err = std::thread::spawn(move || {
+        let mut text = String::new();
+        stderr.read_to_string(&mut text).map(|_| text)
+    });
     let sent = child.stdin.take().unwrap().write_all(prompt.as_bytes());
-    let out = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().into());
+    let start = std::time::Instant::now();
+    let status = loop {
+        if let Ok(Some(status)) = child.try_wait() {
+            break status;
+        }
+        if cancelled.upgrade().is_none() || start.elapsed().as_secs() >= 95 || sent.is_err() {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("Request cancelled, timed out or failed to start.".into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(80));
+    };
+    let message = if status.success() { out } else { err }
+        .join()
+        .map_err(|_| "Model output worker stopped.")?
+        .map_err(|e| e.to_string())?;
+    if status.success() {
+        Ok(message.trim().into())
+    } else {
+        Err(message.trim().into())
     }
-    sent.map_err(|e| e.to_string())?;
-    Ok(String::from_utf8_lossy(&out.stdout).trim().into())
 }
 
 impl Assistant {
@@ -73,38 +103,70 @@ impl Assistant {
         } else {
             n.key.clone()
         };
+        self.links.clear();
         let mut context = format!("Focus: {} ({} lines)\n", self.label, n.lines);
         if let Kind::Symbol(i) = n.kind {
             let s = &idx.symbols[i];
             context.push_str(&format!(
-                "{}\n{}\n",
-                s.signature,
-                s.doc.chars().take(400).collect::<String>()
+                "{:?} {} · lines {}–{}\n",
+                s.kind, s.name, s.start_line, s.end_line
             ));
+            self.links.push((s.file.clone(), s.start_line));
         }
+        // No raw signatures, comments, excerpts or defaults in model context.
         for &i in n.children.iter().take(12) {
             let item = &c.nodes[i];
-            let text = match item.kind {
-                Kind::Symbol(s) => &idx.symbols[s].signature,
-                _ => &item.label,
-            };
             context.push_str(&format!(
                 "{}: {}\n",
                 item.key,
-                text.chars().take(120).collect::<String>()
+                item.label.chars().take(120).collect::<String>()
             ));
         }
-        for &i in v.evidence.iter().take(18) {
+        let mut exact = 0;
+        for &i in &v.evidence {
             let e = &idx.edges[i];
-            let file = c.location(idx, i).map_or("unknown", |l| l.0);
+            let loc = c.location(idx, i);
+            if e.confidence == repowalk_core::model::Confidence::Exact && loc.is_some() {
+                exact += 1;
+            }
+            if context.len() > 12000 || self.links.len() >= 18 {
+                continue;
+            }
+            let file = loc.map_or("unknown", |l| l.0);
             let line = if e.line == 0 {
                 String::new()
             } else {
                 format!(":{}", e.line)
             };
+            if let Some((path, Some(line))) = loc {
+                if !self.links.iter().any(|(p, l)| p == path && *l == line) {
+                    self.links.push((path.to_owned(), line));
+                }
+            }
             context.push_str(&format!(
                 "{file}{line} {:?} {} -> {} ({:?})\n",
                 e.kind, e.caller, e.callee, e.confidence
+            ));
+        }
+        let names = |items: &[(usize, usize)]| {
+            items
+                .iter()
+                .take(3)
+                .map(|&(i, _)| c.nodes[i].label.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        self.summary=format!("{} lines · {} direct callers or importers · {} dependencies.\n{} exact static links, {} other links, {} incomplete endpoints. Runtime execution is unknown.",n.lines,v.incoming.len(),v.outgoing.len(),exact,v.evidence.len()-exact,v.incomplete);
+        if !v.incoming.is_empty() {
+            self.summary.push_str(&format!(
+                "\nBefore changing this, check {}.",
+                names(&v.incoming)
+            ));
+        }
+        if !v.outgoing.is_empty() {
+            self.summary.push_str(&format!(
+                "\nTo follow the implementation, read {}.",
+                names(&v.outgoing)
             ));
         }
         self.context = context.chars().take(4000).collect();
@@ -118,9 +180,10 @@ impl Assistant {
         self.answer = None;
     }
 
-    pub fn window(&mut self, ctx: &egui::Context) {
+    pub fn window(&mut self, ctx: &egui::Context) -> Option<(String, usize)> {
+        let mut jump = None;
         if !self.open {
-            return;
+            return None;
         }
         let mut open = true;
         egui::Window::new("Ask AI")
@@ -129,6 +192,14 @@ impl Assistant {
             .vscroll(true)
             .show(ctx, |ui| {
                 ui.label(egui::RichText::new(&self.label).strong());
+                ui.colored_label(t::info(),"Indexed facts and suggested reading · offline");
+                ui.label(&self.summary);
+                ui.horizontal_wrapped(|ui|{
+                    for (file,line) in self.links.iter().take(5){
+                        if ui.small_button(format!("{file}:{line}")).clicked(){jump=Some((file.clone(),*line));}
+                    }
+                });
+                ui.separator();
                 if let Some(rx) = &self.pending {
                     match rx.try_recv() {
                         Ok(answer) => {
@@ -138,6 +209,11 @@ impl Assistant {
                         Err(mpsc::TryRecvError::Empty) => {
                             ui.spinner();
                             ui.label("Waiting for model…");
+                            if ui.button("Cancel request").clicked(){
+                                self.pending=None;
+                                self.cancel=None;
+                                self.answer=Some(Err("Cancelled locally. The provider may already have received the request.".into()));
+                            }
                             return;
                         }
                         Err(_) => {
@@ -211,9 +287,10 @@ impl Assistant {
                         let (tx, rx) = mpsc::channel();
                         self.pending = Some(rx);
                         self.answer = None;
+                        let cancel=Arc::downgrade(self.cancel.insert(Arc::new(())));
                         let ctx = ctx.clone();
                         std::thread::spawn(move || {
-                            let _ = tx.send(run(hosted, url, model, prompt));
+                            let _ = tx.send(run(hosted, url, model, prompt,cancel));
                             ctx.request_repaint();
                         });
                     }
@@ -231,6 +308,12 @@ impl Assistant {
                                 "Generated explanation · verify against the source",
                             );
                             ui.label(text);
+                            ui.horizontal_wrapped(|ui|{
+                                for (file,line) in &self.links {
+                                    let anchor=format!("{file}:{line}");
+                                    if cited(text,&anchor) && ui.small_button(format!("Verify {anchor}")).clicked(){jump=Some((file.clone(),*line));}
+                                }
+                            });
                         }
                         Err(error) => {
                             ui.colored_label(t::danger(), error);
@@ -238,6 +321,33 @@ impl Assistant {
                     }
                 }
             });
-        self.open = open;
+        self.open = open && jump.is_none();
+        jump
+    }
+}
+
+fn cited(text: &str, anchor: &str) -> bool {
+    text.match_indices(anchor).any(|(i, _)| {
+        let boundary = |c: char| !(c.is_alphanumeric() || "_-/.:".contains(c));
+        text[..i].chars().next_back().is_none_or(boundary)
+            && text[i + anchor.len()..]
+                .chars()
+                .next()
+                .is_none_or(|c| boundary(c) || c == '.')
+    })
+}
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn citations_match_only_complete_anchors() {
+        assert!(super::cited("Read `src/a.py:4`.", "src/a.py:4"));
+        for msg in [
+            "src/a.py:42",
+            "bad/src/a.py:4",
+            "../src/a.py:4",
+            "src/a.py:4x",
+        ] {
+            assert!(!super::cited(msg, "src/a.py:4"));
+        }
     }
 }

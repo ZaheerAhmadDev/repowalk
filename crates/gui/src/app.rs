@@ -1728,7 +1728,11 @@ impl eframe::App for App {
 
         // Overlays.
         crate::atlas::evidence::window(&ctx, self);
-        self.atlas.assistant.window(&ctx);
+        if let Some((file, line)) = self.atlas.assistant.window(&ctx) {
+            self.select(Selection::File(file));
+            self.set_mode(Mode::Text);
+            self.jump_line = Some(line);
+        }
         self.open_popup(&ctx);
         self.command_palette(&ctx);
         self.shortcuts_window(&ctx);
