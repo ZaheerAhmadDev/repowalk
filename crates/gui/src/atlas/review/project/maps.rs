@@ -203,6 +203,24 @@ impl Maps {
                             ui.id().with(("rev-card", side, i)),
                             Sense::click(),
                         );
+                        hit.widget_info(|| {
+                            WidgetInfo::labeled(
+                                WidgetType::Button,
+                                true,
+                                format!(
+                                    "Focus {} {path} · {sub}",
+                                    if side == 0 { "before" } else { "after" }
+                                ),
+                            )
+                        });
+                        if hit.has_focus() || hit.hovered() {
+                            painter.rect_stroke(
+                                card,
+                                6.,
+                                Stroke::new(2., t::text_primary()),
+                                StrokeKind::Inside,
+                            );
+                        }
                         let hint = format!(
                             "{} depends on {}\n{} exact · {} by name · {}",
                             rel.from,

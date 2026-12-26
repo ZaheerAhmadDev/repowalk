@@ -9,6 +9,7 @@ mod runtime;
 pub mod workspace;
 pub use canvas::motif;
 mod data;
+mod details;
 mod guide;
 mod journey;
 mod lineage;
@@ -28,6 +29,7 @@ use std::sync::Arc;
 struct Location {
     id: usize,
     camera: canvas::Camera,
+    drill: bool,
     section: usize,
     filter: Filter,
 }
@@ -38,6 +40,7 @@ pub struct Atlas {
     previous: Vec<Location>,
     forward: Vec<Location>,
     camera: canvas::Camera,
+    drill: bool,
     pub expanded: bool,
     filter: Filter,
     cached: Option<(usize, Filter, Arc<View>)>,
@@ -62,6 +65,7 @@ impl Atlas {
         Location {
             id: self.current,
             camera: self.camera,
+            drill: self.drill,
             section: self.section,
             filter: self.filter,
         }
@@ -77,6 +81,7 @@ impl Atlas {
             to.push(saved);
             self.current = loc.id;
             self.camera = loc.camera;
+            self.drill = loc.drill;
             self.section = loc.section;
             self.filter = loc.filter;
         }
@@ -89,6 +94,7 @@ impl Atlas {
             self.forward.clear();
             self.previous.push(self.location());
             self.camera = Default::default();
+            self.drill = false;
             self.current = id;
             self.section = 0;
         }
@@ -398,6 +404,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             .strong(),
         );
         ui.add_space(t::space_2());
+        ui.toggle_value(&mut a.drill,"Drill down").on_hover_text("Show contents, members, variables and control flow. Zoom in to reveal these automatically.");
         if sel.is_some() {
             if ui.button("Open source").clicked() {
                 action = Some(Mode::Text);
@@ -420,6 +427,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             a.assistant.prepare(&c, &idx, a.current, &view);
         }
     });
+    let previous_scale = a.camera.scale;
     if id != 0 {
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut a.filter.kind, None, "All links");
@@ -441,6 +449,31 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     }
     let v = a.view(&idx);
     let inside = n.kind == Kind::Folder;
+    if a.drill {
+        use details::Choice;
+        match c
+            .guide
+            .details
+            .show(ui, &c, &idx, app.analysis.as_deref(), id)
+        {
+            Some(Choice::Node(next)) => {
+                a.go(next);
+                ui.ctx().request_repaint();
+                return;
+            }
+            Some(Choice::Control) => {
+                app.diagrams.tab = crate::diagrams::DiagramsTab::Control;
+                action = Some(Mode::Diagrams);
+            }
+            Some(Choice::Trace(var)) => {
+                if let Some(analysis) = &app.analysis {
+                    a.finder.trace_binding(analysis, var);
+                }
+            }
+            Some(Choice::Source) => action = Some(Mode::Text),
+            None => {}
+        }
+    }
     if id == 0 {
         ui.weak("Select a folder or file to see what it uses and what depends on it.");
         if let Some(next) = canvas::overview(ui, &c) {
@@ -478,6 +511,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             );
         }
         match canvas::draw(ui, &c, id, &v, &mut a.camera, a.expanded) {
+            Some(canvas::Pick::Inside) => a.drill = !a.drill,
             Some(canvas::Pick::Inspect) => {
                 a.expanded = false;
                 app.workspace.inspector = true;
@@ -486,6 +520,10 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             Some(canvas::Pick::Edge(i)) => source = c.location(&idx, i),
             None => (),
         }
+    }
+    if (previous_scale < 1.6) != (a.camera.scale < 1.6) {
+        a.drill = a.camera.scale >= 1.6;
+        ui.ctx().request_repaint();
     }
     if !a.expanded || id == 0 {
         ui.horizontal_wrapped(|ui| {
@@ -690,13 +728,16 @@ mod history_tests {
     fn camera_and_lens_survive_back_and_forward() {
         let mut a = Atlas::default();
         a.camera.scale = 1.8;
+        a.drill = true;
         a.filter.exact = true;
         a.section = 4;
         a.go(1);
         a.filter.exact = false;
         assert_eq!(a.camera.scale, 1.);
+        assert!(!a.drill);
         a.history(false);
         assert!(a.filter.exact);
+        assert!(a.drill);
         assert_eq!((a.current, a.section, a.camera.scale), (0, 4, 1.8));
         a.history(true);
         assert!(!a.filter.exact);

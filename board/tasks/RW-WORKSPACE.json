@@ -102,8 +102,12 @@
     "docs/assets/review/timeline.png",
     "scripts/services_demo.py",
     "crates/core/src/syntax.rs",
-    "examples/basket/totals.ts"
+    "examples/basket/totals.ts",
+    "crates/gui/src/atlas/details.rs",
+    "docs/assets/review/basket-control.png",
+    "docs/assets/review/basket-method.png",
+    "docs/assets/review/value-storage.png"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T14:11:47Z"
+  "updated": "2026-12-26T14:15:13Z"
 }

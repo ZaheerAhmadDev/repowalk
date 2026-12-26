@@ -177,3 +177,17 @@ Run `python3 scripts/services_demo.py ../store` with a new destination. Open the
 **Changes → Timeline** shows how storefront grew from a single file to two cross-file links. Choose **Compare** on the newest row to inspect the change against the preceding snapshot.
 
 ![Three storefront snapshots with cross-file link counts](assets/review/timeline.png)
+
+## Go from a class to a stored value
+
+Open [examples/basket](../examples/basket). In Explore, choose **Drill down** on `totals.ts`, then `Basket`. Open its methods with **Drill down**, choose `save` and zoom past 160% or use the same button again. **Inspector** shows the function in the source. Ctrl+B hides the file pane.
+
+![The save method with five bindings and its source selection](assets/review/basket-method.png)
+
+**Trace total** shows how `subtotal` and `fee` contribute to the result. Follow `saved` to inspect the other direction. The link from line 6 to line 11 assumes the same local storage and matching key. The analysis cannot tell whether the write actually happened before the read.
+
+![Two calculation inputs and a possible read of the stored total](assets/review/value-storage.png)
+
+**Back to map** returns to the same selection. **Control flow** opens the method’s graph. The storage call and the return each have a source line.
+
+![Control flow for the selected save method](assets/review/basket-control.png)

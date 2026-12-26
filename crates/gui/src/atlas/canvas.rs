@@ -87,6 +87,7 @@ impl Camera {
 }
 
 pub enum Pick {
+    Inside,
     Inspect,
     Node(usize),
     Edge(usize),
@@ -291,8 +292,8 @@ pub(super) fn draw(
         1,
         format!("{kind}  ·  {} lines", focus_node.lines),
     ) {
-        if let Some(&first) = focus_node.children.first() {
-            next = Some(Pick::Node(first));
+        if !focus_node.children.is_empty() {
+            next = Some(Pick::Inside);
         } else if matches!(focus_node.kind, Kind::Symbol(_) | Kind::File(_)) {
             next = Some(Pick::Inspect);
         }
