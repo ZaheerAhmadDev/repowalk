@@ -57,8 +57,9 @@
     "docs/assets/review/workspace.png",
     "docs/example-trace.json",
     "docs/workspace-gallery.md",
-    "scripts/review_demo.py"
+    "scripts/review_demo.py",
+    "docs/assets/review/canvas-light.png"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T13:12:07Z"
+  "updated": "2026-12-26T13:13:55Z"
 }

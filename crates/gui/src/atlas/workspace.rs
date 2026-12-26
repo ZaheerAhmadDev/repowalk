@@ -9,7 +9,7 @@ use std::{
 };
 
 const STORAGE: &str = "workspace-v1";
-#[derive(Default, Clone, Copy, PartialEq, Debug, Eq)]
+#[derive(Default, Clone, Copy, PartialEq, Debug, Eq, Serialize, Deserialize)]
 pub enum Page {
     Overview,
     #[default]
@@ -23,8 +23,17 @@ pub enum Page {
 struct Journal {
     #[serde(default)]
     reviewed: Option<String>,
+    #[serde(default)]
+    layout: Option<Layout>,
     maps: Vec<Bookmark>,
     visited: BTreeSet<String>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Layout {
+    page: Page,
+    inspector: bool,
+    map: Bookmark,
 }
 
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
@@ -34,9 +43,50 @@ struct Bookmark {
     folder: bool,
     kind: Option<EdgeKind>,
     exact: bool,
+    #[serde(default)]
+    camera: canvas::Camera,
+    #[serde(default)]
+    section: usize,
+    #[serde(default)]
+    panel: usize,
 }
 
 impl Bookmark {
+    fn capture(a: &super::Atlas) -> Self {
+        let n = &a.catalog.nodes[a.current];
+        let file = &a.catalog.nodes[a.catalog.file(a.current)];
+        Self {
+            path: file.key.clone(),
+            symbol: matches!(n.kind, Kind::Symbol(_)).then(|| n.label.clone()),
+            folder: file.kind == Kind::Folder,
+            kind: a.filter.kind,
+            exact: a.filter.exact,
+            camera: a.camera,
+            section: a.section,
+            panel: a.panel,
+        }
+    }
+    fn apply(&self, a: &mut super::Atlas, id: usize) {
+        a.go(id);
+        a.filter = Filter {
+            kind: self.kind,
+            exact: self.exact,
+        };
+        a.camera = self.camera;
+        a.panel = self.panel.min(2);
+        a.section = match (self.section, a.catalog.nodes[id].kind) {
+            (1 | 2, _)
+            | (3, Kind::Folder)
+            | (4, Kind::File(_) | Kind::Symbol(_))
+            | (5, Kind::Symbol(_))
+                if id != 0 =>
+            {
+                self.section
+            }
+            _ => 0,
+        };
+    }
+
     fn resolve(&self, c: &Catalog) -> Option<usize> {
         let id = *c.ids.get(&self.path)?;
         if self.folder != (c.nodes[id].kind == Kind::Folder) {
@@ -63,6 +113,7 @@ pub struct Workspace {
     root: String,
     last: Option<usize>,
     pub inspector: bool,
+    pub(super) unavailable: bool,
     pub(super) preview: super::inspector::Preview,
 }
 
@@ -88,7 +139,38 @@ impl Workspace {
     pub(super) fn mark(&mut self, head: String) {
         self.journal().reviewed = Some(head);
     }
+    pub fn remember(&mut self, atlas: &super::Atlas) {
+        if self.root.is_empty() || atlas.catalog.nodes.len() < 2 {
+            return;
+        }
+        let state = Layout {
+            page: self.page,
+            inspector: self.inspector,
+            map: Bookmark::capture(atlas),
+        };
+        self.journal().layout = Some(state);
+    }
+    pub fn resume(&mut self, atlas: &mut super::Atlas) {
+        let Some(state) = self
+            .projects
+            .get(&self.root)
+            .and_then(|j| j.layout.as_ref())
+        else {
+            return;
+        };
+        self.page = state.page;
+        self.inspector = state.inspector;
+        if let Some(id) = state.map.resolve(&atlas.catalog) {
+            state.map.apply(atlas, id);
+            atlas.previous.clear();
+        } else {
+            self.inspector = false;
+            self.unavailable = true;
+        }
+    }
+
     pub fn switch(&mut self, root: &Path) {
+        self.unavailable = false;
         self.review = Default::default();
         self.root = root
             .canonicalize()
@@ -169,13 +251,7 @@ pub fn explore_tools(ui: &mut Ui, app: &mut App) {
         if let Some(i) = exists {
             journal.maps.remove(i);
         } else {
-            journal.maps.push(Bookmark {
-                path: file.key.clone(),
-                symbol: matches!(n.kind, Kind::Symbol(_)).then(|| n.label.clone()),
-                folder: file.kind == Kind::Folder,
-                kind: a.filter.kind,
-                exact: a.filter.exact,
-            });
+            journal.maps.push(Bookmark::capture(a));
         }
     }
     if !matches!(n.kind, Kind::Folder)
@@ -415,15 +491,7 @@ fn saved(ui: &mut Ui, app: &mut App, idx: &Index) {
                 .add_enabled(id.is_some(), egui::Button::new(label))
                 .clicked()
             {
-                open = id.map(|id| {
-                    (
-                        id,
-                        Filter {
-                            kind: m.kind,
-                            exact: m.exact,
-                        },
-                    )
-                });
+                open = id.map(|id| (id, m.clone()));
             }
             if let Some(s) = &m.symbol {
                 ui.strong(s);
@@ -447,9 +515,9 @@ fn saved(ui: &mut Ui, app: &mut App, idx: &Index) {
     if let Some(i) = remove {
         j.maps.remove(i);
     }
-    if let Some((id, f)) = open {
+    if let Some((id, map)) = open {
         jump(app, id);
-        app.atlas.filter = f;
+        map.apply(&mut app.atlas, id);
     }
 }
 
@@ -475,4 +543,69 @@ pub fn body(ui: &mut Ui, app: &mut App) {
                     _ => {}
                 });
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Atlas;
+    use super::*;
+    use repowalk_core::model::{FileEntry, Symbol, SymbolKind};
+
+    fn snapshot(lines: &[usize]) -> Atlas {
+        let mut idx = Index::new(".");
+        idx.files.push(FileEntry {
+            path: "a.py".into(),
+            lang: "python".into(),
+            mtime: 0,
+            lines: 90,
+            is_entrypoint: true,
+        });
+        for line in lines {
+            idx.symbols.push(Symbol {
+                id: format!("a.py:{line}"),
+                name: "process".into(),
+                kind: SymbolKind::Function,
+                signature: String::new(),
+                doc: String::new(),
+                start_line: *line,
+                end_line: line + 2,
+                file: "a.py".into(),
+                container: None,
+            });
+        }
+        Atlas::new(Catalog::build(&idx))
+    }
+    #[test]
+    fn layout_survives_moves_but_never_guesses_an_ambiguous_symbol() {
+        let mut w = Workspace::default();
+        w.switch(Path::new("."));
+        let mut a = snapshot(&[2]);
+        a.go(a.catalog.ids["a.py:2"]);
+        a.camera.scale = 1.45;
+        a.section = 5;
+        a.panel = 1;
+        a.filter.exact = true;
+        w.inspector = true;
+        w.page = Page::Saved;
+        w.remember(&a);
+        w.switch(Path::new("."));
+        let mut moved = snapshot(&[5]);
+        w.resume(&mut moved);
+        assert_eq!(moved.current, moved.catalog.ids["a.py:5"]);
+        assert_eq!(moved.section, 5);
+        assert_eq!(moved.panel, 1);
+        assert!(moved.filter.exact && w.inspector && moved.previous.is_empty());
+        assert_eq!(w.page, Page::Saved);
+        assert_eq!(moved.camera.scale, 1.45);
+        for lines in [vec![5, 30], vec![]] {
+            let mut stale = snapshot(&lines);
+            w.resume(&mut stale);
+            assert!(w.unavailable && !w.inspector);
+            assert_eq!(stale.current, stale.catalog.start);
+        }
+        w.switch(Path::new("different-repository"));
+        let mut other = snapshot(&[2]);
+        w.resume(&mut other);
+        assert!(!w.unavailable && !other.filter.exact);
+    }
 }
