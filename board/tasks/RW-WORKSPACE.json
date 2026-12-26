@@ -86,8 +86,12 @@
     "crates/core/src/analyze/ts.rs",
     "crates/gui/src/atlas/review/project/maps.rs",
     "docs/assets/review/review-focus.png",
-    "docs/assets/review/review-map.png"
+    "docs/assets/review/review-map.png",
+    "crates/gui/src/atlas/review/project/proof.rs",
+    "crates/gui/src/atlas/review/tour.rs",
+    "docs/assets/review/git-witness.png",
+    "docs/assets/review/tour-start.png"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T13:55:43Z"
+  "updated": "2026-12-26T13:58:28Z"
 }

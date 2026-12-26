@@ -60,6 +60,10 @@ Use **Today** on the Changes page or ask “What changed today?” to review loc
 ![Local history alongside uncommitted changes](assets/review/today.png)
 
 
+Use **Review tour** to visit one group at a time. The five files are grouped into the project root, orders, shipping and possible tests. Use **Next group** to inspect the potential duplicate in orders.
+
+![Guided review of root files](assets/review/tour-start.png)
+
 In **Changes**, choose **Compare architecture**. The edited tree adds three source files. The API and test now both point to checkout. The duplicate definition leaves one formerly resolved link ambiguous, changing the count for stock from two to one. The center represents the same file on both sides. Drag or zoom either pane to move both.
 
 ![Aligned before and after dependency maps](assets/review/review-map.png)
@@ -71,6 +75,10 @@ Check **Consequences only**, then select the stock file. Only the link from chec
 Choose **File links** for the full comparison table. Open **Entry points and tests** to investigate an affected dependency.
 
 ![Project-wide architecture comparison](assets/review/project-map.png)
+
+Select `main.py` in **Entry points and tests** to follow the two dependencies to stock. The first step shows a call on line 8. The second has only an import, so inspect the beginning of the file. **Review patch** opens the stock diff.
+
+![Two-hop path with source from the selected comparison](assets/review/git-witness.png)
 
 In **Changes**, select `shipping/quote.py` and **Before / after**. A new helper handles the international fee. The colors and labels distinguish changes from possible neighbors.
 

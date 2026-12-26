@@ -37,6 +37,9 @@ pub struct Report {
     pub nodes: BTreeMap<String, FileNode>,
     pub cycles: Vec<Vec<String>>,
     pub lost: Vec<(String, String, usize)>,
+    /// First former caller for each lost definition, in matching order.
+    pub former: Vec<(String, usize, Confidence)>,
+    via: BTreeMap<String, usize>,
     pub affected: Vec<(String, String, usize)>,
     pub files: [usize; 2],
     pub gaps: [usize; 2],
@@ -56,6 +59,7 @@ struct Snapshot {
     gaps: usize,
     links: BTreeMap<Pair, Evidence>,
     definitions: BTreeMap<Pair, Option<(usize, usize)>>,
+    first_caller: BTreeMap<Pair, (String, usize, Confidence)>,
     starts: BTreeSet<String>,
     cycles: BTreeSet<Vec<String>>,
 }
@@ -224,6 +228,10 @@ fn snapshot(idx: Index) -> Snapshot {
             continue;
         };
         if let Some(Some((_, count))) = s.definitions.get_mut(key) {
+            if *count == 0 {
+                s.first_caller
+                    .insert(key.clone(), (site.file.clone(), site.line, e.confidence));
+            }
             *count += 1;
         }
         add(&site.file, &key.0, site.line, e.confidence);
@@ -305,11 +313,14 @@ impl Comparison {
         for (key, entry) in &b.definitions {
             if let Some((line, 0)) = entry {
                 if matches!(a.definitions.get(key), Some(Some((_, 1..)))) {
+                    report
+                        .former
+                        .push(a.first_caller.remove(key).context("Missing old caller")?);
                     report.lost.push((key.0.clone(), key.1.clone(), *line));
                 }
             }
         }
-        let mut reverse = BTreeMap::<String, BTreeSet<String>>::new();
+
         for pair in a
             .links
             .keys()
@@ -320,9 +331,6 @@ impl Comparison {
             let before = a.links.remove(&pair);
             let after = b.links.remove(&pair);
             let (from, to) = pair;
-            if after.is_some() {
-                reverse.entry(to.clone()).or_default().insert(from.clone());
-            }
             let status = match (&before, &after) {
                 (None, _) => '+',
                 (_, None) => '-',
@@ -359,14 +367,81 @@ impl Comparison {
             if b.starts.contains(&path) {
                 report.affected.push((path.clone(), origin.clone(), depth));
             }
-            if let Some(parents) = reverse.get(&path) {
-                for parent in parents {
-                    if seen.insert(parent.clone()) {
+            if let Some(node) = report.nodes.get(&path) {
+                for &edge in &node.incoming {
+                    let rel = &report.links[edge];
+                    let parent = &rel.from;
+                    if rel.after.is_some() && seen.insert(parent.clone()) {
+                        report.via.insert(parent.clone(), edge);
                         queue.push_back((parent.clone(), origin.clone(), depth + 1));
                     }
                 }
             }
         }
         Ok(report)
+    }
+}
+
+impl Report {
+    /// The BFS forest stores only one edge per dependent, even for shared chains.
+    pub fn witness(&self, start: &str) -> Vec<usize> {
+        let mut path = Vec::new();
+        let mut current = start;
+        while let Some(&i) = self.via.get(current) {
+            path.push(i);
+            current = &self.links[i].to;
+        }
+        path
+    }
+
+    /// Edges internal to the actual strongly connected component. The
+    /// alphabetical file list alone does not imply an order of calls.
+    pub fn cycle_links(&self, group: usize) -> Vec<usize> {
+        let paths = &self.cycles[group];
+        paths
+            .iter()
+            .flat_map(|p| self.nodes[p].outgoing.iter().copied())
+            .filter(|&i| {
+                let e = &self.links[i];
+                e.after.is_some() && paths.binary_search(&e.to).is_ok()
+            })
+            .collect()
+    }
+}
+
+impl Comparison {
+    /// Read a bounded source excerpt for a path in the selected comparison.
+    pub fn excerpt(
+        &self,
+        root: &Path,
+        before: bool,
+        file: &str,
+        line: Option<usize>,
+    ) -> Result<Vec<(usize, String)>> {
+        ensure!(
+            !file.is_empty()
+                && Path::new(file)
+                    .components()
+                    .all(|p| matches!(p, std::path::Component::Normal(_))),
+            "Use a repository-relative file"
+        );
+        let rev = if before {
+            Some(self.base.as_str())
+        } else {
+            match &self.target {
+                Target::Revision(r) => Some(r.as_str()),
+                Target::Staged => Some(""),
+                Target::Worktree => None,
+            }
+        };
+        let text = source(root, rev, file)?;
+        let start = line.unwrap_or(1).saturating_sub(4);
+        Ok(text
+            .lines()
+            .enumerate()
+            .skip(start)
+            .take(if line.is_some() { 8 } else { 50 })
+            .map(|(n, s)| (n + 1, s.chars().take(1024).collect()))
+            .collect())
     }
 }
