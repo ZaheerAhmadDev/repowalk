@@ -122,6 +122,16 @@ Open **Runtime → Line coverage** and paste [the illustrative LCOV records](exa
 
 ![Example LCOV line measurements for test_checkout](assets/review/lcov.png)
 
+## Keep a question beside the map
+
+Select `quote_shipping` and open **Inspector → Ask**. The local explanation separates exact links from name matches and unknown behavior. You can inspect every linked site without a model.
+
+![Offline reading suggestions and editable model preview](assets/review/ask-panel.png)
+
+Select the checkout caller. The map moves but the draft stays on the shipping function. **Replace with current selection** starts a new draft. In hosted mode **Append neighboring definitions** adds names to the preview. Nothing is sent until you press the destination-specific Send button.
+
+![Draft pinned while navigating to checkout](assets/review/ask-pin.png)
+
 ## Focus on a neighborhood
 
 Choose **Canvas only** to give the map the available space. Drag the background to pan, scroll to zoom and click the percentage to fit. Use **Escape** to restore the panels. **Back** and **Forward** keep the camera and filters for each stop.

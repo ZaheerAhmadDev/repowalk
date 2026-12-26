@@ -76,6 +76,8 @@ Choose **Export → Architecture report to Markdown** or run `repowalk report . 
 
 **Ask AI** starts with an offline summary and source links. Its editable context includes names, paths and static links. Check these for sensitive identifiers. Edit the question, redact anything sensitive and choose **Send**. **Copy prompt** also works offline. Cancel stops the local request process. A provider may already have received the prompt. Generated text can be wrong. Check it against Evidence. The index and reports never consume model output.
 
+**Inspector → Ask** keeps the draft beside the map while you navigate. The focus stays pinned until you choose **Replace with current selection**. A new project clears the draft and any answer. Hosted mode can append neighboring definition names to the editable preview. The revision identifies HEAD when indexing finished. Changes on disk can differ. The panel distinguishes exact static evidence, name matches, unknowns and generated explanations. Neither the draft nor the answer is saved across sessions.
+
 Sending uses Python 3.10+ on PATH and an OpenAI-compatible chat completions endpoint. No Python packages or model weights ship with the app. Configure the environment before launching.
 
 | Choice | Configuration |

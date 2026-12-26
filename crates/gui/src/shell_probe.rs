@@ -1453,6 +1453,15 @@ fn project_overview_to_inspector_and_saved_filter() {
     assert!(h
         .query_by_label("No run loaded. Use Runtime on the map to import a call trace.")
         .is_some());
+    h.get_by_label("Ask").click();
+    h.run_steps(3);
+    h.get_by_label("Hosted API").click();
+    h.run_steps(2);
+    h.get_by_label("Trace calls").click();
+    h.run_steps(2);
+    h.get_by_label("Local model").click();
+    h.run_steps(2);
+    assert_eq!(h.state().atlas.assistant.sends, 0);
     h.get_by_label("Source").click();
     h.run_steps(2);
     h.get_by_label("Canvas only").click();

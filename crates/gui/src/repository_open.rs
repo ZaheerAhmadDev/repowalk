@@ -119,6 +119,10 @@ impl RepositoryOpen {
                     Err(_) => Err(format!("{e:#}")),
                 },
             };
+            let learned = learned.map(|mut repo| {
+                repo.catalog.head = repowalk_core::changes::local_head(&path);
+                repo
+            });
             let _ = result.send(learned);
             ctx.request_repaint();
         });
