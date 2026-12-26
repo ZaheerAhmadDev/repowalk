@@ -1440,6 +1440,13 @@ fn project_overview_to_inspector_and_saved_filter() {
     h.get_by_label("Inspector").click();
     h.run_steps(3);
     assert!(h.query_by_label("Edit file").is_some());
+    h.get_by_label("Canvas only").click();
+    h.run_steps(3);
+    assert!(h.state().atlas.expanded);
+    assert!(h.query_by_label("Edit file").is_none());
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert!(h.query_by_label("Edit file").is_some());
     let path = match h.state().selection.as_ref().unwrap() {
         Selection::File(path) => path.clone(),
         _ => panic!("expected file"),

@@ -514,6 +514,7 @@ impl App {
     /// tab strip and the mode stay one truth.
     pub fn set_mode(&mut self, mode: Mode) {
         self.workspace.page = Page::Explore;
+        self.atlas.expanded = false;
         if mode == Mode::Atlas {
             self.sidebar_tab = sidebar::Tab::Onboard;
             self.show_sidebar = true;
@@ -678,7 +679,12 @@ impl App {
                 Mode::Read | Mode::Atlas => Mode::Text,
             });
         }
+        if esc && self.atlas.expanded {
+            self.atlas.expanded = false;
+            return;
+        }
         if plain(Key::Slash) && !editing {
+            self.atlas.expanded = false;
             self.workspace.page = Page::Explore;
             // Raise the Search panel like the palette's sibling action does:
             // the focus flag was otherwise consumed only when the panel
@@ -1635,7 +1641,10 @@ impl eframe::App for App {
                     .inner_margin(egui::Margin::symmetric(12, 3)),
             )
             .show(ui, |ui| self.status_bar(ui));
-        if self.index.is_some() && self.workspace.page == Page::Explore {
+        if self.index.is_some()
+            && self.workspace.page == Page::Explore
+            && !(self.mode == Mode::Atlas && self.atlas.expanded)
+        {
             // The activity bar: the icon strip that selects the side panel.
             egui::Panel::left("activity_bar")
                 .resizable(false)
