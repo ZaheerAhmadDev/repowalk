@@ -117,6 +117,7 @@ pub struct Finder {
     error: Option<String>,
     pending: Option<mpsc::Receiver<Result<Results, String>>>,
     cancel: Option<Arc<()>>,
+    journey: Option<super::journey::Journey>,
     trace: Option<(usize, Vec<usize>)>,
     reverse: bool,
 }
@@ -125,12 +126,69 @@ impl Finder {
         self.open = true;
         self.query = q.into();
         self.trace = None;
+        self.journey = None;
     }
 }
 
 enum Action {
     Source(String, usize),
     Map(usize, bool),
+}
+
+fn show_journey(
+    ui: &mut egui::Ui,
+    j: &super::journey::Journey,
+    idx: &Index,
+    action: &mut Option<Action>,
+) -> bool {
+    ui.separator();
+    let mut back = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.heading(&j.path);
+        ui.label(format!(
+            "Requests {} · Possible routes {}",
+            j.requests, j.routes
+        ));
+        back = ui.button("Back to results").clicked();
+    });
+    ui.weak("Matched by literal path. HTTP methods, deployment boundaries and execution order are unverified. Select any step for source.");
+    if j.routes == 0 {
+        ui.colored_label(
+            t::warning(),
+            "No matching literal route. Check dynamic routing and other services.",
+        );
+    }
+    if j.limited {
+        ui.weak("Showing up to four call levels and 160 steps.");
+    }
+    ScrollArea::vertical()
+        .id_salt(("journey", &j.path))
+        .auto_shrink([false, true])
+        .max_height(390.)
+        .show_rows(ui, t::row_height(), j.steps.len(), |ui, range| {
+            for step in &j.steps[range] {
+                ui.horizontal(|ui| {
+                    ui.add_space(step.depth as f32 * 14.);
+                    let ink = match step.role {
+                        "Gap" => t::warning(),
+                        "Handler" | "Storage" => t::success(),
+                        "Route" | "Request" => t::info(),
+                        _ => t::text_secondary(),
+                    };
+                    ui.colored_label(ink, step.role);
+                    let path = &idx.files[step.file].path;
+                    let label = format!("{}    ·    {path}:{}", step.detail, step.line);
+                    if ui
+                        .add(egui::Button::new(&label).frame(false).truncate())
+                        .on_hover_text(&label)
+                        .clicked()
+                    {
+                        *action = Some(Action::Source(path.clone(), step.line));
+                    }
+                });
+            }
+        });
+    back
 }
 
 pub fn window(ctx: &egui::Context, app: &mut App) {
@@ -178,6 +236,11 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
         if let Some(inv)=&results.inventory{
             ui.weak(format!("{} files scanned · {} skipped · {} inferred references{} · disk may differ from the index",inv.scanned,inv.skipped,inv.signals.len(),if inv.truncated{" (limit reached)"}else{""}));
         }
+        if let Some(j)=&f.journey{
+            let back=show_journey(ui,j,&idx,&mut action);
+            if back{f.journey=None;}
+            return;
+        }
         if let (Some((i,steps)),Some(a))=(&f.trace,analysis.as_ref()){
             let v=&a.variables[*i];
             ui.separator();
@@ -207,6 +270,11 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                         if ui.small_button("Map").clicked(){action=Some(Action::Map(id,false));}
                         if ui.small_button("Impact").clicked(){action=Some(Action::Map(id,true));}
                     }
+                    if let Some(inv)=results.inventory.as_ref().filter(|_|matches!(hit.kind,"Route"|"Request")){
+                        if ui.small_button("Follow").on_hover_text("Match request paths, handlers and static calls").clicked(){
+                            f.journey=Some(super::journey::Journey::build(&hit.name,c,&idx,inv));
+                        }
+                    }
                     if let (Some(i),Some(a))=(hit.variable,analysis.as_ref()){
                         if ui.small_button("Trace").clicked(){
                             let v=&a.variables[i];
@@ -226,6 +294,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
     f.open = open && action.is_none();
     if let (Some(scan), Some(root)) = (request, app.repo.clone()) {
         f.trace = None;
+        f.journey = None;
         f.error = None;
         let (tx, rx) = mpsc::channel();
         f.pending = Some(rx);
@@ -293,6 +362,7 @@ mod tests {
         });
         let mut inv = Inventory::default();
         inv.signals.push(discover::Signal {
+            callbacks: vec![],
             kind: "Route",
             name: "app.post  /checkout".into(),
             file: 2,

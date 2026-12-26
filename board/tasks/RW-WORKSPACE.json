@@ -67,8 +67,10 @@
     "docs/assets/review/reading.png",
     "crates/cli/src/commands/report.rs",
     "crates/core/src/export/mod.rs",
-    "crates/core/src/export/report.rs"
+    "crates/core/src/export/report.rs",
+    "crates/gui/src/atlas/journey.rs",
+    "docs/assets/review/journey.png"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T13:22:52Z"
+  "updated": "2026-12-26T13:27:07Z"
 }

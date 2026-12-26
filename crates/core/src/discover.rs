@@ -10,6 +10,7 @@ pub struct Signal {
     pub name: String,
     pub file: usize,
     pub line: usize,
+    pub callbacks: Vec<String>,
 }
 
 #[derive(Default)]
@@ -91,6 +92,38 @@ fn signal(n: Node<'_>, src: &str) -> Option<(&'static str, String)> {
     name(value).then(|| (kind, value.to_owned()))
 }
 
+// Use syntax and retain only identifiers. Anonymous and dynamic callback
+// expressions remain explicit gaps instead of exposing their source.
+fn callbacks(node: Node<'_>, src: &str) -> Vec<String> {
+    let ident = |n: Node<'_>| {
+        if n.kind() != "identifier" {
+            return None;
+        }
+        src.get(n.byte_range())
+            .filter(|s| s.len() <= 128)
+            .map(str::to_owned)
+    };
+    if let Some(parent) = node.parent().filter(|p| p.kind() == "decorator") {
+        return parent
+            .parent()
+            .and_then(|p| p.child_by_field_name("definition"))
+            .and_then(|n| n.child_by_field_name("name"))
+            .and_then(ident)
+            .into_iter()
+            .collect();
+    }
+    let Some(args) = node.child_by_field_name("arguments") else {
+        return vec![];
+    };
+    let mut cursor = args.walk();
+    args.named_children(&mut cursor)
+        .filter(|n| !n.is_extra())
+        .skip(1)
+        .take(32)
+        .map(|n| ident(n).unwrap_or_default())
+        .collect()
+}
+
 const CAP: usize = 50_000;
 fn collect(file: usize, path: &str, lang: &str, src: &str, out: &mut Vec<Signal>) -> bool {
     let tree = match lang {
@@ -111,6 +144,11 @@ fn collect(file: usize, path: &str, lang: &str, src: &str, out: &mut Vec<Signal>
                 file,
                 line: n.start_position().row + 1,
                 kind,
+                callbacks: if kind == "Route" {
+                    callbacks(n, src)
+                } else {
+                    vec![]
+                },
                 name,
             });
             if out.len() >= CAP {
@@ -192,7 +230,7 @@ def run():
             ),
             (
                 "typescript",
-                r#"router.get('/login', handler); fetch('/checkout'); fetch('/login?token=SECRET'); const key=process.env.PORT; flags.enabled("beta");"#,
+                r#"router.get('/login', auth, handler); fetch('/checkout'); fetch('/login?token=SECRET'); const key=process.env.PORT; flags.enabled("beta");"#,
             ),
             (
                 "go",
@@ -219,5 +257,8 @@ func f(){os.Getenv("HOME")}"#,
             ]
         );
         assert_eq!(out[0].line, 2);
+        assert_eq!(out[0].callbacks, vec!["run"]);
+        assert_eq!(out[4].callbacks, vec!["auth", "handler"]);
+        assert!(out[5].callbacks.is_empty());
     }
 }

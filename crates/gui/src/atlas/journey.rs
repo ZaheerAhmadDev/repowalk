@@ -1,0 +1,220 @@
+//! Paths are grouped by a shared literal URL. A handler needs a unique
+//! declaration in its registering file before any downstream call is followed.
+use super::{Catalog, Index, Kind};
+use repowalk_core::discover::{Inventory, Signal};
+use std::collections::{HashSet, VecDeque};
+
+const MAX_STEPS: usize = 160;
+#[derive(Debug)]
+pub struct Step {
+    pub file: usize,
+    pub line: usize,
+    pub role: &'static str,
+    pub detail: String,
+    pub depth: usize,
+}
+
+#[derive(Default)]
+pub struct Journey {
+    pub path: String,
+    pub steps: Vec<Step>,
+    pub routes: usize,
+    pub requests: usize,
+    pub limited: bool,
+}
+
+fn enclosing(c: &Catalog, idx: &Index, site: &Signal) -> Option<usize> {
+    let file = *c.ids.get(&idx.files[site.file].path)?;
+    c.nodes[file]
+        .children
+        .iter()
+        .copied()
+        .filter(|&id| {
+            let Kind::Symbol(i) = c.nodes[id].kind else {
+                return false;
+            };
+            (idx.symbols[i].start_line..=idx.symbols[i].end_line).contains(&site.line)
+        })
+        .min_by_key(|&id| c.nodes[id].lines)
+}
+
+impl Journey {
+    pub fn build(name: &str, c: &Catalog, idx: &Index, inventory: &Inventory) -> Self {
+        let path = name.split_once(' ').map_or(name, |(_, path)| path);
+        let mut result = Self {
+            path: path.to_owned(),
+            ..Default::default()
+        };
+        let matching = |s: &&Signal| s.name.split_once(' ').is_some_and(|(_, url)| url == path);
+        for site in inventory
+            .signals
+            .iter()
+            .filter(matching)
+            .filter(|s| s.kind == "Request")
+        {
+            result.requests += 1;
+            if result.full() {
+                break;
+            }
+            let caller = enclosing(c, idx, site).map_or("module", |id| &c.nodes[id].label);
+            result.at(site, "Request", format!("{caller} · {}", site.name), 0);
+        }
+        for site in inventory
+            .signals
+            .iter()
+            .filter(matching)
+            .filter(|s| s.kind == "Route")
+        {
+            if result.full() {
+                break;
+            }
+            result.routes += 1;
+            result.at(site, "Route", site.name.clone(), 0);
+            let file = c.ids[&idx.files[site.file].path];
+            if site.callbacks.is_empty() {
+                result.at(site, "Gap", "No named callback recovered".into(), 1);
+            }
+            for (i, callback) in site.callbacks.iter().enumerate() {
+                if result.full() {
+                    break;
+                }
+                let role = if i + 1 == site.callbacks.len() {
+                    "Handler"
+                } else {
+                    "Middleware?"
+                };
+                let mut definitions = c.nodes[file]
+                    .children
+                    .iter()
+                    .copied()
+                    .filter(|&id| c.nodes[id].label == *callback);
+                let Some(id) = definitions.next().filter(|_| definitions.next().is_none()) else {
+                    let label = if callback.is_empty() {
+                        "dynamic callback"
+                    } else {
+                        callback
+                    };
+                    result.at(
+                        site,
+                        "Gap",
+                        format!("{role} · {label} · no unique local definition"),
+                        1,
+                    );
+                    continue;
+                };
+                let Kind::Symbol(i) = c.nodes[id].kind else {
+                    continue;
+                };
+                result.steps.push(Step {
+                    file: site.file,
+                    line: idx.symbols[i].start_line,
+                    role,
+                    detail: callback.clone(),
+                    depth: 1,
+                });
+                result.downstream(id, c, idx, inventory);
+            }
+        }
+        result
+    }
+
+    fn full(&mut self) -> bool {
+        let full = self.steps.len() >= MAX_STEPS;
+        self.limited |= full;
+        full
+    }
+    fn at(&mut self, site: &Signal, role: &'static str, detail: String, depth: usize) {
+        if !self.full() {
+            self.steps.push(Step {
+                file: site.file,
+                line: site.line,
+                role,
+                detail,
+                depth,
+            });
+        }
+    }
+    fn downstream(&mut self, start: usize, c: &Catalog, idx: &Index, inventory: &Inventory) {
+        let mut seen = HashSet::from([start]);
+        let mut todo = VecDeque::from([(start, 2)]);
+        while let Some((id, depth)) = todo.pop_front() {
+            if self.full() {
+                break;
+            }
+            let Kind::File(file) = c.nodes[c.file(id)].kind else {
+                continue;
+            };
+            let offset = inventory.signals.partition_point(|s| s.file < file);
+            let begin = self.steps.len();
+            for site in inventory.signals[offset..]
+                .iter()
+                .take_while(|s| s.file == file)
+            {
+                if self.full() {
+                    break;
+                }
+                if matches!(site.kind, "Storage" | "Environment" | "Flag" | "Config")
+                    && enclosing(c, idx, site) == Some(id)
+                {
+                    self.at(
+                        site,
+                        site.kind,
+                        format!("{} · {}", c.nodes[id].label, site.name),
+                        depth,
+                    );
+                }
+            }
+            for (i, target) in c.calls_from(idx, id) {
+                if self.full() {
+                    break;
+                }
+                let e = &idx.edges[i];
+                let raw = idx
+                    .call_sites
+                    .get(i)
+                    .filter(|s| s.line == e.line && s.file == idx.files[file].path)
+                    .map_or(&e.callee, |s| &s.callee);
+                let detail = format!("{} calls {} · {:?}", c.nodes[id].label, raw, e.confidence);
+                self.steps.push(Step {
+                    file,
+                    line: e.line,
+                    role: if target.is_some() { "Call" } else { "Gap" },
+                    detail,
+                    depth,
+                });
+                if let Some(next) = target.filter(|n| seen.insert(*n)) {
+                    if depth < 5 {
+                        todo.push_back((next, depth + 1));
+                    } else {
+                        self.limited = true;
+                    }
+                }
+            }
+            self.steps[begin..].sort_by_key(|s| s.line);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn request_to_storage_retains_routes_and_stops_at_unresolved_callbacks() {
+        let root = std::env::temp_dir().join(format!("repowalk-journey-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("api.py"),"@app.post('/buy')\ndef pay():\n    save()\n\ndef save():\n    db.table('orders')\n    pay()\n").unwrap();
+        std::fs::write(root.join("client.ts"),"function buy(){ fetch('/buy'); }\nrouter.post('/buy', missing); router.get('/other',skip);").unwrap();
+        let idx = repowalk_core::pipeline::build_index(&root, &|_| {}).unwrap();
+        let c = Catalog::build(&idx);
+        let inv = repowalk_core::discover::scan(&root, &idx, || false).unwrap();
+        let j = Journey::build("fetch  /buy", &c, &idx, &inv);
+        assert_eq!((j.routes, j.requests), (2, 1));
+        assert!(j.steps.iter().any(|s| s.role == "Storage" && s.line == 6));
+        assert!(j
+            .steps
+            .iter()
+            .any(|s| s.role == "Gap" && s.detail.contains("missing")));
+        assert!(!j.limited);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+}

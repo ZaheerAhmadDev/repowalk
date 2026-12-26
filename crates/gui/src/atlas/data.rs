@@ -258,6 +258,19 @@ impl Catalog {
         })
     }
 
+    /// Resolved and incomplete calls with a known owner. Never fall back to
+    /// another file's function of the same name when following a handler.
+    pub fn calls_from<'a>(
+        &'a self,
+        idx: &'a Index,
+        id: usize,
+    ) -> impl Iterator<Item = (usize, Option<usize>)> + 'a {
+        self.nodes[id].incident.iter().filter_map(move |&i| {
+            let (from, to) = self.ends[i];
+            (from == Some(id) && idx.edges[i].kind == EdgeKind::Call).then_some((i, to))
+        })
+    }
+
     pub fn resolved(&self, i: usize) -> bool {
         matches!(self.ends[i], (Some(_), Some(_)))
     }
