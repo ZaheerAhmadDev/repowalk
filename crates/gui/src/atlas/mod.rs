@@ -26,7 +26,7 @@ pub struct Atlas {
     forward: Vec<usize>,
     filter: Filter,
     cached: Option<(usize, Filter, Arc<View>)>,
-    impact: Option<Vec<(usize, usize)>>,
+    impact: Option<data::Impact>,
     section: usize,
     panel: usize,
     pub assistant: assistant::Assistant,
@@ -444,6 +444,9 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             ui.selectable_value(&mut a.section, 4, "File impact")
                 .on_hover_text("All files that directly or indirectly depend on this file");
         }
+        if matches!(n.kind, Kind::Symbol(_)) {
+            ui.selectable_value(&mut a.section, 5, "Symbol impact");
+        }
         if v.incomplete > 0 {
             ui.weak(format!("{} incomplete", v.incomplete))
                 .on_hover_text("Unknown endpoints appear only in evidence.");
@@ -451,14 +454,14 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     });
     ui.separator();
     let rows = match a.section {
-        4 => {
-            let list = a.impact.get_or_insert_with(|| c.impact(&idx, id, a.filter));
-            ui.weak(format!(
-                "{} potential dependents of {} · shortest distance by file",
-                list.len(),
-                c.nodes[c.file(id)].label
-            ));
-            list.len()
+        4 | 5 => {
+            let root = if a.section == 4 { c.file(id) } else { id };
+            if a.impact.as_ref().is_none_or(|v| v.root != root) {
+                a.impact = Some(c.impact(&idx, root, a.filter));
+            }
+            let list = a.impact.as_ref().unwrap();
+            ui.weak(format!("Changing or removing {} could affect {} dependents · {} possible test files by name · no tests run", c.nodes[root].label,list.rows.len(),list.tests));
+            list.rows.len()
         }
         1 => v.incoming.len(),
         2 => v.outgoing.len(),
@@ -473,7 +476,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         .show_rows(ui, t::row_height(), rows, |ui, range| {
             for row in range {
                 let neighbor = match a.section {
-                    4 => Some(a.impact.as_ref().unwrap()[row]),
+                    4 | 5 => Some(a.impact.as_ref().unwrap().rows[row]),
                     1 => Some(v.incoming[row]),
                     2 => Some(v.outgoing[row]),
                     0 if inside => Some((n.children[row], 0)),
@@ -481,18 +484,28 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 };
                 if let Some((next, count)) = neighbor {
                     let target = &c.nodes[next];
-                    let meta = if a.section == 4 {
-                        format!("{} hop{}", count, if count == 1 { "" } else { "s" })
+                    let meta = if matches!(a.section, 4 | 5) {
+                        let test = if data::test_path(&c.nodes[c.file(next)].key) {
+                            "Test? · "
+                        } else {
+                            ""
+                        };
+                        format!("{test}{} hop{}", count, if count == 1 { "" } else { "s" })
                     } else if count == 0 {
                         format!("{} lines", target.lines)
                     } else {
                         format!("{count} links")
                     };
-                    if sidebar::data_row(ui, false, row, &target.key, Some(Meta::muted(&meta)))
-                        .clicked()
-                    {
-                        a.go(next);
-                    }
+                    ui.horizontal(|ui| {
+                        if matches!(a.section, 4 | 5) && ui.small_button("Path").clicked() {
+                            a.impact.as_mut().unwrap().explain(next);
+                        }
+                        if sidebar::data_row(ui, false, row, &target.key, Some(Meta::muted(&meta)))
+                            .clicked()
+                        {
+                            a.go(next);
+                        }
+                    });
                     continue;
                 }
                 let i = v.evidence[row];
@@ -546,6 +559,29 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 }
             }
         });
+    if let Some(impact) = a
+        .impact
+        .as_mut()
+        .filter(|v| !v.path.is_empty() && matches!(a.section, 4 | 5))
+    {
+        let mut open = true;
+        egui::Window::new("Why could this break?").open(&mut open).default_width(560.).show(ui.ctx(),|ui|{
+            ui.weak("One shortest static path. Select a connection to read the source. Name matches can be wrong.");
+            ScrollArea::vertical().max_height(360.).show_rows(ui,t::row_height(),impact.path.len(),|ui,range|{
+                for j in range {
+                    let (from,to,i)=impact.path[j];
+                    let e=&idx.edges[i];
+                    let location=c.location(&idx,i);
+                    let line=location.and_then(|(_,l)|l).map_or(String::new(),|n|format!(":{n}"));
+                    let label=format!("{}   {}{}   {:?}   {}    ·    {:?}",j+1,c.nodes[from].label,line,e.kind,c.nodes[to].label,e.confidence);
+                    if ui.link(label).on_hover_text(format!("{} → {}",c.nodes[from].key,c.nodes[to].key)).clicked(){ source=location; }
+                }
+            });
+        });
+        if !open || source.is_some() {
+            impact.path.clear();
+        }
+    }
     if let Some((p, line)) = source {
         app.selection = Some(Selection::File(p.into()));
         app.set_mode(Mode::Text);
