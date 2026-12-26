@@ -435,12 +435,12 @@ VER; a batch closes only when all five are green on the committed tree):
 | format | `cargo fmt --all -- --check` |
 | lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | tests | `cargo test --workspace --locked` (incl. goldens/contract) |
-| no network | `cargo tree --workspace \| grep -cE 'reqwest\|tokio\|hyper\|ureq\|native-tls'` = 0 |
+| Rust network dependency check | `cargo tree --workspace \| grep -cE 'reqwest\|tokio\|hyper\|ureq\|native-tls'` = 0 |
 | board | `python3 -m unittest discover -s board/tests` |
 
 ## Invariants
 
-- Zero network code in all crates (pinned stack forbids it).
+- Rust indexing, CLI and GUI navigation stay offline. Only an explicit Ask AI send starts the embedded scripts/ask.py helper as a separate process. See SECURITY.md.
 - Deterministic: the same repo at the same mtimes produces the same index,
   tour, metrics, and exports.
 - Contract changes are coordinated: `model.rs` and `analysis.rs` are frozen —
@@ -482,3 +482,16 @@ integrator from the analyzer handoffs, not inferred:
 The [Search sidebar](../crates/gui/src/sidebar/search.rs) produces one ordered row list for rendering and keyboard navigation. A nonblank query uses the core fuzzy ranking. A blank query uses the active symbol sort and cached metrics. Each row determines the selection used by both mouse clicks and Enter.
 
 The shell uses the Search row list only while the Search sidebar is active. Headless probes cover each symbol sort, a hit beyond the first ten results, and Enter with a hidden query.
+
+
+## Atlas
+
+The repository worker prepares metrics, the full reading order and a catalog of folder, file and symbol IDs. Each node stores incident edge positions into the same index. Adoption replaces the complete catalog and clears navigation history and pending answer receivers. Atlas caches one filtered neighborhood and computes reverse file impact on demand. The canvas draws up to five neighbors per side. Virtualized lists retain the full results. Read and the sidebar share the tour.
+
+Call resolution excludes Rust module declarations. Ties within the strongest matching tier are ambiguous. The first sorted candidate remains in serialized edges for compatibility. Atlas omits ambiguous destinations from navigation and impact. The private index stamp revision invalidates older caches without changing the public schema.
+
+### Cost and verification
+
+Atlas trades memory for navigation speed. It stores node metadata, numeric edge positions on ancestors and one shared reading order. The reverse traversal is computed on first request for each focus and filter combination. No new Cargo dependencies were added. Secret-free test stubs cover local HTTP and a simulated hosted HTTPS response. Python is needed only for optional model access and those adapter tests.
+
+The synthetic regression test uses 10,000 files and 9,999 incoming neighbors. In one Linux debug comparison, the same 178 GUI tests including this case took 44.15 s before the tour optimization and 2.53 s after it. These are test suite times, not launch times or a latency guarantee.

@@ -1,8 +1,8 @@
 # RepoWalk
 
-![RepoWalk. Open a repository, find a starting point, and follow the code.](docs/assets/repowalk-workflow.svg)
+![RepoWalk Atlas showing the sample code and its indexed relationships](docs/assets/atlas.png)
 
-**A local-first desktop explorer for unfamiliar codebases.** Start with a suggested reading tour, inspect the source behind a symbol, then trace its callers and dependencies. No AI service, account, or API key is required.
+**A local-first desktop explorer for unfamiliar codebases.** Start at an entry point, explore one dependency neighborhood at a time and open the source behind each link. No AI service, account, or API key is required.
 
 [Try the bundled example](#quick-start) · [Explore the workflow](#a-first-walkthrough) · [Architecture and internals](docs/architecture.md) · [Upstream project](https://github.com/ZaheerAhmadDev/repowalk)
 
@@ -18,11 +18,34 @@ cargo run --release -p repowalk-gui -- ./fixtures/sample
 
 Use `.` to explore RepoWalk itself, pass a different directory, or open one from the app. The first build downloads Rust dependencies; the analysis itself runs locally.
 
+## Explore in Atlas
+
+Fresh repositories open at a production entry point when possible. Atlas favors files with more mapped links and breaks ties by path. A restored session keeps its previous mode. Select **Atlas** in the toolbar to return.
+
+1. Click the repository name above the map for a size overview and full contents. Browse folders, files and symbols. **Tour** suggests a reading order and **Repo 101** explains structure and health.
+2. Follow **Used by** to callers and importers, or **Uses** to dependencies. File views show internal calls by target symbol. Folder views show links across the folder boundary. Select a neighbor to refocus, or use **Back** and breadcrumbs. The lists below the map include every mapped neighbor.
+3. Filter calls and imports. **Exact only** uses static resolution, including unique matches in a shared directory. This cannot establish runtime behavior. Ambiguous and missing endpoints stay out of traversal. Click **Evidence** rows to open the caller at its indexed line, or the importing file when line data is absent.
+4. **File impact** follows reverse dependencies through cycles and lists potential dependents by shortest hop count. A symbol uses its containing file for this view. Changing filters also changes the impact analysis.
+5. Use **/** to search and right-click a result for **Explore in Atlas**. Reopen the repository to refresh after changes.
+
+## Optional explanations
+
+**Ask AI** previews an editable excerpt of indexed facts, paths, signatures, documentation and links. Edit the question, redact anything sensitive and choose **Send**. **Copy prompt** also works offline. Generated text can be wrong. Check it against Evidence. The index and reports never consume model output.
+
+Sending uses Python 3.10+ on PATH and an OpenAI-compatible chat completions endpoint. No Python packages or model weights ship with the app. Configure the environment before launching.
+
+| Choice | Configuration |
+| --- | --- |
+| Local model (default) | Run a local server bound to loopback. The helper posts to `http://127.0.0.1:11434/v1/chat/completions`. Set `REPOWALK_LOCAL_PORT` to change the port. Enter the installed model name or set `REPOWALK_LOCAL_MODEL`. The suggested name is `qwen2.5-coder:3b`. |
+| Hosted API | Set `REPOWALK_API_URL` to the full HTTPS chat completions URL and supply `REPOWALK_API_KEY` through your environment. Enter the provider model name or set `REPOWALK_API_MODEL`. Only send material you are allowed to share. Provider costs and retention policies apply. |
+
+The initial context is capped at 4,000 characters. The edited prompt including the question is limited to 6,000. The helper requests up to 600 output tokens, uses a 90-second socket timeout and does not follow redirects. Closing the window does not retract a sent request.
+
 ## A first walkthrough
 
 | Start with a question | Try this |
 | --- | --- |
-| Where do I begin? | Open **Repo 101**, then use **Tour** to get a reading order with a reason for each stop. |
+| Where do I begin? | Open **Atlas**, then use **Tour** to get a reading order with a reason for each stop. |
 | What does this function do? | Search for the symbol, open its source, then use **Read** to connect the file outline, references, and diagrams. |
 | Who actually calls it? | Select the symbol and choose **Show resolved call sites**. Open a caller directly at the indexed line. |
 | How does it fit into the system? | Choose **Focus in Graph** to locate the symbol. Drill into a folder in the Layered layout and use breadcrumbs to return. |
@@ -108,7 +131,8 @@ The shared Rust core walks a repository, extracts definitions and references wit
 
 ```sh
 cargo fmt --all -- --check
-cargo test --workspace
+cargo test --workspace --locked
+python3 -B scripts/test_ask.py
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
@@ -124,11 +148,7 @@ Shipped since 2.0: **U1 session persistence** — a relaunch reopens the last re
 
 Remaining work in the [v3 plan](docs/v3-plan.md) includes font scaling, richer syntax highlighting, and caller markers.
 
-Deliberately **not** planned — these would make repowalk something it is not:
-- AI/LLM summaries (the whole point is ground truth you can verify yourself)
-- Refactoring / editing automation (repowalk tells you what the code is, not what it should be)
-- Git churn, diff and watch modes (the analysis is keyed to a checkout, not to history)
-- A Tauri / web port (a desktop app that never touches the network)
+Refactoring automation, Git history, live watching and web ports remain outside this desktop workflow.
 
 ---
 
