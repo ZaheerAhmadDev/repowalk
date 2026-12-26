@@ -119,18 +119,102 @@ fn empty_state(ui: &mut egui::Ui) {
     });
 }
 
-/// egui_code_editor syntax for a repo-relative path (rust or python).
-fn editor_language(path: &str) -> Syntax {
-    if path.ends_with(".py") {
-        Syntax::python()
-    } else {
-        Syntax::rust()
+/// Shared lightweight lexical rules for the editor and virtual source rows.
+pub(crate) fn editor_language(path: &str) -> Syntax {
+    let c_like = |name| {
+        Syntax::new(name)
+            .with_case_sensitive(true)
+            .with_comment("//")
+            .with_comment_multiline(["/*", "*/"])
+    };
+    match path.rsplit('.').next().unwrap_or_default() {
+        "py" | "pyi" => Syntax::python(),
+        "rs" => Syntax::rust(),
+        "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "mts" | "cts" => {
+            c_like("JavaScript / TypeScript")
+                .with_keywords([
+                    "function",
+                    "class",
+                    "async",
+                    "await",
+                    "export",
+                    "import",
+                    "from",
+                    "default",
+                    "new",
+                    "interface",
+                    "extends",
+                    "type",
+                    "const",
+                    "let",
+                    "var",
+                    "if",
+                    "else",
+                    "for",
+                    "of",
+                    "in",
+                    "return",
+                    "switch",
+                    "case",
+                    "break",
+                    "continue",
+                    "while",
+                    "try",
+                    "catch",
+                    "throw",
+                    "this",
+                    "true",
+                    "false",
+                    "null",
+                    "undefined",
+                    "void",
+                    "typeof",
+                    "as",
+                    "implements",
+                ])
+                .with_types(["boolean", "number", "string", "any", "never", "unknown"])
+        }
+        "go" => c_like("Go")
+            .with_keywords([
+                "func",
+                "type",
+                "struct",
+                "package",
+                "import",
+                "var",
+                "const",
+                "if",
+                "else",
+                "for",
+                "range",
+                "return",
+                "go",
+                "defer",
+                "interface",
+                "map",
+                "chan",
+                "select",
+                "switch",
+                "case",
+                "default",
+                "break",
+                "continue",
+                "nil",
+                "true",
+                "false",
+            ])
+            .with_types(["bool", "int", "byte", "error", "string", "float64", "rune"]),
+        "sh" | "bash" => Syntax::shell(),
+        "sql" => Syntax::sql(),
+        _ => Syntax::new("Plain text")
+            .with_comment("\0")
+            .with_comment_multiline(["\0", "\0"]),
     }
 }
 
 /// Syntax colours that match the active app theme. The editor used to hardcode
 /// `AYU_DARK`, leaving a dark code pane inside the light shell.
-fn code_theme() -> ColorTheme {
+pub(crate) fn code_theme() -> ColorTheme {
     match theme::active_mode() {
         theme::ThemeMode::Dark => ColorTheme::AYU_DARK,
         theme::ThemeMode::Light => ColorTheme::GITHUB_LIGHT,

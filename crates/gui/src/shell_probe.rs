@@ -1440,6 +1440,20 @@ fn project_overview_to_inspector_and_saved_filter() {
     h.get_by_label("Inspector").click();
     h.run_steps(3);
     assert!(h.query_by_label("Edit file").is_some());
+    h.get_by_label("Summary").click();
+    h.run_steps(2);
+    assert!(h.query_by_label("Static evidence").is_some());
+    h.get_by_label("Impact").click();
+    h.run_steps(2);
+    h.get_by_label("Tests only").click();
+    h.run_steps(2);
+    h.get_by_label("Run").click();
+    h.run_steps(2);
+    assert!(h
+        .query_by_label("No run loaded. Use Runtime on the map to import a call trace.")
+        .is_some());
+    h.get_by_label("Source").click();
+    h.run_steps(2);
     h.get_by_label("Canvas only").click();
     h.run_steps(3);
     assert!(h.state().atlas.expanded);
