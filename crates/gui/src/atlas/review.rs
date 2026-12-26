@@ -43,6 +43,12 @@ pub(super) struct Review {
     current: usize,
     error: Option<String>,
     search: String,
+    folder: String,
+    map: bool,
+    filtered: bool,
+    show_history: bool,
+    loading_history: Option<Response<Vec<changes::Commit>>>,
+    history: Option<Result<Vec<changes::Commit>, String>>,
 }
 
 impl Review {
@@ -58,6 +64,7 @@ impl Review {
         self.error = None;
         self.loading_detail = None;
         self.search.clear();
+        self.folder.clear();
         self.loading = Some(job(ui, move || changes::compare(&root, &base, target)));
     }
     fn select(&mut self, ui: &Ui, root: PathBuf, i: usize) {
@@ -88,6 +95,126 @@ fn tag(status: char) -> &'static str {
         'U' => "Conflict",
         _ => "Changed",
     }
+}
+
+fn timeline(ui: &mut Ui, state: &mut Review, root: &std::path::Path) -> bool {
+    if !state.show_history {
+        return false;
+    }
+    if state.history.is_none() && state.loading_history.is_none() {
+        let dir = root.to_owned();
+        state.loading_history = Some(job(ui, move || changes::history(&dir)));
+    }
+    if let Some(result) = poll(&mut state.loading_history) {
+        state.history = Some(result);
+    }
+    let mut compare = false;
+    egui::Window::new("Local history · latest 100 commits")
+        .open(&mut state.show_history)
+        .default_width(640.)
+        .show(ui.ctx(), |ui| match &state.history {
+            None => {
+                ui.spinner();
+            }
+            Some(Err(e)) => {
+                ui.weak(e);
+            }
+            Some(Ok(items)) => {
+                ui.weak("Select a baseline or target to compare commits affecting this project.");
+                ScrollArea::vertical().max_height(390.).show_rows(
+                    ui,
+                    t::row_height(),
+                    items.len(),
+                    |ui, range| {
+                        for c in &items[range] {
+                            ui.horizontal(|ui| {
+                                if ui.small_button("From").clicked() {
+                                    state.base = c.id.clone();
+                                    compare = true;
+                                }
+                                if ui.small_button("To").clicked() {
+                                    state.revision = c.id.clone();
+                                    state.mode = 2;
+                                    compare = true;
+                                }
+                                ui.monospace(format!("{}   {}", c.date, &c.id[..9]));
+                                ui.add(egui::Label::new(&c.subject).truncate())
+                                    .on_hover_text(&c.subject);
+                            });
+                        }
+                    },
+                );
+            }
+        });
+    if compare {
+        state.show_history = false;
+    }
+    compare
+}
+
+fn structure(ui: &mut Ui, d: &Detail, filtered: bool) {
+    ui.weak("Static names in this file. Related calls share a name with a changed definition. No runtime or cross-file resolution.");
+    let rows: Vec<_> = d
+        .map
+        .iter()
+        .filter(|r| !filtered || r.status != ' ')
+        .collect();
+    if rows.is_empty() {
+        ui.weak("No matching structure. Check the source diff.");
+        return;
+    }
+    ui.columns(2, |cols| {
+        cols[0].strong("Before");
+        cols[1].strong("After");
+    });
+    ScrollArea::vertical()
+        .id_salt("structural-map")
+        .max_height(390.)
+        .show_rows(ui, t::row_height() + 3., rows.len(), |ui, range| {
+            for row in &rows[range] {
+                let (label, ink) = match row.status {
+                    '+' => ("Added", t::success()),
+                    '-' => ("Removed", t::danger()),
+                    '~' => ("Modified", t::warning()),
+                    '?' => (
+                        "Related",
+                        if ui.visuals().dark_mode {
+                            egui::Color32::from_rgb(203, 164, 255)
+                        } else {
+                            egui::Color32::from_rgb(105, 49, 162)
+                        },
+                    ),
+                    _ => ("Same", t::text_secondary()),
+                };
+                ui.columns(2, |cols| {
+                    for (col, sites) in cols.iter_mut().zip([&row.before, &row.after]) {
+                        if sites.is_empty() {
+                            col.weak("—");
+                            continue;
+                        }
+                        let position = match sites[..] {
+                            [0] => String::new(),
+                            [n] => format!("L{n}   "),
+                            _ => format!("{} sites   ", sites.len()),
+                        };
+                        let text = format!(" {label}    {}    {position}{}", row.kind, row.name);
+                        let hint = format!(
+                            "{}   {}\nSource lines (0 = unavailable)   {:?}",
+                            row.kind, row.name, sites
+                        );
+                        col.add(
+                            egui::Button::new(RichText::new(text).color(ink))
+                                .fill(ink.gamma_multiply(0.09))
+                                .stroke(egui::Stroke::NONE)
+                                .sense(egui::Sense::hover())
+                                .truncate()
+                                .min_size(egui::vec2(col.available_width(), t::row_height())),
+                        )
+                        .on_hover_text(hint);
+                    }
+                });
+            }
+        });
 }
 
 pub(super) fn ui(ui: &mut Ui, app: &mut App) {
@@ -122,6 +249,10 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         if ui.button("Compare").clicked() {
             refresh = true;
         }
+        if ui.button("History").clicked() {
+            state.history = None;
+            state.show_history = true;
+        }
         if let Some(id) = baseline {
             if ui.button("Since review").on_hover_text(&id).clicked() {
                 state.base = id;
@@ -130,7 +261,7 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             }
         }
     });
-    if refresh {
+    if timeline(ui, state, &root) || refresh {
         state.compare(ui, root.clone());
     }
     if let Some(result) = poll(&mut state.loading) {
@@ -185,35 +316,54 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         }
         let mut choose = None;
         ui.horizontal_wrapped(|ui| {
-            if ui
-                .add_enabled(state.current > 0, egui::Button::new("Previous file"))
-                .clicked()
-            {
-                choose = state.current.checked_sub(1);
-            }
-            ui.label(format!("{} of {}", state.current + 1, c.changes.len()));
-            if ui
-                .add_enabled(
-                    state.current + 1 < c.changes.len(),
-                    egui::Button::new("Next file"),
-                )
-                .clicked()
-            {
-                choose = Some(state.current + 1);
-            }
             ui.add(
                 egui::TextEdit::singleline(&mut state.search)
                     .hint_text("Filter paths")
                     .desired_width(180.),
             );
+            if ui.small_button("All files").clicked() {
+                state.search.clear();
+                state.folder.clear();
+            }
+            let path = &c.changes[state.current].path;
+            if let Some((folder, _)) = path.split_once('/') {
+                let prefix = format!("{folder}/");
+                if ui.small_button(format!("Only {prefix}")).clicked() {
+                    state.folder = prefix;
+                }
+            }
         });
-        let ch = &c.changes[state.current];
+        let matches = |path: &str| path.starts_with(&state.folder) && path.contains(&state.search);
         let rows: Vec<_> = c
             .changes
             .iter()
             .enumerate()
-            .filter(|(_, ch)| ch.path.contains(&state.search))
+            .filter(|(_, ch)| matches(&ch.path))
             .collect();
+        if rows.is_empty() {
+            ui.weak("No matching paths.");
+            return;
+        }
+        if !matches(&c.changes[state.current].path) {
+            state.select(ui, root.clone(), rows[0].0);
+        }
+        let position = rows.partition_point(|(i, _)| *i < state.current);
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(position > 0, egui::Button::new("Previous file"))
+                .clicked()
+            {
+                choose = Some(rows[position - 1].0);
+            }
+            ui.label(format!("{} of {} matching files", position + 1, rows.len()));
+            if ui
+                .add_enabled(position + 1 < rows.len(), egui::Button::new("Next file"))
+                .clicked()
+            {
+                choose = Some(rows[position + 1].0);
+            }
+        });
+        let ch = &c.changes[state.current];
         let mut list = |ui: &mut Ui| {
             ScrollArea::vertical()
                 .id_salt("changes-list")
@@ -263,6 +413,18 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                     ui.colored_label(t::warning(), e);
                 }
                 Some(Ok(d)) => {
+                    for row in d
+                        .map
+                        .iter()
+                        .filter(|r| {
+                            r.kind == "Definition"
+                                && r.after.len() > 1
+                                && r.after.len() > r.before.len()
+                        })
+                        .take(4)
+                    {
+                        ui.colored_label(t::warning(),format!("Possible duplicate   {}   ·   lines {:?}",row.name,row.after)).on_hover_text("This name occurs more often than before. Check for valid overloads or shared names in different scopes.");
+                    }
                     for (label, items) in [
                         ("Symbol changes", &d.symbols),
                         ("Import changes", &d.dependencies),
@@ -302,22 +464,33 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         }
         if let Some(Ok(d)) = &state.detail {
             ui.separator();
-            ui.strong("Source diff");
-            ScrollArea::both()
-                .id_salt(("diff", state.current))
-                .max_height(420.)
-                .show_rows(ui, 18., d.patch.len(), |ui, range| {
-                    for line in &d.patch[range] {
-                        let ink = match line.chars().next() {
-                            Some('+' | '-') => color(line.chars().next().unwrap()),
-                            Some('@') => t::info(),
-                            _ => t::text_secondary(),
-                        };
-                        ui.add(
-                            egui::Label::new(RichText::new(line).monospace().color(ink)).extend(),
-                        );
-                    }
-                });
+            ui.horizontal_wrapped(|ui| {
+                ui.selectable_value(&mut state.map, false, "Source diff");
+                ui.selectable_value(&mut state.map, true, "Before / after");
+                if state.map {
+                    ui.checkbox(&mut state.filtered, "Changes and related calls only");
+                }
+            });
+            if state.map {
+                structure(ui, d, state.filtered);
+            } else {
+                ScrollArea::both()
+                    .id_salt(("diff", state.current))
+                    .max_height(420.)
+                    .show_rows(ui, 18., d.patch.len(), |ui, range| {
+                        for line in &d.patch[range] {
+                            let ink = match line.chars().next() {
+                                Some('+' | '-') => color(line.chars().next().unwrap()),
+                                Some('@') => t::info(),
+                                _ => t::text_secondary(),
+                            };
+                            ui.add(
+                                egui::Label::new(RichText::new(line).monospace().color(ink))
+                                    .extend(),
+                            );
+                        }
+                    });
+            }
         }
     } else {
         ui.label("No changes in this comparison.");
@@ -327,6 +500,7 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
     }
     if let Some(id) = jump {
         super::workspace::jump(app, id);
+        app.atlas.filter = Default::default();
         app.atlas.section = 4;
     }
 }

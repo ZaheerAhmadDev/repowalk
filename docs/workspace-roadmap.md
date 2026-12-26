@@ -3,7 +3,7 @@
 ## Resume here
 
 - Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
-- Current work **4B / 4C**. Align before/after dependency maps, improve filtered stepping, group changed files and expose history.
+- Current work **2E / 5 / 6**. Add optional evidence discovery, data trace and model-free explanations. Recheck the final comparison labels in the gallery.
 - This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
 - Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
 - Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
@@ -58,7 +58,9 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 ## 4 · Review changes and simulate impact
 
 - [x] **4A** Read-only local Git comparisons for worktree, staged changes, commits, branches and a saved last-review baseline. Handle missing Git, first commit, detached HEAD, renames, deletes, untracked files, binary files, unusual names and non-repositories. Never alter the checkout. Explicitly label the selected range.
+- [x] **4B.1** Align per-file definitions, imports and calls with synchronized scrolling, line evidence, changes-only mode and text plus color labels.
 - [ ] **4B** Diff indexed architecture and symbols. Show synchronized before/after maps with additions green, removals red, modifications amber, affected neighbors purple and unchanged context gray. Use icons and text too. Preserve camera alignment and allow consequences-only filtering.
+- [x] **4C.1** Filter and step through changed files by folder or path. Flag newly repeated definitions and changed imports.
 - [ ] **4C** Turn large patches into reviewable groups with counts, a guided tour, new dependencies, affected workflows, newly unreachable functions, possible duplicates, introduced cycles and associated tests. Link each claim to the diff and its evidence. Distinguish test association from observed coverage.
 - [x] **4D** Simulate changing or removing a file or symbol without writing it. Extend reverse impact traversal with reasons, paths, depth, confidence and affected tests. Distinguish possible breakage from proven failures. Test indirect callers, cycles and removed definitions.
 
@@ -78,6 +80,7 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 ## 7 · Extend with evidence
 
 - [ ] **7A** Overlay opt-in runtime traces on static paths. Identify run, revision, observed calls and unobserved possibilities. Do not auto-execute a checkout.
+- [x] **7B.1** Select a baseline or target from the latest 100 local commits touching this checkout.
 - [ ] **7B** Build a Git architecture timeline and multi-repository explorer for frontend, backend and services. Maintain stable project identities, revisions and evidence at boundaries.
 - [ ] **7C** Generate navigable architecture documentation with source links, revision and uncertainty. Retain existing exports. Refresh the example gallery and walkthrough for shipped workflows.
 
@@ -104,3 +107,4 @@ Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow sc
 - **2A.1 / 2C.1** · 507 workspace tests and strict Clippy green. Native 1280×800 overview and split inspector checked on crates. The new shell keeps the existing lenses and adds a full Health destination. Saved pins and visits persist by canonical project path in separate eframe storage. Pins with a missing or ambiguous symbol name are disabled. Overview uses top-level paths and source notes, not a semantic service classifier. Continue improving narrow layouts and persistence coverage.
 - **4A** · Changes joins Overview, Explore, Health and Saved. Local Git comparison with name-status, selected source patch, symbol/import differences, stepped review, tracked HEAD bookmark and current-index impact jump. Verified staged, working, initial, detached, commits, branch, binary, rename, delete, nested paths and unchanged index on a disposable repo. 508 workspace tests and Clippy green. Requires Git, UTF-8 paths and local objects. Snapshot previews capped at 2 MiB per source and 4 MiB per patch. Review refresh is explicit. Worktree data can change between selection and refresh.
 - **4D** · File and symbol impact show shortest paths, hop-level confidence and links to available source lines. Candidate test files use path conventions. Four Atlas data tests passed including cycles, deleted targets, sibling isolation, ambiguous links and exact-only filtering. The simulation concerns definitions present in the current index. Already deleted files need historical indexing for their former callers.
+- **4B.1 / 4C.1 / 7B.1** · Added aligned local structure with static relation hints, possible duplicate counts, folder and path filters, next/previous within matches and a 100-commit history picker. Verified temp Git history and structure alignment. Native demo followed shipping/quote.py to a two-hop caller. 510 Rust tests passed and strict Clippy green. Replaced a missing arrow glyph with a word after inspection. Historical project-wide reachability and cycles remain open.

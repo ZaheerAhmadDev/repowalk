@@ -460,7 +460,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 a.impact = Some(c.impact(&idx, root, a.filter));
             }
             let list = a.impact.as_ref().unwrap();
-            ui.weak(format!("Changing or removing {} could affect {} dependents · {} possible test files by name · no tests run", c.nodes[root].label,list.rows.len(),list.tests));
+            ui.weak(format!("Change or remove {} · {} potential dependents · {} possible test files by name · no tests run", c.nodes[root].label,list.rows.len(),list.tests));
             list.rows.len()
         }
         1 => v.incoming.len(),
@@ -471,6 +471,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     if rows == 0 {
         ui.weak("No matching links. Try another symbol or broaden the filters.");
     }
+    let mut follow = None;
     ScrollArea::vertical()
         .id_salt(("atlas-rows", id, a.section))
         .show_rows(ui, t::row_height(), rows, |ui, range| {
@@ -503,7 +504,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                         if sidebar::data_row(ui, false, row, &target.key, Some(Meta::muted(&meta)))
                             .clicked()
                         {
-                            a.go(next);
+                            follow = Some(next);
                         }
                     });
                     continue;
@@ -559,6 +560,9 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 }
             }
         });
+    if let Some(next) = follow {
+        a.go(next);
+    }
     if let Some(impact) = a
         .impact
         .as_mut()
@@ -574,7 +578,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                     let location=c.location(&idx,i);
                     let line=location.and_then(|(_,l)|l).map_or(String::new(),|n|format!(":{n}"));
                     let label=format!("{}   {}{}   {:?}   {}    ·    {:?}",j+1,c.nodes[from].label,line,e.kind,c.nodes[to].label,e.confidence);
-                    if ui.link(label).on_hover_text(format!("{} → {}",c.nodes[from].key,c.nodes[to].key)).clicked(){ source=location; }
+                    if ui.link(label).on_hover_text(format!("{} to {}",c.nodes[from].key,c.nodes[to].key)).clicked(){ source=location; }
                 }
             });
         });

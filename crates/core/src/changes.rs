@@ -218,49 +218,152 @@ fn source(root: &Path, rev: Option<&str>, path: &str) -> Result<String> {
     String::from_utf8(bytes).context("File is not UTF-8")
 }
 
+#[derive(Debug)]
+pub struct Commit {
+    pub id: String,
+    pub date: String,
+    pub subject: String,
+}
+
+/// Latest commits touching the open project. Never populate this by fetching.
+pub fn history(root: &Path) -> Result<Vec<Commit>> {
+    let output = git(
+        root,
+        &[
+            "log",
+            "--no-show-signature",
+            "-100",
+            "-z",
+            "--format=%H%x00%cs%x00%s",
+            "--",
+            ".",
+        ],
+        1 << 20,
+    )?;
+    let log = String::from_utf8_lossy(&output);
+    let mut entries = log.split_terminator('\0');
+    let mut commits = Vec::new();
+    while let Some(id) = entries.next() {
+        ensure!(
+            id.len() >= 10 && id.bytes().all(|c| c.is_ascii_hexdigit()),
+            "Bad commit identifier"
+        );
+        let date = entries.next().context("Missing commit date")?;
+        let subject = entries.next().context("Missing commit subject")?;
+        commits.push(Commit {
+            id: id.into(),
+            date: date.into(),
+            subject: subject.escape_debug().to_string(),
+        });
+    }
+    Ok(commits)
+}
+
 #[derive(Default, Debug)]
 pub struct Detail {
     pub symbols: Vec<(char, String)>,
     pub dependencies: Vec<(char, String)>,
+    pub map: Vec<MapRow>,
     pub patch: Vec<String>,
 }
 
-type Facts = BTreeMap<String, Vec<String>>;
-fn facts(path: &str, src: &str) -> (Facts, Facts) {
+#[derive(Debug)]
+pub struct MapRow {
+    pub kind: &'static str,
+    pub name: String,
+    pub status: char,
+    pub before: Vec<usize>,
+    pub after: Vec<usize>,
+}
+
+#[derive(Default)]
+struct Sites<'a> {
+    lines: Vec<usize>,
+    bodies: Vec<&'a str>,
+}
+
+type Facts<'a> = BTreeMap<(&'static str, String), Sites<'a>>;
+
+fn facts<'a>(path: &str, src: &'a str) -> Facts<'a> {
     let lang = crate::walk::lang_of(Path::new(path));
-    let (symbols, _, imports) = crate::pipeline::extract_symbols(path, &lang, src);
-    let mut definitions = Facts::new();
-    let lines: Vec<_> = src.lines().collect();
+    let (symbols, calls, imports) = crate::pipeline::extract_symbols(path, &lang, src);
+    let mut map = Facts::new();
+    let mut offsets = vec![0];
+    offsets.extend(src.match_indices('\n').map(|(i, _)| i + 1));
     for s in symbols {
         let name = match s.container {
             Some(c) => format!("{c}::{}", s.name),
             None => s.name,
         };
-        let body = lines
-            .get(s.start_line.saturating_sub(1)..s.end_line.min(lines.len()))
-            .unwrap_or(&[])
-            .join("\n");
-        definitions.entry(name).or_default().push(body);
+        let start = offsets
+            .get(s.start_line.saturating_sub(1))
+            .copied()
+            .unwrap_or(src.len());
+        let end = offsets.get(s.end_line).copied().unwrap_or(src.len());
+        let sites = map.entry(("Definition", name)).or_default();
+        sites.lines.push(s.start_line);
+        sites
+            .bodies
+            .push(src.get(start..end).unwrap_or("").trim_end_matches('\n'));
     }
-    let imports = imports.into_iter().map(|i| (i.target, vec![])).collect();
-    (definitions, imports)
+    for call in calls {
+        let name = format!(
+            "{} calls {}",
+            call.enclosing.as_deref().unwrap_or("module"),
+            call.callee
+        );
+        map.entry(("Call", name)).or_default().lines.push(call.line);
+    }
+    for import in imports {
+        map.entry(("Import", import.target))
+            .or_default()
+            .lines
+            .push(0);
+    }
+    map
 }
 
-fn delta(old: Facts, new: Facts) -> Vec<(char, String)> {
-    let mut changes = Vec::new();
-    for (name, body) in &old {
-        match new.get(name) {
-            None => changes.push(('-', name.clone())),
-            Some(now) if now != body => changes.push(('~', name.clone())),
-            _ => (),
+fn align<'a>(mut old: Facts<'a>, mut new: Facts<'a>) -> Vec<MapRow> {
+    let keys = old
+        .keys()
+        .chain(new.keys())
+        .cloned()
+        .collect::<std::collections::BTreeSet<_>>();
+    let mut rows = Vec::with_capacity(keys.len());
+    let mut changed = std::collections::BTreeSet::new();
+    for key in keys {
+        let a = old.remove(&key).unwrap_or_default();
+        let b = new.remove(&key).unwrap_or_default();
+        let status = if a.lines.is_empty() {
+            '+'
+        } else if b.lines.is_empty() {
+            '-'
+        } else if a.bodies != b.bodies || a.lines.len() != b.lines.len() {
+            '~'
+        } else {
+            ' '
+        };
+        if key.0 == "Definition" && status != ' ' {
+            changed.insert(key.1.rsplit("::").next().unwrap().to_owned());
+        }
+        rows.push(MapRow {
+            kind: key.0,
+            name: key.1,
+            status,
+            before: a.lines,
+            after: b.lines,
+        });
+    }
+    // Static names only. A matching caller/callee may point to a different overload.
+    for row in &mut rows {
+        if row.kind == "Call"
+            && row.status == ' '
+            && row.name.split(" calls ").any(|s| changed.contains(s))
+        {
+            row.status = '?';
         }
     }
-    changes.extend(
-        new.into_keys()
-            .filter(|k| !old.contains_key(k))
-            .map(|k| ('+', k)),
-    );
-    changes
+    rows
 }
 
 impl Comparison {
@@ -285,8 +388,16 @@ impl Comparison {
                 &change.path,
             )?
         };
-        let (os, oi) = facts(old_path, &before);
-        let (ns, ni) = facts(&change.path, &after);
+        let map = align(facts(old_path, &before), facts(&change.path, &after));
+        let changed = |kind| {
+            let mut items = map
+                .iter()
+                .filter(|r| r.kind == kind && matches!(r.status, '+' | '-' | '~'))
+                .map(|r| (r.status, r.name.clone()))
+                .collect::<Vec<_>>();
+            items.sort_by_key(|(status, _)| *status == '+');
+            items
+        };
         let patch = if change.status == '?' {
             after.lines().map(|l| format!("+{l}")).collect()
         } else {
@@ -301,8 +412,9 @@ impl Comparison {
                 .collect()
         };
         Ok(Detail {
-            symbols: delta(os, ns),
-            dependencies: delta(oi, ni),
+            symbols: changed("Definition"),
+            dependencies: changed("Import"),
+            map,
             patch,
         })
     }
@@ -312,6 +424,20 @@ impl Comparison {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn alignment_ignores_moves_and_labels_possible_neighbor_calls() {
+        let rows = align(
+            facts("a.py", "def a(): return b()\ndef b(): return 1\n"),
+            facts("a.py", "\ndef a(): return b()\ndef b(): return c()\n"),
+        );
+        let find = |name| rows.iter().find(|r| r.name == name).unwrap();
+        assert_eq!(find("a").status, ' ');
+        assert_eq!(find("b").status, '~');
+        assert_eq!(find("a calls b").status, '?');
+        assert_eq!(find("a calls b").after, vec![2]);
+        assert_eq!(find("b calls c").status, '+');
+    }
 
     #[test]
     fn local_review_handles_unborn_staging_renames_and_history_without_mutation() {
@@ -372,6 +498,10 @@ mod tests {
             detail.dependencies,
             vec![('-', "sys".into()), ('+', "os".into())]
         );
+        let log = history(&sub).unwrap();
+        assert_eq!(log.len(), 2);
+        assert_eq!(log[1].id, first);
+        assert_eq!(log[0].subject, "two");
         let history = compare(&root, &first, Target::Revision("main".into())).unwrap();
         assert_eq!(history.changes.len(), 1);
         assert_eq!(history.changes[0].status, 'R');
