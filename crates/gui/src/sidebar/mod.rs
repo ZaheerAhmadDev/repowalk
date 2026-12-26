@@ -166,6 +166,8 @@ fn data_row_marked(
     meta: Option<Meta<'_>>,
 ) -> egui::Response {
     theme::list_row(ui, selected, id_salt, |ui| {
+        // Otherwise selectable child labels consume clicks on the filename.
+        ui.style_mut().interaction.selectable_labels = false;
         let row = ui.max_rect();
         let font = egui::FontId::new(theme::FONT_SMALL, egui::FontFamily::Proportional);
         let meta_w = match meta {

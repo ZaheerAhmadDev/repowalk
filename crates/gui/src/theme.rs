@@ -383,10 +383,7 @@ pub fn module_color(module: &str) -> Color32 {
     palette[(h % palette.len() as u64) as usize]
 }
 
-/// Apply the token set for `mode` to the egui context. `ThemeMode::Dark`
-/// reproduces the original `apply` byte-for-byte (it reads [`DARK`], whose
-/// values are the legacy constants); `ThemeMode::Light` installs [`LIGHT`] with
-/// the same spacing, metrics and widget layout, only the colours change.
+/// Apply the token set for `mode` while retaining spacing and widget layout.
 pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     // Install the runtime palette first: every token accessor reads it, so the
     // app's own painted surfaces switch together with egui's widget visuals.
@@ -472,9 +469,11 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     v.widgets.hovered.bg_stroke = Stroke::new(1.0, p.border_strong);
     v.widgets.hovered.corner_radius = corner;
 
-    v.widgets.active.bg_fill = p.accent_pressed;
-    v.widgets.active.weak_bg_fill = p.accent_pressed;
-    v.widgets.active.fg_stroke = Stroke::new(1.0, Color32::WHITE);
+    // egui also uses the pressed widget foreground for strong labels on
+    // ordinary panels. Use a surface and text pair that works in both roles.
+    v.widgets.active.bg_fill = p.surface_selected;
+    v.widgets.active.weak_bg_fill = p.surface_selected;
+    v.widgets.active.fg_stroke = Stroke::new(1.0, p.text);
     v.widgets.active.bg_stroke = Stroke::new(1.0, p.accent);
     v.widgets.active.corner_radius = corner;
 
@@ -739,6 +738,26 @@ mod tests {
         }
     }
 
+    #[test]
+    fn strong_labels_remain_legible_after_switching_themes() {
+        let ctx = egui::Context::default();
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            apply_theme(&ctx, mode);
+            let style = ctx.style_of(if mode == ThemeMode::Light {
+                egui::Theme::Light
+            } else {
+                egui::Theme::Dark
+            });
+            let v = &style.visuals;
+            for bg in [v.panel_fill, v.window_fill, v.widgets.active.bg_fill] {
+                assert!(
+                    contrast(v.strong_text_color(), bg) >= 4.5,
+                    "{mode:?} {bg:?}"
+                );
+            }
+        }
+    }
+
     /// (b) Light-theme legibility, computed from the sRGB bytes.
     /// Targets: AAA (>= 7:1) primary/secondary body text on the surface and
     /// the accent as link text on the background; AA (>= 4.5:1) muted text and
@@ -784,7 +803,7 @@ mod tests {
             let r = contrast(c, LIGHT.background);
             assert!(r >= 4.5, "{name} on background {r:.2} < 4.5 (AA)");
         }
-        // Active widget label sits on the pressed accent fill.
+        // Custom accent buttons can still use a white label.
         let on_active = contrast(Color32::WHITE, LIGHT.accent_pressed);
         assert!(
             on_active >= 4.5,

@@ -14,8 +14,17 @@
     "crates/core/src/resolve.rs",
     "docs/scale.md",
     "scripts/bench_scale.py",
-    "skills/repowalk/repowalk-scale/SKILL.md"
+    "skills/repowalk/repowalk-scale/SKILL.md",
+    "README.md",
+    "crates/gui/src/app.rs",
+    "crates/gui/src/atlas/data.rs",
+    "crates/gui/src/atlas/mod.rs",
+    "crates/gui/src/shell_probe.rs",
+    "crates/gui/src/sidebar/mod.rs",
+    "crates/gui/src/sidebar/tour.rs",
+    "crates/gui/src/theme.rs",
+    "skills/meta/lessons-learned/entries/2026-12-26-workspace.md"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T04:35:10Z"
+  "updated": "2026-12-26T04:41:09Z"
 }

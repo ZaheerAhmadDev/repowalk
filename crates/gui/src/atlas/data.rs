@@ -30,6 +30,8 @@ pub struct Catalog {
     pub start: usize,
     pub largest: Vec<usize>,
     pub tour: Vec<repowalk_core::tour::TourItem>,
+    // Reverse lookup by file ordinal. Auxiliary files may be outside the tour.
+    tour_positions: Vec<Option<usize>>,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -150,6 +152,12 @@ impl Catalog {
         c.largest.truncate(6);
         drop(lookup);
         c.tour = repowalk_core::tour::tour(idx, idx.files.len());
+        c.tour_positions.resize(idx.files.len(), None);
+        for (step, item) in c.tour.iter().enumerate() {
+            if let Kind::File(i) = c.nodes[c.ids[&item.path]].kind {
+                c.tour_positions[i] = Some(step);
+            }
+        }
         c.start = c
             .nodes
             .iter()
@@ -173,6 +181,13 @@ impl Catalog {
             .min()
             .map_or(0, |x| x.4);
         c
+    }
+
+    pub fn tour_position(&self, path: &str) -> Option<usize> {
+        let Kind::File(i) = self.nodes[*self.ids.get(path)?].kind else {
+            return None;
+        };
+        self.tour_positions[i]
     }
 
     pub fn file(&self, id: usize) -> usize {

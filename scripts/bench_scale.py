@@ -7,6 +7,7 @@ Each JSON line is one process. Cold refers to the RepoWalk cache only.
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -60,11 +61,15 @@ def measure(binary, root, size, cache, timeout):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sizes", type=int, nargs="*", default=[1000, 10000, 100000])
+    parser.add_argument("--gui", action="store_true",
+                        help="also profile 100 headless Atlas interactions per size")
     parser.add_argument("--binary", type=Path, default=Path("target/release/repowalk"))
     parser.add_argument("--timeout", type=int, default=120, help="seconds per process")
     args = parser.parse_args()
     if not args.binary.is_file() or min(*args.sizes, args.timeout) < 1:
         parser.error("build the CLI first and supply positive sizes and timeout")
+    if args.gui and min(args.sizes) < 100:
+        parser.error("GUI profiling needs at least 100 files")
     failed = False
     for count in args.sizes:
         with tempfile.TemporaryDirectory(prefix="repowalk-scale-") as root:
@@ -75,6 +80,12 @@ def main():
                 if subprocess.run(command).returncode:
                     failed = True
                     break
+            else:
+                if args.gui:
+                    probe = ["cargo", "test", "--locked", "--offline", "-p", "repowalk-gui",
+                             "atlas_frame_profile", "--", "--ignored", "--nocapture"]
+                    subprocess.run(probe, env=dict(os.environ, RW_BENCH_ROOT=root),
+                                   stdout=sys.stderr, check=True)
     return int(failed)
 
 

@@ -45,7 +45,7 @@ The initial context is capped at 4,000 characters. The edited prompt including t
 
 | Start with a question | Try this |
 | --- | --- |
-| Where do I begin? | Open **Atlas**, then use **Tour** to get a reading order with a reason for each stop. |
+| Where do I begin? | Open **Atlas** and select **Tour**. Follow the full reading order with **Previous** and **Next** or **K** and **J**. Each stop explains why the file matters. |
 | What does this function do? | Search for the symbol, open its source, then use **Read** to connect the file outline, references, and diagrams. |
 | Who actually calls it? | Select the symbol and choose **Show resolved call sites**. Open a caller directly at the indexed line. |
 | How does it fit into the system? | Choose **Focus in Graph** to locate the symbol. Drill into a folder in the Layered layout and use breadcrumbs to return. |

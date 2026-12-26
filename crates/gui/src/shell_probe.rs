@@ -1329,3 +1329,96 @@ fn atlas_evidence_routes_to_verified_call_site() {
     assert_eq!(h.state().open_file.as_deref(), Some("tool.py"));
     assert_eq!(h.state().mode, Mode::Text);
 }
+
+#[test]
+fn atlas_tour_navigates_beyond_twenty_and_resets_on_switch() {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(760., 480.))
+        .build_eframe(|cc| App::new(cc));
+    let mut idx = sample_index();
+    for i in 0..80 {
+        let mut file = idx.files[0].clone();
+        file.path = format!("src/item_{i:02}.rs");
+        file.is_entrypoint = false;
+        idx.files.push(file);
+    }
+    let learned = LearnedRepository::new(idx, Default::default(), None);
+    let twentieth = learned.catalog.tour[19].path.clone();
+    let next = learned.catalog.tour[20].clone();
+    let next_label = format!("21. {}", next.path);
+    h.state_mut().adopt_repository("first".into(), learned);
+    h.state_mut()
+        .atlas
+        .follow(Some(&Selection::File(twentieth.clone())));
+    h.run_steps(3);
+    h.get_by_label("Tour").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("20 of 81").is_some());
+    h.get_by_label("Next").click();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::File(next.path)));
+    assert!(h.query_by_label("21 of 81").is_some());
+    assert!(h.query_by_label(&next.why).is_some());
+    h.get_by_label("Previous").click();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::File(twentieth)));
+    h.key_press(egui::Key::J);
+    h.run_steps(3);
+    assert!(h.query_by_label("21 of 81").is_some());
+    h.key_press(egui::Key::K);
+    h.run_steps(3);
+    assert!(h.query_by_label("20 of 81").is_some());
+
+    h.get_by_role_and_label(accesskit::Role::Label, &next_label)
+        .click();
+    h.run_steps(3);
+    assert!(h.query_by_label("21 of 81").is_some());
+
+    h.state_mut().adopt_repository(
+        "second".into(),
+        LearnedRepository::new(sample_index(), Default::default(), None),
+    );
+    h.run_steps(3);
+    h.get_by_label("Tour").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("1 of 1").is_some());
+}
+
+#[test]
+#[ignore = "opt-in local profiling with a disposable RW_BENCH_ROOT"]
+fn atlas_frame_profile() {
+    use std::time::Instant;
+
+    let root = PathBuf::from(std::env::var_os("RW_BENCH_ROOT").expect("set RW_BENCH_ROOT"));
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let files = idx.files.len();
+    let start = Instant::now();
+    let learned = LearnedRepository::new(idx, analysis, None);
+    let preparation = start.elapsed();
+    let start = Instant::now();
+    let mut h = harness();
+    let shell = start.elapsed();
+    let start = Instant::now();
+    h.state_mut().adopt_repository(root, learned);
+    let adoption = start.elapsed();
+    let start = Instant::now();
+    h.step();
+    let first = start.elapsed();
+    h.run_steps(2);
+    h.get_by_label("Tour").click();
+    h.run_steps(3);
+    let catalog = h.state().atlas.catalog.clone();
+    assert!(catalog.tour.len() >= 100);
+    let mut frames = Vec::new();
+    for i in 0..100 {
+        let stop = &catalog.tour[i * catalog.tour.len() / 100];
+        let selection = Selection::File(stop.path.clone());
+        let start = Instant::now();
+        h.state_mut().atlas.follow(Some(&selection));
+        h.step();
+        frames.push(start.elapsed());
+        assert_eq!(h.state().selection.as_ref(), Some(&selection));
+    }
+    frames.sort_unstable();
+    println!("files {files}, prepare {preparation:?}, shell {shell:?}, adopt {adoption:?}, first {first:?}, navigate p50 {:?}, p95 {:?}, max {:?}", frames[49], frames[94], frames[99]);
+}
