@@ -1,0 +1,223 @@
+//! Optional on-demand discovery. Keep only names and positions from source,
+//! never literal defaults, SQL payloads, request bodies or environment values.
+use crate::{model::Index, syntax};
+use std::{io::Read, path::Path};
+use tree_sitter::Node;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Signal {
+    pub kind: &'static str,
+    pub name: String,
+    pub file: usize,
+    pub line: usize,
+}
+
+#[derive(Default)]
+pub struct Inventory {
+    pub signals: Vec<Signal>,
+    pub scanned: usize,
+    pub skipped: usize,
+    pub truncated: bool,
+}
+
+fn literal(text: &str) -> Option<&str> {
+    let q = text.chars().next()?;
+    if !matches!(q, '\'' | '"' | '`') {
+        return None;
+    }
+    text.strip_prefix(q)?.strip_suffix(q)
+}
+
+fn name(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 96
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c))
+}
+
+fn signal(n: Node<'_>, src: &str) -> Option<(&'static str, String)> {
+    let text = |n: Node<'_>| src.get(n.byte_range());
+    let (func, value) = match n.kind() {
+        "member_expression"
+            if n.child_by_field_name("object").and_then(text) == Some("process.env") =>
+        {
+            let key = text(n.child_by_field_name("property")?)?;
+            return name(key).then(|| ("Environment", key.to_owned()));
+        }
+        "subscript" if n.child_by_field_name("value").and_then(text) == Some("os.environ") => (
+            "os.getenv",
+            literal(text(n.child_by_field_name("subscript")?)?)?,
+        ),
+        "call" | "call_expression" => {
+            let func = text(n.child_by_field_name("function")?)?;
+            let arg = n.child_by_field_name("arguments")?.named_child(0)?;
+            (func, literal(text(arg)?)?)
+        }
+        _ => return None,
+    };
+    let kind = match func {
+        "os.getenv" | "os.environ.get" | "os.Getenv" | "os.LookupEnv" | "env::var"
+        | "std::env::var" => "Environment",
+        "config.get" | "settings.get" | "viper.GetString" => "Config",
+        "flags.enabled" | "flags.isEnabled" | "isFeatureEnabled" => "Flag",
+        "db.table" | "db.collection" | "db.Table" | "Table" => "Storage",
+        "fetch" | "axios.get" | "axios.post" => "Request",
+        _ => {
+            let (obj, method) = func.split_once('.')?;
+            if !matches!(obj, "app" | "router" | "api" | "server" | "http")
+                || !matches!(
+                    method,
+                    "get" | "put" | "patch" | "post" | "delete" | "route" | "HandleFunc"
+                )
+            {
+                return None;
+            }
+            "Route"
+        }
+    };
+    if matches!(kind, "Request" | "Route") {
+        if value.starts_with('/')
+            && !value.starts_with("//")
+            && value.len() <= 160
+            && value
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"-_/.:{}".contains(&c))
+        {
+            return Some((kind, format!("{func}  {value}")));
+        }
+        return None;
+    }
+    name(value).then(|| (kind, value.to_owned()))
+}
+
+const CAP: usize = 50_000;
+fn collect(file: usize, path: &str, lang: &str, src: &str, out: &mut Vec<Signal>) -> bool {
+    let tree = match lang {
+        "python" => syntax::parse_python(src),
+        "javascript" | "typescript" => syntax::parse_script(syntax::script_kind(path), src),
+        "rust" => syntax::parse_rust(src),
+        "go" => syntax::parse_go(src),
+        _ => None,
+    };
+    let Some(tree) = tree else {
+        return false;
+    };
+    let mut cursor = tree.walk();
+    loop {
+        let n = cursor.node();
+        if let Some((kind, name)) = signal(n, src) {
+            out.push(Signal {
+                file,
+                line: n.start_position().row + 1,
+                kind,
+                name,
+            });
+            if out.len() >= CAP {
+                return true;
+            }
+        }
+        if cursor.goto_first_child() {
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return true;
+            }
+        }
+    }
+}
+
+/// Explicit rescan of supported files on disk. Skip symlinks, oversize files
+/// and paths that no longer point inside the same checkout.
+pub fn scan(root: &Path, idx: &Index, cancelled: impl Fn() -> bool) -> std::io::Result<Inventory> {
+    let root = root.canonicalize()?;
+    let mut result = Inventory::default();
+    for (i, file) in idx.files.iter().enumerate() {
+        if cancelled() || result.signals.len() >= CAP {
+            result.truncated = true;
+            break;
+        }
+        if !matches!(
+            file.lang.as_str(),
+            "python" | "javascript" | "typescript" | "rust" | "go"
+        ) {
+            continue;
+        }
+        let read = || -> Option<String> {
+            let path = root.join(&file.path);
+            if !path.symlink_metadata().ok()?.is_file() {
+                return None;
+            }
+            let path = path.canonicalize().ok()?;
+            if !path.starts_with(&root) {
+                return None;
+            }
+            let mut src = String::new();
+            std::fs::File::open(path)
+                .ok()?
+                .take(2_097_153)
+                .read_to_string(&mut src)
+                .ok()?;
+            (src.len() <= 2_097_152).then_some(src)
+        };
+        if read().is_some_and(|src| collect(i, &file.path, &file.lang, &src, &mut result.signals)) {
+            result.scanned += 1;
+        } else {
+            result.skipped += 1;
+        }
+    }
+    result.truncated |= result.signals.len() >= CAP;
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn adapters_keep_names_but_drop_defaults_dynamic_values_comments_and_queries() {
+        let mut out = vec![];
+        for (lang, src) in [
+            (
+                "python",
+                r#"# os.getenv('BAD')
+@app.post("/checkout")
+def run():
+    url=os.environ.get("DB_URL","SECRET")
+    db.table('orders')
+    os.getenv(dynamic)
+    txt="app.get('/BAD')"
+    os.environ['REGION']
+"#,
+            ),
+            (
+                "typescript",
+                r#"router.get('/login', handler); fetch('/checkout'); fetch('/login?token=SECRET'); const key=process.env.PORT; flags.enabled("beta");"#,
+            ),
+            (
+                "go",
+                r#"package main
+func f(){os.Getenv("HOME")}"#,
+            ),
+            ("rust", r#"fn f(){std::env::var("API_KEY");}"#),
+        ] {
+            assert!(collect(0, "a.ts", lang, src, &mut out));
+        }
+        assert_eq!(
+            out.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+            vec![
+                "app.post  /checkout",
+                "DB_URL",
+                "orders",
+                "REGION",
+                "router.get  /login",
+                "fetch  /checkout",
+                "PORT",
+                "beta",
+                "HOME",
+                "API_KEY"
+            ]
+        );
+        assert_eq!(out[0].line, 2);
+    }
+}

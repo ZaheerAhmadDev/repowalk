@@ -34,8 +34,9 @@
     "crates/core/src/changes.rs",
     "crates/core/src/lib.rs",
     "crates/core/src/walk.rs",
-    "crates/gui/src/atlas/review.rs"
+    "crates/gui/src/atlas/review.rs",
+    "crates/core/src/discover.rs"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T05:32:05Z"
+  "updated": "2026-12-26T05:33:00Z"
 }
