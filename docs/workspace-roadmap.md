@@ -1,0 +1,96 @@
+# RepoWalk workspace roadmap and agent handoff
+
+## Resume here
+
+- Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
+- Current work **1A**. First run the baseline checks, inspect the existing warm benchmark and measure generated repositories before optimizing.
+- This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
+- Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
+- Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
+
+## Product contract
+
+Help a developer answer three questions independently of any model.
+
+1. **How does this codebase work?** Start from the system, follow a feature, read the exact source.
+2. **What changed?** Review a large patch, including AI-written code, without presuming who wrote it.
+3. **What might break?** Understand incoming dependencies, uncertainty and tests before editing.
+
+Local Rust desktop first. Keep navigation, tracing, evidence and exports usable offline with no account, provider or subscription. Preserve the CLI, JSON contracts and user state. No generic coding agent, automatic rewrites, sprawling IDE, ornamental 3D, mandatory cloud, unbounded graph dumps or unexplained scores. Optimize for a developer opening a large unfamiliar checkout. A million lines is a design target, not a measured result.
+
+## 1 · Measure, simplify and preserve
+
+- [ ] **1A** Establish parity and performance baselines. Keep the existing warm benchmark. Add reproducible 1k, 10k and 100k file workloads, verify actual indexed counts, record cold and warm latency and peak memory with toolchain and workload details. Keep fixtures temporary. Record resource failures honestly.
+- [ ] **1B** Profile the hot path. Remove duplicate work using a shared core for GUI, CLI, exports and bounded assistant context. Compare before and after on the same input. Test deterministic ordering, cycles, ambiguity, missing data and stale state across repository changes.
+- [ ] **1C** Establish budgets for startup, indexing, memory and interaction latency from measurements. Time GUI adoption and frame work separately from CLI indexing. Track regressions with repeatable checks. Exercise a realistic connected repository alongside synthetic ones.
+- [ ] **1D** Incrementally reindex edits, additions, renames and deletions. Recompute affected dependents. Match a clean rebuild byte for byte. Handle stale indexes, cancellation and recovery. Keep analysis off the UI thread, lazy-load expensive queries and virtualize visible rows and nodes.
+- [ ] **1E** Protect feature parity before replacing any view. Cover every row of the migration table and persistent data with tests. Reuse one visualization engine and shared selection where possible. Keep optional integrations isolated. Measure dependency, binary and memory impact before adding libraries.
+
+## 2 · One coherent workspace
+
+- [ ] **2A** Organize primary navigation as Overview, Explore, Changes, Health and Saved. Give each a real destination before enabling it. Keep project switcher, universal search, command palette, history, breadcrumbs and local indexing status accessible. Remember layout and recover gracefully from old sessions.
+- [ ] **2B** Build a useful opening overview. Explain the likely purpose with evidence or show unknown. Show entry points, major components and communication, business logic candidates, complex or tightly coupled areas and an ordered first read. Each answer opens supporting source or a map. Handle empty, unsupported and partially indexed checkouts.
+- [ ] **2C** Make Atlas the main canvas. Add collapsible, resizable panels and distraction-free canvas mode. The inspector shows summary, used by, uses, impact, source and optional Ask. Selection survives view changes and back navigation. Preserve unsaved edits.
+- [ ] **2D** Apply consistent type scale, spacing, hierarchy, both themes, compact density and font scaling. Give responsibilities distinct icons and accessible text. Reveal labels and advanced controls on demand. Support keyboard, focus, narrow windows and reduced motion. Use smooth transitions that preserve position. Check legibility on real screenshots.
+- [ ] **2E** Unify search across files, symbols, dependencies, relationships, routes and config as providers become available. Keep regex, quick open, usage, call sites, action search and keyboard jumps. Rank deterministically and explain matches.
+
+| Existing surfaces | Destination and parity check |
+| --- | --- |
+| Atlas + Graph | Explore canvas with focus, force/layered layouts, folder scopes, filters and full neighbor lists |
+| Flow + Diagrams | Contextual lenses with A to B, waves, feature, control flow, types, modules, directory and file links |
+| Text + Read | Synchronized source and adjustable explanation, variables, references, syntax, tabs, edit/save/discard and notes |
+| Repo 101 + Tour | Overview with a guided reading path and reasons per stop |
+| Search + quick open + commands | Shared search and shortcuts with direct modes preserved |
+| Health + metrics + rules | Evidence-linked Health with existing CLI checks and exit behavior |
+| Separate dialogs and repeated controls | Inspector, contextual actions, history and persistent optional assistant |
+| Sessions, themes, exports and CLI | Retain recents, settings, keyboard help, report/image/diagram exports and five-language compatibility |
+
+## 3 · Navigate the architecture
+
+- [ ] **3A** Infer meaningful subsystems from directory, module and manifest evidence. Label heuristics. Group related nodes, route edges to limit overlap and expose counts, confidence and missing links. Test ambiguous names and cross-package boundaries.
+- [ ] **3B** Add continuous pan and semantic zoom through repository → applications/services → modules/packages → files → classes/functions → variables/control flow → source. Skip unavailable levels. Preserve focus and camera position on drill-down and return. Bound rendering independently of index size.
+- [ ] **3C** Synchronize canvas, source and inspector both ways. Select an edge to reveal the supporting line. Select source to focus its symbol. Keep caller markers and syntax legible. Guided walkthroughs explain each step, support back/next and resume.
+- [ ] **3D** Save bookmarks, maps, filters and investigations locally. Track explored areas and allow reset. Reopen against changed files without silently reassigning a missing symbol.
+
+## 4 · Review changes and simulate impact
+
+- [ ] **4A** Read-only local Git comparisons for worktree, staged changes, commits, branches and a saved last-review baseline. Handle missing Git, first commit, detached HEAD, renames, deletes, untracked files, binary files, unusual names and non-repositories. Never alter the checkout. Explicitly label the selected range.
+- [ ] **4B** Diff indexed architecture and symbols. Show synchronized before/after maps with additions green, removals red, modifications amber, affected neighbors purple and unchanged context gray. Use icons and text too. Preserve camera alignment and allow consequences-only filtering.
+- [ ] **4C** Turn large patches into reviewable groups with counts, a guided tour, new dependencies, affected workflows, newly unreachable functions, possible duplicates, introduced cycles and associated tests. Link each claim to the diff and its evidence. Distinguish test association from observed coverage.
+- [ ] **4D** Simulate changing or removing a file or symbol without writing it. Extend reverse impact traversal with reasons, paths, depth, confidence and affected tests. Distinguish possible breakage from proven failures. Test indirect callers, cycles and removed definitions.
+
+## 5 · Follow behavior and data
+
+- [ ] **5A** Trace a value from origin through assignments, arguments, returns, transformations and storage. Show line-level evidence in both directions and explicit gaps at unsupported dynamic behavior.
+- [ ] **5B** Discover feature paths such as login, checkout and upload. Link UI triggers, routes, middleware, handlers, downstream services and storage. Keep alternative paths and uncertainty visible.
+- [ ] **5C** Add optional framework adapters for API routes, database models/tables/queries, configuration, environment variable names and feature flags. Avoid exposing secret values. Connect results to search and impact.
+- [ ] **5D** Map tests to implementation via evidence and optional coverage data. Distinguish inferred association, measured execution and unknown. Validate adapters on small positive and negative fixtures.
+
+## 6 · Explain with optional models
+
+- [ ] **6A** Deliver deterministic templates for facts and explanations without a model. Label verified source facts, inferred relationships, AI interpretation and unknowns separately. Link claims to file, line and revision where possible. Never promote generated text into the index.
+- [ ] **6B** Extend the existing explicit-send adapter into an optional persistent contextual panel. Small local models get bounded focused context. Larger hosted models may analyze cross-module design with consent. Preview editable data and destination, exclude secrets, support cancel, timeout, errors and offline fallback. Keep credentials and responses out of saved sessions.
+- [ ] **6C** Let natural-language questions highlight evidence and start guided tours using validated read-only actions. Cover authentication, a click through checkout, why a function exists, removal impact, today’s changes, value origins and suggested reading. Reject unknown references. Test local and hosted protocols with stubs and verify zero sends before consent.
+
+## 7 · Extend with evidence
+
+- [ ] **7A** Overlay opt-in runtime traces on static paths. Identify run, revision, observed calls and unobserved possibilities. Do not auto-execute a checkout.
+- [ ] **7B** Build a Git architecture timeline and multi-repository explorer for frontend, backend and services. Maintain stable project identities, revisions and evidence at boundaries.
+- [ ] **7C** Generate navigable architecture documentation with source links, revision and uncertainty. Retain existing exports. Refresh the example gallery and walkthrough for shipped workflows.
+
+## Verification and checkpoints
+
+From the repository root run relevant focused checks first, then the full gates for merged slices.
+
+~~~sh
+cargo fmt --all -- --check
+cargo test --workspace --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
+python3 -B scripts/test_ask.py
+python3 -B -m unittest discover -s board/tests
+cargo test -p repowalk-core --lib self_rule_over_this_repo_is_green -- --ignored
+~~~
+
+Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow screens, both themes, keyboard, reindex, switch repository, restore session and follow a link to source. Record what was actually verified and what remains. Keep generated workloads, caches, credentials and build outputs out of Git.
+
+- **Plan checkpoint** · Baseline `e92d772`. Roadmap committed before implementation. No new behavior claimed.

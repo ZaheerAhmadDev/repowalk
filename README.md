@@ -140,6 +140,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 ## Roadmap
 
+See the [workspace roadmap and agent handoff](docs/workspace-roadmap.md) for the active plan, progress and verification steps.
+
 Shipped in 2.0: TypeScript / JavaScript, SVG graph export, control-flow / types / modules diagrams, usage and reference panels, notes, light theme, repo 101, a force ⇄ layered graph layout toggle, and CI guardrails.
 
 Shipped since 2.0: **U1 session persistence** — a relaunch reopens the last repository, its tabs, the chosen theme and the graph layout; the Open dialog lists recent repositories; a comfortable/compact density toggle lives in the View menu. **U2 reading view** — `Ctrl+E` (or the **Read** segment) stitches a file's symbols, reading order, selected-symbol callers/callees, usage split and diagram/flow jumps into one page.
@@ -148,7 +150,7 @@ Shipped since 2.0: **U1 session persistence** — a relaunch reopens the last re
 
 Remaining work in the [v3 plan](docs/v3-plan.md) includes font scaling, richer syntax highlighting, and caller markers.
 
-Refactoring automation, Git history, live watching and web ports remain outside this desktop workflow.
+The roadmap includes read-only Git review. Automatic refactoring and web ports remain outside this desktop workflow.
 
 ---
 
