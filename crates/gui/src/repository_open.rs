@@ -100,7 +100,11 @@ impl RepositoryOpen {
                 *progress.lock().unwrap() = snapshot;
                 ctx.request_repaint();
             };
-            let learned = match learn::learn(&path, &report) {
+            // The pending open owns the other progress handle. Superseding or
+            // cancelling the open drops it, including while analysis is running.
+            let cancelled = || Arc::strong_count(&progress) == 1;
+            let learned = match learn::learn_cancellable(&path, &report, &cancelled) {
+                _ if cancelled() => return,
                 Ok((index, analysis)) => Ok(LearnedRepository::new(index, analysis, None)),
                 Err(e) => match pipeline::build_index(&path, &|_| {}) {
                     Ok(index) => Ok(LearnedRepository::new(

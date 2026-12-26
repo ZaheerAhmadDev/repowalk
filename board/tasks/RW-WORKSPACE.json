@@ -23,8 +23,12 @@
     "crates/gui/src/sidebar/mod.rs",
     "crates/gui/src/sidebar/tour.rs",
     "crates/gui/src/theme.rs",
-    "skills/meta/lessons-learned/entries/2026-12-26-workspace.md"
+    "skills/meta/lessons-learned/entries/2026-12-26-workspace.md",
+    "crates/core/src/analyze/rust.rs",
+    "crates/core/src/pipeline.rs",
+    "crates/core/src/store.rs",
+    "crates/gui/src/repository_open.rs"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T04:41:09Z"
+  "updated": "2026-12-26T05:20:35Z"
 }
