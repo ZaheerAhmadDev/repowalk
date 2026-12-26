@@ -64,8 +64,11 @@
     "docs/assets/review/project-map.png",
     "crates/gui/src/atlas/guide.rs",
     "docs/assets/review/packages.png",
-    "docs/assets/review/reading.png"
+    "docs/assets/review/reading.png",
+    "crates/cli/src/commands/report.rs",
+    "crates/core/src/export/mod.rs",
+    "crates/core/src/export/report.rs"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T13:21:39Z"
+  "updated": "2026-12-26T13:22:52Z"
 }

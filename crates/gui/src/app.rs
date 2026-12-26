@@ -958,7 +958,7 @@ impl App {
         let Some((idx, analysis, repo)) = self.export_inputs() else {
             return;
         };
-        let md = repowalk_core::export::markdown_report(&idx, &analysis);
+        let md = repowalk_core::export::checkout_report(&repo, &idx, &analysis);
         let path = repo.join("repowalk-architecture.md");
         match std::fs::write(&path, md) {
             Ok(()) => self.status = format!("saved {}", path.display()),

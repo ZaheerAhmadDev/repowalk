@@ -3,7 +3,7 @@
 ## Resume here
 
 - Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
-- Current work **7C / 1E**. Add relative source links, revision context and uncertainty to report exports. Remove obsolete report fallbacks. Continue unchecked items.
+- Current work **5B / 5C**. Tie literal request and route evidence to callbacks and known callees with confidence and gaps. Continue open data-flow, inspector and assistant work.
 - This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
 - Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
 - Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
@@ -105,7 +105,7 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 - [x] **7B.1** Select a baseline or target from the latest 100 local commits touching this checkout.
 - [ ] **7B** Build a Git architecture timeline and multi-repository explorer for frontend, backend and services. Maintain stable project identities, revisions and evidence at boundaries.
 - [x] **7C.1** Publish a repeatable Git review example, illustrative run and native screenshot walkthrough.
-- [ ] **7C** Generate navigable architecture documentation with source links, revision and uncertainty. Retain existing exports. Refresh the example gallery and walkthrough for shipped workflows.
+- [x] **7C** Generate navigable architecture documentation with source links, revision and uncertainty. Retain existing exports. Refresh the example gallery and walkthrough for shipped workflows.
 
 ## Verification and checkpoints
 
@@ -141,3 +141,4 @@ Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow sc
 - **4B.2** · Added read-only Git blob batch parsing and independent resolution. Checked new cycle groups, lost callers, indirect test association, additions, deletes, staged vs disk, nested, initial and historical trees in disposable Git. Git index unchanged. Focused tests and strict workspace Clippy passed. Comparison has explicit 20k supported files, 128 MiB per tree, 2 MiB per file limits. No checkout execution. Static call loss cannot prove unreachability. UI wiring is next.
 - **4C.2** · Compare architecture in Changes shows aligned, scrollable file links with filters, counts and evidence plus cycle groups, lost caller candidates and impacted entry/test files. Verified the 9 to 12 file demo, 10 links, 2 entry/test candidates and selection of the stock patch through main.py. 517 workspace tests, strict Clippy, Python gates and self-rule green before the final UI copy and split, then strict Clippy passed again. Aligned lists are not yet a node diagram. Historical path witnesses and definitive reachability remain open.
 - **2B / 3A.1** · Overview now uses a short linked root README passage when available, otherwise a source note or explicit unknown. Nested manifests override top-level grouping. Shows exact and name-only counts separately, source and manifest access, reading order and complexity candidates. Native 129-file crates walkthrough and two new gallery images. 189 GUI tests passed including nested-package and ambiguous-link regression, strict Clippy passed after confidence label refinement. Heuristics do not prove business purpose, package ownership or runtime calls.
+- **7C** · Shared Markdown report now includes section links, relative source anchors, local HEAD when available, explicit uncertainty and guided reading. CLI JSON unchanged. Removed obsolete duplicate complexity aggregates. Verified 39 source paths and lines plus recorded HEAD against the checkout fixture. 520 workspace tests, strict Clippy, 26 Python checks and zero self-rule findings. Source links are relative to the project root. HEAD is export metadata and does not identify unsaved changes.

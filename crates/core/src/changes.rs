@@ -86,7 +86,7 @@ fn git(root: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn revision(root: &Path, name: &str) -> Result<String> {
+pub(crate) fn revision(root: &Path, name: &str) -> Result<String> {
     ensure!(!name.trim().is_empty(), "Enter a commit or branch.");
     let value = git(
         root,

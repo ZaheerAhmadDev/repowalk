@@ -1,10 +1,7 @@
 //! Markdown architecture report. OWNER: PROD-2.
 //!
 //! Pure and deterministic: no I/O, no clock, no absolute paths (the repo root is
-//! reduced to its final path component). Complexity aggregates are *bought* from
-//! [`crate::complexity`]; when that module is still an interface stub the report
-//! degrades to a clearly-labelled table derived from the raw `Analysis::cfgs`,
-//! never silently dropping the section.
+//! reduced to its final path component). Complexity uses the shared aggregates.
 use super::{mermaid, Diagram};
 use crate::analysis::{Analysis, FunctionCfg};
 use crate::complexity;
@@ -16,14 +13,23 @@ const HOTSPOT_LIMIT: usize = 20;
 const USES_LIMIT: usize = 10;
 
 /// Build the self-contained Markdown report.
-pub fn markdown(index: &Index, analysis: &Analysis) -> String {
+pub fn markdown(index: &Index, analysis: &Analysis, head: Option<&str>) -> String {
     let mut out = String::new();
     out.push_str(&format!(
         "# repowalk architecture report — {}\n\n",
         repo_name(&index.repo_root)
     ));
 
+    out.push_str("[Overview](#overview) · [Source guide](#source-guide) · [Modules](#module-map) · [Complexity](#complexity) · [Diagrams](#diagrams)\n\n");
+    if let Some(id) = head {
+        out.push_str(&format!(
+            "Local HEAD at export `{id}`. The index may include uncommitted changes.\n\n"
+        ));
+    } else {
+        out.push_str("Revision unavailable. This report describes the local index.\n\n");
+    }
     overview(&mut out, index, analysis);
+    source_guide(&mut out, index);
     module_map(&mut out, analysis);
     module_coupling(&mut out, analysis);
     complexity_section(&mut out, analysis);
@@ -134,10 +140,69 @@ fn module_coupling(out: &mut String, analysis: &Analysis) {
     out.push('\n');
 }
 
-/// True when `complexity` looks like a still-empty stub: it produced nothing
-/// even though raw CFGs exist (any real implementation would non-empty per-file).
-fn complexity_is_stub(analysis: &Analysis) -> bool {
-    !analysis.cfgs.is_empty() && complexity::per_file(analysis).is_empty()
+// Always relative, even when a path starts with a URL-like prefix. Percent
+// encode Markdown delimiters and refuse absolute or parent-traversing input.
+fn source_link(path: &str, line: usize) -> String {
+    if path.starts_with('/')
+        || path.split('/').any(|p| p == ".." || p.is_empty())
+        || path.contains('\\')
+    {
+        return "Unavailable".into();
+    }
+    let mut href = String::from("./");
+    for byte in path.bytes() {
+        if byte.is_ascii_alphanumeric() || b"._-/".contains(&byte) {
+            href.push(char::from(byte));
+        } else {
+            href.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    let mut label = String::new();
+    for ch in path.escape_debug().to_string().chars() {
+        if "[]\\`*_|<>".contains(ch) {
+            label.push('\\');
+        }
+        label.push(ch);
+    }
+    if line > 0 {
+        href.push_str(&format!("#L{line}"));
+        label.push_str(&format!(":{line}"));
+    }
+    format!("[{label}]({href})")
+}
+
+fn source_guide(out: &mut String, index: &Index) {
+    use crate::model::Confidence;
+    out.push_str("## Source guide\n\nSave this report in the repository root for relative source links. Line numbers refer to the indexed files.\n\n");
+    let mut counts = [0usize; 4];
+    for e in &index.edges {
+        counts[match e.confidence {
+            Confidence::Exact => 0,
+            Confidence::NameOnly => 1,
+            Confidence::Ambiguous => 2,
+            Confidence::Unresolved => 3,
+        }] += 1;
+    }
+    let [exact, named, ambiguous, missing] = counts;
+    out.push_str(&format!("Static links include {exact} exact, {named} by name, {ambiguous} ambiguous and {missing} unresolved. Names can refer to unrelated code. Execution remains unknown.\n\n"));
+    let mut first = BTreeMap::new();
+    for s in &index.symbols {
+        first
+            .entry(&s.file)
+            .and_modify(|line: &mut usize| *line = (*line).min(s.start_line))
+            .or_insert(s.start_line);
+    }
+    let tour = crate::tour::tour(index, 12);
+    if tour.is_empty() {
+        out.push_str("No recommended reading order available.\n\n");
+    } else {
+        out.push_str("### Suggested reading order\n\n");
+        for (i, stop) in tour.iter().enumerate() {
+            let line = first.get(&stop.path).copied().unwrap_or(0);
+            out.push_str(&format!("{}. {}\n", i + 1, source_link(&stop.path, line)));
+        }
+        out.push('\n');
+    }
 }
 
 fn complexity_section(out: &mut String, analysis: &Analysis) {
@@ -148,110 +213,39 @@ fn complexity_section(out: &mut String, analysis: &Analysis) {
         return;
     }
 
-    let (hotspots, per_file) = if complexity_is_stub(analysis) {
-        out.push_str(
-            "_Complexity aggregates unavailable (dependency stub); \
-             the tables below are derived from the raw CFGs._\n\n",
-        );
-        (fallback_hotspots(analysis), fallback_per_file(analysis))
-    } else {
-        (
-            complexity::hotspots(analysis, HOTSPOT_LIMIT)
-                .iter()
-                .map(|h| {
-                    (
-                        h.symbol.clone(),
-                        h.file.clone(),
-                        h.line,
-                        h.cyclomatic,
-                        h.max_nesting,
-                        h.cognitive,
-                    )
-                })
-                .collect(),
-            complexity::per_file(analysis)
-                .iter()
-                .map(|f| (f.file.clone(), f.total, f.max, f.functions))
-                .collect(),
-        )
-    };
-
     out.push_str("### Hotspots\n\n");
     out.push_str(
         "| symbol | file | line | cyclomatic | nesting | cognitive |\n|---|---|---|---|---|---|\n",
     );
-    for (symbol, file, line, cyclomatic, nesting, cognitive) in hotspots.iter().take(HOTSPOT_LIMIT)
-    {
+    for h in complexity::hotspots(analysis, HOTSPOT_LIMIT) {
         out.push_str(&format!(
-            "| `{}` | `{}` | {} | {} | {} | {} |\n",
-            symbol, file, line, cyclomatic, nesting, cognitive
+            "| `{}` | {} | {} | {} | {} | {} |\n",
+            h.symbol,
+            source_link(&h.file, h.line),
+            h.line,
+            h.cyclomatic,
+            h.max_nesting,
+            h.cognitive
         ));
     }
     out.push('\n');
 
     out.push_str("### Per file\n\n");
     out.push_str("| file | total | max | functions |\n|---|---|---|---|\n");
-    for (file, total, max, functions) in &per_file {
-        out.push_str(&format!("| `{file}` | {total} | {max} | {functions} |\n"));
+    for f in complexity::per_file(analysis) {
+        out.push_str(&format!(
+            "| {} | {} | {} | {} |\n",
+            source_link(&f.file, 0),
+            f.total,
+            f.max,
+            f.functions
+        ));
     }
     out.push('\n');
 }
 
-/// `(symbol, file, line, cyclomatic, nesting, cognitive)`, most complex first.
-fn fallback_hotspots(analysis: &Analysis) -> Vec<(String, String, usize, u32, u32, u32)> {
-    let mut rows: Vec<(String, String, usize, u32, u32, u32)> = analysis
-        .cfgs
-        .iter()
-        .map(|c| {
-            let (file, line) = complexity::parse_symbol_id(&c.symbol);
-            (
-                c.symbol.clone(),
-                file,
-                line,
-                c.cyclomatic,
-                c.max_nesting,
-                c.cognitive,
-            )
-        })
-        .collect();
-    rows.sort_by(|a, b| {
-        b.3.cmp(&a.3)
-            .then_with(|| b.4.cmp(&a.4))
-            .then_with(|| a.0.cmp(&b.0))
-    });
-    rows
-}
-
-/// `(file, total, max, functions)` sorted by total desc then file.
-fn fallback_per_file(analysis: &Analysis) -> Vec<(String, u32, u32, usize)> {
-    let mut agg: BTreeMap<String, (u32, u32, usize)> = BTreeMap::new();
-    for c in &analysis.cfgs {
-        let (file, _) = complexity::parse_symbol_id(&c.symbol);
-        let entry = agg.entry(file).or_insert((0, 0, 0));
-        entry.0 = entry.0.saturating_add(c.cyclomatic);
-        entry.1 = entry.1.max(c.cyclomatic);
-        entry.2 += 1;
-    }
-    let mut rows: Vec<(String, u32, u32, usize)> = agg
-        .into_iter()
-        .map(|(file, (total, max, functions))| (file, total, max, functions))
-        .collect();
-    rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    rows
-}
-
 fn unused_variables(out: &mut String, analysis: &Analysis) {
-    // Buy from CORE-4; if that is still a stub (returns nothing while variables
-    // exist) fall back to the documented predicate (`reads == 0`), which is
-    // exactly what the aggregate is specified to return.
-    let count = {
-        let from_helper = complexity::unused_variables(analysis);
-        if from_helper.is_empty() && !analysis.variables.is_empty() {
-            analysis.variables.iter().filter(|v| v.reads == 0).count()
-        } else {
-            from_helper.len()
-        }
-    };
+    let count = metrics::unused_variable_count(analysis);
     out.push_str("## Unused variables\n\n");
     out.push_str(&format!(
         "{count} variable{} with `reads == 0` (dead-code candidates).\n\n",
@@ -358,4 +352,23 @@ fn diagrams(out: &mut String, index: &Index, analysis: &Analysis) {
     out.push_str("### Modules\n\n```mermaid\n");
     out.push_str(&mermaid(index, analysis, &Diagram::Modules));
     out.push_str("```\n");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn paths_are_safe_relative_links() {
+        assert!(source_link("src/a #](x).py", 8).ends_with("(./src/a%20%23%5D%28x%29.py#L8)"));
+        assert_eq!(source_link("../other", 8), "Unavailable");
+        assert_eq!(source_link("/other", 1), "Unavailable");
+        assert!(source_link("file:other.rs", 0).ends_with("(./file%3Aother.rs)"));
+    }
+    #[test]
+    fn report_labels_confidence_and_checkout_scope() {
+        let md = markdown(&Index::new("."), &Analysis::new(), Some("123abc"));
+        assert!(md.contains("HEAD at export `123abc`"));
+        assert!(md.contains("0 ambiguous and 0 unresolved"));
+        assert!(md.contains("[Source guide](#source-guide)"));
+    }
 }
