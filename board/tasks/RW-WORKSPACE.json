@@ -7,7 +7,15 @@
   "phase": "implementation",
   "base": "e92d772",
   "skill": "skills/repowalk/repowalk-atlas/SKILL.md",
-  "artifacts": ["docs/workspace-roadmap.md"],
+  "artifacts": [
+    "docs/workspace-roadmap.md",
+    "crates/core/src/learn.rs",
+    "crates/core/src/modules.rs",
+    "crates/core/src/resolve.rs",
+    "docs/scale.md",
+    "scripts/bench_scale.py",
+    "skills/repowalk/repowalk-scale/SKILL.md"
+  ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T04:30:29Z"
+  "updated": "2026-12-26T04:35:10Z"
 }
