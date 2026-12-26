@@ -28,6 +28,8 @@ Fresh repositories open in **Overview**. Choose **Explore dependencies** to star
 4. **File impact** follows reverse dependencies through cycles and lists potential dependents by shortest hop count. Select **Symbol impact** to restrict traversal to that definition. Use **Path** to inspect individual hops and confidence. Test names only suggest associations. Changing filters also changes the impact analysis.
 5. Use **/** to search and right-click a result for **Explore in Atlas**. Reopen the repository to refresh after changes.
 
+**Inspector** keeps source and map side by side. Select a line to focus the enclosing symbol. The × marker counts indexed incoming call sites under the current filters. Source highlighting is line-based and previews clip individual lines at 2 KiB. Choose **Summary** for facts, **Used by** or **Uses** for neighbors and supporting lines, **Impact → Tests only** for likely tests, or **Run** for sites in an imported trace. **Ask** prepares an editable prompt locally.
+
 ## Investigate a feature
 
 Use **Find evidence** in Overview, Search or Quick Open. Enter a name like `checkout` to find definitions, calls, imports and variables. Choose **Trace** on a variable to step through that binding’s indexed reads and writes. Reverse order helps trace back from a return statement. These references cannot establish which branches ran or track a value through arbitrary transformations.

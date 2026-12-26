@@ -522,7 +522,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                     a.impact = Some(c.impact(&idx, root, a.filter));
                 }
                 let list = a.impact.as_ref().unwrap();
-                ui.weak(format!("Change or remove {} · {} potential dependents · {} possible test files by name · no tests run", c.nodes[root].label,list.rows.len(),list.tests));
+                ui.weak(format!("Change or remove {} · potential dependents {} · Possible test files by name {} · No tests run", c.nodes[root].label,list.rows.len(),list.tests));
                 list.rows.len()
             }
             1 => v.incoming.len(),

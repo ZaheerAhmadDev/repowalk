@@ -40,12 +40,12 @@ fn enclosing(c: &Catalog, idx: &Index, site: &Signal) -> Option<usize> {
 
 impl Journey {
     pub fn build(name: &str, c: &Catalog, idx: &Index, inventory: &Inventory) -> Self {
-        let path = name.split_once(' ').map_or(name, |(_, path)| path);
+        let path = name.split_once("  ").map_or(name, |(_, path)| path);
         let mut result = Self {
             path: path.to_owned(),
             ..Default::default()
         };
-        let matching = |s: &&Signal| s.name.split_once(' ').is_some_and(|(_, url)| url == path);
+        let matching = |s: &&Signal| s.name.split_once("  ").is_some_and(|(_, url)| url == path);
         for site in inventory
             .signals
             .iter()
@@ -208,6 +208,7 @@ mod tests {
         let c = Catalog::build(&idx);
         let inv = repowalk_core::discover::scan(&root, &idx, || false).unwrap();
         let j = Journey::build("fetch  /buy", &c, &idx, &inv);
+        assert_eq!(j.path, "/buy");
         assert_eq!((j.routes, j.requests), (2, 1));
         assert!(j.steps.iter().any(|s| s.role == "Storage" && s.line == 6));
         assert!(j

@@ -51,6 +51,8 @@ pub struct View {
     pub outgoing: Vec<(usize, usize)>,
     pub evidence: Vec<usize>,
     pub incomplete: usize,
+    pub observed: Vec<usize>,
+    pub exact: usize,
 }
 
 impl Catalog {
@@ -271,6 +273,30 @@ impl Catalog {
         })
     }
 
+    // Built on file or filter changes only. Count inbound sites, not distinct callers.
+    pub fn call_markers(&self, idx: &Index, file: usize, filter: Filter) -> HashMap<usize, usize> {
+        let mut markers = HashMap::new();
+        if filter.kind == Some(EdgeKind::Import) {
+            return markers;
+        }
+        for &i in &self.nodes[file].incident {
+            let e = &idx.edges[i];
+            let (Some(_), Some(to)) = self.ends[i] else {
+                continue;
+            };
+            if e.kind != EdgeKind::Call
+                || (filter.exact && e.confidence != Confidence::Exact)
+                || self.file(to) != file
+            {
+                continue;
+            }
+            if let Kind::Symbol(s) = self.nodes[to].kind {
+                *markers.entry(idx.symbols[s].start_line).or_default() += 1;
+            }
+        }
+        markers
+    }
+
     pub fn resolved(&self, i: usize) -> bool {
         matches!(self.ends[i], (Some(_), Some(_)))
     }
@@ -310,6 +336,10 @@ impl Catalog {
                 v.incomplete += 1;
             }
             v.evidence.push(i);
+            if overlay.is_some_and(|o| o.counts.contains_key(&i)) {
+                v.observed.push(i);
+            }
+            v.exact += usize::from(e.confidence == Confidence::Exact && a.is_some() && b.is_some());
             let (Some(a), Some(b)) = (a, b) else { continue };
             let target = |other| {
                 if matches!(n.kind, Kind::Symbol(_)) {
@@ -354,6 +384,7 @@ pub struct Impact {
     pub root: usize,
     pub rows: Vec<(usize, usize)>,
     pub tests: usize,
+    pub test_rows: Vec<(usize, usize)>,
     // dependent -> one shortest step towards root and its evidence edge.
     via: HashMap<usize, (usize, usize)>,
     pub path: Vec<(usize, usize, usize)>,
@@ -418,6 +449,14 @@ impl Catalog {
         result
             .rows
             .sort_by_key(|&(key, depth)| (depth, &self.nodes[key].key));
+        if !tests.is_empty() {
+            result.test_rows = result
+                .rows
+                .iter()
+                .copied()
+                .filter(|&(node, _)| tests.contains(&self.file(node)))
+                .collect();
+        }
         result
     }
 }
@@ -462,6 +501,34 @@ mod tests {
             });
         }
         idx
+    }
+
+    #[test]
+    fn markers_observations_and_inferred_tests_are_independent() {
+        let mut idx = chain(3);
+        idx.files[0].path = "tests/test_order.rs".into();
+        idx.symbols[0].file = idx.files[0].path.clone();
+        idx.symbols[0].id = "tests/test_order.rs:1".into();
+        let c = Catalog::build(&idx);
+        let file = c.ids["src/1.rs"];
+        let f = Filter::default();
+        assert_eq!(c.call_markers(&idx, file, f)[&1], 1);
+        assert!(c
+            .call_markers(&idx, file, Filter { exact: true, ..f })
+            .is_empty());
+        assert_eq!(
+            c.impact(&idx, file, f).test_rows,
+            [(c.ids["tests/test_order.rs"], 1)]
+        );
+        assert!(c.view(&idx, file, f).observed.is_empty());
+        let overlay = repowalk_core::trace::Overlay {
+            run: "local".into(),
+            test: None,
+            revision: "demo".into(),
+            counts: HashMap::from([(1, 3)]),
+            unmatched: 0,
+        };
+        assert_eq!(c.with_trace(&idx, file, f, Some(&overlay)).observed, [1]);
     }
 
     #[test]

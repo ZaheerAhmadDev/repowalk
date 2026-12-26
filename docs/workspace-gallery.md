@@ -53,15 +53,23 @@ Return to the quote file, choose **Explore file impact**, then **Path** for the 
 
 ![Two-hop path from a test](assets/review/path.png)
 
-Select **Inspector** and a source line. The map focuses the enclosing function.
+Select **Inspector** and line 7 of `orders/checkout.py`. The map focuses the enclosing function. The 3× marker counts the three incoming static call sites.
 
 ![Source and dependency map](assets/review/symbol.png)
+
+In the inspector choose **Impact → Tests only → Path**. The possible association is inferred from a test filename and a name-only call. The link opens the source.
+
+![Inferred checkout test and its call path](assets/review/test-witness.png)
 
 ## Compare a run with static evidence
 
 Focus `orders/checkout.py`. Choose **Runtime**, paste [the example JSON](example-trace.json) and select **Match trace**. Three sites match. Missing observations cannot establish that a branch is unreachable.
 
 ![Matched example trace](assets/review/runtime.png)
+
+With the checkout function selected, open **Run** in the inspector. The example reports one incoming call from a test and two outgoing calls. Select a row to check its source.
+
+![Reported test and three matched call sites](assets/review/run-details.png)
 
 Choose the connection dot to `quote.py` to inspect the checkout call on line 10.
 

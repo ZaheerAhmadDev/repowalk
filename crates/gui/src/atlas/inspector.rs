@@ -1,6 +1,6 @@
 //! A single read-only preview. Replacing the receiver detaches an old request.
 use super::{t, App, Kind, Mode, Selection};
-use eframe::egui::{self, RichText, ScrollArea, Ui};
+use eframe::egui::{self, ScrollArea, Ui};
 use std::{io::Read, sync::mpsc};
 
 #[derive(Default)]
@@ -11,6 +11,10 @@ pub(super) struct Preview {
     offsets: Vec<usize>,
     selected: Option<usize>,
     error: Option<String>,
+    tab: usize,
+    tests_only: bool,
+    markers: std::collections::HashMap<usize, usize>,
+    markers_for: Option<super::Filter>,
 }
 
 impl Preview {
@@ -36,6 +40,8 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
     let Some(idx) = app.index.clone() else { return };
     let file = c.file(id);
     let path = &c.nodes[file].key;
+    let v = app.atlas.view(&idx);
+    let mut jump = None;
     let p = &mut app.workspace.preview;
     if p.path != *path {
         *p = Preview {
@@ -97,7 +103,7 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.heading("Source");
+                ui.heading("Details");
                 if ui.button("Edit file").clicked() {
                     open = true;
                 }
@@ -109,6 +115,39 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
             if app.dirty_edits.contains(path) {
                 ui.colored_label(t::warning(), "Unsaved buffer · symbols reflect the index");
             }
+            ui.horizontal_wrapped(|ui| {
+                for (i, label) in ["Source", "Summary", "Used by", "Uses", "Impact", "Run"]
+                    .iter()
+                    .enumerate()
+                {
+                    ui.selectable_value(&mut p.tab, i, *label);
+                }
+                if ui
+                    .link("Ask")
+                    .on_hover_text("Prepare a local summary and preview the prompt")
+                    .clicked()
+                {
+                    app.atlas.assistant.prepare(&c, &idx, id, &v);
+                }
+            });
+            ui.separator();
+            if p.tab != 0 {
+                match details(ui, &mut app.atlas, &c, &idx, &v, p) {
+                    Some(Action::Read(file, line)) => jump = Some((file, line)),
+                    Some(Action::Focus(next)) => focus = Some(next),
+                    None => {}
+                }
+                return;
+            }
+            let syntax = crate::text::editor::editor_language(path);
+            let editor = egui_code_editor::CodeEditor::default()
+                .with_fontsize(t::FONT_SMALL)
+                .with_theme(crate::text::editor::code_theme())
+                .with_numlines(false);
+            if p.markers_for != Some(app.atlas.filter) {
+                p.markers = c.call_markers(&idx, file, app.atlas.filter);
+                p.markers_for = Some(app.atlas.filter);
+            }
             if let Some(e) = &p.error {
                 ui.colored_label(t::warning(), e);
                 return;
@@ -117,7 +156,7 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
                 ui.spinner();
                 return;
             }
-            ui.weak("Select a line to focus its enclosing symbol.");
+            ui.weak("Select a line to focus its symbol. × counts matching call sites.");
             let h = t::row_height();
             let mut scroll = ScrollArea::both()
                 .id_salt(("source", file))
@@ -133,9 +172,20 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
                     let code = p.source
                         [p.offsets[i]..p.offsets.get(line).copied().unwrap_or(p.source.len())]
                         .trim_end();
-                    let text = RichText::new(format!("{line:4}  {code}"))
-                        .monospace()
-                        .size(t::FONT_SMALL);
+                    let snippet = if code.len() > 2048 {
+                        format!("{}…", &code[..code.floor_char_boundary(2048)])
+                    } else {
+                        code.to_owned()
+                    };
+                    let marker = p
+                        .markers
+                        .get(&line)
+                        .map(|n| format!("{n}×"))
+                        .unwrap_or_default();
+                    let row = format!("{marker:>3} {line:>3}  {snippet}");
+                    let text =
+                        egui_code_editor::highlighting::highlight(ui.ctx(), &editor, &row, &syntax)
+                            .0;
                     if ui
                         .add(
                             egui::Button::selectable(range.contains(&line), text)
@@ -169,7 +219,11 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
     if let Some(target) = focus {
         app.atlas.go(target);
     }
-    if open {
+    if let Some((file, line)) = jump {
+        app.selection = Some(Selection::File(file.into()));
+        app.set_mode(Mode::Text);
+        app.jump_line = line;
+    } else if open {
         app.selection = Some(if matches!(n.kind, Kind::Symbol(_)) {
             Selection::Symbol(n.key.clone())
         } else {
@@ -177,4 +231,185 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
         });
         app.set_mode(Mode::Text);
     }
+}
+
+enum Action<'a> {
+    Read(&'a str, Option<usize>),
+    Focus(usize),
+}
+
+fn details<'a>(
+    ui: &mut Ui,
+    a: &mut super::Atlas,
+    c: &'a super::Catalog,
+    idx: &super::Index,
+    v: &super::View,
+    p: &mut Preview,
+) -> Option<Action<'a>> {
+    let id = a.current;
+    let n = &c.nodes[id];
+    let mut action = None;
+    ui.weak("Uses the active map filters.");
+    match p.tab {
+        1 => {
+            ScrollArea::vertical()
+                .id_salt(("facts", id))
+                .show(ui, |ui| {
+                    ui.heading(&n.label);
+                    if let Kind::Symbol(i) = n.kind {
+                        let sym = &idx.symbols[i];
+                        ui.label(format!(
+                            "{:?} · Lines {}–{}",
+                            sym.kind, sym.start_line, sym.end_line
+                        ));
+                        if !sym.signature.is_empty() {
+                            ui.code(&sym.signature);
+                        }
+                        if !sym.doc.is_empty() {
+                            ui.label(&sym.doc);
+                        }
+                    } else {
+                        ui.label(format!("{} lines · {} symbols", n.lines, n.children.len()));
+                    }
+                    ui.separator();
+                    ui.strong("Static evidence");
+                    ui.label(format!(
+                        "Incoming {} · Outgoing {}",
+                        v.incoming.len(),
+                        v.outgoing.len()
+                    ));
+                    ui.label(format!(
+                        "Exact {} · By name {} · Incomplete {}",
+                        v.exact,
+                        v.evidence.len() - v.exact - v.incomplete,
+                        v.incomplete
+                    ));
+                    ui.weak("Name matches are inferred. Missing links can hide dependencies.");
+                    if ui.button("Show map evidence").clicked() {
+                        a.section = 0;
+                    }
+                });
+        }
+        2 | 3 => {
+            let incoming = p.tab == 2;
+            let links = if incoming { &v.incoming } else { &v.outgoing };
+            if links.is_empty() {
+                ui.weak("No matching neighbors.");
+            }
+            ScrollArea::vertical()
+                .id_salt(("neighbors", id, incoming))
+                .show_rows(ui, t::row_height(), links.len(), |ui, range| {
+                    for &(next, count) in &links[range] {
+                        let (edge, _) = v.links[&(incoming, next)];
+                        ui.horizontal(|ui| {
+                            if let Some((file, line)) = c.location(idx, edge) {
+                                let label = line.map_or("File".into(), |n| format!("L{n}"));
+                                if ui
+                                    .link(label)
+                                    .on_hover_text(format!(
+                                        "Open one supporting site in {file} · {:?}",
+                                        idx.edges[edge].confidence
+                                    ))
+                                    .clicked()
+                                {
+                                    action = Some(Action::Read(file, line));
+                                }
+                            }
+                            let node = &c.nodes[next];
+                            let display = format!("{}  ·  {count}  ·  {}", node.label, node.key);
+                            if ui
+                                .add(egui::Button::new(&display).frame(false).truncate())
+                                .on_hover_text(display)
+                                .clicked()
+                            {
+                                action = Some(Action::Focus(next));
+                            }
+                        });
+                    }
+                });
+        }
+        4 => {
+            if a.impact.as_ref().is_none_or(|list| list.root != id) {
+                a.impact = Some(c.impact(idx, id, a.filter));
+            }
+            let list = a.impact.as_mut().unwrap();
+            ui.strong(format!(
+                "Dependents {} · Possible test files {}",
+                list.rows.len(),
+                list.tests
+            ));
+            ui.checkbox(&mut p.tests_only, "Tests only");
+            ui.weak("Test names and dependency paths suggest associations. Execution is unknown.");
+            let rows = if p.tests_only {
+                &list.test_rows
+            } else {
+                &list.rows
+            };
+            let mut explain = None;
+            ScrollArea::vertical()
+                .id_salt(("affected", id, p.tests_only))
+                .show_rows(ui, t::row_height(), rows.len(), |ui, range| {
+                    for &(next, hops) in &rows[range] {
+                        ui.horizontal(|ui| {
+                            if ui.small_button("Path").clicked() {
+                                explain = Some(next);
+                            }
+                            let label = format!("Depth {hops}  ·  {}", c.nodes[next].key);
+                            if ui
+                                .add(egui::Button::new(&label).frame(false).truncate())
+                                .on_hover_text(format!("{hops} steps to {}", n.label))
+                                .clicked()
+                            {
+                                action = Some(Action::Focus(next));
+                            }
+                        });
+                    }
+                });
+            if let Some(next) = explain {
+                list.explain(next);
+                a.section = if matches!(n.kind, Kind::Symbol(_)) {
+                    5
+                } else {
+                    4
+                };
+            }
+        }
+        _ => {
+            let Some(run) = &a.runtime.overlay else {
+                ui.weak("No run loaded. Use Runtime on the map to import a call trace.");
+                return None;
+            };
+            ui.strong(format!("{} · {}", run.run, run.revision));
+            ui.label(format!(
+                "Reported test · {}",
+                run.test.as_deref().unwrap_or("Unknown")
+            ));
+            ui.label(format!("Matching call sites {}", v.observed.len()));
+            ui.weak("Only observed calls are shown. Other lines have unknown coverage.");
+            ScrollArea::vertical().id_salt(("observed", id)).show_rows(
+                ui,
+                t::row_height(),
+                v.observed.len(),
+                |ui, range| {
+                    for &edge in &v.observed[range] {
+                        if let Some((file, line)) = c.location(idx, edge) {
+                            let label = format!(
+                                "{}×   {file}:{}   ·   {}",
+                                run.counts[&edge], idx.edges[edge].line, idx.edges[edge].caller
+                            );
+                            if ui
+                                .add(egui::Button::new(&label).frame(false).truncate())
+                                .on_hover_text(label)
+                                .clicked()
+                            {
+                                action = Some(Action::Read(file, line));
+                            }
+                        }
+                    }
+                },
+            );
+        }
+    }
+
+    action
 }
