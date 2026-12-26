@@ -126,15 +126,18 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
                 {
                     ui.selectable_value(&mut p.tab, i, *label);
                 }
-                if ui
-                    .link("Ask")
-                    .on_hover_text("Prepare a local summary and preview the prompt")
-                    .clicked()
-                {
-                    app.atlas.assistant.prepare(&c, &idx, id, &v);
-                }
+                ui.selectable_value(&mut p.tab, 6, "Ask")
+                    .on_hover_text("Pin an offline explanation and an editable draft here");
             });
             ui.separator();
+            if p.tab == 6 {
+                if let Some((file, line)) = app.atlas.assistant.panel(ui, &c, &idx, id, &v) {
+                    if let Some(&target) = c.ids.get(&file) {
+                        jump = Some((c.nodes[target].key.as_str(), Some(line)));
+                    }
+                }
+                return;
+            }
             if p.tab != 0 {
                 match details(ui, &mut app.atlas, &c, &idx, &v, p) {
                     Some(Action::Read(file, line)) => jump = Some((file, line)),

@@ -86,6 +86,13 @@ fn git(root: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Optional evidence label only. A working tree can differ from this commit.
+pub fn local_head(root: &Path) -> Option<String> {
+    revision(root, "HEAD")
+        .ok()
+        .filter(|s| s.len() >= 10 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+}
+
 pub(crate) fn revision(root: &Path, name: &str) -> Result<String> {
     ensure!(!name.trim().is_empty(), "Enter a commit or branch.");
     let value = git(

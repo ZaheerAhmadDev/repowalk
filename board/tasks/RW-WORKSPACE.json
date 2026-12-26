@@ -93,8 +93,10 @@
     "docs/assets/review/tour-start.png",
     "crates/core/src/coverage.rs",
     "docs/assets/review/lcov.png",
-    "docs/example-coverage.info"
+    "docs/example-coverage.info",
+    "docs/assets/review/ask-panel.png",
+    "docs/assets/review/ask-pin.png"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T14:02:11Z"
+  "updated": "2026-12-26T14:04:18Z"
 }

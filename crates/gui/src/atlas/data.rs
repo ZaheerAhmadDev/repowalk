@@ -24,6 +24,7 @@ pub struct Node {
 
 #[derive(Default)]
 pub struct Catalog {
+    pub head: Option<String>,
     pub guide: super::guide::Guide,
     pub boundaries: Vec<super::guide::Boundary>,
     pub hubs: Vec<(usize, (usize, usize))>,
