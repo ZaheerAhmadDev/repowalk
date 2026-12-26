@@ -612,6 +612,12 @@ impl App {
         // without this gate every `g` in the editor flipped the pane to
         // Graph. Ctrl-combos keep working while editing.
         let editing = ctx.egui_wants_keyboard_input();
+        if self.atlas.finder.open {
+            if esc {
+                self.atlas.finder.open = false;
+            }
+            return;
+        }
         if self.atlas.assistant.visible() {
             if esc {
                 self.atlas.assistant.close();
@@ -1721,6 +1727,7 @@ impl eframe::App for App {
         });
 
         // Overlays.
+        crate::atlas::evidence::window(&ctx, self);
         self.atlas.assistant.window(&ctx);
         self.open_popup(&ctx);
         self.command_palette(&ctx);

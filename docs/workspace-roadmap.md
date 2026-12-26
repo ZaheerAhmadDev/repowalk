@@ -3,7 +3,7 @@
 ## Resume here
 
 - Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
-- Current work **2E / 5A / 5C**. Wire discover::scan to opt-in GUI search, map and source navigation.
+- Current work **6A / 6B**. Add local explanations, reviewed evidence anchors, model cancellation and safer default context. Then revisit 3B, 3C and 7A.
 - This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
 - Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
 - Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
@@ -35,7 +35,7 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 - [ ] **2B** Build a useful opening overview. Explain the likely purpose with evidence or show unknown. Show entry points, major components and communication, business logic candidates, complex or tightly coupled areas and an ordered first read. Each answer opens supporting source or a map. Handle empty, unsupported and partially indexed checkouts.
 - [ ] **2C** Make Atlas the main canvas. Add collapsible, resizable panels and distraction-free canvas mode. The inspector shows summary, used by, uses, impact, source and optional Ask. Selection survives view changes and back navigation. Preserve unsaved edits.
 - [ ] **2D** Apply consistent type scale, spacing, hierarchy, both themes, compact density and font scaling. Give responsibilities distinct icons and accessible text. Reveal labels and advanced controls on demand. Support keyboard, focus, narrow windows and reduced motion. Use smooth transitions that preserve position. Check legibility on real screenshots.
-- [ ] **2E** Unify search across files, symbols, dependencies, relationships, routes and config as providers become available. Keep regex, quick open, usage, call sites, action search and keyboard jumps. Rank deterministically and explain matches.
+- [x] **2E** Unify search across files, symbols, dependencies, relationships, routes and config as providers become available. Keep regex, quick open, usage, call sites, action search and keyboard jumps. Rank deterministically and explain matches.
 
 | Existing surfaces | Destination and parity check |
 | --- | --- |
@@ -66,6 +66,7 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 
 ## 5 · Follow behavior and data
 
+- [x] **5A.1** Resolve a local binding to its declaration and ordered read/write sites with reverse traversal and source links.
 - [ ] **5A** Trace a value from origin through assignments, arguments, returns, transformations and storage. Show line-level evidence in both directions and explicit gaps at unsupported dynamic behavior.
 - [ ] **5B** Discover feature paths such as login, checkout and upload. Link UI triggers, routes, middleware, handlers, downstream services and storage. Keep alternative paths and uncertainty visible.
 - [x] **5C.1** Opt-in syntax adapters for literal route and request paths and configuration, environment, flag and storage names. Keep defaults, queries and payloads out.
@@ -110,3 +111,4 @@ Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow sc
 - **4D** · File and symbol impact show shortest paths, hop-level confidence and links to available source lines. Candidate test files use path conventions. Four Atlas data tests passed including cycles, deleted targets, sibling isolation, ambiguous links and exact-only filtering. The simulation concerns definitions present in the current index. Already deleted files need historical indexing for their former callers.
 - **4B.1 / 4C.1 / 7B.1** · Added aligned local structure with static relation hints, possible duplicate counts, folder and path filters, next/previous within matches and a 100-commit history picker. Verified temp Git history and structure alignment. Native demo followed shipping/quote.py to a two-hop caller. 510 Rust tests passed and strict Clippy green. Replaced a missing arrow glyph with a word after inspection. Historical project-wide reachability and cycles remain open.
 - **5C.1** · Reuse the bundled syntax parsers, limit each file to 2 MiB and the inventory to 50,000 names. Positive Python, Go, TypeScript and Rust fixture and negative comment, query string, default value and dynamic argument checks passed with cargo test -p repowalk-core --lib discover::. These are API patterns, not confirmed runtime handlers. No GUI entry point in this slice.
+- **2E / 5A.1** · Find evidence opens via Overview, Search or Ctrl+P. Ranked search test passed, Clippy green. On the native 12-file example, Scan disk returned 5 signals across route, request, flag, environment and storage. Traced postage to two writes and one read, opened the supporting line and followed shipping impact to a possible test. Disk scans opt-in, latest results local to the active repository, first 300 shown. Source order describes references only. Value transfer across calls and dynamic dispatch still open.

@@ -2,6 +2,7 @@
 //! every list. The atlas never opens editor buffers while browsing.
 mod assistant;
 mod canvas;
+pub mod evidence;
 pub mod inspector;
 mod review;
 pub mod workspace;
@@ -29,6 +30,7 @@ pub struct Atlas {
     impact: Option<data::Impact>,
     section: usize,
     panel: usize,
+    pub finder: evidence::Finder,
     pub assistant: assistant::Assistant,
 }
 

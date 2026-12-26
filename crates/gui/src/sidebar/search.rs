@@ -148,6 +148,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     if box_resp.response.changed() {
         app.list_cursor = 0;
     }
+    if ui.link("Find evidence").clicked() {
+        app.atlas.finder.start(&app.query);
+    }
     if app.search_focus {
         app.search_focus = false;
         box_resp.response.request_focus();
