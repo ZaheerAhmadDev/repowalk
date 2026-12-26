@@ -1,0 +1,70 @@
+# Review a checkout change with RepoWalk
+
+This walkthrough uses a small, intentionally flawed checkout project. It includes incomplete API examples, a duplicate definition and an illustrative trace. The trace is sample input. No checkout code or tests were executed. The screenshots show the native desktop interface.
+
+Create a new folder outside this repository with Python 3 and Git, then open it with RepoWalk. The script refuses to overwrite an existing directory.
+
+```sh
+python3 scripts/review_demo.py ../review-example
+cargo run --locked -p repowalk-gui -- ../review-example
+```
+
+## Start at the system
+
+Overview identifies the main entry point, the largest components and links between them. The project purpose is unknown because the entry function lacks a documentation comment.
+
+![Entry point and component traffic](assets/review/workspace.png)
+
+## Find the checkout path
+
+Choose **Find evidence → Scan disk and find** with the input empty. Compare the TypeScript request with the Python route. They share a literal path. The scan also finds an environment key, a feature flag and a storage reference.
+
+![Five inferred references](assets/review/adapters.png)
+
+Search for `checkout` to find the definition, static calls and related files. Select a result for source or use **Map** for the containing file.
+
+![Checkout search results](assets/review/checkout.png)
+
+Search for `postage` and choose **Trace** beside `shipping/quote.py`. The initial assignment, adjustment and return all reference the same binding. **Reverse order** reads back from the return.
+
+![Postage references](assets/review/trace.png)
+
+## Review the patch
+
+In **Changes**, select `shipping/quote.py` and **Before / after**. A new helper handles the international fee. The colors and labels distinguish changes from possible neighbors.
+
+![Aligned shipping calls](assets/review/comparison.png)
+
+Select `orders/stock.py` and **Source diff**. A second definition of `reserve` deserves attention. The warning is based on name counts.
+
+![Duplicate definition and diff](assets/review/duplicate.png)
+
+## Check consequences
+
+Return to the quote file, choose **Explore file impact**, then **Path** for the possible test. Each hop shows how the link was resolved.
+
+![Two-hop path from a test](assets/review/path.png)
+
+Select **Inspector** and a source line. The map focuses the enclosing function.
+
+![Source and dependency map](assets/review/symbol.png)
+
+## Compare a run with static evidence
+
+Focus `orders/checkout.py`. Choose **Runtime**, paste [the example JSON](example-trace.json) and select **Match trace**. Three sites match. Missing observations cannot establish that a branch is unreachable.
+
+![Matched example trace](assets/review/runtime.png)
+
+Choose the connection dot to `quote.py` to inspect the checkout call on line 10.
+
+![Checkout source at the call site](assets/review/edge-source.png)
+
+## Save your place
+
+Pin a map in Atlas. **Saved** keeps project-specific filters and reading progress.
+
+![Saved investigation](assets/review/saved.png)
+
+Use **Health** to prioritize files by complexity and inspect configured rules.
+
+![Health and hotspots](assets/review/health.png)

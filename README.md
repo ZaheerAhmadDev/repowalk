@@ -4,7 +4,7 @@
 
 **A local-first desktop explorer for unfamiliar codebases.** Start at an entry point, explore one dependency neighborhood at a time and open the source behind each link. No AI service, account, or API key is required.
 
-[Try the bundled example](#quick-start) · [Explore the workflow](#a-first-walkthrough) · [Architecture and internals](docs/architecture.md) · [Upstream project](https://github.com/ZaheerAhmadDev/repowalk)
+[View the screenshot walkthrough](docs/workspace-gallery.md) · [Try the bundled example](#quick-start) · [Explore the workflow](#a-first-walkthrough) · [Architecture and internals](docs/architecture.md) · [Upstream project](https://github.com/ZaheerAhmadDev/repowalk)
 
 ## Quick start
 
