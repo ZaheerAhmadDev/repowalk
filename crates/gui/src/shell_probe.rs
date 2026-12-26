@@ -1486,3 +1486,65 @@ fn project_overview_to_inspector_and_saved_filter() {
     h.run_steps(3);
     assert_eq!(h.state().workspace.page, Page::Health);
 }
+
+#[test]
+fn atlas_source_focus_and_history_preserve_a_dirty_buffer() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let app = h.state_mut();
+    app.adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    let path = "tool.py";
+    app.atlas.follow(Some(&Selection::File(path.into())));
+    app.workspace.inspector = true;
+    h.run_steps(3);
+    h.get_by_label("Edit file").click_accesskit();
+    h.run_steps(2);
+    let app = h.state_mut();
+    app.editor_buffers
+        .get_mut(path)
+        .unwrap()
+        .push_str("\n# local edit\n");
+    app.dirty_edits.insert(path.into());
+    app.set_mode(Mode::Atlas);
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("Unsaved buffer").is_some());
+    h.get_by_label_contains("def step_one").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::Symbol("tool.py:9".into()))
+    );
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::File(path.into())));
+    h.get_by_label("Forward").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::Symbol("tool.py:9".into()))
+    );
+    assert!(h.state().dirty_edits.contains(path));
+    assert!(h.state().editor_buffers[path].ends_with("# local edit\n"));
+}
+
+#[test]
+fn atlas_drill_from_class_to_method_and_trace() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/basket");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    for label in [
+        "Basket    ·    Class",
+        "save    ·    Method",
+        "Trace total ",
+    ] {
+        h.get_by_label("Drill down").click_accesskit();
+        h.run_steps(3);
+        h.get_by_label_contains(label).click_accesskit();
+        h.run_steps(3);
+    }
+    assert!(h.query_by_label_contains("Indexed references").is_some());
+}

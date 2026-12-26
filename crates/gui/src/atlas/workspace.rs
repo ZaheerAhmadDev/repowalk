@@ -46,6 +46,8 @@ struct Bookmark {
     #[serde(default)]
     grouped: bool,
     #[serde(default)]
+    drill: bool,
+    #[serde(default)]
     camera: canvas::Camera,
     #[serde(default)]
     section: usize,
@@ -64,6 +66,7 @@ impl Bookmark {
             kind: a.filter.kind,
             exact: a.filter.exact,
             grouped: a.filter.grouped,
+            drill: a.drill,
             camera: a.camera,
             section: a.section,
             panel: a.panel,
@@ -77,6 +80,7 @@ impl Bookmark {
             grouped: self.grouped,
         };
         a.camera = self.camera;
+        a.drill = self.drill;
         a.panel = self.panel.min(2);
         a.section = match (self.section, a.catalog.nodes[id].kind) {
             (1 | 2, _)

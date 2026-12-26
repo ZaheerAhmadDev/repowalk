@@ -9,6 +9,7 @@ use std::{collections::BTreeMap, io::Read, path::Path};
 
 #[derive(Default)]
 pub struct Guide {
+    pub details: super::details::Details,
     pub source_files: usize,
     pub packages: Vec<(usize, usize)>,
     pub description: Option<(String, usize, String)>,
@@ -107,6 +108,7 @@ fn description(idx: &Index) -> Option<(String, usize, String)> {
 
 impl Catalog {
     pub fn prepare_guide(&mut self, idx: &Index, analysis: &Analysis) {
+        self.guide.details = super::details::Details::build(self, idx, analysis);
         self.guide.description = description(idx);
         let mut candidates = Vec::new();
         for cfg in &analysis.cfgs {

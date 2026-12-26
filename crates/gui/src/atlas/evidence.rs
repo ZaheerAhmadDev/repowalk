@@ -128,6 +128,12 @@ pub struct Finder {
     loading_transfers: Option<mpsc::Receiver<super::lineage::Lineage>>,
 }
 impl Finder {
+    pub(super) fn trace_binding(&mut self, analysis: &Analysis, id: usize) {
+        self.start(&analysis.variables[id].name);
+        self.error = None;
+        self.trace = Some(trace_steps(analysis, id));
+    }
+
     pub fn start(&mut self, q: &str) {
         self.open = true;
         self.query = q.into();
@@ -402,8 +408,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             });
         });
         if let Some(e)=&f.error{ui.colored_label(t::warning(),e);}
-        let Some(results)=&f.results else{return;};
-        if let Some(inv)=&results.inventory{
+        if let Some(inv)=f.results.as_ref().and_then(|r|r.inventory.as_ref()){
             ui.weak(format!("{} files scanned · {} skipped · {} inferred references{} · disk may differ from the index",inv.scanned,inv.skipped,inv.signals.len(),if inv.truncated{" (limit reached)"}else{""}));
         }
         if let Some(j)=&f.journey{
@@ -418,7 +423,9 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             ui.horizontal_wrapped(|ui|{
                 ui.heading(format!("{}   ·   {:?}",v.name,v.kind));
                 ui.toggle_value(&mut f.reverse,"Reverse order");
-                if ui.button("Back to results").clicked(){back=true;}
+                if f.results.is_some(){
+                    if ui.button("Back to results").clicked(){back=true;}
+                }else if ui.button("Back to map").clicked(){f.open=false;}
             });
             ui.weak("Indexed references in source order. Execution order and dynamic storage are unknown.");
             if ui.link(format!("Declaration   {}:{}",v.file,v.decl_line)).clicked(){action=Some(Action::Source(v.file.clone(),v.decl_line));}
@@ -440,6 +447,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             else if let Some(other)=next { f.trace=Some(trace_steps(a,other)); }
             return;
         }
+        let Some(results)=&f.results else{return;};
         ui.strong(format!("Results for “{}”   ·   {}{}",results.query,results.hits.len(),if results.hits.len()==300 {" (limit reached)"}else{""}));
         let (intent,term)=Intent::parse(&results.query);
         ui.weak(intent.hint());
@@ -491,7 +499,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             _ => {}
         }
     }
-    f.open = open && action.is_none();
+    f.open = f.open && open && action.is_none();
     if !f.open {
         f.pending = None;
         f.cancel = None;

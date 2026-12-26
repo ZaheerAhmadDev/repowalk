@@ -209,3 +209,7 @@ Contributions are welcome. Look for small, labeled issues to get started, and op
 ## License
 
 [Apache-2.0](LICENSE). This is Hassan Raza’s fork of [RepoWalk by Zaheer Ahmad and contributors](https://github.com/ZaheerAhmadDev/repowalk).
+
+### Explore inside a map node
+
+Choose **Drill down** or zoom in past 160% to reveal folders, files, definitions, methods and indexed variables where available. Pick **Control flow** to follow the selected function or **Trace** beside a binding to follow its value. **Back** restores the previous position and filters. **Group by component** bundles external neighbors by package or top folder. Check the individual source sites in Evidence. [See the basket example](docs/workspace-gallery.md#go-from-a-class-to-a-stored-value).
