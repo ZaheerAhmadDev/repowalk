@@ -3,6 +3,7 @@
 mod assistant;
 mod canvas;
 pub mod inspector;
+mod review;
 pub mod workspace;
 pub use canvas::motif;
 mod data;

@@ -2,6 +2,7 @@
 pub mod analysis;
 pub mod analyze;
 mod cache_lock;
+pub mod changes;
 pub mod cognitive;
 pub mod complexity;
 pub mod export;

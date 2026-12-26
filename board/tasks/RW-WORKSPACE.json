@@ -30,8 +30,12 @@
     "crates/gui/src/repository_open.rs",
     "crates/gui/src/atlas/inspector.rs",
     "crates/gui/src/atlas/workspace.rs",
-    "crates/gui/src/read.rs"
+    "crates/gui/src/read.rs",
+    "crates/core/src/changes.rs",
+    "crates/core/src/lib.rs",
+    "crates/core/src/walk.rs",
+    "crates/gui/src/atlas/review.rs"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T05:24:33Z"
+  "updated": "2026-12-26T05:26:46Z"
 }

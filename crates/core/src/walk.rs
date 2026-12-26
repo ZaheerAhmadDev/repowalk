@@ -61,7 +61,7 @@ fn is_noise(name: &OsStr) -> bool {
     name.to_str().is_some_and(|n| SKIP_DIRS.contains(&n))
 }
 
-fn lang_of(path: &Path) -> String {
+pub(crate) fn lang_of(path: &Path) -> String {
     let Some(ext) = path.extension().and_then(OsStr::to_str) else {
         return "other".to_string();
     };
