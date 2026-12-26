@@ -232,6 +232,10 @@ pub struct Commit {
 
 /// Latest commits touching the open project. Never populate this by fetching.
 pub fn history(root: &Path) -> Result<Vec<Commit>> {
+    recent_history(root, false)
+}
+
+pub fn recent_history(root: &Path, since_midnight: bool) -> Result<Vec<Commit>> {
     let output = git(
         root,
         &[
@@ -239,7 +243,13 @@ pub fn history(root: &Path) -> Result<Vec<Commit>> {
             "--no-show-signature",
             "-100",
             "-z",
-            "--format=%H%x00%cs%x00%s",
+            if since_midnight {
+                "--since=midnight"
+            } else {
+                "--no-decorate"
+            },
+            "--date=format-local:%Y-%m-%d",
+            "--format=%H%x00%cd%x00%s",
             "--",
             ".",
         ],
@@ -508,6 +518,11 @@ mod tests {
         assert_eq!(log.len(), 2);
         assert_eq!(log[1].id, first);
         assert_eq!(log[0].subject, "two");
+        let today = recent_history(&sub, true).unwrap();
+        assert!(today
+            .iter()
+            .all(|c| log.iter().any(|entry| entry.id == c.id)));
+        assert_eq!(today.first().map(|c| &c.id), Some(&log[0].id));
         let history = compare(&root, &first, Target::Revision("main".into())).unwrap();
         assert_eq!(history.changes.len(), 1);
         assert_eq!(history.architecture(&root).unwrap().files, [1, 1]);

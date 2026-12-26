@@ -1,6 +1,6 @@
 //! Explicit, local evidence search. Keep the last results until the next
 //! request. Snapshot and cancellation belong to the current repository.
-use super::{t, App, Index, Mode, Selection};
+use super::{questions::Intent, t, App, Index, Mode, Selection};
 use eframe::egui::{self, ScrollArea};
 use repowalk_core::{
     analysis::Analysis,
@@ -27,7 +27,8 @@ fn search(
     signals: Option<&Inventory>,
     query: &str,
 ) -> Vec<Hit> {
-    let q = query.trim().to_lowercase();
+    let (intent, term) = Intent::parse(query);
+    let q = term.to_lowercase();
     let mut hits = BTreeSet::new();
     let mut add = |kind: &'static str, name: &str, file: &str, line, variable| {
         let lower = name.to_lowercase();
@@ -44,6 +45,9 @@ fn search(
         } else {
             return;
         };
+        if !intent.matches(kind, lower == q) {
+            return;
+        }
         hits.insert(Hit {
             score,
             kind,
@@ -132,7 +136,20 @@ impl Finder {
 
 enum Action {
     Source(String, usize),
-    Map(usize, bool),
+    Map(usize, Intent),
+    Tour,
+    Changes(bool),
+}
+
+fn target(c: &super::Catalog, hit: &Hit) -> Option<usize> {
+    let &file = c.ids.get(&hit.file)?;
+    if hit.kind != "Symbol" {
+        return Some(file);
+    }
+    let id = *c.ids.get(&format!("{}:{}", hit.file, hit.line))?;
+    let node = &c.nodes[id];
+    (matches!(node.kind, super::Kind::Symbol(_)) && node.label == hit.name && c.file(id) == file)
+        .then_some(id)
 }
 
 fn show_journey(
@@ -221,15 +238,23 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
         }
     }
     egui::Window::new("Find evidence").default_width(730.).open(&mut open).vscroll(true).show(ctx,|ui|{
-        ui.weak("Search the index for files, symbols, calls, imports and values. Scan disk to include route, request, environment, config, flag and storage names.");
+        ui.weak("Search the index or ask a local question. Scan disk to include API routes, requests, environment keys, flags and storage names.");
         ui.horizontal_wrapped(|ui|{
-            let field=ui.add(egui::TextEdit::singleline(&mut f.query).desired_width(270.).hint_text("checkout, PORT, /login…"));
+            let field=ui.add(egui::TextEdit::singleline(&mut f.query).desired_width(320.).hint_text("Name, path or Who calls checkout?"));
             if ui.button("Find").clicked() || (field.lost_focus() && ui.input(|i|i.key_pressed(egui::Key::Enter))){request=Some(false);}
             if ui.button("Scan disk and find").on_hover_text("Read supported source files up to 2 MiB each. An empty query lists just the scan. No code is executed.").clicked(){request=Some(true);}
             if f.pending.is_some(){
                 ui.spinner();
                 if ui.button("Cancel").clicked(){f.pending=None;f.cancel=None;}
             }
+        });
+        ui.collapsing("Example questions · offline",|ui|{
+            ui.weak("Choose an example, edit the name and select Find. No model is contacted.");
+            ui.horizontal_wrapped(|ui|{
+                for question in ["Who calls checkout?", "What does checkout call?", "What if I remove checkout?", "Why does checkout exist?", "Where does postage come from?", "What happens when I click checkout?", "How does authentication work?", "What changed today?", "Where should I start?"]{
+                    if ui.small_button(question).clicked(){f.query=question.into();}
+                }
+            });
         });
         if let Some(e)=&f.error{ui.colored_label(t::warning(),e);}
         let Some(results)=&f.results else{return;};
@@ -242,12 +267,13 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             return;
         }
         if let (Some((i,steps)),Some(a))=(&f.trace,analysis.as_ref()){
+            let mut back=false;
             let v=&a.variables[*i];
             ui.separator();
             ui.horizontal_wrapped(|ui|{
                 ui.heading(format!("{}   ·   {:?}",v.name,v.kind));
                 ui.toggle_value(&mut f.reverse,"Reverse order");
-                if ui.button("Back to results").clicked(){request=Some(false);}
+                if ui.button("Back to results").clicked(){back=true;}
             });
             ui.weak("Binding references in source order. Argument passing, aliases, dynamic storage and runtime order remain unknown.");
             if ui.link(format!("Declaration   {}:{}",v.file,v.decl_line)).clicked(){action=Some(Action::Source(v.file.clone(),v.decl_line));}
@@ -259,16 +285,32 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     if ui.add(egui::Button::new(label).truncate()).on_hover_text(&u.snippet).clicked(){action=Some(Action::Source(u.file.clone(),u.line));}
                 }
             });
+            if back { f.trace=None; }
             return;
         }
-        ui.strong(format!("{} matches for “{}”   ·   first 300",results.hits.len(),results.query));
-        ui.weak("Exact names first, then prefix, substring, category and path. Impact uses the containing file.");
+        ui.strong(format!("Results for “{}”   ·   {}{}",results.query,results.hits.len(),if results.hits.len()==300 {" (limit reached)"}else{""}));
+        let (intent,term)=Intent::parse(&results.query);
+        ui.weak(intent.hint());
+        if results.hits.is_empty() {
+            if intent!=Intent::Search {
+                ui.label(format!("No matching evidence for “{term}”. Check the name or path."));
+                if ui.button("Search this term instead").clicked(){f.query=term.into();request=Some(false);}
+            }
+            return;
+        }
         ScrollArea::vertical().max_height(380.).id_salt(("found",&results.query)).show_rows(ui,t::row_height(),results.hits.len(),|ui,range|{
             for hit in &results.hits[range] {
                 ui.horizontal(|ui|{
-                    if let Some(&id)=c.ids.get(&hit.file){
-                        if ui.small_button("Map").clicked(){action=Some(Action::Map(id,false));}
-                        if ui.small_button("Impact").clicked(){action=Some(Action::Map(id,true));}
+                    if let Some(id)=target(c,hit){
+                        let (label,mode)=match intent{
+                            Intent::Callers=>("Used by",intent),
+                            Intent::Dependencies=>("Uses",intent),
+                            Intent::Purpose=>("Summary",intent),
+                            Intent::Impact=>("Impact",intent),
+                            _=>("Map",Intent::Search),
+                        };
+                        if ui.small_button(label).clicked(){action=Some(Action::Map(id,mode));}
+                        if mode!=Intent::Impact && ui.small_button("Impact").clicked(){action=Some(Action::Map(id,Intent::Impact));}
                     }
                     if let Some(inv)=results.inventory.as_ref().filter(|_|matches!(hit.kind,"Route"|"Request")){
                         if ui.small_button("Follow").on_hover_text("Match request paths, handlers and static calls").clicked(){
@@ -277,6 +319,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     }
                     if let (Some(i),Some(a))=(hit.variable,analysis.as_ref()){
                         if ui.small_button("Trace").clicked(){
+                            f.reverse=intent==Intent::Origin;
                             let v=&a.variables[i];
                             let mut steps:Vec<_>=a.uses.iter().enumerate().filter_map(|(j,u)|(u.target==v.id && u.file==v.file).then_some(j)).collect();
                             steps.sort_by_key(|&j|(a.uses[j].line,a.uses[j].col));
@@ -291,7 +334,20 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             }
         });
     });
+    if request.is_some() {
+        match Intent::parse(&f.query).0 {
+            Intent::Today => action = Some(Action::Changes(true)),
+            Intent::Changes => action = Some(Action::Changes(false)),
+            Intent::Tour => action = Some(Action::Tour),
+            _ => {}
+        }
+    }
     f.open = open && action.is_none();
+    if !f.open {
+        f.pending = None;
+        f.cancel = None;
+        request = None;
+    }
     if let (Some(scan), Some(root)) = (request, app.repo.clone()) {
         f.trace = None;
         f.journey = None;
@@ -324,10 +380,32 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
         });
     }
     match action {
-        Some(Action::Map(id, impact)) => {
+        Some(Action::Tour) => super::workspace::start_tour(app),
+        Some(Action::Changes(today)) => {
+            app.workspace.page = super::workspace::Page::Changes;
+            if today {
+                app.workspace.review.open_history(true);
+            }
+        }
+        Some(Action::Map(id, intent)) => {
             super::workspace::jump(app, id);
             app.atlas.filter = Default::default();
-            app.atlas.section = if impact { 4 } else { 0 };
+            app.atlas.section = match intent {
+                Intent::Impact
+                    if matches!(app.atlas.catalog.nodes[id].kind, super::Kind::Symbol(_)) =>
+                {
+                    5
+                }
+                Intent::Impact => 4,
+                Intent::Callers => 1,
+                Intent::Dependencies => 2,
+                Intent::Purpose => {
+                    app.workspace.inspector = true;
+                    app.workspace.preview.summary();
+                    0
+                }
+                _ => 0,
+            };
         }
         Some(Action::Source(path, line)) => {
             app.select(Selection::File(path));
@@ -342,6 +420,22 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
 mod tests {
     use super::*;
     use repowalk_core::model::{CallSite, FileEntry};
+    #[test]
+    fn questions_resolve_only_indexed_definitions() {
+        let root =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+        let idx = repowalk_core::pipeline::build_index(&root, &|_| {}).unwrap();
+        let c = super::super::Catalog::build(&idx);
+        let sym = &idx.symbols[0];
+        let q = format!("Who calls {}?", sym.name);
+        let found = search(&idx, None, None, &q);
+        assert!(found.iter().any(|h| target(&c, h) == Some(c.ids[&sym.id])));
+        assert!(search(&idx, None, None, "What if I remove imaginaryMissingName?").is_empty());
+        let mut bad = found.into_iter().find(|h| h.kind == "Symbol").unwrap();
+        bad.name = "not a real name".into();
+        assert!(target(&c, &bad).is_none());
+    }
+
     #[test]
     fn evidence_search_ranks_by_name_and_links_scanned_sites() {
         let mut idx = Index::new(".");

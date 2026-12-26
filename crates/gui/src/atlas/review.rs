@@ -49,11 +49,19 @@ pub(super) struct Review {
     map: bool,
     filtered: bool,
     show_history: bool,
+    since_midnight: bool,
     loading_history: Option<Response<Vec<changes::Commit>>>,
     history: Option<Result<Vec<changes::Commit>, String>>,
 }
 
 impl Review {
+    pub(super) fn open_history(&mut self, since_midnight: bool) {
+        self.since_midnight = since_midnight;
+        self.loading_history = None;
+        self.history = None;
+        self.show_history = true;
+    }
+
     fn compare(&mut self, ui: &Ui, root: PathBuf) {
         let base = self.base.clone();
         let target = match self.mode {
@@ -106,7 +114,8 @@ fn timeline(ui: &mut Ui, state: &mut Review, root: &std::path::Path) -> bool {
     }
     if state.history.is_none() && state.loading_history.is_none() {
         let dir = root.to_owned();
-        state.loading_history = Some(job(ui, move || changes::history(&dir)));
+        let since = state.since_midnight;
+        state.loading_history = Some(job(ui, move || changes::recent_history(&dir, since)));
     }
     if let Some(result) = poll(&mut state.loading_history) {
         state.history = Some(result);
@@ -123,7 +132,9 @@ fn timeline(ui: &mut Ui, state: &mut Review, root: &std::path::Path) -> bool {
                 ui.weak(e);
             }
             Some(Ok(items)) => {
-                ui.weak("Select a baseline or target to compare commits affecting this project.");
+                if state.since_midnight {ui.strong("Commits since local midnight");ui.weak("Uncommitted work has no commit time. Review it separately under Working tree.");}
+                if items.is_empty(){ui.weak("No matching commits.");}
+                else {ui.weak("Select a baseline or target to compare commits affecting this project.");}
                 ScrollArea::vertical().max_height(390.).show_rows(
                     ui,
                     t::row_height(),
@@ -257,8 +268,10 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             refresh = true;
         }
         if ui.button("History").clicked() {
-            state.history = None;
-            state.show_history = true;
+            state.open_history(false);
+        }
+        if ui.button("Today").clicked() {
+            state.open_history(true);
         }
         if let Some(id) = baseline {
             if ui.button("Since review").on_hover_text(&id).clicked() {

@@ -11,6 +11,7 @@ pub use canvas::motif;
 mod data;
 mod guide;
 mod journey;
+mod questions;
 use crate::{
     app::{App, Mode, Selection},
     sidebar::{self, Meta},
@@ -557,7 +558,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                         } else if count == 0 {
                             format!("{} lines", target.lines)
                         } else {
-                            format!("{count} links")
+                            format!("{count} link{}", if count == 1 { "" } else { "s" })
                         };
                         ui.horizontal(|ui| {
                             if matches!(a.section, 4 | 5) && ui.small_button("Path").clicked() {
