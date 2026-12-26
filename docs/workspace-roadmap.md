@@ -3,7 +3,7 @@
 ## Resume here
 
 - Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
-- Current work **5A**. Extend binding traces across direct arguments, returns and assignments. Use resolved static calls, exact source anchors, and visible uncertainty. Continue open review, protocol and parity work.
+- Current work **5A / 4B / 4C**. Extend transfers to typed signatures and JS/TS with ambiguity fixtures. Then connect aligned project graphs and patch review paths to source. Continue remaining parity, AI consent and multi-repository work. Use the resume instructions below.
 - This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
 - Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
 - Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
@@ -87,6 +87,7 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 ## 5 · Follow behavior and data
 
 - [x] **5A.1** Resolve a local binding to its declaration and ordered read/write sites with reverse traversal and source links.
+- [x] **5A.2** Follow one-hop Python assignments, direct positional arguments and returned bindings in both directions with source anchors.
 - [ ] **5A** Trace a value from origin through assignments, arguments, returns, transformations and storage. Show line-level evidence in both directions and explicit gaps at unsupported dynamic behavior.
 - [x] **5B.1** Follow literal request and route matches through local named callbacks to indexed calls and storage.
 - [ ] **5B** Discover feature paths such as login, checkout and upload. Link UI triggers, routes, middleware, handlers, downstream services and storage. Keep alternative paths and uncertainty visible.
@@ -152,3 +153,4 @@ Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow sc
 - **2C.2 / 3C.2 / 5D.2** · 522 Rust checks passed, strict Clippy clean after removing needless borrows. GUI probe exercises tabs, exact filter and canvas restore. Native checkout trace matched three sites. Screens in gallery. Syntax is per visible line up to 2 KiB, call markers respect filters, test paths are inferred and the trace only establishes reported calls. Also fixed request path whitespace and covered it with an assertion. Next add local question routing.
 - **6C.1** · 524 Rust checks passed, fmt, strict Clippy, 3 adapter tests, 23 board tests, self-rule 0 findings. Native checks opened checkout callers and local commits since midnight. Refreshed result labels and captured gallery. This is a fixed grammar with search fallback. It requires explicit disk scan for routes and never sends prompts. Purpose is limited to source facts. Next check display scaling and reduced motion.
 - **2D.1** · Native restart restored scale 130% and reduced motion, checked light mode at 150% and the map with a narrow inspector. Gallery has 24 screenshots. Zoom uses existing egui controls. Reduced motion covers widget transitions and search pulse, not force-layout computation. Rust 525 passed, strict Clippy, fmt, 3 adapter and 23 board tests green, self-rule 0 findings. Next implement bounded cross-function traces.
+- **5A.2** · First Python Trace builds a bounded local transfer graph on a worker. Tested direct assignments, positional calls in assignment and return statements, direct returned variables, keyword and unknown gaps. Native checkout demo followed postage from shipping through checkout to receipt and back. Gallery now has 26 screens. 526 Rust checks plus self-rule (0 findings), fmt, strict Clippy, 3 adapter and 23 board tests green. Static, simple single-line Python only. Next cover typed parameters and JS/TS without guessing dynamic dataflow.
