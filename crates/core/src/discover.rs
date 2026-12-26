@@ -37,9 +37,73 @@ fn name(value: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c))
 }
 
+fn event_target<'a>(node: Node<'_>, src: &'a str) -> Option<&'a str> {
+    let id = match node.kind() {
+        "identifier" => node,
+        "arrow_function" => {
+            let body = node.child_by_field_name("body")?;
+            if body.kind() != "call_expression" {
+                return None;
+            }
+            body.child_by_field_name("function")?
+        }
+        _ => return None,
+    };
+    let value = src.get(id.byte_range())?;
+    (id.kind() == "identifier" && name(value)).then_some(value)
+}
+
+fn query(function: &str) -> Option<String> {
+    let mut parts = function.split('.');
+    let (a, b, op) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() || !name(a) || !name(b) {
+        return None;
+    }
+    match (a, b, op) {
+        (
+            _,
+            "objects",
+            "get" | "all" | "filter" | "create" | "update" | "delete" | "get_or_create",
+        )
+        | (
+            "prisma",
+            _,
+            "findUnique" | "findFirst" | "findMany" | "create" | "update" | "delete" | "upsert"
+            | "count",
+        ) => Some(function.into()),
+        _ => None,
+    }
+}
+
 fn signal(n: Node<'_>, src: &str) -> Option<(&'static str, String)> {
     let text = |n: Node<'_>| src.get(n.byte_range());
     let (func, value) = match n.kind() {
+        "jsx_attribute" => {
+            let event = text(n.named_child(0)?)?;
+            if !matches!(event, "onClick" | "onSubmit" | "onChange" | "onDrop") {
+                return None;
+            }
+            let target = event_target(n.named_child(1)?.named_child(0)?, src)?;
+            return Some(("Trigger", format!("{event}  {target}")));
+        }
+        "class_definition" => {
+            let bases = n.child_by_field_name("superclasses")?;
+            let mut cursor = bases.walk();
+            if bases.named_children(&mut cursor).any(|b| {
+                matches!(
+                    text(b),
+                    Some("models.Model" | "db.Model" | "DeclarativeBase")
+                )
+            }) {
+                let key = text(n.child_by_field_name("name")?)?;
+                return name(key).then(|| ("Model", key.into()));
+            }
+            return None;
+        }
+        "assignment" if n.child_by_field_name("left").and_then(text) == Some("__tablename__") => {
+            let table = literal(text(n.child_by_field_name("right")?)?)?;
+            return name(table).then(|| ("Storage", table.into()));
+        }
         "member_expression"
             if n.child_by_field_name("object").and_then(text) == Some("process.env") =>
         {
@@ -52,7 +116,23 @@ fn signal(n: Node<'_>, src: &str) -> Option<(&'static str, String)> {
         ),
         "call" | "call_expression" => {
             let func = text(n.child_by_field_name("function")?)?;
-            let arg = n.child_by_field_name("arguments")?.named_child(0)?;
+            if let Some(query) = query(func) {
+                return Some(("Query", query));
+            }
+            let args = n.child_by_field_name("arguments")?;
+            let arg = args.named_child(0)?;
+            if func.ends_with(".addEventListener") {
+                let event = literal(text(arg)?)?;
+                if !matches!(event, "click" | "submit" | "change" | "drop") {
+                    return None;
+                }
+                let target = event_target(args.named_child(1)?, src)?;
+                return Some(("Trigger", format!("{event}  {target}")));
+            }
+            if matches!(func, "session.query" | "db.session.query") && arg.kind() == "identifier" {
+                let model = text(arg)?;
+                return name(model).then(|| ("Query", format!("{model} · {func}")));
+            }
             (func, literal(text(arg)?)?)
         }
         _ => return None,
@@ -212,6 +292,50 @@ pub fn scan(root: &Path, idx: &Index, cancelled: impl Fn() -> bool) -> std::io::
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn named_events_and_orm_operations_discard_arguments() {
+        let mut out = vec![];
+        assert!(collect(
+            0,
+            "shop.tsx",
+            "typescript",
+            r#"
+            <button onClick={() => buy("SECRET")} onChange={dynamic.handler} />;
+            form.addEventListener("submit",send);
+            form.addEventListener("dynamic",send);
+            prisma.order.findMany({where:{key:"SECRET"}});
+            prisma[table].findMany({});
+        "#,
+            &mut out
+        ));
+        assert!(collect(
+            1,
+            "api.py",
+            "python",
+            r#"
+class Order(models.Model):
+    __tablename__ = 'orders'
+Order.objects.filter(key="SECRET")
+db.session.query(Order)
+db.execute("select SECRET")
+shadow.objects.unknown("SECRET")
+"#,
+            &mut out
+        ));
+        assert_eq!(
+            out.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+            [
+                "onClick  buy",
+                "submit  send",
+                "prisma.order.findMany",
+                "Order",
+                "orders",
+                "Order.objects.filter",
+                "Order · db.session.query"
+            ]
+        );
+    }
+
     #[test]
     fn adapters_keep_names_but_drop_defaults_dynamic_values_comments_and_queries() {
         let mut out = vec![];

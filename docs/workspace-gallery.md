@@ -27,11 +27,11 @@ Choose **Used by**. The map and list show the API handler, the main program and 
 
 ## Find the checkout path
 
-Choose **Find evidence → Scan disk and find** with the input empty. Compare the TypeScript request with the Python route. They share a literal path. The scan also finds an environment key, a feature flag and a storage reference.
+Choose **Find evidence → Scan disk and find** with the input empty. Compare the TypeScript request with the Python route. They share a literal path. The scan also finds a click listener, a feature flag, an environment key, a table, a Django-style model and a query. The updated example has one additional class. Earlier screenshots may show the previous symbol count.
 
-![Five inferred references](assets/review/adapters.png)
+![Eight inferred references](assets/review/adapters.png)
 
-Select **Follow** beside the request. The Python handler reads a shipping zone, calls checkout and references the orders table. Two definitions of `reserve` leave a gap. Check the method and deployment before concluding these services actually communicate.
+Select **Follow** beside the request. Start with the click on line 7 in the TypeScript client. The Python handler reads a shipping zone, calls checkout, references the orders table and filters the Order model. Two definitions of `reserve` leave a gap. Check the method and deployment before concluding these services actually communicate.
 
 ![Possible checkout path with source links and unresolved calls](assets/review/journey.png)
 
