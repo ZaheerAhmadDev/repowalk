@@ -116,6 +116,12 @@ Choose the connection dot to `quote.py` to inspect the checkout call on line 10.
 
 ![Checkout source at the call site](assets/review/edge-source.png)
 
+## Inspect line coverage
+
+Open **Runtime → Line coverage** and paste [the illustrative LCOV records](example-coverage.info). Load coverage, select `shipping/quote.py` and choose **Inspector → Run**. This fixture reports zero hits for lines 10 and 13. Lines missing from the report have unknown coverage. No checkout code was executed.
+
+![Example LCOV line measurements for test_checkout](assets/review/lcov.png)
+
 ## Focus on a neighborhood
 
 Choose **Canvas only** to give the map the available space. Drag the background to pan, scroll to zoom and click the percentage to fit. Use **Escape** to restore the panels. **Back** and **Forward** keep the camera and filters for each stop.

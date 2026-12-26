@@ -64,7 +64,9 @@ In **Explore → Atlas**, focus a file, choose **Runtime**, paste JSON and click
 {"run":"example","revision":"abc123","test":"test_checkout","calls":[{"file":"main.py","line":8,"target":"orders/checkout.py:7"}]}
 ```
 
-Use repository-relative paths, one-based source lines and the target definition ID. The test label is optional. The importer counts repeated calls and skips ambiguous or missing sites. Verify that the reported revision matches your checkout. The overlay trusts the supplied run metadata. Static links missing from the trace can still execute. Click a connection dot to open supporting source. Trace data stays in memory and clears on project switch.
+For line counts, open **Runtime → Line coverage**, paste [example LCOV](docs/example-coverage.info) and select **Load coverage**. Use **Inspector → Run** to see the selected file or function. Only exact repository-relative `SF` paths and in-range `DA` records are matched. `TN` is the optional test label. Zero, positive counts and missing records are distinct. Repeated entries for the same file, test and line are summed. Check the revision yourself. The app keeps these measurements in memory and never executes the project.
+
+For call traces, use repository-relative paths, one-based source lines and the target definition ID. The test label is optional. The importer counts repeated calls and skips ambiguous or missing sites. Verify that the reported revision matches your checkout. The overlay trusts the supplied run metadata. Static links missing from the trace can still execute. Click a connection dot to open supporting source. Trace data stays in memory and clears on project switch.
 
 ## Share an architecture guide
 

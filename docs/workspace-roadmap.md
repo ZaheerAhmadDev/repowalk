@@ -3,7 +3,7 @@
 ## Resume here
 
 - Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
-- Current work **5D / 6A–6C**. Add LCOV line evidence with tests and unknowns, then explicit-send assistant and cross-repository work.
+- Current work **6A–6C**. Add a persistent opt-in inspector assistant, clearer local explanations and consent tests. Follow with multi-project context, transfers and parity.
 - This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
 - Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
 - Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
@@ -95,7 +95,7 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 - [x] **5C.1** Opt-in syntax adapters for literal route and request paths and configuration, environment, flag and storage names. Keep defaults, queries and payloads out.
 - [x] **5C** Add optional framework adapters for API routes, database models/tables/queries, configuration, environment variable names and feature flags. Avoid exposing secret values. Connect results to search and impact.
 - [x] **5D.2** Filter potential tests with path witnesses and separate matched trace calls from unknown coverage.
-- [ ] **5D** Map tests to implementation via evidence and optional coverage data. Distinguish inferred association, measured execution and unknown. Validate adapters on small positive and negative fixtures.
+- [x] **5D** Map tests to implementation via evidence and optional coverage data. Distinguish inferred association, measured execution and unknown. Validate adapters on small positive and negative fixtures.
 
 ## 6 · Explain with optional models
 
@@ -159,3 +159,4 @@ Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow sc
 - **4B** · Added two synchronized file maps, changed context filter, searchable focus, paged slots and patch navigation alongside aligned symbol and link tables. Focused Git and camera tests and strict Clippy passed. Verified the checkout example showed the two new callers and the stock edge dropping from 2 to 1, followed to its patch. Enlarged initial map window. Next add path evidence and group tour.
 - **4C** · Grouped guided tour, path/source evidence for links, cycles, former callers, entry points and tests. Git fixtures checked source sides, cycle membership, BFS and stale path refusal. Group tests and strict Clippy passed. Native 5-file review had 4 groups and a two-hop path from main.py:8 to stock. Imports without line data show the start of the file. Lost callers are candidates, never proof of dead code. Next cover UI triggers and storage models.
 - **5B / 5C** · Native 12-file example followed a click to fetch, Python route, named handler, storage and ORM query. Adapter and journey tests cover JSX, DOM, Django, Prisma, SQLAlchemy, callback alternatives and omissions. Results are syntactic candidates. Unknown expressions and cross-file event bindings remain gaps. Next LCOV importer and inspector.
+- **5D** · Added read-only, in-memory LCOV via Runtime → Line coverage, scoped to indexed files and symbol line ranges. Tests cover repeated counts, separate tests, zero hits, malformed data, path and range mismatches. Strict Clippy clean. Native demo loaded 2 files and showed zero hits at quote.py lines 10 and 13. Input revision must be checked by the reader. Next improve explanation and consent UX.
