@@ -33,6 +33,8 @@ pub struct Relation {
 #[derive(Default, Debug)]
 pub struct Report {
     pub links: Vec<Relation>,
+    /// Sorted union including isolated files. Edges refer to links in this report.
+    pub nodes: BTreeMap<String, FileNode>,
     pub cycles: Vec<Vec<String>>,
     pub lost: Vec<(String, String, usize)>,
     pub affected: Vec<(String, String, usize)>,
@@ -40,11 +42,17 @@ pub struct Report {
     pub gaps: [usize; 2],
 }
 
+#[derive(Debug)]
+pub struct FileNode {
+    pub status: char,
+    pub incoming: Vec<usize>,
+    pub outgoing: Vec<usize>,
+}
 type Files = BTreeMap<String, String>;
 type Pair = (String, String);
 #[derive(Default)]
 struct Snapshot {
-    files: usize,
+    paths: BTreeSet<String>,
     gaps: usize,
     links: BTreeMap<Pair, Evidence>,
     definitions: BTreeMap<Pair, Option<(usize, usize)>>,
@@ -159,7 +167,7 @@ fn read_tree(root: &Path, files: Files) -> Result<Snapshot> {
 
 fn snapshot(idx: Index) -> Snapshot {
     let mut s = Snapshot {
-        files: idx.files.len(),
+        paths: idx.files.iter().map(|f| f.path.clone()).collect(),
         ..Default::default()
     };
     let mut nodes = BTreeMap::new();
@@ -270,11 +278,30 @@ impl Comparison {
         let mut a = read_tree(root, base)?;
         let mut b = read_tree(root, target)?;
         let mut report = Report {
-            files: [a.files, b.files],
+            files: [a.paths.len(), b.paths.len()],
             gaps: [a.gaps, b.gaps],
             cycles: b.cycles.difference(&a.cycles).cloned().collect(),
             ..Default::default()
         };
+        for path in a.paths.union(&b.paths) {
+            let status = if !a.paths.contains(path) {
+                '+'
+            } else if !b.paths.contains(path) {
+                '-'
+            } else if changed.contains(path) {
+                '~'
+            } else {
+                ' '
+            };
+            report.nodes.insert(
+                path.clone(),
+                FileNode {
+                    status,
+                    incoming: vec![],
+                    outgoing: vec![],
+                },
+            );
+        }
         for (key, entry) in &b.definitions {
             if let Some((line, 0)) = entry {
                 if matches!(a.definitions.get(key), Some(Some((_, 1..)))) {
@@ -303,6 +330,21 @@ impl Comparison {
                 _ if changed.contains(&from) || changed.contains(&to) => '?',
                 _ => ' ',
             };
+            for (name, incoming) in [(&from, false), (&to, true)] {
+                let node = report
+                    .nodes
+                    .get_mut(name)
+                    .context("Missing dependency endpoint")?;
+                if status != ' ' && node.status == ' ' {
+                    node.status = '?';
+                }
+                let list = if incoming {
+                    &mut node.incoming
+                } else {
+                    &mut node.outgoing
+                };
+                list.push(report.links.len());
+            }
             report.links.push(Relation {
                 from,
                 to,

@@ -1,4 +1,5 @@
 //! Compare project-wide file links independently of the live Atlas index.
+mod maps;
 use super::{job, poll, t, tag_color, Comparison, Response};
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use repowalk_core::changes::architecture::Report;
@@ -13,6 +14,7 @@ pub(super) struct Project {
     visible: Vec<usize>,
     selected: Option<String>,
     tab: u8,
+    maps: maps::Maps,
 }
 
 impl Project {
@@ -34,6 +36,11 @@ impl Project {
             self.report = Some(data);
             refresh = true;
             self.only_related = true;
+            if let Some(Ok(report)) = &self.report {
+                self.maps.initialize(report);
+                self.visible = filtered_links(report, true);
+                self.tab = 4;
+            }
         }
         let mut pick = None;
         let mut feedback = None;
@@ -48,13 +55,14 @@ impl Project {
             }
         };
         egui::Window::new("Architecture changes")
-            .default_width(960.).open(&mut self.open).vscroll(true).show(ui.ctx(),|ui|{
+            .default_size([960.,570.]).open(&mut self.open).vscroll(true).show(ui.ctx(),|ui|{
                 let r=match &self.report{
                     None=>{ui.horizontal(|ui|{ui.spinner();ui.label("Reading local Git objects and resolving both graphs…");});return;}
                     Some(Err(e))=>{ui.colored_label(t::warning(),e);return;}
                     Some(Ok(r))=>r,
                 };
                 ui.horizontal_wrapped(|ui|{
+                    ui.selectable_value(&mut self.tab,4,"Maps");
                     for (i,(title,count)) in [("File links",r.links.len()),("Cycle groups",r.cycles.len()),("Lost callers",r.lost.len()),("Entry points and tests",r.affected.len())].iter().enumerate(){
                         ui.selectable_value(&mut self.tab,i as u8,format!("{title}  {count}"));
                     }
@@ -62,7 +70,9 @@ impl Project {
                 ui.weak(format!("{} to {} source files · {} to {} unresolved or ambiguous sites excluded. Static analysis includes unique name matches.",r.files[0],r.files[1],r.gaps[0],r.gaps[1]));
                 if let Some(msg)=&self.selected{ui.colored_label(t::warning(),msg);}
                 ui.separator();
-                if self.tab==0 {
+                if self.tab==4 {
+                    self.maps.show(ui,r,&mut select);
+                } else if self.tab==0 {
                     links(ui,r,&mut self.visible,&mut self.only_related,refresh,&mut select);
                 }else{
                     consequences(ui,r,self.tab,&mut select);
@@ -78,6 +88,14 @@ impl Project {
     }
 }
 
+fn filtered_links(r: &Report, only_related: bool) -> Vec<usize> {
+    r.links
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| !only_related || e.status != ' ')
+        .map(|(i, _)| i)
+        .collect()
+}
 fn links(
     ui: &mut Ui,
     r: &Report,
@@ -93,13 +111,7 @@ fn links(
         refresh = true;
     }
     if refresh {
-        *visible = r
-            .links
-            .iter()
-            .enumerate()
-            .filter(|(_, link)| !*only_related || link.status != ' ')
-            .map(|(i, _)| i)
-            .collect();
+        *visible = filtered_links(r, *only_related);
     }
     ui.weak("Hover for evidence. Select a link touching an edited file to review the patch.");
     ui.columns(2, |cols| {

@@ -83,8 +83,11 @@
     "crates/gui/src/atlas/lineage.rs",
     "docs/assets/review/receipt.png",
     "docs/assets/review/value-links.png",
-    "crates/core/src/analyze/ts.rs"
+    "crates/core/src/analyze/ts.rs",
+    "crates/gui/src/atlas/review/project/maps.rs",
+    "docs/assets/review/review-focus.png",
+    "docs/assets/review/review-map.png"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T13:43:44Z"
+  "updated": "2026-12-26T13:55:43Z"
 }
