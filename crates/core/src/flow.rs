@@ -23,6 +23,45 @@ pub fn caller_symbol<'a>(idx: &'a Index, caller: &str, line: usize) -> Option<&'
     }
 }
 
+/// Reusable lookup for bulk edge consumers. Same conservative ownership
+/// rule as caller_symbol, without two full symbol scans for every edge.
+pub struct CallerLookup<'a> {
+    ids: BTreeMap<&'a str, &'a Symbol>,
+    by_name: BTreeMap<&'a str, Vec<&'a Symbol>>,
+}
+
+impl<'a> CallerLookup<'a> {
+    pub fn new(idx: &'a Index) -> Self {
+        let mut lookup = Self {
+            ids: BTreeMap::new(),
+            by_name: BTreeMap::new(),
+        };
+        for s in &idx.symbols {
+            lookup.ids.entry(&s.id).or_insert(s);
+            lookup.by_name.entry(&s.name).or_default().push(s);
+        }
+        lookup
+    }
+
+    pub fn symbols(&self) -> &BTreeMap<&'a str, &'a Symbol> {
+        &self.ids
+    }
+
+    pub fn owner(&self, caller: &str, line: usize) -> Option<&'a Symbol> {
+        if let Some(s) = self.ids.get(caller) {
+            return Some(s);
+        }
+        let mut hits = self
+            .by_name
+            .get(caller)?
+            .iter()
+            .copied()
+            .filter(|s| s.start_line <= line && line <= s.end_line);
+        let first = hits.next()?;
+        hits.next().is_none().then_some(first)
+    }
+}
+
 /// Canonical call-graph view for traversal. The pipeline keys a Call edge's
 /// `caller` by the enclosing *name* while `callee` is a symbol id, which
 /// truncates multi-hop BFS at the name/id boundary; this view rewrites
@@ -34,22 +73,15 @@ struct CallGraph<'a> {
     adj: BTreeMap<&'a str, Vec<&'a str>>,
     /// Every canonical edge endpoint — the "known source" test for waves.
     endpoints: BTreeSet<&'a str>,
-    ids: BTreeSet<&'a str>,
-    by_name: BTreeMap<&'a str, Vec<&'a Symbol>>,
+    lookup: CallerLookup<'a>,
 }
 
 impl<'a> CallGraph<'a> {
     fn build(idx: &'a Index) -> Self {
-        let ids: BTreeSet<&str> = idx.symbols.iter().map(|s| s.id.as_str()).collect();
-        let mut by_name: BTreeMap<&str, Vec<&Symbol>> = BTreeMap::new();
-        for s in &idx.symbols {
-            by_name.entry(s.name.as_str()).or_default().push(s);
-        }
         let mut g = CallGraph {
             adj: BTreeMap::new(),
             endpoints: BTreeSet::new(),
-            ids,
-            by_name,
+            lookup: CallerLookup::new(idx),
         };
         for e in &idx.edges {
             if e.kind != EdgeKind::Call {
@@ -75,30 +107,14 @@ impl<'a> CallGraph<'a> {
     /// call line. Ambiguous or file-level callers stay raw — honest partial
     /// resolution beats a wrong path.
     fn caller_key(&self, raw: &'a str, line: usize) -> &'a str {
-        if self.ids.contains(raw) {
-            return raw;
-        }
-        let mut cands = self
-            .by_name
-            .get(raw)
-            .into_iter()
-            .flatten()
-            .filter(|s| s.start_line <= line && line <= s.end_line);
-        match (cands.next(), cands.next()) {
-            (Some(hit), None) => &hit.id,
-            _ => raw,
-        }
+        self.lookup.owner(raw, line).map_or(raw, |s| &s.id)
     }
 
-    /// User-facing endpoint (A, B, wave source) → canonical id: exact id →
-    /// unique symbol name → raw string that appears in an edge → miss ("").
-    /// No line context exists for user input, so ambiguous names stay
-    /// unresolved instead of being guessed.
     fn resolve(&self, raw: &str) -> &'a str {
-        if let Some(id) = self.ids.get(raw) {
-            return id;
+        if let Some(id) = self.lookup.ids.get(raw) {
+            return &id.id;
         }
-        if let Some(list) = self.by_name.get(raw) {
+        if let Some(list) = self.lookup.by_name.get(raw) {
             if let [only] = list.as_slice() {
                 return &only.id;
             }

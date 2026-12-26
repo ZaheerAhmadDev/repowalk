@@ -3,7 +3,7 @@
 //!
 //! Tier order, exactly as the plan specifies: no candidates → Unresolved,
 //! same file → Exact, same module (shared path prefix ≥ 1 dir) → Exact,
-//! unique global candidate → NameOnly, several candidates → Ambiguous.
+//! unique global candidate → NameOnly. Ties in the best tier → Ambiguous.
 //! Candidate lists and match sets are sorted, so the result never depends
 //! on input ordering.
 use crate::model::{CallSite, Confidence, Edge, EdgeKind, FileEntry, Import, Symbol};
@@ -16,6 +16,11 @@ pub fn resolve(files: &[FileEntry], symbols: &[Symbol], sites: &[CallSite]) -> V
     let mut by_name: BTreeMap<&str, Vec<&Symbol>> = BTreeMap::new();
     let mut by_qualified: BTreeMap<String, Vec<&Symbol>> = BTreeMap::new();
     for sym in symbols {
+        // Rust module declarations are navigable definitions, but cannot
+        // own a call target (e.g. painter.text() vs a sibling mod text).
+        if sym.kind == crate::model::SymbolKind::Mod {
+            continue;
+        }
         // Only resolve into files the index actually knows.
         if !known.contains(sym.file.as_str()) {
             continue;
@@ -40,17 +45,23 @@ pub fn resolve(files: &[FileEntry], symbols: &[Symbol], sites: &[CallSite]) -> V
                 .get(site.callee.as_str())
                 .or_else(|| by_name.get(site.callee.as_str()))
                 .unwrap_or(&empty);
-            let (callee, confidence) = if cands.is_empty() {
-                (site.callee.clone(), Confidence::Unresolved)
-            } else if let Some(sym) = cands.iter().find(|s| s.file == site.file) {
-                (sym.id.clone(), Confidence::Exact)
-            } else if let Some(sym) = cands.iter().find(|s| same_module(&site.file, &s.file)) {
-                (sym.id.clone(), Confidence::Exact)
-            } else if cands.len() == 1 {
-                (cands[0].id.clone(), Confidence::NameOnly)
-            } else {
-                (cands[0].id.clone(), Confidence::Ambiguous)
+            let local = |matches: &dyn Fn(&Symbol) -> bool| {
+                let mut hits = cands.iter().filter(|s| matches(s));
+                let first = hits.next()?;
+                let confidence = if hits.next().is_some() {
+                    Confidence::Ambiguous
+                } else {
+                    Confidence::Exact
+                };
+                Some((first.id.clone(), confidence))
             };
+            let (callee, confidence) = local(&|s| s.file == site.file)
+                .or_else(|| local(&|s| same_module(&site.file, &s.file)))
+                .unwrap_or_else(|| match cands.as_slice() {
+                    [] => (site.callee.clone(), Confidence::Unresolved),
+                    [only] => (only.id.clone(), Confidence::NameOnly),
+                    [first, ..] => (first.id.clone(), Confidence::Ambiguous),
+                });
             Edge {
                 caller: site.enclosing.clone().unwrap_or_else(|| site.file.clone()),
                 callee,
@@ -315,6 +326,26 @@ mod tests {
     }
 
     // ---- resolve(): all four confidence tiers ----
+
+    #[test]
+    fn rust_module_is_not_a_callable_target() {
+        let mut module = sym("src/main.rs", 2, "text");
+        module.kind = SymbolKind::Mod;
+        let edges = resolve(
+            &[file("src/main.rs")],
+            &[module],
+            &[call("src/main.rs", "text", 9, None)],
+        );
+        assert_eq!(edges[0].confidence, Confidence::Unresolved);
+    }
+
+    #[test]
+    fn shared_directory_does_not_break_a_tie() {
+        let files = [file("src/main.rs"), file("src/a.rs"), file("src/b.rs")];
+        let symbols = [sym("src/a.rs", 1, "run"), sym("src/b.rs", 1, "run")];
+        let edges = resolve(&files, &symbols, &[call("src/main.rs", "run", 9, None)]);
+        assert_eq!(edges[0].confidence, Confidence::Ambiguous);
+    }
 
     #[test]
     fn tier_exact_same_file() {

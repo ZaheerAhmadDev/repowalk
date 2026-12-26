@@ -65,16 +65,18 @@ pub fn compute(idx: &Index) -> Metrics {
     // enclosing names; count the symbol they resolve to when we can, so two
     // calls from the same function are one caller.
     let mut callers: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    let mut caller_ids: Vec<String> = Vec::new();
-    for e in &idx.edges {
-        let owned = crate::flow::caller_symbol(idx, &e.caller, e.line).map(|s| s.id.clone());
-        caller_ids.push(owned.unwrap_or_else(|| e.caller.clone()));
-    }
-    for (e, caller) in idx.edges.iter().zip(&caller_ids) {
-        callers
-            .entry(e.callee.as_str())
-            .or_default()
-            .insert(caller.as_str());
+    let lookup = crate::flow::CallerLookup::new(idx);
+    let caller_ids: Vec<&str> = idx
+        .edges
+        .iter()
+        .map(|e| {
+            lookup
+                .owner(&e.caller, e.line)
+                .map_or(e.caller.as_str(), |s| s.id.as_str())
+        })
+        .collect();
+    for (e, &caller) in idx.edges.iter().zip(&caller_ids) {
+        callers.entry(e.callee.as_str()).or_default().insert(caller);
     }
     let mut fan_in: Vec<(String, usize)> = callers
         .into_iter()
@@ -87,10 +89,10 @@ pub fn compute(idx: &Index) -> Metrics {
     let mut graph = DiGraph::<&str, ()>::new();
     let mut pairs: BTreeSet<(petgraph::graph::NodeIndex, petgraph::graph::NodeIndex)> =
         BTreeSet::new();
-    for (e, caller) in idx.edges.iter().zip(&caller_ids) {
+    for (e, &caller) in idx.edges.iter().zip(&caller_ids) {
         let a = *node_of
-            .entry(caller.as_str())
-            .or_insert_with(|| graph.add_node(caller.as_str()));
+            .entry(caller)
+            .or_insert_with(|| graph.add_node(caller));
         let b = *node_of
             .entry(e.callee.as_str())
             .or_insert_with(|| graph.add_node(e.callee.as_str()));
@@ -253,11 +255,12 @@ pub struct GodFile {
 pub fn god_files(idx: &Index, analysis: &Analysis) -> Vec<GodFile> {
     // Distinct callees per caller file.
     let mut callees: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let lookup = crate::flow::CallerLookup::new(idx);
     for e in &idx.edges {
         if e.kind != crate::model::EdgeKind::Call {
             continue;
         }
-        let file = if let Some(owner) = crate::flow::caller_symbol(idx, &e.caller, e.line) {
+        let file = if let Some(owner) = lookup.owner(&e.caller, e.line) {
             owner.file.clone()
         } else {
             let (parsed, line) = crate::complexity::parse_symbol_id(&e.caller);
