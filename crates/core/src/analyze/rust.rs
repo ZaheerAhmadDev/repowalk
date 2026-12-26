@@ -43,6 +43,22 @@ const ITEMS: &str = r#"
 
 /// Append Rust variables/CFG/types/use-sites for `file` into `out`.
 pub fn analyze(file: &str, source: &str, symbols: &[Symbol], out: &mut Analysis) {
+    let mut known = out
+        .types
+        .iter()
+        .map(|t| (t.name.clone(), t.id.clone()))
+        .collect();
+    append(file, source, symbols, out, &mut known);
+    sort_analysis(out);
+}
+
+pub(crate) fn append(
+    file: &str,
+    source: &str,
+    symbols: &[Symbol],
+    out: &mut Analysis,
+    known: &mut BTreeMap<String, String>,
+) {
     let Some(tree) = syntax::parse_rust(source) else {
         return;
     };
@@ -59,9 +75,9 @@ pub fn analyze(file: &str, source: &str, symbols: &[Symbol], out: &mut Analysis)
         line_count,
     };
 
-    let (types, type_edges, known) = build_types(&ctx, &items, out);
+    let (types, type_edges) = build_types(&ctx, &items, known);
     let (variables, mut uses) = collect_variables(&ctx, &items);
-    collect_use_sites(&ctx, &items, &known, &mut uses);
+    collect_use_sites(&ctx, &items, known, &mut uses);
     let cfgs: Vec<FunctionCfg> = items
         .functions
         .iter()
@@ -73,7 +89,6 @@ pub fn analyze(file: &str, source: &str, symbols: &[Symbol], out: &mut Analysis)
     out.variables.extend(variables);
     out.uses.extend(uses);
     out.cfgs.extend(cfgs);
-    sort_analysis(out);
 }
 
 struct Ctx<'a> {
@@ -149,8 +164,8 @@ fn collect_items<'t>(root: Node<'t>, source: &str) -> Option<Items<'t>> {
 fn build_types(
     ctx: &Ctx,
     items: &Items,
-    existing: &Analysis,
-) -> (Vec<TypeNode>, Vec<TypeEdge>, BTreeMap<String, String>) {
+    known: &mut BTreeMap<String, String>,
+) -> (Vec<TypeNode>, Vec<TypeEdge>) {
     let mut types: Vec<TypeNode> = Vec::new();
     for item in items
         .structs
@@ -189,11 +204,6 @@ fn build_types(
     }
 
     // name -> id, preferring declarations from this file.
-    let mut known: BTreeMap<String, String> = existing
-        .types
-        .iter()
-        .map(|t| (t.name.clone(), t.id.clone()))
-        .collect();
     for t in &types {
         known.insert(t.name.clone(), t.id.clone());
     }
@@ -202,7 +212,7 @@ fn build_types(
     // Field containment.
     for t in &types {
         for f in &t.fields {
-            if let Some((_, to)) = resolve_type_ref(&f.type_name, &known) {
+            if let Some((_, to)) = resolve_type_ref(&f.type_name, known) {
                 edges.push(TypeEdge {
                     from: t.id.clone(),
                     to,
@@ -257,7 +267,7 @@ fn build_types(
             }
             let line = v.start_position().row + 1;
             let payload = variant_payload(ctx.source, v);
-            if let Some((_, to)) = resolve_type_ref(&payload, &known) {
+            if let Some((_, to)) = resolve_type_ref(&payload, known) {
                 edges.push(TypeEdge {
                     from: format!("{}:{}", ctx.file, name),
                     to,
@@ -268,7 +278,7 @@ fn build_types(
         }
     }
 
-    (types, edges, known)
+    (types, edges)
 }
 
 fn type_node_from(ctx: &Ctx, item: Node) -> Option<TypeNode> {
