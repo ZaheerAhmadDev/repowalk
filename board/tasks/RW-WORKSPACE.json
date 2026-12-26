@@ -27,8 +27,11 @@
     "crates/core/src/analyze/rust.rs",
     "crates/core/src/pipeline.rs",
     "crates/core/src/store.rs",
-    "crates/gui/src/repository_open.rs"
+    "crates/gui/src/repository_open.rs",
+    "crates/gui/src/atlas/inspector.rs",
+    "crates/gui/src/atlas/workspace.rs",
+    "crates/gui/src/read.rs"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T05:20:35Z"
+  "updated": "2026-12-26T05:24:33Z"
 }
