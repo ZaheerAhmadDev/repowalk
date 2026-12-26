@@ -54,6 +54,10 @@ In **Explore → Atlas**, focus a file, choose **Runtime**, paste JSON and click
 
 Use repository-relative paths, one-based source lines and the target definition ID. The test label is optional. The importer counts repeated calls and skips ambiguous or missing sites. Verify that the reported revision matches your checkout. The overlay trusts the supplied run metadata. Static links missing from the trace can still execute. Click a connection dot to open supporting source. Trace data stays in memory and clears on project switch.
 
+## Share an architecture guide
+
+Choose **Export → Architecture report to Markdown** or run `repowalk report . > repowalk-architecture.md` at the repository root. The source guide links to the reading order and hotspots, with relative file links and line anchors. The report records local HEAD at export if Git is available. The index can also contain uncommitted code. Keep the Markdown beside its source tree and review it for sensitive names before sharing.
+
 ## Optional explanations
 
 **Ask AI** starts with an offline summary and source links. Its editable context includes names, paths and static links. Check these for sensitive identifiers. Edit the question, redact anything sensitive and choose **Send**. **Copy prompt** also works offline. Cancel stops the local request process. A provider may already have received the prompt. Generated text can be wrong. Check it against Evidence. The index and reports never consume model output.
