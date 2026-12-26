@@ -30,3 +30,19 @@ Extract the same `crates` snapshot from e92d772 into a temporary directory. Run 
 Previously each missed direct import scanned every known path and allocated suffix strings repeatedly. The module builder resolved all imports again and scanned the node table for missing paths. The new lookup borrows suffix slices from the same snapshot. It preserves exact-match precedence, distinct-path ambiguity and lexical tie breaking. The learn pipeline reuses resolved edges and only prepares symbol copies for files needing analysis. The public module builder still supports raw indexes. Neither cache schema changed.
 
 These measurements cover indexing, not the GUI. Generated files have short bodies and simple paths. Additional work should measure deep trees, large individual files, high fan-in, many crate roots, GUI adoption and navigation.
+
+## Desktop measurements and working budgets
+
+Run `python3 -B scripts/bench_scale.py --gui 10000` after the release CLI build above. The additional opt-in test uses the debug egui harness, prepares a real catalog and metrics from the generated index, adopts the project and moves the Atlas focus through 100 evenly distributed tour stops. It asserts the selection after each frame. This excludes GPU presentation and OS window creation. Use a quiet machine and compare medians of three runs before treating movement as a regression.
+
+| Measurement | Example run | Initial investigation threshold |
+| --- | ---: | ---: |
+| 100k CLI cold / warm | 22.57 / 11.11 s | 30 / 15 s |
+| 100k CLI peak RSS | 954 MiB | 1,200 MiB |
+| 10k GUI catalog and metrics preparation on worker | 840 ms | 1,500 ms |
+| 10k headless shell creation | 116 ms | 200 ms |
+| 10k GUI repository adoption | 0.041 ms | 5 ms |
+| 10k first frame after adoption | 143 ms | 250 ms |
+| 10k navigation median / p95 | 18.7 / 26.1 ms | 25 / 40 ms |
+
+These are provisional diagnostic budgets for the environment above. They are separate from a production frame-rate goal. The slowest navigation step took 180 ms in the example run. Other runs exceeded 300 ms under load. Profile the worst steps separately, especially layout and scroll changes. Compare optimized native rendering before drawing conclusions about smoothness.

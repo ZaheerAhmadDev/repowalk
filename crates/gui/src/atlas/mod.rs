@@ -64,6 +64,22 @@ impl Atlas {
         }
     }
 
+    /// Handle j/k inside the visible Atlas tour without materializing a list.
+    pub fn step_tour(&mut self, forward: bool) -> bool {
+        if self.panel != 1 || self.catalog.tour.is_empty() {
+            return false;
+        }
+        let c = &self.catalog;
+        let key = &c.nodes[c.file(self.current)].key;
+        let next = match c.tour_position(key) {
+            None => 0,
+            Some(i) if forward => (i + 1).min(c.tour.len() - 1),
+            Some(i) => i.saturating_sub(1),
+        };
+        self.go(c.ids[&c.tour[next].path]);
+        true
+    }
+
     fn view(&mut self, idx: &Index) -> Arc<View> {
         if let Some((id, f, v)) = &self.cached {
             if (*id, *f) == (self.current, self.filter) {
@@ -148,26 +164,10 @@ pub fn sidebar(ui: &mut Ui, app: &mut App) {
         return;
     }
     if a.panel == 1 {
-        ui.weak("Suggested reading order");
-        ScrollArea::vertical().id_salt("atlas-tour").show(ui, |ui| {
-            for (i, item) in c.tour.iter().take(20).enumerate() {
-                if let Some(&id) = c.ids.get(&item.path) {
-                    if sidebar::data_row(
-                        ui,
-                        a.current == id,
-                        i,
-                        format!("{}. {}", i + 1, item.path),
-                        None,
-                    )
-                    .clicked()
-                    {
-                        a.go(id);
-                    }
-                    ui.label(RichText::new(&item.why).small().color(t::text_secondary()));
-                    ui.separator();
-                }
-            }
-        });
+        let current = &c.nodes[c.file(a.current)].key;
+        if let Some(path) = sidebar::tour::steps(ui, &c, Some(current), ui.available_height()) {
+            a.go(c.ids[path]);
+        }
         return;
     }
     let file = c.file(a.current);

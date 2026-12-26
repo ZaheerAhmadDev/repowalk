@@ -692,6 +692,14 @@ impl App {
     }
 
     fn navigate_sidebar(&mut self, j: bool, k: bool, enter: bool) {
+        if (j || k)
+            && self.show_sidebar
+            && self.mode == Mode::Atlas
+            && self.sidebar_tab == sidebar::Tab::Onboard
+            && self.atlas.step_tour(j)
+        {
+            return;
+        }
         let navigate = self.mode == Mode::Text || self.sidebar_tab == sidebar::Tab::Search;
         if j || k || (enter && navigate) {
             let items = self.sidebar_list_entries();
