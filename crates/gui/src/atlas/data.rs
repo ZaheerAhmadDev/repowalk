@@ -44,6 +44,8 @@ pub struct Filter {
 
 #[derive(Default)]
 pub struct View {
+    // (incoming, neighbor) -> representative source edge and observed hits
+    pub links: HashMap<(bool, usize), (usize, usize)>,
     pub incoming: Vec<(usize, usize)>,
     pub outgoing: Vec<(usize, usize)>,
     pub evidence: Vec<usize>,
@@ -239,7 +241,20 @@ impl Catalog {
         })
     }
 
+    pub fn resolved(&self, i: usize) -> bool {
+        matches!(self.ends[i], (Some(_), Some(_)))
+    }
+    #[cfg(test)]
     pub fn view(&self, idx: &Index, id: usize, filter: Filter) -> View {
+        self.with_trace(idx, id, filter, None)
+    }
+    pub fn with_trace(
+        &self,
+        idx: &Index,
+        id: usize,
+        filter: Filter,
+        overlay: Option<&repowalk_core::trace::Overlay>,
+    ) -> View {
         let n = &self.nodes[id];
         let mut v = View::default();
         let mut incoming = BTreeMap::new();
@@ -273,15 +288,24 @@ impl Catalog {
                     self.file(other)
                 }
             };
-            match (inside(a), inside(b)) {
-                (true, false) => *outgoing.entry(target(b)).or_default() += 1,
-                (false, true) => *incoming.entry(target(a)).or_default() += 1,
-                // A file can be self-contained. Expose the destination
-                // definitions of its internal calls instead of a self-loop.
-                (true, true) if matches!(n.kind, Kind::File(_)) && b != id => {
-                    *outgoing.entry(b).or_default() += 1
+            let (inbound, key) = match (inside(a), inside(b)) {
+                (true, false) => (false, target(b)),
+                (false, true) => (true, target(a)),
+                (true, true) if matches!(n.kind, Kind::File(_)) && b != id => (false, b),
+                _ => continue,
+            };
+            let counts = if inbound {
+                &mut incoming
+            } else {
+                &mut outgoing
+            };
+            *counts.entry(key).or_default() += 1;
+            let link = v.links.entry((inbound, key)).or_insert((i, 0));
+            if let Some(&hits) = overlay.and_then(|o| o.counts.get(&i)) {
+                if link.1 == 0 {
+                    link.0 = i;
                 }
-                _ => {}
+                link.1 += hits;
             }
         }
         let rank = |counts: BTreeMap<usize, usize>| {

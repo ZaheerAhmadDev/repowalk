@@ -39,8 +39,11 @@
     "crates/gui/src/atlas/evidence.rs",
     "crates/gui/src/quick_open.rs",
     "crates/gui/src/sidebar/search.rs",
-    "crates/gui/src/atlas/assistant.rs"
+    "crates/gui/src/atlas/assistant.rs",
+    "crates/core/src/trace.rs",
+    "crates/gui/src/atlas/canvas.rs",
+    "crates/gui/src/atlas/runtime.rs"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T05:36:55Z"
+  "updated": "2026-12-26T05:38:24Z"
 }
