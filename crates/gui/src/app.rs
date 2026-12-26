@@ -75,7 +75,7 @@ pub struct App {
     /// Audit fix: which row the palette keyboard cursor is on (↑↓ + ↵).
     pub palette_cursor: usize,
     /// Audit fix: a tab close that needs a "discard unsaved edits?" answer.
-    pub pending_close: Option<usize>,
+    pub pending_close: Option<String>,
     /// Metrics computed once per adopted index (poll_progress), shared by
     /// the toolbar strip / Map panel / Search symbol list / Repo 101.
     pub cached_metrics: Option<Arc<repowalk_core::metrics::Metrics>>,
@@ -510,7 +510,7 @@ impl App {
             .as_deref()
             .is_some_and(|f| self.dirty_edits.contains(f));
         if dirty {
-            self.pending_close = Some(idx);
+            self.pending_close = self.tabs[idx].file.clone();
         } else {
             self.close_tab(idx);
         }
@@ -1223,14 +1223,20 @@ impl App {
     /// "Discard unsaved edits?" modal: closing a dirty tab (the × on the
     /// dot, or Ctrl+W) used to silently drop the edits with no warning.
     fn discard_edits_confirm(&mut self, ctx: &egui::Context) {
-        let Some(idx) = self.pending_close else {
+        // Tabs may move while confirmation is open. Never discard by
+        // position, or retain an abandoned buffer for the next open.
+        let Some(file) = self.pending_close.clone() else {
             return;
         };
-        let file = self
+        let Some(idx) = self
             .tabs
-            .get(idx)
-            .and_then(|t| t.file.clone())
-            .unwrap_or_default();
+            .iter()
+            .position(|t| t.file.as_ref() == Some(&file))
+            .filter(|_| self.dirty_edits.contains(&file))
+        else {
+            self.pending_close = None;
+            return;
+        };
         let mut open = true;
         egui::Window::new("Discard unsaved edits?")
             .open(&mut open)
@@ -1245,6 +1251,9 @@ impl App {
                 ui.horizontal(|ui| {
                     if ui.button(egui::RichText::new("Discard").strong()).clicked() {
                         self.pending_close = None;
+                        self.editor_buffers.remove(&file);
+                        self.dirty_edits.remove(&file);
+                        self.workspace.preview_reset();
                         self.close_tab(idx);
                     }
                     if ui.button("Keep editing").clicked() {

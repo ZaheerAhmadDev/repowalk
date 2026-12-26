@@ -2,7 +2,7 @@
   "id": "RW-WORKSPACE",
   "title": "Understand large codebases and review changes visually",
   "description": "Follow docs/workspace-roadmap.md in order. Record evidence and the next action after every verified slice.",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex",
   "phase": "implementation",
   "base": "e92d772",
@@ -106,8 +106,11 @@
     "crates/gui/src/atlas/details.rs",
     "docs/assets/review/basket-control.png",
     "docs/assets/review/basket-method.png",
-    "docs/assets/review/value-storage.png"
+    "docs/assets/review/value-storage.png",
+    "board/messages/messages.jsonl",
+    "docs/assets/review/basket-zoom.png",
+    "docs/workspace-parity.md"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T14:15:13Z"
+  "updated": "2026-12-26T14:17:41Z"
 }

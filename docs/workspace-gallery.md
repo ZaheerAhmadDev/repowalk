@@ -182,6 +182,8 @@ Run `python3 scripts/services_demo.py ../store` with a new destination. Open the
 
 Open [examples/basket](../examples/basket). In Explore, choose **Drill down** on `totals.ts`, then `Basket`. Open its methods with **Drill down**, choose `save` and zoom past 160% or use the same button again. **Inspector** shows the function in the source. Ctrl+B hides the file pane.
 
+![Zooming into Basket reveals both methods without opening a file](assets/review/basket-zoom.png)
+
 ![The save method with five bindings and its source selection](assets/review/basket-method.png)
 
 **Trace total** shows how `subtotal` and `fee` contribute to the result. Follow `saved` to inspect the other direction. The link from line 6 to line 11 assumes the same local storage and matching key. The analysis cannot tell whether the write actually happened before the read.
