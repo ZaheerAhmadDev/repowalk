@@ -21,6 +21,10 @@ Choose **Find evidence → Scan disk and find** with the input empty. Compare th
 
 ![Five inferred references](assets/review/adapters.png)
 
+Select **Follow** beside the request. The Python handler reads a shipping zone, calls checkout and references the orders table. Two definitions of `reserve` leave a gap. Check the method and deployment before concluding these services actually communicate.
+
+![Possible checkout path with source links and unresolved calls](assets/review/journey.png)
+
 Search for `checkout` to find the definition, static calls and related files. Select a result for source or use **Map** for the containing file.
 
 ![Checkout search results](assets/review/checkout.png)

@@ -34,6 +34,8 @@ Use **Find evidence** in Overview, Search or Quick Open. Enter a name like `chec
 
 **Scan disk and find** reads supported source files on demand. Leave the query blank to list inferred routes, requests, flags, environment and config keys, and storage names. The scan recognizes limited literal patterns such as `app.post("/checkout")`, `fetch("/checkout")` and `os.getenv("REGION")`. Check the source for similarly named APIs. Each file is limited to 2 MiB, the scan to 50,000 references and the results to the best 300 matches. The scan excludes unsaved buffers.
 
+Choose **Follow** next to a request or route. RepoWalk groups matching literal paths and shows possible middleware, handlers, calls, storage and configuration references. Open a step to inspect the source. Only unique named callbacks in the registering file can start a call trace. Check HTTP methods, service boundaries and actual execution separately. The trace stops after four call levels or 160 steps.
+
 Open **Inspector** beside an Atlas map to browse source. Select a line to focus its innermost definition. **Pin map** saves the current location, lens, zoom and filters under **Saved**, scoped to this checkout. **Canvas only** hides the side panels until Escape. Drag to pan, scroll to zoom and select the percentage to reset. When reopening the same session, RepoWalk restores your map and inspector. Symbols that are missing or ambiguous cannot be restored.
 
 ## Review local changes

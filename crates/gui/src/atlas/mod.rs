@@ -10,6 +10,7 @@ pub mod workspace;
 pub use canvas::motif;
 mod data;
 mod guide;
+mod journey;
 use crate::{
     app::{App, Mode, Selection},
     sidebar::{self, Meta},
