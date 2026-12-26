@@ -30,6 +30,7 @@ pub struct Catalog {
     pub hubs: Vec<(usize, (usize, usize))>,
     pub nodes: Vec<Node>,
     pub ids: HashMap<String, usize>,
+    groups: Vec<usize>,
     ends: Vec<(Option<usize>, Option<usize>)>,
     pub start: usize,
     pub largest: Vec<usize>,
@@ -42,6 +43,7 @@ pub struct Catalog {
 pub struct Filter {
     pub kind: Option<EdgeKind>,
     pub exact: bool,
+    pub grouped: bool,
 }
 
 #[derive(Default)]
@@ -187,6 +189,7 @@ impl Catalog {
                 }
             }
         }
+        c.groups = groups;
         c.hubs = hubs.into_iter().collect();
         c.hubs.sort_by_key(|&(id, (total, exact))| {
             (
@@ -342,8 +345,12 @@ impl Catalog {
             }
             v.exact += usize::from(e.confidence == Confidence::Exact && a.is_some() && b.is_some());
             let (Some(a), Some(b)) = (a, b) else { continue };
-            let target = |other| {
-                if matches!(n.kind, Kind::Symbol(_)) {
+            let target = |other: usize| {
+                // Keep local relationships granular. Only collapse neighbors
+                // across a manifest or top-level folder boundary.
+                if filter.grouped && self.groups[id] != self.groups[other] {
+                    self.groups[other]
+                } else if matches!(n.kind, Kind::Symbol(_)) {
                     other
                 } else {
                     self.file(other)
@@ -545,6 +552,7 @@ mod tests {
         let exact = Filter {
             exact: true,
             kind: None,
+            grouped: false,
         };
         assert_eq!(c.impact(&idx, id, exact).rows.len(), 1);
         assert_eq!(c.view(&idx, c.start, exact).outgoing.len(), 0);

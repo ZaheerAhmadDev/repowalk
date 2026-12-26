@@ -52,6 +52,8 @@ pub enum Transfer {
     Argument(usize),
     Return(usize),
     Assignment,
+    Calculation,
+    Storage(usize),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -63,13 +65,82 @@ pub struct Link {
     pub confidence: Option<Confidence>,
 }
 
+pub struct Endpoint {
+    pub store: String,
+    pub line: usize,
+    pub write: bool,
+}
+
 #[derive(Default)]
 pub struct Lineage {
     pub links: HashMap<usize, Vec<Link>>,
+    pub storage: HashMap<usize, Vec<Endpoint>>,
     pub limited: bool,
     count: usize,
 }
+type References<'a> = BTreeMap<(&'a str, usize), Vec<(Option<usize>, usize)>>;
+type Sites = Vec<(usize, usize)>;
+type Stores<'a> = BTreeMap<(&'a str, &'a str, &'a str), (Sites, Sites)>;
+
 impl Lineage {
+    fn statements<'a>(
+        &mut self,
+        a: &'a Analysis,
+        ids: &HashMap<&str, Option<usize>>,
+    ) -> References<'a> {
+        let mut rows = BTreeMap::new();
+        for (i, u) in a.uses.iter().enumerate() {
+            if !supported(&u.file) || u.snippet.len() > 2048 {
+                continue;
+            }
+            let id = match u.kind {
+                UseKind::VarRead | UseKind::VarWrite => ids
+                    .get(u.target.as_str())
+                    .copied()
+                    .flatten()
+                    .filter(|&id| a.variables[id].file == u.file),
+                _ => None,
+            };
+            // A declaration such as const n = localStorage.getItem(...)
+            // has a call site but may have no indexed binding references.
+            if id.is_none()
+                && !(u.kind == UseKind::Call
+                    && (u.snippet.contains("Storage.getItem") || u.snippet.contains("cache.get")))
+            {
+                continue;
+            }
+            let key = (u.file.as_str(), u.line);
+            if rows.len() >= LIMIT && !rows.contains_key(&key) {
+                self.limited = true;
+                continue;
+            }
+            rows.entry(key).or_insert_with(Vec::new).push((id, i));
+        }
+        rows
+    }
+    fn join_storage(&mut self, stores: Stores<'_>) {
+        // Cap candidate work even for self-pairs, which add() drops.
+        let mut remaining = LIMIT - self.count;
+        'sites: for (writes, reads) in stores.into_values() {
+            for (from, site) in writes {
+                for &(to, read) in &reads {
+                    if remaining == 0 {
+                        self.limited = true;
+                        break 'sites;
+                    }
+                    remaining -= 1;
+                    self.add(Link {
+                        from,
+                        to,
+                        site,
+                        kind: Transfer::Storage(read),
+                        confidence: None,
+                    });
+                }
+            }
+        }
+    }
+
     fn add(&mut self, link: Link) {
         if self.count >= LIMIT {
             self.limited = true;
@@ -116,29 +187,10 @@ impl Lineage {
                 .and_modify(|d| *d = None)
                 .or_insert(dest.map(|&id| (id, e.confidence)));
         }
-        let mut rows = BTreeMap::new();
-        for (i, u) in a.uses.iter().enumerate() {
-            if !matches!(u.kind, UseKind::VarRead | UseKind::VarWrite)
-                || !supported(&u.file)
-                || u.snippet.len() > 2048
-            {
-                continue;
-            }
-            let Some(&Some(id)) = ids.get(u.target.as_str()) else {
-                continue;
-            };
-            if a.variables[id].file != u.file {
-                continue;
-            }
-            let key = (u.file.as_str(), u.line);
-            if rows.len() >= LIMIT && !rows.contains_key(&key) {
-                graph.limited = true;
-                continue;
-            }
-            rows.entry(key).or_insert_with(Vec::new).push((id, i));
-        }
+        let rows = graph.statements(a, &ids);
         let mut returns: HashMap<&str, Vec<(usize, usize)>> = HashMap::new();
         let mut assigned = Vec::new();
+        let mut stores = BTreeMap::new();
         for ((file, line), refs) in rows {
             let src = a.uses[refs[0].1].snippet.trim();
             let python = file.ends_with(".py");
@@ -158,11 +210,11 @@ impl Lineage {
                 continue;
             };
             let binding = |name: &str, kind| {
-                let mut hits = refs
-                    .iter()
-                    .filter(|&&(id, j)| a.variables[id].name == name && a.uses[j].kind == kind);
+                let mut hits = refs.iter().filter(|&&(id, j)| {
+                    id.is_some_and(|v| a.variables[v].name == name) && a.uses[j].kind == kind
+                });
                 let first = *hits.next()?;
-                hits.next().is_none().then_some(first)
+                hits.next().is_none().then_some((first.0?, first.1))
             };
             if stmt.kind() == "return_statement" {
                 if let Some(value) = stmt.named_child(0).filter(|n| n.kind() == "identifier") {
@@ -210,6 +262,23 @@ impl Lineage {
                     continue;
                 };
                 expr = rhs;
+                if let Some(to) = target
+                    .filter(|_| matches!(expr.kind(), "binary_operator" | "binary_expression"))
+                {
+                    if let Some(names) = syntax::arithmetic_inputs(expr, src) {
+                        for name in names {
+                            if let Some((from, _)) = binding(name, UseKind::VarRead) {
+                                graph.add(Link {
+                                    from,
+                                    to,
+                                    kind: Transfer::Calculation,
+                                    site: line,
+                                    confidence: None,
+                                });
+                            }
+                        }
+                    }
+                }
                 if expr.kind() == "identifier" {
                     if let (Some(to), Some((from, _))) =
                         (target, binding(&src[expr.byte_range()], UseKind::VarRead))
@@ -225,6 +294,28 @@ impl Lineage {
                 }
             }
             if !matches!(expr.kind(), "call" | "call_expression") {
+                continue;
+            }
+            if let Some((store, key, value)) = syntax::storage_call(expr, src, python) {
+                let id = match value {
+                    Some(name) => binding(name, UseKind::VarRead).map(|p| p.0),
+                    None => target,
+                };
+                if let Some(id) = id {
+                    graph.storage.entry(id).or_default().push(Endpoint {
+                        store: store.into(),
+                        line,
+                        write: value.is_some(),
+                    });
+                    let (writes, reads) = stores
+                        .entry((file, store, key))
+                        .or_insert_with(|| (Vec::new(), Vec::new()));
+                    if value.is_some() {
+                        writes.push((id, line));
+                    } else {
+                        reads.push((id, line));
+                    }
+                }
                 continue;
             }
             let Some(&Some((dest, confidence))) = calls.get(&(file, line)) else {
@@ -316,6 +407,7 @@ impl Lineage {
                 });
             }
         }
+        graph.join_storage(stores);
         graph
     }
 }
@@ -347,6 +439,68 @@ mod tests {
             );
             assert!(!graph.links.values().flatten().any(|e| e.site == 7));
         }
+    }
+
+    #[test]
+    fn transformed_inputs_and_literal_storage_are_bidirectional() {
+        let root = std::env::temp_dir().join(format!("rw-stored-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        for (file, src) in [
+            (
+                "m.py",
+                r#"def save(price, fee):
+    total = (price * 2) + fee
+    cache.set("cart", total)
+    copy = cache.get("cart")
+    ignored = price + unknown(fee)
+    cache.set(fee, price)
+    return copy
+"#,
+            ),
+            (
+                "m.ts",
+                r#"function save(price, fee) {
+  const total = (price * 2) + fee;
+  localStorage.setItem("cart", total);
+  const copy = localStorage.getItem('cart');
+  const ignored = price + unknown(fee);
+  localStorage.setItem(fee, price);
+  const other = sessionStorage.getItem("cart");
+  return copy;
+}
+"#,
+            ),
+        ] {
+            std::fs::write(root.join(file), src).unwrap();
+        }
+        let (idx, a) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+        let graph = Lineage::build(&Catalog::build(&idx), &idx, &a);
+        for file in ["m.ts", "m.py"] {
+            let id = |name: &str| {
+                a.variables
+                    .iter()
+                    .position(|v| v.file == file && v.name == name)
+                    .unwrap()
+            };
+            for (src, dst, kind) in [
+                ("price", "total", Transfer::Calculation),
+                ("fee", "total", Transfer::Calculation),
+                ("total", "copy", Transfer::Storage(4)),
+            ] {
+                for end in [src, dst] {
+                    assert!(
+                        graph.links.get(&id(end)).is_some_and(|links| links
+                            .iter()
+                            .any(|l| l.kind == kind && l.from == id(src) && l.to == id(dst))),
+                        "{file} {end}: {:?}",
+                        graph.links
+                    );
+                }
+            }
+            assert!(!graph.storage.contains_key(&id("price")));
+        }
+        assert_eq!(graph.count, 6);
     }
 
     #[test]

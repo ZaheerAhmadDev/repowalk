@@ -427,6 +427,8 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             ui.selectable_value(&mut a.filter.kind, Some(EdgeKind::Import), "Imports");
             ui.separator();
             ui.checkbox(&mut a.filter.exact, "Exact only");
+            ui.checkbox(&mut a.filter.grouped, "Group by component")
+                .on_hover_text("Bundle external links by package manifest or top folder. This is a directory heuristic. Evidence retains individual sites.");
             a.camera.controls(ui);
             if a.runtime.controls(ui, &idx, &c) {
                 a.cached = None;
