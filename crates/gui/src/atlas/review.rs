@@ -1,6 +1,7 @@
 //! Explicit, local change review. Side-by-side facts are read from Git.
 //! Navigation always opens the independently indexed working tree.
 mod project;
+mod projects;
 mod tour;
 use super::{t, App};
 use eframe::egui::{self, RichText, ScrollArea, Ui};
@@ -36,6 +37,8 @@ fn poll<T>(rx: &mut Option<Response<T>>) -> Option<Result<T, String>> {
 #[derive(Default)]
 pub(super) struct Review {
     project: project::Project,
+    timeline: projects::Timeline,
+    pub(super) services: projects::Services,
     tour: tour::Tour,
     base: String,
     revision: String,
@@ -274,6 +277,12 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         }
         if ui.button("Today").clicked() {
             state.open_history(true);
+        }
+        if let Some((base, target)) = state.timeline.show(ui, &root) {
+            state.base = base;
+            state.revision = target;
+            state.mode = 2;
+            refresh = true;
         }
         if let Some(id) = baseline {
             if ui.button("Since review").on_hover_text(&id).clicked() {

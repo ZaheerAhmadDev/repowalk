@@ -384,6 +384,12 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
             if ui.button("Find evidence").clicked() {
                 app.atlas.finder.start("");
             }
+            if let Some(root) = &app.repo {
+                app.workspace
+                    .review
+                    .services
+                    .show(ui, root, &app.recent_repos);
+            }
             if ui.button("Repo 101").clicked() {
                 jump(app, c.start);
                 app.atlas.panel = 2;

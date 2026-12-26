@@ -3,7 +3,7 @@
 ## Resume here
 
 - Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
-- Current work **7B**. Add a Git architecture timeline and local service boundary explorer. Follow with transformations, component navigation and remaining parity work.
+- Current work **5A / 3B**. Extend value traces, finish map navigation, then audit parity and run final gates.
 - This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
 - Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
 - Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
@@ -111,7 +111,7 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 - [x] **7A.1** Verify runtime import, unmatched sites, test labels and clickable source lines on a native checkout example.
 - [x] **7A** Overlay opt-in runtime traces on static paths. Identify run, revision, observed calls and unobserved possibilities. Do not auto-execute a checkout.
 - [x] **7B.1** Select a baseline or target from the latest 100 local commits touching this checkout.
-- [ ] **7B** Build a Git architecture timeline and multi-repository explorer for frontend, backend and services. Maintain stable project identities, revisions and evidence at boundaries.
+- [x] **7B** Build a Git architecture timeline and multi-repository explorer for frontend, backend and services. Maintain stable project identities, revisions and evidence at boundaries.
 - [x] **7C.1** Publish a repeatable Git review example, illustrative run and native screenshot walkthrough.
 - [x] **7C** Generate navigable architecture documentation with source links, revision and uncertainty. Retain existing exports. Refresh the example gallery and walkthrough for shipped workflows.
 
@@ -161,3 +161,4 @@ Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow sc
 - **5B / 5C** · Native 12-file example followed a click to fetch, Python route, named handler, storage and ORM query. Adapter and journey tests cover JSX, DOM, Django, Prisma, SQLAlchemy, callback alternatives and omissions. Results are syntactic candidates. Unknown expressions and cross-file event bindings remain gaps. Next LCOV importer and inspector.
 - **5D** · Added read-only, in-memory LCOV via Runtime → Line coverage, scoped to indexed files and symbol line ranges. Tests cover repeated counts, separate tests, zero hits, malformed data, path and range mismatches. Strict Clippy clean. Native demo loaded 2 files and showed zero hits at quote.py lines 10 and 13. Input revision must be checked by the reader. Next improve explanation and consent UX.
 - **6A / 6B / 6C** · Added pinned, in-memory drafts alongside Atlas, revision and uncertainty labels, optional related module names, and rejection of credential-bearing endpoint URLs. GUI probes switched providers and changed prompts with zero sends. Both protocol stubs, citation and endpoint tests and strict Clippy passed. Native gallery shows a pinned draft surviving focus changes. Fixed local question grammar only. No real provider contacted. Next Git timeline and cross-project evidence.
+- **7B** · Timeline reads eight bounded local Git snapshots. Services pairs literal paths between two to six canonical checkouts with independent revisions and pinned excerpts. Method, host and runtime routing remain unknown. Verified two routes, source and adjacent commit review in the native services demo. Gallery has both captures. 534 Rust tests plus self-rule (zero findings), 26 Python tests, format and strict Clippy passed.

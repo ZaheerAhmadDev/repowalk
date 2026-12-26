@@ -106,7 +106,7 @@ fn tracked(root: &Path, revision: Option<&str>) -> Result<Files> {
     Ok(files)
 }
 
-fn read_tree(root: &Path, files: Files) -> Result<Snapshot> {
+fn each_blob(root: &Path, files: Files, mut inspect: impl FnMut(String, &str)) -> Result<()> {
     ensure!(
         files.len() <= MAX_FILES,
         "Open a smaller project. Limit is {MAX_FILES} source files per revision."
@@ -116,8 +116,7 @@ fn read_tree(root: &Path, files: Files) -> Result<Snapshot> {
         .spawn()?;
     let mut input = child.stdin.take().unwrap();
     let mut output = BufReader::new(child.stdout.take().unwrap());
-    let result = (|| -> Result<Index> {
-        let mut idx = Index::new(".");
+    let result = (|| -> Result<()> {
         let mut total = 0;
         for (path, oid) in files {
             let text = if oid.is_empty() {
@@ -143,29 +142,37 @@ fn read_tree(root: &Path, files: Files) -> Result<Snapshot> {
                 "Open a smaller project. Limit is 128 MiB per revision."
             );
             ensure!(!text.contains('\0'), "Binary source at {path}");
-            let rel = Path::new(&path);
-            let lang = walk::lang_of(rel);
-            let (symbols, calls, imports) = pipeline::extract_symbols(&path, &lang, &text);
-            idx.symbols.extend(symbols);
-            idx.call_sites.extend(calls);
-            idx.imports.extend(imports);
-            idx.files.push(FileEntry {
-                lang,
-                is_entrypoint: walk::is_entrypoint(rel, &text),
-                path,
-                mtime: 0,
-                lines: text.lines().count(),
-            });
+            inspect(path, &text);
         }
-        Ok(idx)
+        Ok(())
     })();
     drop(input);
     if result.is_err() {
         let _ = child.kill();
     }
     let status = child.wait()?;
-    let idx = result?;
+    result?;
     ensure!(status.success(), "Git stopped while reading blobs.");
+    Ok(())
+}
+
+fn read_tree(root: &Path, files: Files) -> Result<Snapshot> {
+    let mut idx = Index::new(".");
+    each_blob(root, files, |path, text| {
+        let rel = Path::new(&path);
+        let lang = walk::lang_of(rel);
+        let (symbols, calls, imports) = pipeline::extract_symbols(&path, &lang, text);
+        idx.symbols.extend(symbols);
+        idx.call_sites.extend(calls);
+        idx.imports.extend(imports);
+        idx.files.push(FileEntry {
+            lang,
+            is_entrypoint: walk::is_entrypoint(rel, text),
+            path,
+            mtime: 0,
+            lines: text.lines().count(),
+        });
+    })?;
     Ok(snapshot(idx))
 }
 
@@ -445,3 +452,6 @@ impl Comparison {
             .collect())
     }
 }
+
+mod projects;
+pub use projects::{boundaries, timeline, Boundaries, Point};
