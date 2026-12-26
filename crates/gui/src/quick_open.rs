@@ -127,6 +127,13 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
             ui.add_space(theme::space_1());
 
+            if ui
+                .link("Find evidence across calls, routes and values")
+                .clicked()
+            {
+                app.atlas.finder.start(&app.quick_open_query);
+                close = false;
+            }
             let paths = app.quick_open_paths();
             let (shown, note) =
                 filter_paths_mode(&paths, &app.quick_open_query, app.quick_open_regex);

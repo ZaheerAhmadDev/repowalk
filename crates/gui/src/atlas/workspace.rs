@@ -281,6 +281,9 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
             if ui.button("Browse all files").clicked() {
                 jump(app, 0);
             }
+            if ui.button("Find evidence").clicked() {
+                app.atlas.finder.start("");
+            }
             if ui.button("Repo 101").clicked() {
                 jump(app, c.start);
                 app.atlas.panel = 2;

@@ -1,0 +1,308 @@
+//! Explicit, local evidence search. Keep the last results until the next
+//! request. Snapshot and cancellation belong to the current repository.
+use super::{t, App, Index, Mode, Selection};
+use eframe::egui::{self, ScrollArea};
+use repowalk_core::{
+    analysis::Analysis,
+    discover::{self, Inventory},
+};
+use std::{
+    collections::BTreeSet,
+    sync::{mpsc, Arc},
+};
+
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+struct Hit {
+    score: usize,
+    kind: &'static str,
+    name: String,
+    file: String,
+    line: usize,
+    variable: Option<usize>,
+}
+
+fn search(
+    index: &Index,
+    analysis: Option<&Analysis>,
+    signals: Option<&Inventory>,
+    query: &str,
+) -> Vec<Hit> {
+    let q = query.trim().to_lowercase();
+    let mut hits = BTreeSet::new();
+    let mut add = |kind: &'static str, name: &str, file: &str, line, variable| {
+        let lower = name.to_lowercase();
+        let score = if q.is_empty() || lower == q {
+            0
+        } else if lower.starts_with(&q) {
+            1
+        } else if lower.contains(&q) {
+            2
+        } else if kind.to_ascii_lowercase().contains(&q) {
+            3
+        } else if file.to_lowercase().contains(&q) {
+            4
+        } else {
+            return;
+        };
+        hits.insert(Hit {
+            score,
+            kind,
+            name: name.into(),
+            file: file.into(),
+            line,
+            variable,
+        });
+        if hits.len() > 300 {
+            hits.pop_last();
+        }
+    };
+    if !q.is_empty() {
+        for f in &index.files {
+            add(
+                if super::data::test_path(&f.path) {
+                    "Possible test"
+                } else {
+                    "File"
+                },
+                &f.path,
+                &f.path,
+                0,
+                None,
+            );
+        }
+        for s in &index.symbols {
+            add("Symbol", &s.name, &s.file, s.start_line, None);
+        }
+        for c in &index.call_sites {
+            add(
+                "Call",
+                &format!(
+                    "{} calls {}",
+                    c.enclosing.as_deref().unwrap_or("module"),
+                    c.callee
+                ),
+                &c.file,
+                c.line,
+                None,
+            );
+        }
+        for i in &index.imports {
+            add("Import", &i.target, &i.file, 0, None);
+        }
+        if let Some(a) = analysis {
+            for (i, v) in a.variables.iter().enumerate() {
+                add("Value", &v.name, &v.file, v.decl_line, Some(i));
+            }
+        }
+    }
+    if let Some(inv) = signals {
+        for s in &inv.signals {
+            add(s.kind, &s.name, &index.files[s.file].path, s.line, None);
+        }
+    }
+    hits.into_iter().collect()
+}
+
+struct Results {
+    inventory: Option<Arc<Inventory>>,
+    hits: Vec<Hit>,
+    query: String,
+}
+
+#[derive(Default)]
+pub struct Finder {
+    pub open: bool,
+    query: String,
+    results: Option<Results>,
+    error: Option<String>,
+    pending: Option<mpsc::Receiver<Result<Results, String>>>,
+    cancel: Option<Arc<()>>,
+    trace: Option<(usize, Vec<usize>)>,
+    reverse: bool,
+}
+impl Finder {
+    pub fn start(&mut self, q: &str) {
+        self.open = true;
+        self.query = q.into();
+        self.trace = None;
+    }
+}
+
+enum Action {
+    Source(String, usize),
+    Map(usize, bool),
+}
+
+pub fn window(ctx: &egui::Context, app: &mut App) {
+    let Some(idx) = app.index.clone() else {
+        return;
+    };
+    let f = &mut app.atlas.finder;
+    if !f.open {
+        return;
+    }
+    let mut action = None;
+    let mut open = true;
+    let mut request = None;
+    let analysis = app.analysis.clone();
+    let c = &app.atlas.catalog;
+    if let Some(rx) = &f.pending {
+        match rx.try_recv() {
+            Ok(data) => {
+                f.pending = None;
+                match data {
+                    Ok(results) => f.results = Some(results),
+                    Err(e) => f.error = Some(e),
+                }
+            }
+            Err(mpsc::TryRecvError::Empty) => (),
+            Err(_) => {
+                f.pending = None;
+                f.error = Some("Search worker stopped".into());
+            }
+        }
+    }
+    egui::Window::new("Find evidence").default_width(730.).open(&mut open).vscroll(true).show(ctx,|ui|{
+        ui.weak("Search the index for files, symbols, calls, imports and values. Scan disk to include route, request, environment, config, flag and storage names.");
+        ui.horizontal_wrapped(|ui|{
+            let field=ui.add(egui::TextEdit::singleline(&mut f.query).desired_width(270.).hint_text("checkout, PORT, /login…"));
+            if ui.button("Find").clicked() || (field.lost_focus() && ui.input(|i|i.key_pressed(egui::Key::Enter))){request=Some(false);}
+            if ui.button("Scan disk and find").on_hover_text("Read supported source files up to 2 MiB each. An empty query lists just the scan. No code is executed.").clicked(){request=Some(true);}
+            if f.pending.is_some(){
+                ui.spinner();
+                if ui.button("Cancel").clicked(){f.pending=None;f.cancel=None;}
+            }
+        });
+        if let Some(e)=&f.error{ui.colored_label(t::warning(),e);}
+        let Some(results)=&f.results else{return;};
+        if let Some(inv)=&results.inventory{
+            ui.weak(format!("{} files scanned · {} skipped · {} inferred references{} · disk may differ from the index",inv.scanned,inv.skipped,inv.signals.len(),if inv.truncated{" (limit reached)"}else{""}));
+        }
+        if let (Some((i,steps)),Some(a))=(&f.trace,analysis.as_ref()){
+            let v=&a.variables[*i];
+            ui.separator();
+            ui.horizontal_wrapped(|ui|{
+                ui.heading(format!("{}   ·   {:?}",v.name,v.kind));
+                ui.toggle_value(&mut f.reverse,"Reverse order");
+                if ui.button("Back to results").clicked(){request=Some(false);}
+            });
+            ui.weak("Binding references in source order. Argument passing, aliases, dynamic storage and runtime order remain unknown.");
+            if ui.link(format!("Declaration   {}:{}",v.file,v.decl_line)).clicked(){action=Some(Action::Source(v.file.clone(),v.decl_line));}
+            if steps.is_empty(){ui.weak("No resolved uses found for this binding.");}
+            ScrollArea::vertical().id_salt(("steps",i,f.reverse)).max_height(310.).show_rows(ui,t::row_height(),steps.len(),|ui,range|{
+                for j in range{
+                    let u=&a.uses[steps[if f.reverse{steps.len()-1-j}else{j}]];
+                    let label=format!("L{}   {:?}    {}",u.line,u.kind,u.snippet);
+                    if ui.add(egui::Button::new(label).truncate()).on_hover_text(&u.snippet).clicked(){action=Some(Action::Source(u.file.clone(),u.line));}
+                }
+            });
+            return;
+        }
+        ui.strong(format!("{} matches for “{}”   ·   first 300",results.hits.len(),results.query));
+        ui.weak("Exact names first, then prefix, substring, category and path. Impact uses the containing file.");
+        ScrollArea::vertical().max_height(380.).id_salt(("found",&results.query)).show_rows(ui,t::row_height(),results.hits.len(),|ui,range|{
+            for hit in &results.hits[range] {
+                ui.horizontal(|ui|{
+                    if let Some(&id)=c.ids.get(&hit.file){
+                        if ui.small_button("Map").clicked(){action=Some(Action::Map(id,false));}
+                        if ui.small_button("Impact").clicked(){action=Some(Action::Map(id,true));}
+                    }
+                    if let (Some(i),Some(a))=(hit.variable,analysis.as_ref()){
+                        if ui.small_button("Trace").clicked(){
+                            let v=&a.variables[i];
+                            let mut steps:Vec<_>=a.uses.iter().enumerate().filter_map(|(j,u)|(u.target==v.id && u.file==v.file).then_some(j)).collect();
+                            steps.sort_by_key(|&j|(a.uses[j].line,a.uses[j].col));
+                            f.trace=Some((i,steps));
+                        }
+                    }
+                    ui.colored_label(t::info(),hit.kind);
+                    let line=if hit.line==0{String::new()}else{format!(":{}",hit.line)};
+                    let label=format!("{}    ·    {}{line}",hit.name,hit.file);
+                    if ui.add(egui::Button::new(&label).truncate().frame(false)).on_hover_text(&label).clicked(){action=Some(Action::Source(hit.file.clone(),hit.line));}
+                });
+            }
+        });
+    });
+    f.open = open && action.is_none();
+    if let (Some(scan), Some(root)) = (request, app.repo.clone()) {
+        f.trace = None;
+        f.error = None;
+        let (tx, rx) = mpsc::channel();
+        f.pending = Some(rx);
+        let token = Arc::downgrade(f.cancel.insert(Arc::new(())));
+        let query = f.query.clone();
+        let inventory = f.results.as_ref().and_then(|r| r.inventory.clone());
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let result = (|| {
+                let inventory = if scan {
+                    Some(Arc::new(
+                        discover::scan(&root, &idx, || token.upgrade().is_none())
+                            .map_err(|e| e.to_string())?,
+                    ))
+                } else {
+                    inventory
+                };
+                let hits = search(&idx, analysis.as_deref(), inventory.as_deref(), &query);
+                Ok(Results {
+                    inventory,
+                    hits,
+                    query,
+                })
+            })();
+            let _ = tx.send(result);
+            ctx.request_repaint();
+        });
+    }
+    match action {
+        Some(Action::Map(id, impact)) => {
+            super::workspace::jump(app, id);
+            app.atlas.filter = Default::default();
+            app.atlas.section = if impact { 4 } else { 0 };
+        }
+        Some(Action::Source(path, line)) => {
+            app.select(Selection::File(path));
+            app.set_mode(Mode::Text);
+            app.jump_line = (line > 0).then_some(line);
+        }
+        None => (),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use repowalk_core::model::{CallSite, FileEntry};
+    #[test]
+    fn evidence_search_ranks_by_name_and_links_scanned_sites() {
+        let mut idx = Index::new(".");
+        for path in ["src/checkout.ts", "checkout", "api.py"] {
+            idx.files.push(FileEntry {
+                path: path.into(),
+                lang: "typescript".into(),
+                mtime: 0,
+                lines: 10,
+                is_entrypoint: false,
+            });
+        }
+        idx.call_sites.push(CallSite {
+            file: "api.py".into(),
+            line: 9,
+            callee: "checkout".into(),
+            enclosing: Some("run".into()),
+        });
+        let mut inv = Inventory::default();
+        inv.signals.push(discover::Signal {
+            kind: "Route",
+            name: "app.post  /checkout".into(),
+            file: 2,
+            line: 3,
+        });
+        let found = search(&idx, None, Some(&inv), "CHECKOUT");
+        assert_eq!(found[0].name, "checkout");
+        assert_eq!(found.len(), 4);
+        let signal = &search(&idx, None, Some(&inv), "")[0];
+        assert_eq!((&*signal.file, signal.line), ("api.py", 3));
+        assert_eq!(search(&idx, None, None, "calls checkout")[0].line, 9);
+    }
+}
