@@ -339,15 +339,7 @@ impl Impact {
     }
 }
 
-pub fn test_path(path: &str) -> bool {
-    let name = path.rsplit('/').next().unwrap_or(path);
-    path.split('/')
-        .any(|p| matches!(p, "test" | "tests" | "__tests__" | "spec"))
-        || name.starts_with("test_")
-        || name.contains("_test.")
-        || name.contains(".test.")
-        || name.contains(".spec.")
-}
+pub use repowalk_core::walk::test_path;
 
 impl Catalog {
     /// Reverse breadth-first traversal. A symbol change never expands to

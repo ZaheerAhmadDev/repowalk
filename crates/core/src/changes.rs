@@ -1,5 +1,6 @@
 //! Read-only local Git comparisons. Never switch branches or write a tree.
-//! Resolve revisions before comparing. Only inspect source for the selected file.
+//! Resolve revisions before comparing. Broader snapshot inspection requires an explicit request.
+pub mod architecture;
 use anyhow::{bail, ensure, Context, Result};
 use std::{
     collections::BTreeMap,
@@ -31,7 +32,7 @@ pub struct Comparison {
     pub changes: Vec<Change>,
 }
 
-fn git(root: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>> {
+fn command(root: &Path, args: &[&str]) -> Command {
     let mut cmd = Command::new("git");
     cmd.current_dir(root)
         .env("GIT_NO_LAZY_FETCH", "1")
@@ -58,7 +59,11 @@ fn git(root: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>> {
     ] {
         cmd.env_remove(key);
     }
-    let mut child = cmd
+    cmd
+}
+
+fn git(root: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>> {
+    let mut child = command(root, args)
         .spawn()
         .context("Git could not start. Check that Git is installed.")?;
     let mut bytes = Vec::new();
@@ -470,6 +475,7 @@ mod tests {
         let sub = root.join("part");
         let initial = compare(&sub, "HEAD", Target::Staged).unwrap();
         assert!(initial.head.is_none());
+        assert_eq!(initial.architecture(&sub).unwrap().files, [0, 1]);
         assert_eq!(initial.changes[0].path, "-a b.py");
         assert_eq!(
             initial.detail(&sub, 0).unwrap().symbols,
@@ -504,6 +510,7 @@ mod tests {
         assert_eq!(log[0].subject, "two");
         let history = compare(&root, &first, Target::Revision("main".into())).unwrap();
         assert_eq!(history.changes.len(), 1);
+        assert_eq!(history.architecture(&root).unwrap().files, [1, 1]);
         assert_eq!(history.changes[0].status, 'R');
         assert!(compare(&sub, "--help", Target::Worktree).is_err());
         fs::remove_file(root.join("part/x.py")).unwrap();
@@ -511,6 +518,49 @@ mod tests {
         assert_eq!(deleted.changes[1].status, 'D');
         assert_eq!(deleted.detail(&sub, 1).unwrap().symbols[0].0, '-');
         assert_eq!(index, fs::read(root.join(".git/index")).unwrap());
+        fs::write(sub.join("x.py"), "import y\ndef run(): return cost()\n").unwrap();
+        fs::write(sub.join("y.py"), "def cost(): return 1\n").unwrap();
+        fs::write(
+            sub.join("test_order.py"),
+            "def test_price(): return run()\n",
+        )
+        .unwrap();
+        run(&["add", "part/x.py", "part/y.py", "part/test_order.py"]);
+        run(&["commit", "-qm", "three"]);
+        fs::write(sub.join("x.py"), "import y\ndef run(): return 3\n").unwrap();
+        fs::write(sub.join("y.py"), "import x\ndef cost(): return 1\n").unwrap();
+        let before = fs::read(root.join(".git/index")).unwrap();
+        let comparison = compare(&sub, "HEAD", Target::Worktree).unwrap();
+        let report = comparison.architecture(&sub).unwrap();
+        assert_eq!(report.files, [3, 3]);
+        assert_eq!(report.cycles, vec![vec!["x.py", "y.py"]]);
+        assert_eq!(report.lost, vec![("y.py".into(), "cost".into(), 2)]);
+        assert_eq!(
+            report.affected,
+            vec![("test_order.py".into(), "x.py".into(), 1)]
+        );
+        assert!(report
+            .links
+            .iter()
+            .any(|r| r.status == '+' && r.from == "y.py" && r.to == "x.py"));
+        assert!(report
+            .links
+            .iter()
+            .any(|r| r.status == '~' && r.from == "x.py" && r.to == "y.py"));
+        assert_eq!(before, fs::read(root.join(".git/index")).unwrap());
+        run(&["add", "part/x.py", "part/y.py"]);
+        fs::remove_file(sub.join("y.py")).unwrap();
+        let staged = compare(&sub, "HEAD", Target::Staged)
+            .unwrap()
+            .architecture(&sub)
+            .unwrap();
+        assert_eq!(staged.cycles, report.cycles);
+        let disk = compare(&sub, "HEAD", Target::Worktree)
+            .unwrap()
+            .architecture(&sub)
+            .unwrap();
+        assert!(disk.cycles.is_empty());
+        assert!(disk.links.iter().any(|r| r.status == '-' && r.to == "y.py"));
         fs::remove_dir_all(root).unwrap();
     }
 }
