@@ -1,7 +1,7 @@
 {
   "id": "RW-ATLAS",
   "title": "Understand unfamiliar code visually, with verifiable evidence first",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex",
   "base": "279c73e",
   "entry": "crates/gui/src/main.rs",
@@ -11,14 +11,72 @@
     "Reduce repeated UI, processing and dependency cost. Preserve existing workflows and user data."
   ],
   "features": [
-    {"id":"A1","accept":"Launch into a visual workspace with a clear open action, recents and first steps."},
-    {"id":"A2","accept":"See a deterministic, bounded dependency map grouped by path. Drill from repository to folder to file to symbol. Return via breadcrumbs."},
-    {"id":"A3","accept":"Distinguish inbound impact from outbound dependencies, filter relationships, inspect confidence and open evidence in source."},
-    {"id":"A4","accept":"Find a starting point, search, read, trace, diagram and export without a wall of controls. Support both themes and narrow windows."},
-    {"id":"A5","accept":"Ask about selected context using optional local or hosted inference. Bound input for small models. Separate generated output from indexed facts and handle errors."},
-    {"id":"A6","accept":"Reuse derived data across frames. Invalidate on repository switch. Document footprint changes and test large inputs."}
+    {
+      "id": "A1",
+      "accept": "Launch into a visual workspace with a clear open action, recents and first steps."
+    },
+    {
+      "id": "A2",
+      "accept": "See a deterministic, bounded dependency map grouped by path. Drill from repository to folder to file to symbol. Return via breadcrumbs."
+    },
+    {
+      "id": "A3",
+      "accept": "Distinguish inbound impact from outbound dependencies, filter relationships, inspect confidence and open evidence in source."
+    },
+    {
+      "id": "A4",
+      "accept": "Find a starting point, search, read, trace, diagram and export without a wall of controls. Support both themes and narrow windows."
+    },
+    {
+      "id": "A5",
+      "accept": "Ask about selected context using optional local or hosted inference. Bound input for small models. Separate generated output from indexed facts and handle errors."
+    },
+    {
+      "id": "A6",
+      "accept": "Reuse derived data across frames. Invalidate on repository switch. Document footprint changes and test large inputs."
+    }
   ],
-  "preserve": ["five language indexing and CLI formats","repo 101 and tour","search, regex and quick open","graph layouts, focus and filters","flow and A to B","diagrams, health, rules and metrics","read, references and usage","notes, tabs, editing, save and discard","shortcuts, palette, sessions, themes and exports"],
-  "verify": ["cargo fmt --all -- --check","cargo test --workspace --locked","exercise sample, large synthetic map, adapter with stub, desktop smoke"],
-  "artifacts": ["crates/gui/src", "scripts", "README.md"]
+  "preserve": [
+    "five language indexing and CLI formats",
+    "repo 101 and tour",
+    "search, regex and quick open",
+    "graph layouts, focus and filters",
+    "flow and A to B",
+    "diagrams, health, rules and metrics",
+    "read, references and usage",
+    "notes, tabs, editing, save and discard",
+    "shortcuts, palette, sessions, themes and exports"
+  ],
+  "verify": [
+    "cargo fmt --all -- --check",
+    "cargo test --workspace --locked",
+    "exercise sample, large synthetic map, adapter with stub, desktop smoke",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "python3 -B scripts/test_ask.py",
+    "python3 -B -m unittest discover -s board/tests",
+    "cargo test -p repowalk-core --lib self_rule_over_this_repo_is_green -- --ignored"
+  ],
+  "artifacts": [
+    "crates/gui/src",
+    "scripts",
+    "README.md",
+    "crates/core/src",
+    "SECURITY.md",
+    "docs/architecture.md",
+    "skills/repowalk/repowalk-atlas/SKILL.md"
+  ],
+  "phase": "implementation",
+  "skill": "skills/repowalk/repowalk-atlas/SKILL.md",
+  "description": "Use the indexed relationships as evidence for graphical navigation and optional explanations.",
+  "created": "2026-12-26T03:49:32Z",
+  "updated": "2026-12-26T04:06:30.526955+00:00",
+  "results": {
+    "rust_passed": 500,
+    "ignored_by_default": 3,
+    "self_rule_findings": 0,
+    "adapter_tests": 3,
+    "board_tests": 23,
+    "live_model_tested": false,
+    "desktop": "Linux native eframe, sample and crates"
+  }
 }
