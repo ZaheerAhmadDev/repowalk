@@ -585,44 +585,14 @@ impl App {
         if self.repository_open.pending_discard_path().is_some() {
             return;
         }
-        let (
-            tab,
-            slash,
-            esc,
-            question,
-            g,
-            enter,
-            j,
-            k,
-            ctrl_s,
-            ctrl_k,
-            ctrl_t,
-            ctrl_p,
-            ctrl_b,
-            ctrl_w,
-            ctrl_tab,
-            ctrl_e,
-        ) = ctx.input(|i| {
-            (
-                i.key_pressed(egui::Key::Tab) && i.modifiers.is_none(),
-                i.key_pressed(egui::Key::Slash) && i.modifiers.is_none(),
-                i.key_pressed(egui::Key::Escape),
-                i.key_pressed(egui::Key::Questionmark)
-                    && !(i.modifiers.ctrl || i.modifiers.alt || i.modifiers.command),
-                i.key_pressed(egui::Key::G) && i.modifiers.is_none(),
-                i.key_pressed(egui::Key::Enter),
-                i.key_pressed(egui::Key::J) && i.modifiers.is_none(),
-                i.key_pressed(egui::Key::K) && i.modifiers.is_none(),
-                i.key_pressed(egui::Key::S) && i.modifiers.ctrl && !i.modifiers.shift,
-                i.key_pressed(egui::Key::K) && i.modifiers.ctrl,
-                i.key_pressed(egui::Key::T) && i.modifiers.ctrl,
-                i.key_pressed(egui::Key::P) && i.modifiers.ctrl && !i.modifiers.shift,
-                i.key_pressed(egui::Key::B) && i.modifiers.ctrl && !i.modifiers.shift,
-                i.key_pressed(egui::Key::W) && i.modifiers.ctrl && !i.modifiers.shift,
-                i.key_pressed(egui::Key::Tab) && i.modifiers.ctrl,
-                i.key_pressed(egui::Key::E) && i.modifiers.ctrl && !i.modifiers.shift,
-            )
-        });
+        use egui::Key;
+        let mods = ctx.input(|i| i.modifiers);
+        let pressed = |key| ctx.input(|i| i.key_pressed(key));
+        let plain = |key| mods.is_none() && pressed(key);
+        let ctrl = |key| mods.ctrl && !mods.shift && pressed(key);
+        let esc = pressed(Key::Escape);
+        let ctrl_k = mods.ctrl && pressed(Key::K);
+        let ctrl_p = ctrl(Key::P);
         // When a text field holds focus, the vim-ish bare keys (`g`, Tab,
         // Enter, j/k, /, ?) belong to the character the user is typing —
         // without this gate every `g` in the editor flipped the pane to
@@ -648,7 +618,7 @@ impl App {
             self.palette_query.clear();
             return;
         }
-        if ctrl_t {
+        if mods.ctrl && pressed(Key::T) {
             self.theme_mode = match self.theme_mode {
                 theme::ThemeMode::Dark => theme::ThemeMode::Light,
                 theme::ThemeMode::Light => theme::ThemeMode::Dark,
@@ -669,17 +639,17 @@ impl App {
             self.quick_open_query.clear();
             return;
         }
-        if ctrl_b {
+        if ctrl(Key::B) {
             self.show_sidebar = !self.show_sidebar;
         }
-        if ctrl_w {
+        if ctrl(Key::W) {
             self.request_close_tab(self.active_tab);
         }
-        if ctrl_tab && self.tabs.len() > 1 {
+        if mods.ctrl && pressed(Key::Tab) && self.tabs.len() > 1 {
             let next = (self.active_tab + 1) % self.tabs.len();
             self.activate_tab(next);
         }
-        if tab && !editing {
+        if plain(Key::Tab) && !editing {
             self.set_mode(match self.mode {
                 Mode::Text => Mode::Graph,
                 Mode::Graph => Mode::Flow,
@@ -688,7 +658,7 @@ impl App {
                 Mode::Read | Mode::Atlas => Mode::Text,
             });
         }
-        if slash && !editing {
+        if plain(Key::Slash) && !editing {
             // Raise the Search panel like the palette's sibling action does:
             // the focus flag was otherwise consumed only when the panel
             // happened to be rendered later, i.e. `/` did nothing visible.
@@ -702,22 +672,28 @@ impl App {
             self.show_shortcuts = false;
             self.show_open_popup = false;
         }
-        if question && !editing {
+        if pressed(Key::Questionmark) && !(mods.ctrl || mods.alt || mods.command || editing) {
             self.show_shortcuts = !self.show_shortcuts;
         }
-        if g && !editing {
+        if plain(Key::G) && !editing {
             self.set_mode(Mode::Graph);
         }
-        if ctrl_s {
+        if ctrl(Key::S) {
             self.save_open_file();
         }
-        if ctrl_e && !editing {
+        if ctrl(Key::E) && !editing {
             // U2: open the reading view for the current document. It falls back
             // to the selection when no file buffer is open yet.
             self.set_mode(Mode::Read);
         }
+        if !editing {
+            self.navigate_sidebar(plain(Key::J), plain(Key::K), pressed(Key::Enter));
+        }
+    }
+
+    fn navigate_sidebar(&mut self, j: bool, k: bool, enter: bool) {
         let navigate = self.mode == Mode::Text || self.sidebar_tab == sidebar::Tab::Search;
-        if !editing && (j || k || (enter && navigate)) {
+        if j || k || (enter && navigate) {
             let items = self.sidebar_list_entries();
             if j {
                 self.list_cursor = self.list_cursor.saturating_add(1);
