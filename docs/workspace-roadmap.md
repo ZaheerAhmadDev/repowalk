@@ -3,10 +3,23 @@
 ## Resume here
 
 - Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
-- Current work **4B / 4C**. Connect Comparison::architecture to Changes with synchronized graph columns, filters and evidence tabs.
+- Current work **3A / 2B**. Infer package boundaries using manifests and add evidence-linked reading recommendations and complexity to Overview. Continue other unchecked milestones.
 - This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
 - Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
 - Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
+
+## Resume on another machine
+
+The active work is on [hassanraza-ai/repowalk, branch revamp/visual-workspace](https://github.com/hassanraza-ai/repowalk/tree/revamp/visual-workspace). For a fresh checkout use the commands below. For an existing checkout inspect uncommitted work before changing branches. Fetch and fast-forward where appropriate. Preserve unrelated changes and never force-push. The user requested pushing checkpoints to this branch and keeping this file current.
+
+~~~sh
+git clone --branch revamp/visual-workspace https://github.com/hassanraza-ai/repowalk.git
+cd repowalk
+git status -sb
+git log -6 --oneline
+~~~
+
+Read `agent.md`, the workspace task and the Atlas skill. Use the [example generator and walkthrough](workspace-gallery.md) for UI checks. All required code, instructions and sample inputs are in Git. Earlier scratch directories and running processes are optional. After each verified slice, record the next step, evidence and limitations here, update the board task artifacts, commit and push. Confirm that `git ls-remote origin refs/heads/revamp/visual-workspace` matches `git rev-parse HEAD`.
 
 ## Product contract
 
@@ -63,6 +76,7 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 - [x] **4B.2** Build two independent in-memory dependency graphs from Git and compare links, cycle groups, lost callers, affected entry points and possible tests.
 - [ ] **4B** Diff indexed architecture and symbols. Show synchronized before/after maps with additions green, removals red, modifications amber, affected neighbors purple and unchanged context gray. Use icons and text too. Preserve camera alignment and allow consequences-only filtering.
 - [x] **4C.1** Filter and step through changed files by folder or path. Flag newly repeated definitions and changed imports.
+- [x] **4C.2** Show project comparison, changed cycles, definitions losing resolved calls, affected entry points and possible tests, with navigation to changed files.
 - [ ] **4C** Turn large patches into reviewable groups with counts, a guided tour, new dependencies, affected workflows, newly unreachable functions, possible duplicates, introduced cycles and associated tests. Link each claim to the diff and its evidence. Distinguish test association from observed coverage.
 - [x] **4D** Simulate changing or removing a file or symbol without writing it. Extend reverse impact traversal with reasons, paths, depth, confidence and affected tests. Distinguish possible breakage from proven failures. Test indirect callers, cycles and removed definitions.
 
@@ -124,3 +138,4 @@ Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow sc
 - **3B.1** · Added map drag, wheel zoom, percentage reset and compact and expanded node labels. Select a leaf to inspect its source. Back and Forward restore each location, section, camera and filters. Canvas only hides both side panels and Escape restores them. GUI 187 tests passed, strict Clippy green. Whole subsystem drill-down, variable and control flow integration remain open.
 - **2A / 3D** · Project journals persist page, inspector, filters, lens, tour and camera with defaults for older data. Added safe fallback and warning for missing or ambiguous symbols. A native restart restored checkout.py, Calls, Inspector, 118% zoom and pin. Verified Escape restores panels, drag, scroll, reset and light theme. 188 GUI tests and strict Clippy passed, including moved, ambiguous, removed and project-switch cases. Navigation history stays in memory.
 - **4B.2** · Added read-only Git blob batch parsing and independent resolution. Checked new cycle groups, lost callers, indirect test association, additions, deletes, staged vs disk, nested, initial and historical trees in disposable Git. Git index unchanged. Focused tests and strict workspace Clippy passed. Comparison has explicit 20k supported files, 128 MiB per tree, 2 MiB per file limits. No checkout execution. Static call loss cannot prove unreachability. UI wiring is next.
+- **4C.2** · Compare architecture in Changes shows aligned, scrollable file links with filters, counts and evidence plus cycle groups, lost caller candidates and impacted entry/test files. Verified the 9 to 12 file demo, 10 links, 2 entry/test candidates and selection of the stock patch through main.py. 517 workspace tests, strict Clippy, Python gates and self-rule green before the final UI copy and split, then strict Clippy passed again. Aligned lists are not yet a node diagram. Historical path witnesses and definitive reachability remain open.

@@ -31,6 +31,10 @@ Search for `postage` and choose **Trace** beside `shipping/quote.py`. The initia
 
 ## Review the patch
 
+In **Changes**, choose **Compare architecture**. The edited tree adds three source files. The API and test now both point to checkout. The duplicate definition leaves one formerly resolved link ambiguous, changing the count for stock from two to one. Open **Entry points and tests** and choose the main entry to review its affected dependency.
+
+![Project-wide architecture comparison](assets/review/project-map.png)
+
 In **Changes**, select `shipping/quote.py` and **Before / after**. A new helper handles the international fee. The colors and labels distinguish changes from possible neighbors.
 
 ![Aligned shipping calls](assets/review/comparison.png)

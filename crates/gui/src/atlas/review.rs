@@ -1,5 +1,6 @@
 //! Explicit, local change review. Side-by-side facts are read from Git.
 //! Navigation always opens the independently indexed working tree.
+mod project;
 use super::{t, App};
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use repowalk_core::changes::{self, Comparison, Detail, Target};
@@ -33,6 +34,7 @@ fn poll<T>(rx: &mut Option<Response<T>>) -> Option<Result<T, String>> {
 
 #[derive(Default)]
 pub(super) struct Review {
+    project: project::Project,
     base: String,
     revision: String,
     mode: usize,
@@ -60,6 +62,7 @@ impl Review {
             _ => Target::Revision(self.revision.clone()),
         };
         self.snapshot = None;
+        self.project = Default::default();
         self.detail = None;
         self.error = None;
         self.loading_detail = None;
@@ -152,6 +155,23 @@ fn timeline(ui: &mut Ui, state: &mut Review, root: &std::path::Path) -> bool {
     compare
 }
 
+fn tag_color(ui: &Ui, status: char) -> (&'static str, egui::Color32) {
+    match status {
+        '+' => ("Added", t::success()),
+        '-' => ("Removed", t::danger()),
+        '~' => ("Modified", t::warning()),
+        '?' => (
+            "Related",
+            if ui.visuals().dark_mode {
+                egui::Color32::from_rgb(203, 164, 255)
+            } else {
+                egui::Color32::from_rgb(105, 49, 162)
+            },
+        ),
+        _ => ("Same", t::text_secondary()),
+    }
+}
+
 fn structure(ui: &mut Ui, d: &Detail, filtered: bool) {
     ui.weak("Static names in this file. Related calls share a name with a changed definition. No runtime or cross-file resolution.");
     let rows: Vec<_> = d
@@ -172,20 +192,7 @@ fn structure(ui: &mut Ui, d: &Detail, filtered: bool) {
         .max_height(390.)
         .show_rows(ui, t::row_height() + 3., rows.len(), |ui, range| {
             for row in &rows[range] {
-                let (label, ink) = match row.status {
-                    '+' => ("Added", t::success()),
-                    '-' => ("Removed", t::danger()),
-                    '~' => ("Modified", t::warning()),
-                    '?' => (
-                        "Related",
-                        if ui.visuals().dark_mode {
-                            egui::Color32::from_rgb(203, 164, 255)
-                        } else {
-                            egui::Color32::from_rgb(105, 49, 162)
-                        },
-                    ),
-                    _ => ("Same", t::text_secondary()),
-                };
+                let (label, ink) = tag_color(ui, row.status);
                 ui.columns(2, |cols| {
                     for (col, sites) in cols.iter_mut().zip([&row.before, &row.after]) {
                         if sites.is_empty() {
@@ -295,6 +302,12 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             &c.base[..10],
             c.changes.len()
         ));
+        if let Some(i) = state.project.show(ui, &c, &root) {
+            state.folder.clear();
+            state.search.clear();
+            state.map = false;
+            state.select(ui, root.clone(), i);
+        }
         if let Some(head) = &c.head {
             if ui
                 .small_button(format!("Remember HEAD {}", &head[..8]))
