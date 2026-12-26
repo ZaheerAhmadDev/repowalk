@@ -56,7 +56,43 @@ impl Journey {
             if result.full() {
                 break;
             }
-            let caller = enclosing(c, idx, site).map_or("module", |id| &c.nodes[id].label);
+            let owner = enclosing(c, idx, site);
+            let caller = owner.map_or("module", |id| &c.nodes[id].label);
+            if let Some(id) = owner {
+                let file = c.file(id);
+                let unique = c.nodes[file]
+                    .children
+                    .iter()
+                    .filter(|&&kid| c.nodes[kid].label == caller)
+                    .count()
+                    == 1;
+                let offset = inventory.signals.partition_point(|s| s.file < site.file);
+                for trigger in inventory.signals[offset..]
+                    .iter()
+                    .take_while(|s| s.file == site.file)
+                {
+                    if result.full() {
+                        break;
+                    }
+                    if trigger.kind == "Trigger"
+                        && trigger
+                            .name
+                            .split_once("  ")
+                            .is_some_and(|(_, name)| name == caller)
+                    {
+                        if unique {
+                            result.at(trigger, "UI event", trigger.name.clone(), 0);
+                        } else {
+                            result.at(
+                                trigger,
+                                "Gap",
+                                format!("Multiple definitions of {caller}"),
+                                0,
+                            );
+                        }
+                    }
+                }
+            }
             result.at(site, "Request", format!("{caller} · {}", site.name), 0);
         }
         for site in inventory
@@ -153,8 +189,10 @@ impl Journey {
                 if self.full() {
                     break;
                 }
-                if matches!(site.kind, "Storage" | "Environment" | "Flag" | "Config")
-                    && enclosing(c, idx, site) == Some(id)
+                if matches!(
+                    site.kind,
+                    "Storage" | "Query" | "Environment" | "Flag" | "Config"
+                ) && enclosing(c, idx, site) == Some(id)
                 {
                     self.at(
                         site,
@@ -203,12 +241,13 @@ mod tests {
         let root = std::env::temp_dir().join(format!("repowalk-journey-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("api.py"),"@app.post('/buy')\ndef pay():\n    save()\n\ndef save():\n    db.table('orders')\n    pay()\n").unwrap();
-        std::fs::write(root.join("client.ts"),"function buy(){ fetch('/buy'); }\nrouter.post('/buy', missing); router.get('/other',skip);").unwrap();
+        std::fs::write(root.join("client.ts"),"button.addEventListener('click',buy);\nfunction buy(){ fetch('/buy'); }\nrouter.post('/buy', missing); router.get('/other',skip);").unwrap();
         let idx = repowalk_core::pipeline::build_index(&root, &|_| {}).unwrap();
         let c = Catalog::build(&idx);
         let inv = repowalk_core::discover::scan(&root, &idx, || false).unwrap();
         let j = Journey::build("fetch  /buy", &c, &idx, &inv);
         assert_eq!(j.path, "/buy");
+        assert_eq!(j.steps[0].role, "UI event");
         assert_eq!((j.routes, j.requests), (2, 1));
         assert!(j.steps.iter().any(|s| s.role == "Storage" && s.line == 6));
         assert!(j

@@ -281,8 +281,8 @@ fn show_journey(
                     ui.add_space(step.depth as f32 * 14.);
                     let ink = match step.role {
                         "Gap" => t::warning(),
-                        "Handler" | "Storage" => t::success(),
-                        "Route" | "Request" => t::info(),
+                        "Handler" | "Storage" | "Query" => t::success(),
+                        "Route" | "Request" | "UI event" => t::info(),
                         _ => t::text_secondary(),
                     };
                     ui.colored_label(ink, step.role);
@@ -357,7 +357,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
         }
     }
     egui::Window::new("Find evidence").default_width(730.).open(&mut open).vscroll(true).show(ctx,|ui|{
-        ui.weak("Search the index or ask a local question. Scan disk to include API routes, requests, environment keys, flags and storage names.");
+        ui.weak("Search the index or ask a local question. Scan disk to include UI events, API routes, requests, settings, flags, models and queries.");
         ui.horizontal_wrapped(|ui|{
             let field=ui.add(egui::TextEdit::singleline(&mut f.query).desired_width(320.).hint_text("Name, path or Who calls checkout?"));
             if ui.button("Find").clicked() || (field.lost_focus() && ui.input(|i|i.key_pressed(egui::Key::Enter))){request=Some(false);}

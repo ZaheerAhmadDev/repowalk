@@ -139,13 +139,20 @@ def place_order(items):
     zone = os.getenv("SHIPPING_ZONE", "local")
     order = checkout(items, zone)
     db.table("orders").insert(order)
+    Order.objects.filter(zone=zone)
     return order
+
+
+class Order(models.Model):
+    pass
 ''',
     "client.ts": '''async function submitOrder(items: string[]) {
   if (flags.enabled("new_checkout")) {
     return fetch("/checkout", {method: "POST", body: JSON.stringify(items)});
   }
 }
+
+button.addEventListener("click", () => submitOrder(cart));
 ''',
     "test_checkout.py": '''from orders.checkout import checkout
 
