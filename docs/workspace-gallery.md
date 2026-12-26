@@ -78,3 +78,13 @@ Pin a map in Atlas. **Saved** keeps project-specific filters and reading progres
 Use **Health** to prioritize files by complexity and inspect configured rules.
 
 ![Health and hotspots](assets/review/health.png)
+
+## Check a larger repository
+
+Open RepoWalk’s own `crates` directory to see manifest-based groups. In this snapshot, all 216 links from core to GUI are by name. Inspect those matches before assuming an architectural dependency. Exact matches also use static resolution.
+
+![RepoWalk package boundaries and exact versus name-only counts](assets/review/packages.png)
+
+Scroll down for the suggested reading order and functions with many independent control-flow paths. Selecting a function focuses it in Atlas. Complexity alone cannot identify a business rule.
+
+![Reading order and complexity on RepoWalk](assets/review/reading.png)

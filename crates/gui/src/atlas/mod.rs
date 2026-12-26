@@ -9,6 +9,7 @@ mod runtime;
 pub mod workspace;
 pub use canvas::motif;
 mod data;
+mod guide;
 use crate::{
     app::{App, Mode, Selection},
     sidebar::{self, Meta},
