@@ -273,6 +273,19 @@ pub(super) fn jump(app: &mut App, id: usize) {
     app.atlas.expanded = false;
 }
 
+pub(super) fn start_tour(app: &mut App) {
+    let c = app.atlas.catalog.clone();
+    jump(
+        app,
+        c.tour
+            .first()
+            .and_then(|it| c.ids.get(&it.path))
+            .copied()
+            .unwrap_or(c.start),
+    );
+    app.atlas.panel = 1;
+}
+
 fn section(ui: &mut Ui, title: &str) {
     ui.add_space(10.);
     ui.label(RichText::new(title).strong().size(17.));
@@ -363,15 +376,7 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
                 jump(app, c.start);
             }
             if ui.button("Guided tour").clicked() {
-                jump(
-                    app,
-                    c.tour
-                        .first()
-                        .and_then(|it| c.ids.get(&it.path))
-                        .copied()
-                        .unwrap_or(c.start),
-                );
-                app.atlas.panel = 1;
+                start_tour(app);
             }
             if ui.button("Browse all files").clicked() {
                 jump(app, 0);

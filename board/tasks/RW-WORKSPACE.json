@@ -72,8 +72,12 @@
     "docs/assets/review/journey.png",
     "crates/gui/src/text/editor.rs",
     "docs/assets/review/run-details.png",
-    "docs/assets/review/test-witness.png"
+    "docs/assets/review/test-witness.png",
+    "crates/gui/src/atlas/questions.rs",
+    "docs/assets/review/callers.png",
+    "docs/assets/review/questions.png",
+    "docs/assets/review/today.png"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T13:31:48Z"
+  "updated": "2026-12-26T13:34:49Z"
 }

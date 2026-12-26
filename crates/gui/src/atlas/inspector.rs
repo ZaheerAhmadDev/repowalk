@@ -18,6 +18,9 @@ pub(super) struct Preview {
 }
 
 impl Preview {
+    pub(super) fn summary(&mut self) {
+        self.tab = 1;
+    }
     fn set(&mut self, source: String) {
         self.offsets = std::iter::once(0)
             .chain(source.match_indices('\n').map(|(i, _)| i + 1))
@@ -46,6 +49,7 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
     if p.path != *path {
         *p = Preview {
             path: path.clone(),
+            tab: p.tab,
             ..Default::default()
         };
         if let Some(text) = app.editor_buffers.get(path) {

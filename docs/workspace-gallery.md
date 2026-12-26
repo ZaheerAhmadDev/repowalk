@@ -15,6 +15,16 @@ Overview identifies the main entry point, the largest components and links betwe
 
 ![Entry point and component traffic](assets/review/workspace.png)
 
+## Ask a local question
+
+In **Find evidence** expand **Example questions · offline**, choose **Who calls checkout?** and click **Find**. The result points to a specific definition.
+
+![Local question and matching definition](assets/review/questions.png)
+
+Choose **Used by**. The map and list show the API handler, the main program and the test. Open the inspector for source and use **Exact only** to check which links still qualify.
+
+![Incoming calls and highlighted checkout function](assets/review/callers.png)
+
 ## Find the checkout path
 
 Choose **Find evidence → Scan disk and find** with the input empty. Compare the TypeScript request with the Python route. They share a literal path. The scan also finds an environment key, a feature flag and a storage reference.
@@ -34,6 +44,11 @@ Search for `postage` and choose **Trace** beside `shipping/quote.py`. The initia
 ![Postage references](assets/review/trace.png)
 
 ## Review the patch
+
+Use **Today** on the Changes page or ask “What changed today?” to review local commits since midnight. Here the first commit contains the starting point. Five files changed on disk after that commit.
+
+![Local history alongside uncommitted changes](assets/review/today.png)
+
 
 In **Changes**, choose **Compare architecture**. The edited tree adds three source files. The API and test now both point to checkout. The duplicate definition leaves one formerly resolved link ambiguous, changing the count for stock from two to one. Open **Entry points and tests** and choose the main entry to review its affected dependency.
 
