@@ -311,6 +311,10 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
         }
         return;
     }
+    if c.guide.source_files == 0 {
+        ui.colored_label(t::warning(),"No supported source language detected. Files are available for browsing, but links and complexity may be unavailable.");
+    }
+    let mut source = None;
     ui.add_space(8.);
     card(ui, |ui| {
         ui.label(
@@ -333,7 +337,15 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
                 _ => None,
             })
             .next();
-        if let Some(sentence) = purpose {
+        if let Some((path, line, text)) = &c.guide.description {
+            ui.label(text);
+            if ui
+                .link(format!("Project description · {path}:{line}"))
+                .clicked()
+            {
+                source = Some((path.as_str(), Some(*line)));
+            }
+        } else if let Some(sentence) = purpose {
             ui.label(format!(
                 "Source note     {}",
                 sentence.chars().take(180).collect::<String>()
@@ -374,10 +386,35 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
         });
     });
     let mut go = None;
+    let mut manifest = None;
     let mut components = |ui: &mut Ui| {
         section(ui, "Components by size");
         if let Some(id) = canvas::overview(ui, &c) {
             go = Some(id);
+        }
+        if !c.guide.packages.is_empty() {
+            section(ui, "Package candidates");
+            ui.weak("Inferred from manifests. Open a folder or inspect its manifest.");
+            ScrollArea::vertical()
+                .id_salt("manifests")
+                .max_height(146.)
+                .show_rows(ui, t::row_height(), c.guide.packages.len(), |ui, range| {
+                    for &(id, file) in &c.guide.packages[range] {
+                        ui.horizontal(|ui| {
+                            if ui.small_button(&c.nodes[file].label).clicked() {
+                                manifest = Some((c.nodes[file].key.as_str(), None));
+                            }
+                            let path = if id == 0 {
+                                "Repository root"
+                            } else {
+                                c.nodes[id].key.as_str()
+                            };
+                            if ui.link(path).clicked() {
+                                go = Some(id);
+                            }
+                        });
+                    }
+                });
         }
         section(ui, "Entry points");
         for file in m.entrypoints.iter().take(6) {
@@ -392,34 +429,44 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
     let mut target = None;
     let mut links = |ui: &mut Ui| {
         section(ui, "Across component boundaries");
-        ui.weak("Folder and file groups · exact and name-only links");
+        ui.weak("Grouped by package or folder. Name matches may cross unrelated code.");
         if c.boundaries.is_empty() {
             ui.weak("No cross-component links resolved.");
         }
-        for &(a, b, count, i) in c.boundaries.iter().take(6) {
+        for link in c.boundaries.iter().take(6) {
+            let (a, b, count, i) = (link.from, link.to, link.links, link.edge);
             ui.horizontal_wrapped(|ui| {
-                if ui.link(&c.nodes[a].label).clicked() {
+                if ui.link(&c.nodes[a].key).clicked() {
                     target = Some(a);
                 }
                 ui.label(crate::icons::glyph(crate::icons::ARROW_RIGHT, 15.).color(t::success()));
-                if ui.link(&c.nodes[b].label).clicked() {
+                if ui.link(&c.nodes[b].key).clicked() {
                     target = Some(b);
                 }
                 if ui
-                    .small_button(format!("{count} links"))
-                    .on_hover_text("Inspect a contributing file")
+                    .small_button(format!(
+                        "{} exact · {} by name",
+                        link.exact,
+                        count - link.exact
+                    ))
+                    .on_hover_text(format!(
+                        "{} exact, {} by name. Open representative source.",
+                        link.exact,
+                        count - link.exact
+                    ))
                     .clicked()
                 {
-                    target = c.location(idx, i).and_then(|(p, _)| c.ids.get(p).copied());
+                    source = c.location(idx, i);
                 }
             });
         }
         section(ui, "Frequently used files");
-        for &(id, count) in &c.hubs {
+        for &(id, (count, exact)) in &c.hubs {
             if ui
                 .link(format!(
-                    "{}    ·    {count} incoming links",
-                    c.nodes[id].key
+                    "{}    ·    {exact} exact · {} by name",
+                    c.nodes[id].key,
+                    count - exact
                 ))
                 .clicked()
             {
@@ -435,6 +482,36 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
     } else {
         components(ui);
         links(ui);
+    }
+    section(ui, "Suggested first read");
+    for (i, item) in c.tour.iter().take(4).enumerate() {
+        ui.horizontal_wrapped(|ui| {
+            if ui.link(format!("{}    {}", i + 1, item.path)).clicked() {
+                go = c.ids.get(&item.path).copied();
+            }
+            ui.weak(item.why.chars().take(110).collect::<String>());
+        });
+    }
+    if !c.guide.decisions.is_empty() {
+        section(ui, "Where decisions happen");
+        ui.weak("Functions with the most independent paths outside likely tests and examples. Complexity is a clue to business logic.");
+        for &(id, score) in &c.guide.decisions {
+            let node = &c.nodes[id];
+            if ui
+                .link(format!(
+                    "{}    ·    {}    ·    complexity {score}",
+                    node.label, node.key
+                ))
+                .clicked()
+            {
+                go = Some(id);
+            }
+        }
+    }
+    if let Some((path, line)) = source.or(manifest) {
+        app.select(super::Selection::File(path.into()));
+        app.set_mode(Mode::Text);
+        app.jump_line = line;
     }
     if let Some(id) = go.or(target) {
         jump(app, id);

@@ -24,8 +24,9 @@ pub struct Node {
 
 #[derive(Default)]
 pub struct Catalog {
-    pub boundaries: Vec<(usize, usize, usize, usize)>,
-    pub hubs: Vec<(usize, usize)>,
+    pub guide: super::guide::Guide,
+    pub boundaries: Vec<super::guide::Boundary>,
+    pub hubs: Vec<(usize, (usize, usize))>,
     pub nodes: Vec<Node>,
     pub ids: HashMap<String, usize>,
     ends: Vec<(Option<usize>, Option<usize>)>,
@@ -152,34 +153,49 @@ impl Catalog {
         }
         // Derive component traffic and incoming file links once per snapshot.
         // Only pairs with two known endpoints are eligible for summaries.
-        let mut groups = vec![0; c.nodes.len()];
-        for (id, n) in c.nodes.iter().enumerate().skip(1) {
-            groups[id] = if n.parent == 0 { id } else { groups[n.parent] };
-        }
+        let groups = super::guide::groups(&mut c, idx);
         let mut counts = BTreeMap::new();
         let mut hubs = BTreeMap::new();
         for (i, &(a, b)) in c.ends.iter().enumerate() {
             let (Some(a), Some(b)) = (a, b) else { continue };
             if c.file(a) != c.file(b) {
-                *hubs.entry(c.file(b)).or_insert(0usize) += 1;
+                let hit = hubs.entry(c.file(b)).or_insert((0usize, 0usize));
+                hit.0 += 1;
+                if idx.edges[i].confidence == Confidence::Exact {
+                    hit.1 += 1;
+                }
             }
             if groups[a] != groups[b] {
-                counts
-                    .entry((groups[a], groups[b]))
-                    .or_insert((0usize, i))
-                    .0 += 1;
+                let from = groups[a];
+                let to = groups[b];
+                let group = counts.entry((from, to)).or_insert(super::guide::Boundary {
+                    from,
+                    to,
+                    links: 0,
+                    exact: 0,
+                    edge: i,
+                });
+                group.links += 1;
+                if idx.edges[i].confidence == Confidence::Exact {
+                    if group.exact == 0 {
+                        group.edge = i;
+                    }
+                    group.exact += 1;
+                }
             }
         }
         c.hubs = hubs.into_iter().collect();
-        c.hubs
-            .sort_by_key(|&(id, count)| (std::cmp::Reverse(count), &c.nodes[id].key));
+        c.hubs.sort_by_key(|&(id, (total, exact))| {
+            (
+                std::cmp::Reverse(exact),
+                std::cmp::Reverse(total),
+                &c.nodes[id].key,
+            )
+        });
         c.hubs.truncate(6);
-        c.boundaries = counts
-            .into_iter()
-            .map(|((a, b), (count, i))| (a, b, count, i))
-            .collect();
+        c.boundaries = counts.into_values().collect();
         c.boundaries
-            .sort_by_key(|&(a, b, count, _)| (std::cmp::Reverse(count), a, b));
+            .sort_by_key(|b| (std::cmp::Reverse(b.links), b.from, b.to));
         c.largest = c.nodes[0].children.clone();
         c.largest
             .sort_by_key(|&id| (std::cmp::Reverse(c.nodes[id].lines), &c.nodes[id].key));
@@ -201,6 +217,7 @@ impl Catalog {
                 let f = &idx.files[i];
                 Some((
                     repowalk_core::walk::is_auxiliary_path(&f.path),
+                    repowalk_core::analyze::Lang::from_walk(&f.lang).is_none(),
                     !f.is_entrypoint,
                     std::cmp::Reverse(
                         n.incident
@@ -213,7 +230,7 @@ impl Catalog {
                 ))
             })
             .min()
-            .map_or(0, |x| x.4);
+            .map_or(0, |x| x.5);
         c
     }
 

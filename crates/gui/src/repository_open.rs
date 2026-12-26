@@ -14,8 +14,10 @@ pub(super) struct LearnedRepository {
 
 impl LearnedRepository {
     pub fn new(index: Index, analysis: Analysis, warning: Option<String>) -> Self {
+        let mut catalog = crate::atlas::Catalog::build(&index);
+        catalog.prepare_guide(&index, &analysis);
         Self {
-            catalog: crate::atlas::Catalog::build(&index),
+            catalog,
             metrics: repowalk_core::metrics::compute(&index),
             index,
             analysis,

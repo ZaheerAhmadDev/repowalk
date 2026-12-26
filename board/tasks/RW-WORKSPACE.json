@@ -61,8 +61,11 @@
     "docs/assets/review/canvas-light.png",
     "crates/core/src/changes/architecture.rs",
     "crates/gui/src/atlas/review/project.rs",
-    "docs/assets/review/project-map.png"
+    "docs/assets/review/project-map.png",
+    "crates/gui/src/atlas/guide.rs",
+    "docs/assets/review/packages.png",
+    "docs/assets/review/reading.png"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T13:18:09Z"
+  "updated": "2026-12-26T13:21:39Z"
 }
