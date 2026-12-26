@@ -19,14 +19,97 @@ fn connect(p: &Painter, start: Pos2, end: Pos2, color: Color32) {
     ));
 }
 
+/// Pan is relative to the center of the local view. Keep location state out
+/// of Catalog so two histories can show the same node at different scales.
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub(super) struct Camera {
+    pan: [f32; 2],
+    pub scale: f32,
+}
+
+impl Default for Camera {
+    fn default() -> Self {
+        Self {
+            pan: [0.; 2],
+            scale: 1.,
+        }
+    }
+}
+impl Camera {
+    fn zoom(&mut self, by: f32, anchor: Vec2) {
+        let next = (self.scale * by).clamp(0.7, 2.5);
+        self.pan = (anchor + (Vec2::from(self.pan) - anchor) * (next / self.scale)).into();
+        self.scale = next;
+    }
+    pub fn controls(&mut self, ui: &mut Ui) {
+        if ui.small_button("−").on_hover_text("Zoom out").clicked() {
+            self.zoom(0.85, Vec2::ZERO);
+        }
+        if ui
+            .small_button(format!("{:.0}%", self.scale * 100.))
+            .on_hover_text("Fit map · drag to pan, scroll to zoom")
+            .clicked()
+        {
+            *self = Self::default();
+        }
+        if ui.small_button("+").on_hover_text("Zoom in").clicked() {
+            self.zoom(1.0 / 0.85, Vec2::ZERO);
+        }
+    }
+    fn transform(&mut self, ui: &Ui, r: Rect, response: &Response) -> Pos2 {
+        if !self.scale.is_finite()
+            || !(0.7..=2.5).contains(&self.scale)
+            || self.pan.iter().any(|p| !p.is_finite())
+        {
+            *self = Self::default();
+        }
+        let origin = r.center() + vec2(0., 12.);
+        if response.dragged() {
+            self.pan = (Vec2::from(self.pan) + response.drag_delta()).into();
+        }
+        if let Some(pos) = ui
+            .input(|i| i.pointer.hover_pos())
+            .filter(|&p| r.contains(p) && ui.rect_contains_pointer(r))
+        {
+            let delta = ui.input(|i| i.smooth_scroll_delta().y);
+            if delta != 0. {
+                self.zoom((delta * 0.003).exp(), pos - origin);
+            }
+        }
+        if response.double_clicked() {
+            *self = Self::default();
+        }
+        let limit = r.size() * self.scale * 0.48;
+        let pan = Vec2::from(self.pan).clamp(-limit, limit);
+        self.pan = pan.into();
+        origin + pan
+    }
+}
+
 pub enum Pick {
+    Inspect,
     Node(usize),
     Edge(usize),
 }
-pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<Pick> {
+pub(super) fn draw(
+    ui: &mut Ui,
+    c: &Catalog,
+    id: usize,
+    v: &View,
+    camera: &mut Camera,
+    expanded: bool,
+) -> Option<Pick> {
     let width = ui.available_width();
-    let height = (ui.available_height() * 0.56).clamp(112., 420.);
-    let (r, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
+    let height = if expanded {
+        ui.available_height().max(112.)
+    } else {
+        (ui.available_height() * 0.56).clamp(112., 420.)
+    };
+    let (r, response) = ui.allocate_exact_size(vec2(width, height), Sense::click_and_drag());
+    let center = camera.transform(ui, r, &response);
+    let z = camera.scale;
+    let content = Rect::from_min_max(r.min + vec2(0., 30.), r.max);
+    let clipped = |rect: Rect| rect.intersect(content);
     let p = ui.painter_at(r);
     p.rect_filled(r, 10, t::bg_base());
     for x in (12..width as usize).step_by(20) {
@@ -36,15 +119,23 @@ pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<Pick> {
     }
     let colors = t::map_colors();
     let cap = (((height - 36.) / t::MAP_ROW) as usize).clamp(1, 5);
-    let w = (width * 0.26).min(242.);
-    let center = r.center() + vec2(0., 12.);
-    let focus = Rect::from_center_size(center, vec2(w, 58.));
+    let w = (width * 0.26).min(242.) * z;
+    let focus = Rect::from_center_size(center, vec2(w, 58. * z));
+    let title = p.clone();
+    let p = p.with_clip_rect(content);
     let mut next = None;
     let node = |rect: Rect, key: usize, col: usize, detail: String| {
+        if !content.intersects(rect) {
+            return false;
+        }
         let n = &c.nodes[key];
         let color = colors[col];
         let response = ui
-            .interact(rect, ui.id().with(("atlas-node", col, key)), Sense::click())
+            .interact(
+                clipped(rect),
+                ui.id().with(("atlas-node", col, key)),
+                Sense::click(),
+            )
             .on_hover_text(&n.key)
             .on_hover_cursor(CursorIcon::PointingHand);
         response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &n.label));
@@ -88,24 +179,34 @@ pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<Pick> {
             );
             x += 40.;
         }
-        let text = p.with_clip_rect(rect.shrink(4.));
+        let text = p.with_clip_rect(clipped(rect.shrink(4.)));
+        let short = z < 0.86;
+        let scale = z.clamp(0.94, 1.35);
         text.text(
-            pos2(x, rect.center().y - 9.),
+            pos2(x, rect.center().y - if short { 0. } else { 9. * scale }),
             Align2::LEFT_CENTER,
             &n.label,
-            FontId::proportional(14.),
+            FontId::proportional(14. * scale),
             t::text_primary(),
         );
+        if short {
+            return response.clicked();
+        }
+        let detail = if z >= 1.45 && col != 1 {
+            format!("{detail} · {} lines", n.lines)
+        } else {
+            detail
+        };
         text.text(
-            pos2(x, rect.center().y + 10.),
+            pos2(x, rect.center().y + 10. * scale),
             Align2::LEFT_CENTER,
             detail,
-            FontId::proportional(t::FONT_SMALL),
+            FontId::proportional(t::FONT_SMALL * scale),
             color,
         );
         response.clicked()
     };
-    let side_offset = width * 0.34;
+    let side_offset = width * 0.34 * z;
     for (col, label, items) in [
         (0, "USED BY", &v.incoming),
         (1, "FOCUS", &v.incoming),
@@ -120,7 +221,7 @@ pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<Pick> {
         } else {
             format!("{label}   {}", items.len())
         };
-        p.text(
+        title.text(
             pos2(x, r.top() + 18.),
             Align2::CENTER_CENTER,
             label,
@@ -140,8 +241,8 @@ pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<Pick> {
             );
         }
         for (i, &(key, num)) in items.iter().take(cap).enumerate() {
-            let y = center.y + (i as f32 - (count - 1) as f32 / 2.) * t::MAP_ROW;
-            let card = Rect::from_center_size(pos2(x, y), vec2(w, 52.));
+            let y = center.y + (i as f32 - (count - 1) as f32 / 2.) * t::MAP_ROW * z;
+            let card = Rect::from_center_size(pos2(x, y), vec2(w, 52. * z));
             let (start, end) = if col == 0 {
                 (card.right_center(), focus.left_center())
             } else {
@@ -153,7 +254,7 @@ pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<Pick> {
             let mid = start.lerp(end, 0.5);
             let button = ui
                 .interact(
-                    Rect::from_center_size(mid, Vec2::splat(18.)),
+                    clipped(Rect::from_center_size(mid, Vec2::splat(18.))),
                     ui.id().with(("edge", col, key)),
                     Sense::click(),
                 )
@@ -164,7 +265,10 @@ pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<Pick> {
                 next = Some(Pick::Edge(edge));
             }
             let detail = if hits > 0 {
-                format!("Seen {hits}× · {num} links")
+                format!(
+                    "Seen {hits}× · {num} link{}",
+                    if num == 1 { "" } else { "s" }
+                )
             } else if c.nodes[key].parent == id {
                 "internal".to_string()
             } else {
@@ -186,9 +290,12 @@ pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<Pick> {
         id,
         1,
         format!("{kind}  ·  {} lines", focus_node.lines),
-    ) && !focus_node.children.is_empty()
-    {
-        next = Some(Pick::Node(focus_node.children[0]));
+    ) {
+        if let Some(&first) = focus_node.children.first() {
+            next = Some(Pick::Node(first));
+        } else if matches!(focus_node.kind, Kind::Symbol(_) | Kind::File(_)) {
+            next = Some(Pick::Inspect);
+        }
     }
     next
 }
@@ -282,4 +389,20 @@ pub fn overview(ui: &mut Ui, c: &Catalog) -> Option<usize> {
         }
     }
     next
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn zoom_keeps_pointer_anchor_and_respects_limits() {
+        let mut c = Camera::default();
+        let point = vec2(75., -20.);
+        c.zoom(2., point);
+        assert_eq!(Vec2::from(c.pan) + point * c.scale, point);
+        c.zoom(10., point);
+        assert_eq!(c.scale, 2.5);
+        c.zoom(0.001, point);
+        assert_eq!(c.scale, 0.7);
+    }
 }

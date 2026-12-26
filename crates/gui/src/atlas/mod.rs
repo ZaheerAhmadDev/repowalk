@@ -20,12 +20,21 @@ use eframe::egui::{self, RichText, ScrollArea, Ui};
 use repowalk_core::model::{Confidence, EdgeKind, Index};
 use std::sync::Arc;
 
+#[derive(Clone, Copy)]
+struct Location {
+    id: usize,
+    camera: canvas::Camera,
+    section: usize,
+    filter: Filter,
+}
 #[derive(Default)]
 pub struct Atlas {
     pub catalog: Arc<Catalog>,
     current: usize,
-    previous: Vec<usize>,
-    forward: Vec<usize>,
+    previous: Vec<Location>,
+    forward: Vec<Location>,
+    camera: canvas::Camera,
+    pub expanded: bool,
     filter: Filter,
     cached: Option<(usize, Filter, Arc<View>)>,
     impact: Option<data::Impact>,
@@ -45,13 +54,37 @@ impl Atlas {
         }
     }
 
+    fn location(&self) -> Location {
+        Location {
+            id: self.current,
+            camera: self.camera,
+            section: self.section,
+            filter: self.filter,
+        }
+    }
+    fn history(&mut self, forward: bool) {
+        let saved = self.location();
+        let (from, to) = if forward {
+            (&mut self.forward, &mut self.previous)
+        } else {
+            (&mut self.previous, &mut self.forward)
+        };
+        if let Some(loc) = from.pop() {
+            to.push(saved);
+            self.current = loc.id;
+            self.camera = loc.camera;
+            self.section = loc.section;
+            self.filter = loc.filter;
+        }
+    }
     fn go(&mut self, id: usize) {
         if id != self.current {
             if self.previous.len() == 100 {
                 self.previous.remove(0);
             }
             self.forward.clear();
-            self.previous.push(self.current);
+            self.previous.push(self.location());
+            self.camera = Default::default();
             self.current = id;
             self.section = 0;
         }
@@ -311,14 +344,10 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                     .on_hover_text("Back")
                     .clicked()
                 {
-                    a.forward.push(a.current);
-                    a.current = a.previous.pop().unwrap();
-                    a.section = 0;
+                    a.history(false);
                 }
                 if !a.forward.is_empty() && ui.button("Forward").clicked() {
-                    a.previous.push(a.current);
-                    a.current = a.forward.pop().unwrap();
-                    a.section = 0;
+                    a.history(true);
                 }
                 for &part in path.iter().rev() {
                     if part != 0 {
@@ -383,6 +412,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             ui.selectable_value(&mut a.filter.kind, Some(EdgeKind::Import), "Imports");
             ui.separator();
             ui.checkbox(&mut a.filter.exact, "Exact only");
+            a.camera.controls(ui);
             if a.runtime.controls(ui, &idx, &c) {
                 a.cached = None;
             }
@@ -430,171 +460,182 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 egui::Label::new(RichText::new(description).color(t::text_secondary())).truncate(),
             );
         }
-        match canvas::draw(ui, &c, id, &v) {
+        match canvas::draw(ui, &c, id, &v, &mut a.camera, a.expanded) {
+            Some(canvas::Pick::Inspect) => {
+                a.expanded = false;
+                app.workspace.inspector = true;
+            }
             Some(canvas::Pick::Node(next)) => a.go(next),
             Some(canvas::Pick::Edge(i)) => source = c.location(&idx, i),
             None => (),
         }
     }
-    ui.horizontal_wrapped(|ui| {
-        if inside {
+    if !a.expanded || id == 0 {
+        ui.horizontal_wrapped(|ui| {
+            if inside {
+                ui.selectable_value(
+                    &mut a.section,
+                    0,
+                    format!("Contents   {}", n.children.len()),
+                );
+            }
+            if id == 0 {
+                return;
+            }
             ui.selectable_value(
                 &mut a.section,
-                0,
-                format!("Contents   {}", n.children.len()),
+                if inside { 3 } else { 0 },
+                format!("Evidence   {}", v.evidence.len()),
             );
-        }
-        if id == 0 {
-            return;
-        }
-        ui.selectable_value(
-            &mut a.section,
-            if inside { 3 } else { 0 },
-            format!("Evidence   {}", v.evidence.len()),
-        );
-        ui.selectable_value(&mut a.section, 1, format!("Used by   {}", v.incoming.len()));
-        ui.selectable_value(&mut a.section, 2, format!("Uses   {}", v.outgoing.len()));
-        if !inside {
-            ui.selectable_value(&mut a.section, 4, "File impact")
-                .on_hover_text("All files that directly or indirectly depend on this file");
-        }
-        if matches!(n.kind, Kind::Symbol(_)) {
-            ui.selectable_value(&mut a.section, 5, "Symbol impact");
-        }
-        if v.incomplete > 0 {
-            ui.weak(format!("{} incomplete", v.incomplete))
-                .on_hover_text("Unknown endpoints appear only in evidence.");
-        }
-    });
-    ui.separator();
-    let rows = match a.section {
-        4 | 5 => {
-            let root = if a.section == 4 { c.file(id) } else { id };
-            if a.impact.as_ref().is_none_or(|v| v.root != root) {
-                a.impact = Some(c.impact(&idx, root, a.filter));
+            ui.selectable_value(&mut a.section, 1, format!("Used by   {}", v.incoming.len()));
+            ui.selectable_value(&mut a.section, 2, format!("Uses   {}", v.outgoing.len()));
+            if !inside {
+                ui.selectable_value(&mut a.section, 4, "File impact")
+                    .on_hover_text("All files that directly or indirectly depend on this file");
             }
-            let list = a.impact.as_ref().unwrap();
-            ui.weak(format!("Change or remove {} · {} potential dependents · {} possible test files by name · no tests run", c.nodes[root].label,list.rows.len(),list.tests));
-            list.rows.len()
-        }
-        1 => v.incoming.len(),
-        2 => v.outgoing.len(),
-        0 if inside => n.children.len(),
-        _ => v.evidence.len(),
-    };
-    if rows == 0 {
-        ui.weak("No matching links. Try another symbol or broaden the filters.");
-    }
-    let mut follow = None;
-    ScrollArea::vertical()
-        .id_salt(("atlas-rows", id, a.section))
-        .show_rows(ui, t::row_height(), rows, |ui, range| {
-            for row in range {
-                let neighbor = match a.section {
-                    4 | 5 => Some(a.impact.as_ref().unwrap().rows[row]),
-                    1 => Some(v.incoming[row]),
-                    2 => Some(v.outgoing[row]),
-                    0 if inside => Some((n.children[row], 0)),
-                    _ => None,
-                };
-                if let Some((next, count)) = neighbor {
-                    let target = &c.nodes[next];
-                    let meta = if matches!(a.section, 4 | 5) {
-                        let test = if data::test_path(&c.nodes[c.file(next)].key) {
-                            "Test? · "
-                        } else {
-                            ""
-                        };
-                        format!("{test}{} hop{}", count, if count == 1 { "" } else { "s" })
-                    } else if count == 0 {
-                        format!("{} lines", target.lines)
-                    } else {
-                        format!("{count} links")
-                    };
-                    ui.horizontal(|ui| {
-                        if matches!(a.section, 4 | 5) && ui.small_button("Path").clicked() {
-                            a.impact.as_mut().unwrap().explain(next);
-                        }
-                        if sidebar::data_row(ui, false, row, &target.key, Some(Meta::muted(&meta)))
-                            .clicked()
-                        {
-                            follow = Some(next);
-                        }
-                    });
-                    continue;
-                }
-                let i = v.evidence[row];
-                let e = &idx.edges[i];
-                let location = c.location(&idx, i);
-                let place = location.map_or_else(
-                    || "Unknown source".into(),
-                    |(p, l)| l.map_or_else(|| p.into(), |l| format!("{p}:{l}")),
-                );
-                let color = if e.confidence == Confidence::Exact && location.is_some() {
-                    t::success()
-                } else {
-                    t::warning()
-                };
-                let dest = if e.confidence == Confidence::Ambiguous {
-                    format!(
-                        "{} (multiple matches)",
-                        c.ids
-                            .get(&e.callee)
-                            .map_or(&e.callee, |&target| &c.nodes[target].label)
-                    )
-                } else {
-                    c.ids.get(&e.callee).map_or_else(
-                        || e.callee.clone(),
-                        |&target| format!("{}  ({})", c.nodes[target].label, e.callee),
-                    )
-                };
-                let label = format!(
-                    "{place}     ·     {}   {}   {dest}",
-                    e.caller,
-                    if e.kind == EdgeKind::Call {
-                        "calls"
-                    } else {
-                        "imports"
-                    }
-                );
-                let run = if let Some(o) = &a.runtime.overlay {
-                    if e.kind != EdgeKind::Call {
-                        String::new()
-                    } else {
-                        o.counts
-                            .get(&i)
-                            .map_or("Unobserved · ".into(), |n| format!("Seen {n}× · "))
-                    }
-                } else {
-                    String::new()
-                };
-                let meta = format!("{run}{:?}    {:?}", e.kind, e.confidence);
-                let response =
-                    sidebar::data_row(ui, false, row, &label, Some(Meta::tinted(&meta, color)));
-                if location.is_some() {
-                    response.widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::WidgetType::Button,
-                            true,
-                            format!("Inspect {place}"),
-                        )
-                    });
-                }
-                if response.on_hover_text(&label).clicked() {
-                    source = location;
-                }
+            if matches!(n.kind, Kind::Symbol(_)) {
+                ui.selectable_value(&mut a.section, 5, "Symbol impact");
+            }
+            if v.incomplete > 0 {
+                ui.weak(format!("{} incomplete", v.incomplete))
+                    .on_hover_text("Unknown endpoints appear only in evidence.");
             }
         });
-    if let Some(next) = follow {
-        a.go(next);
-    }
-    if let Some(impact) = a
-        .impact
-        .as_mut()
-        .filter(|v| !v.path.is_empty() && matches!(a.section, 4 | 5))
-    {
-        let mut open = true;
-        egui::Window::new("Why could this break?").open(&mut open).default_width(560.).show(ui.ctx(),|ui|{
+        ui.separator();
+        let rows = match a.section {
+            4 | 5 => {
+                let root = if a.section == 4 { c.file(id) } else { id };
+                if a.impact.as_ref().is_none_or(|v| v.root != root) {
+                    a.impact = Some(c.impact(&idx, root, a.filter));
+                }
+                let list = a.impact.as_ref().unwrap();
+                ui.weak(format!("Change or remove {} · {} potential dependents · {} possible test files by name · no tests run", c.nodes[root].label,list.rows.len(),list.tests));
+                list.rows.len()
+            }
+            1 => v.incoming.len(),
+            2 => v.outgoing.len(),
+            0 if inside => n.children.len(),
+            _ => v.evidence.len(),
+        };
+        if rows == 0 {
+            ui.weak("No matching links. Try another symbol or broaden the filters.");
+        }
+        let mut follow = None;
+        ScrollArea::vertical()
+            .id_salt(("atlas-rows", id, a.section))
+            .show_rows(ui, t::row_height(), rows, |ui, range| {
+                for row in range {
+                    let neighbor = match a.section {
+                        4 | 5 => Some(a.impact.as_ref().unwrap().rows[row]),
+                        1 => Some(v.incoming[row]),
+                        2 => Some(v.outgoing[row]),
+                        0 if inside => Some((n.children[row], 0)),
+                        _ => None,
+                    };
+                    if let Some((next, count)) = neighbor {
+                        let target = &c.nodes[next];
+                        let meta = if matches!(a.section, 4 | 5) {
+                            let test = if data::test_path(&c.nodes[c.file(next)].key) {
+                                "Test? · "
+                            } else {
+                                ""
+                            };
+                            format!("{test}{} hop{}", count, if count == 1 { "" } else { "s" })
+                        } else if count == 0 {
+                            format!("{} lines", target.lines)
+                        } else {
+                            format!("{count} links")
+                        };
+                        ui.horizontal(|ui| {
+                            if matches!(a.section, 4 | 5) && ui.small_button("Path").clicked() {
+                                a.impact.as_mut().unwrap().explain(next);
+                            }
+                            if sidebar::data_row(
+                                ui,
+                                false,
+                                row,
+                                &target.key,
+                                Some(Meta::muted(&meta)),
+                            )
+                            .clicked()
+                            {
+                                follow = Some(next);
+                            }
+                        });
+                        continue;
+                    }
+                    let i = v.evidence[row];
+                    let e = &idx.edges[i];
+                    let location = c.location(&idx, i);
+                    let place = location.map_or_else(
+                        || "Unknown source".into(),
+                        |(p, l)| l.map_or_else(|| p.into(), |l| format!("{p}:{l}")),
+                    );
+                    let color = if e.confidence == Confidence::Exact && location.is_some() {
+                        t::success()
+                    } else {
+                        t::warning()
+                    };
+                    let dest = if e.confidence == Confidence::Ambiguous {
+                        format!(
+                            "{} (multiple matches)",
+                            c.ids
+                                .get(&e.callee)
+                                .map_or(&e.callee, |&target| &c.nodes[target].label)
+                        )
+                    } else {
+                        c.ids.get(&e.callee).map_or_else(
+                            || e.callee.clone(),
+                            |&target| format!("{}  ({})", c.nodes[target].label, e.callee),
+                        )
+                    };
+                    let label = format!(
+                        "{place}     ·     {}   {}   {dest}",
+                        e.caller,
+                        if e.kind == EdgeKind::Call {
+                            "calls"
+                        } else {
+                            "imports"
+                        }
+                    );
+                    let run = if let Some(o) = &a.runtime.overlay {
+                        if e.kind != EdgeKind::Call {
+                            String::new()
+                        } else {
+                            o.counts
+                                .get(&i)
+                                .map_or("Unobserved · ".into(), |n| format!("Seen {n}× · "))
+                        }
+                    } else {
+                        String::new()
+                    };
+                    let meta = format!("{run}{:?}    {:?}", e.kind, e.confidence);
+                    let response =
+                        sidebar::data_row(ui, false, row, &label, Some(Meta::tinted(&meta, color)));
+                    if location.is_some() {
+                        response.widget_info(|| {
+                            egui::WidgetInfo::labeled(
+                                egui::WidgetType::Button,
+                                true,
+                                format!("Inspect {place}"),
+                            )
+                        });
+                    }
+                    if response.on_hover_text(&label).clicked() {
+                        source = location;
+                    }
+                }
+            });
+        if let Some(next) = follow {
+            a.go(next);
+        }
+        if let Some(impact) = a
+            .impact
+            .as_mut()
+            .filter(|v| !v.path.is_empty() && matches!(a.section, 4 | 5))
+        {
+            let mut open = true;
+            egui::Window::new("Why could this break?").open(&mut open).default_width(560.).show(ui.ctx(),|ui|{
             ui.weak("One shortest static path. Select a connection to read the source. Name matches can be wrong.");
             ScrollArea::vertical().max_height(360.).show_rows(ui,t::row_height(),impact.path.len(),|ui,range|{
                 for j in range {
@@ -607,8 +648,9 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 }
             });
         });
-        if !open || source.is_some() {
-            impact.path.clear();
+            if !open || source.is_some() {
+                impact.path.clear();
+            }
         }
     }
     if let Some((p, line)) = source {
@@ -621,5 +663,26 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         } else {
             app.set_mode(mode);
         }
+    }
+}
+
+#[cfg(test)]
+mod history_tests {
+    use super::*;
+    #[test]
+    fn camera_and_lens_survive_back_and_forward() {
+        let mut a = Atlas::default();
+        a.camera.scale = 1.8;
+        a.filter.exact = true;
+        a.section = 4;
+        a.go(1);
+        a.filter.exact = false;
+        assert_eq!(a.camera.scale, 1.);
+        a.history(false);
+        assert!(a.filter.exact);
+        assert_eq!((a.current, a.section, a.camera.scale), (0, 4, 1.8));
+        a.history(true);
+        assert!(!a.filter.exact);
+        assert_eq!((a.current, a.section, a.camera.scale), (1, 0, 1.));
     }
 }

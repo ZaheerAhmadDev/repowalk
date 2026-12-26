@@ -178,9 +178,15 @@ pub fn explore_tools(ui: &mut Ui, app: &mut App) {
             });
         }
     }
-    if !matches!(n.kind, Kind::Folder) {
-        ui.toggle_value(&mut app.workspace.inspector, "Inspector");
+    if !matches!(n.kind, Kind::Folder)
+        && ui
+            .toggle_value(&mut app.workspace.inspector, "Inspector")
+            .clicked()
+    {
+        app.atlas.expanded = false;
     }
+    ui.toggle_value(&mut app.atlas.expanded, "Canvas only")
+        .on_hover_text("Hide panels · Esc to restore");
 }
 
 pub(super) fn jump(app: &mut App, id: usize) {
@@ -188,6 +194,7 @@ pub(super) fn jump(app: &mut App, id: usize) {
     app.set_mode(Mode::Atlas);
     app.atlas.go(id);
     app.atlas.panel = 0;
+    app.atlas.expanded = false;
 }
 
 fn section(ui: &mut Ui, title: &str) {
