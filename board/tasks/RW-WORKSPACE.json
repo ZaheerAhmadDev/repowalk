@@ -38,8 +38,9 @@
     "crates/core/src/discover.rs",
     "crates/gui/src/atlas/evidence.rs",
     "crates/gui/src/quick_open.rs",
-    "crates/gui/src/sidebar/search.rs"
+    "crates/gui/src/sidebar/search.rs",
+    "crates/gui/src/atlas/assistant.rs"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T05:35:22Z"
+  "updated": "2026-12-26T05:36:55Z"
 }
