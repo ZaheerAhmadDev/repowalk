@@ -308,6 +308,17 @@ pub fn sidebar(ui: &mut Ui, app: &mut App) {
 pub fn ui(ui: &mut Ui, app: &mut App) {
     let Some(idx) = app.index.clone() else { return };
     let title = name(app);
+    if app.workspace.unavailable {
+        ui.horizontal_wrapped(|ui| {
+            ui.colored_label(
+                t::warning(),
+                "Your last map target is missing or ambiguous. Showing the starting file.",
+            );
+            if ui.small_button("Dismiss").clicked() {
+                app.workspace.unavailable = false;
+            }
+        });
+    }
     workspace::record_visit(app);
     let a = &mut app.atlas;
     let c = a.catalog.clone();

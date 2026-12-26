@@ -59,6 +59,12 @@ Choose the connection dot to `quote.py` to inspect the checkout call on line 10.
 
 ![Checkout source at the call site](assets/review/edge-source.png)
 
+## Focus on a neighborhood
+
+Choose **Canvas only** to give the map the available space. Drag the background to pan, scroll to zoom and click the percentage to fit. Use **Escape** to restore the panels. **Back** and **Forward** keep the camera and filters for each stop.
+
+![Canvas-only view in the light theme](assets/review/canvas-light.png)
+
 ## Save your place
 
 Pin a map in Atlas. **Saved** keeps project-specific filters and reading progress.

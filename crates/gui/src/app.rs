@@ -343,6 +343,7 @@ impl App {
     }
 
     fn adopt_repository(&mut self, repo: PathBuf, learned: LearnedRepository) {
+        self.workspace.remember(&self.atlas);
         self.workspace.switch(&repo);
         let idx = Arc::new(learned.index);
         self.remember_recent(&repo);
@@ -390,6 +391,8 @@ impl App {
                 .unwrap_or(false);
             if same_repo {
                 session.restore_tabs_into(self);
+                self.show_sidebar = session.show_sidebar;
+                self.workspace.resume(&mut self.atlas);
             }
         }
     }
@@ -1767,6 +1770,7 @@ impl eframe::App for App {
             density: theme::active_density(),
         };
         eframe::set_value(storage, SESSION_KEY, &session);
+        self.workspace.remember(&self.atlas);
         self.workspace.save(storage);
     }
 }
