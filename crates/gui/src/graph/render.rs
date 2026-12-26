@@ -384,6 +384,9 @@ fn pulse_key() -> egui::Id {
 
 /// Whether the search-focus ring is still animating (drives `request_repaint`).
 pub fn pulse_active(ctx: &egui::Context) -> bool {
+    if crate::theme::reduced_motion() {
+        return false;
+    }
     let Some((_, _, start)) =
         ctx.data(|d| d.get_temp::<(String, crate::graph::filter::GraphLayout, f64)>(pulse_key()))
     else {
@@ -1325,9 +1328,11 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                             meta.save(ui);
                             flags.user_adjusted = true;
                             save_nav_flags(ui, flags);
-                            ui.data_mut(|data| {
-                                data.insert_temp(pulse_id, (key, state.layout, now))
-                            });
+                            if !crate::theme::reduced_motion() {
+                                ui.data_mut(|data| {
+                                    data.insert_temp(pulse_id, (key, state.layout, now))
+                                });
+                            }
                             ui.ctx().request_repaint();
                         }
                         None => {
@@ -1341,7 +1346,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 {
                     let progress = ((now - start) / PULSE_SECONDS) as f32;
                     let node = g.g().node_weights().find(|node| {
-                        node.payload().id == id && layout == state.layout && progress < 1.0
+                        !crate::theme::reduced_motion()
+                            && node.payload().id == id
+                            && layout == state.layout
+                            && progress < 1.0
                     });
                     if let Some(node) = node {
                         let meta =

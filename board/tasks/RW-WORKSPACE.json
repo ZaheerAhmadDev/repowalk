@@ -76,8 +76,11 @@
     "crates/gui/src/atlas/questions.rs",
     "docs/assets/review/callers.png",
     "docs/assets/review/questions.png",
-    "docs/assets/review/today.png"
+    "docs/assets/review/today.png",
+    "crates/gui/src/graph/render.rs",
+    "docs/assets/review/display-restore.png",
+    "docs/assets/review/light-scale.png"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T13:34:49Z"
+  "updated": "2026-12-26T13:37:23Z"
 }

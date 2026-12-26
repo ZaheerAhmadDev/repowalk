@@ -30,6 +30,8 @@ Fresh repositories open in **Overview**. Choose **Explore dependencies** to star
 
 **Inspector** keeps source and map side by side. Select a line to focus the enclosing symbol. The × marker counts indexed incoming call sites under the current filters. Source highlighting is line-based and previews clip individual lines at 2 KiB. Choose **Summary** for facts, **Used by** or **Uses** for neighbors and supporting lines, **Impact → Tests only** for likely tests, or **Run** for sites in an imported trace. **Ask** prepares an editable prompt locally.
 
+The gear menu changes theme, spacing and interface scale. **Reduce motion** skips widget transitions and the graph search pulse. Use **Reset Zoom** for the default interface size. The percentage on the map controls its camera separately.
+
 ## Investigate a feature
 
 Use **Find evidence** in Overview, Search or Quick Open. Enter a name like `checkout` to find definitions, calls, imports and variables. Choose **Trace** on a variable to step through that binding’s indexed reads and writes. Reverse order helps trace back from a return statement. These references cannot establish which branches ran or track a value through arbitrary transformations.
