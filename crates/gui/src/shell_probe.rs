@@ -1007,6 +1007,7 @@ fn session_round_trips_through_storage() {
         recent_repos: vec!["/tmp/a".to_owned(), "/tmp/b".to_owned()],
         graph_layout: crate::graph::filter::GraphLayout::Layered,
         density: theme::Density::Compact,
+        reduce_motion: true,
     };
 
     let mut storage = MemStorage::default();

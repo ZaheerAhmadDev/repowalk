@@ -96,6 +96,16 @@ Choose **Canvas only** to give the map the available space. Drag the background 
 
 ![Canvas-only view in the light theme](assets/review/canvas-light.png)
 
+## Adjust reading size
+
+The gear menu controls interface scale and motion. This view shows the desktop app reopened at 130% with reduced motion enabled.
+
+![Restored display options](assets/review/display-restore.png)
+
+Choose the light theme and **Summary**. At this width the sidebar hides when the inspector opens. The canvas shows two of three incoming neighbors. The list below includes all three.
+
+![Summary and map at 130 percent scale in the light theme](assets/review/light-scale.png)
+
 ## Save your place
 
 Pin a map in Atlas. **Saved** keeps project-specific filters and reading progress.

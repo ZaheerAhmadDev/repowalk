@@ -142,8 +142,16 @@ pub enum Density {
 }
 
 thread_local! {
+    static REDUCE_MOTION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static DENSITY: std::cell::Cell<Density> =
         const { std::cell::Cell::new(Density::Comfortable) };
+}
+
+pub fn set_reduced_motion(value: bool) {
+    REDUCE_MOTION.with(|r| r.set(value));
+}
+pub fn reduced_motion() -> bool {
+    REDUCE_MOTION.with(|r| r.get())
 }
 
 /// Install the spacing density for this thread.
@@ -397,6 +405,11 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     ctx.set_theme(theme);
 
     let mut style = (*ctx.style_of(theme)).clone();
+    style.animation_time = if reduced_motion() {
+        0.
+    } else {
+        egui::Style::default().animation_time
+    };
 
     // The icon font (VS Code codicons) rides along with the theme switch —
     // `icons::register` is idempotent, so toggling never re-pushes it.
@@ -849,6 +862,19 @@ mod tests {
             );
         }
         assert_eq!(seen.len(), 8);
+    }
+
+    #[test]
+    fn reduced_motion_survives_theme_switch_and_can_be_reset() {
+        let ctx = egui::Context::default();
+        set_reduced_motion(true);
+        for mode in [ThemeMode::Dark, ThemeMode::Light] {
+            apply_theme(&ctx, mode);
+            assert_eq!(ctx.global_style().animation_time, 0.);
+        }
+        set_reduced_motion(false);
+        apply_theme(&ctx, ThemeMode::Dark);
+        assert!(ctx.global_style().animation_time > 0.);
     }
 
     /// U1 display polish: Compact density must actually shrink the spacing and

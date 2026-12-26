@@ -148,6 +148,8 @@ pub struct Session {
     /// U1: comfortable (default) or compact spacing.
     #[serde(default)]
     pub density: theme::Density,
+    #[serde(default)]
+    pub reduce_motion: bool,
 }
 
 /// How many recent repositories the Open dialog remembers.
@@ -166,6 +168,7 @@ impl Default for Session {
             sidebar_tab: sidebar::Tab::default(),
             graph_layout: crate::graph::filter::GraphLayout::default(),
             density: theme::Density::default(),
+            reduce_motion: false,
         }
     }
 }
@@ -197,6 +200,7 @@ impl App {
             .and_then(|s| eframe::get_value::<Session>(s, SESSION_KEY))
             .unwrap_or_default();
         theme::set_density(session.density);
+        theme::set_reduced_motion(session.reduce_motion);
         theme::apply_theme(&cc.egui_ctx, session.theme);
         // Seed the graph view's remembered state so the first Graph visit uses
         // the layout the reader left behind (render::load_state reads this).
@@ -1093,9 +1097,26 @@ impl App {
                             theme::apply_theme(ui.ctx(), self.theme_mode);
                             ui.close();
                         }
+                        ui.separator();
+                        ui.weak(format!(
+                            "Interface scale  {:.0}%",
+                            ui.ctx().zoom_factor() * 100.
+                        ));
+                        egui::gui_zoom::zoom_menu_buttons(ui);
+                        ui.separator();
+                        let mut reduce = theme::reduced_motion();
+                        if ui
+                            .checkbox(&mut reduce, "Reduce motion")
+                            .on_hover_text("Skip interface transitions and the graph focus pulse")
+                            .changed()
+                        {
+                            theme::set_reduced_motion(reduce);
+                            theme::apply_theme(ui.ctx(), self.theme_mode);
+                        }
                     },
                 );
-                view.response.on_hover_text("View (theme, density, Ctrl+T)");
+                view.response
+                    .on_hover_text("View (theme, spacing, zoom, motion)");
 
                 self.export_menu(ui);
                 if ui
@@ -1625,7 +1646,7 @@ impl eframe::App for App {
                 ui.set_min_height(theme::TOOLBAR_HEIGHT - theme::space_4());
                 self.toolbar(ui);
                 if self.index.is_some() && self.workspace.page == Page::Explore {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = theme::space_1();
                         ui.spacing_mut().button_padding.x = theme::space_2();
                         self.lenses(ui);
@@ -1768,6 +1789,7 @@ impl eframe::App for App {
             sidebar_tab: self.sidebar_tab,
             graph_layout: self.graph_layout,
             density: theme::active_density(),
+            reduce_motion: theme::reduced_motion(),
         };
         eframe::set_value(storage, SESSION_KEY, &session);
         self.workspace.remember(&self.atlas);
