@@ -279,7 +279,7 @@ pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(I
 
     // Symbols grouped by file so each analyzer sees only its own file's symbols.
     let mut symbols_by_file: BTreeMap<String, Vec<Symbol>> = BTreeMap::new();
-    for s in &idx.symbols {
+    for s in idx.symbols.iter().filter(|s| stale.contains(&s.file)) {
         symbols_by_file
             .entry(s.file.clone())
             .or_default()
@@ -309,7 +309,7 @@ pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(I
     // ---- modules (repo-level, deterministic) ------------------------------
     // Derived from the frozen index; `modules::build` is already sorted, so the
     // result is stored verbatim. Folded into the analyze→cache boundary.
-    let (modules, module_edges) = crate::modules::build(&idx);
+    let (modules, module_edges) = crate::modules::build_resolved(&idx);
     analysis.modules = modules;
     analysis.module_edges = module_edges;
 

@@ -84,11 +84,12 @@ pub fn resolve_imports(files: &[FileEntry], imports: &[Import]) -> Vec<Edge> {
         .map(|f| parent_path(&f.path).to_string())
         .collect();
 
+    let mut suffixes = None;
     imports
         .iter()
         .map(|imp| {
             let cands = import_candidates(&imp.target, &imp.file, &crate_roots);
-            let (callee, confidence) = match import_tier(&cands, &known) {
+            let (callee, confidence) = match import_tier(&cands, &known, &mut suffixes) {
                 Some((path, tier)) => (path.to_string(), tier),
                 None => (imp.target.clone(), Confidence::Unresolved),
             };
@@ -238,39 +239,77 @@ fn push_crate_roots(bases: &mut Vec<String>, crate_roots: &BTreeSet<String>) {
     }
 }
 
-/// Classify candidate files against the known file set.
-fn import_tier<'a>(
-    cands: &[String],
-    known: &'a BTreeSet<&'a str>,
-) -> Option<(&'a str, Confidence)> {
-    let mut exact: Vec<&str> = cands
-        .iter()
-        .filter_map(|c| known.get(c.as_str()).copied())
-        .collect();
-    exact.sort_unstable();
-    exact.dedup();
-    if exact.len() == 1 {
-        return Some((exact[0], Confidence::Exact));
-    }
-    if exact.len() > 1 {
-        return Some((exact[0], Confidence::Ambiguous));
-    }
+/// Keep the lexicographically first hit and whether another distinct path
+/// matched. A path can satisfy several candidates, but only counts once.
+#[derive(Clone, Copy)]
+pub(crate) struct PathHit<'a> {
+    pub first: &'a str,
+    multiple: bool,
+}
 
-    // No direct hit: fall back to a unique path-suffix match anywhere in the repo.
-    let mut suffix: Vec<&str> = Vec::new();
-    for &path in known.iter() {
-        if cands
-            .iter()
-            .any(|c| path == c.as_str() || path.ends_with(&format!("/{c}")))
-        {
-            suffix.push(path);
+impl<'a> PathHit<'a> {
+    fn single(path: &'a str) -> Self {
+        Self {
+            first: path,
+            multiple: false,
         }
     }
-    match suffix.len() {
-        0 => None,
-        1 => Some((suffix[0], Confidence::NameOnly)),
-        _ => Some((suffix[0], Confidence::Ambiguous)),
+
+    fn merge(self, other: Self) -> Self {
+        Self {
+            first: self.first.min(other.first),
+            multiple: self.multiple || other.multiple || self.first != other.first,
+        }
     }
+
+    fn classify(self, single: Confidence) -> (&'a str, Confidence) {
+        (
+            self.first,
+            if self.multiple {
+                Confidence::Ambiguous
+            } else {
+                single
+            },
+        )
+    }
+}
+
+/// Index only suffixes after a separator, borrowing from the snapshot.
+/// Build lazily on the first miss to keep direct-only projects cheap.
+pub(crate) fn path_suffixes<'a>(
+    paths: impl Iterator<Item = &'a str>,
+) -> BTreeMap<&'a str, PathHit<'a>> {
+    let mut suffixes = BTreeMap::new();
+    for path in paths {
+        let hit = PathHit::single(path);
+        for (offset, _) in path.match_indices('/') {
+            suffixes
+                .entry(&path[offset + 1..])
+                .and_modify(|old| *old = hit.merge(*old))
+                .or_insert(hit);
+        }
+    }
+    suffixes
+}
+
+fn import_tier<'a>(
+    cands: &[String],
+    known: &BTreeSet<&'a str>,
+    suffixes: &mut Option<BTreeMap<&'a str, PathHit<'a>>>,
+) -> Option<(&'a str, Confidence)> {
+    let exact = cands
+        .iter()
+        .filter_map(|c| known.get(c.as_str()).copied().map(PathHit::single))
+        .reduce(PathHit::merge);
+    if let Some(hit) = exact {
+        return Some(hit.classify(Confidence::Exact));
+    }
+    let by_suffix = suffixes.get_or_insert_with(|| path_suffixes(known.iter().copied()));
+    cands
+        .iter()
+        .filter_map(|c| by_suffix.get(c.as_str()).copied())
+        .reduce(PathHit::merge)
+        .map(|hit| hit.classify(Confidence::NameOnly))
 }
 
 #[cfg(test)]
@@ -517,6 +556,29 @@ mod tests {
         let edges = resolve_imports(&files, &imports);
         assert_eq!(edges[0].callee, "crate::missing");
         assert_eq!(edges[0].confidence, Confidence::Unresolved);
+    }
+
+    #[test]
+    fn suffix_lookup_matches_distinct_paths_in_sorted_order() {
+        let known = BTreeSet::from(["z/util.py", "a/util/__init__.py", "pkg/sub/item.py"]);
+        let mut suffixes = None;
+        let mut tier = |names: &[&str]| {
+            let names: Vec<_> = names.iter().map(|s| s.to_string()).collect();
+            import_tier(&names, &known, &mut suffixes)
+        };
+        assert_eq!(tier(&["til.py"]), None);
+        assert_eq!(
+            tier(&["item.py", "sub/item.py"]),
+            Some(("pkg/sub/item.py", Confidence::NameOnly))
+        );
+        assert_eq!(
+            tier(&["util.py", "util/__init__.py"]),
+            Some(("a/util/__init__.py", Confidence::Ambiguous))
+        );
+        assert_eq!(
+            tier(&["z/util.py", "util/__init__.py"]),
+            Some(("z/util.py", Confidence::Exact))
+        );
     }
 
     #[test]

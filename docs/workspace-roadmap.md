@@ -3,7 +3,7 @@
 ## Resume here
 
 - Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
-- Current work **1A**. First run the baseline checks, inspect the existing warm benchmark and measure generated repositories before optimizing.
+- Current work **1C–1E**. Next consolidate the two truncated tour lists, virtualize all stops, test past stop 20 and measure GUI preparation, adoption and frame times separately.
 - This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
 - Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
 - Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
@@ -20,8 +20,8 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 
 ## 1 · Measure, simplify and preserve
 
-- [ ] **1A** Establish parity and performance baselines. Keep the existing warm benchmark. Add reproducible 1k, 10k and 100k file workloads, verify actual indexed counts, record cold and warm latency and peak memory with toolchain and workload details. Keep fixtures temporary. Record resource failures honestly.
-- [ ] **1B** Profile the hot path. Remove duplicate work using a shared core for GUI, CLI, exports and bounded assistant context. Compare before and after on the same input. Test deterministic ordering, cycles, ambiguity, missing data and stale state across repository changes.
+- [x] **1A** Establish parity and performance baselines. Keep the existing warm benchmark. Add reproducible 1k, 10k and 100k file workloads, verify actual indexed counts, record cold and warm latency and peak memory with toolchain and workload details. Keep fixtures temporary. Record resource failures honestly.
+- [x] **1B** Profile the hot path. Remove duplicate work using a shared core for GUI, CLI, exports and bounded assistant context. Compare before and after on the same input. Test deterministic ordering, cycles, ambiguity, missing data and stale state across repository changes.
 - [ ] **1C** Establish budgets for startup, indexing, memory and interaction latency from measurements. Time GUI adoption and frame work separately from CLI indexing. Track regressions with repeatable checks. Exercise a realistic connected repository alongside synthetic ones.
 - [ ] **1D** Incrementally reindex edits, additions, renames and deletions. Recompute affected dependents. Match a clean rebuild byte for byte. Handle stale indexes, cancellation and recovery. Keep analysis off the UI thread, lazy-load expensive queries and virtualize visible rows and nodes.
 - [ ] **1E** Protect feature parity before replacing any view. Cover every row of the migration table and persistent data with tests. Reuse one visualization engine and shared selection where possible. Keep optional integrations isolated. Measure dependency, binary and memory impact before adding libraries.
@@ -94,3 +94,4 @@ cargo test -p repowalk-core --lib self_rule_over_this_repo_is_green -- --ignored
 Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow screens, both themes, keyboard, reindex, switch repository, restore session and follow a link to source. Record what was actually verified and what remains. Keep generated workloads, caches, credentials and build outputs out of Git.
 
 - **Plan checkpoint** · Baseline `e92d772`. Roadmap committed before implementation. No new behavior claimed.
+- **1A, 1B** · See [measured workloads](scale.md) and `scripts/bench_scale.py`. Removed repeated full-path scans and import resolution from learn. Verified 1k/10k/100k, zero warm reanalysis, and parity on the archived crates snapshot. Release core tests passed (203 passed, 2 ignored). Workspace checks pending for the combined slice. CLI measurements do not establish GUI budgets.
