@@ -253,7 +253,9 @@ fn details<'a>(
     let id = a.current;
     let n = &c.nodes[id];
     let mut action = None;
-    ui.weak("Uses the active map filters.");
+    if p.tab != 5 {
+        ui.weak("Uses the active map filters.");
+    }
     match p.tab {
         1 => {
             ScrollArea::vertical()
@@ -379,6 +381,60 @@ fn details<'a>(
             }
         }
         _ => {
+            if let Some(data) = &a.runtime.coverage {
+                let path = &c.nodes[c.file(id)].key;
+                ui.strong("Line coverage · LCOV");
+                ui.weak("Counts are reported by the imported file. Zero means no hit in that record. Omitted lines are unknown.");
+                let all = data.files.get(path).map(Vec::as_slice).unwrap_or_default();
+                let rows = if let Kind::Symbol(i) = n.kind {
+                    let s = &idx.symbols[i];
+                    &all[all.partition_point(|m| m.line < s.start_line)
+                        ..all.partition_point(|m| m.line <= s.end_line)]
+                } else {
+                    all
+                };
+                if rows.is_empty() {
+                    ui.weak("No measurements for this selection.");
+                }
+                let max = if a.runtime.overlay.is_some() {
+                    ui.available_height() * 0.38
+                } else {
+                    ui.available_height()
+                };
+                ScrollArea::vertical()
+                    .id_salt(("coverage", id))
+                    .auto_shrink([false, true])
+                    .max_height(max)
+                    .show_rows(ui, t::row_height(), rows.len(), |ui, range| {
+                        for row in &rows[range] {
+                            let ink = if row.hits > 0 {
+                                t::success()
+                            } else {
+                                t::warning()
+                            };
+                            let text = format!(
+                                "L{}    {}×    {}",
+                                row.line,
+                                row.hits,
+                                row.test.as_deref().unwrap_or("Test unknown")
+                            );
+                            if ui
+                                .add(
+                                    egui::Button::new(egui::RichText::new(&text).color(ink))
+                                        .truncate(),
+                                )
+                                .on_hover_text(text)
+                                .clicked()
+                            {
+                                action = Some(Action::Read(path, Some(row.line)));
+                            }
+                        }
+                    });
+                if a.runtime.overlay.is_none() {
+                    return action;
+                }
+                ui.separator();
+            }
             let Some(run) = &a.runtime.overlay else {
                 ui.weak("No run loaded. Use Runtime on the map to import a call trace.");
                 return None;
@@ -389,7 +445,7 @@ fn details<'a>(
                 run.test.as_deref().unwrap_or("Unknown")
             ));
             ui.label(format!("Matching call sites {}", v.observed.len()));
-            ui.weak("Only observed calls are shown. Other lines have unknown coverage.");
+            ui.weak("Recorded calls under the active map filters. Call traces cannot establish line coverage.");
             ScrollArea::vertical().id_salt(("observed", id)).show_rows(
                 ui,
                 t::row_height(),

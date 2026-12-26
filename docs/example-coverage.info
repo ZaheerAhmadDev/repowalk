@@ -1,0 +1,17 @@
+TN:test_checkout
+SF:orders/checkout.py
+DA:7,1
+DA:9,1
+DA:10,1
+DA:11,1
+end_of_record
+TN:test_checkout
+SF:shipping/quote.py
+DA:8,1
+DA:9,1
+DA:10,0
+DA:11,1
+DA:12,1
+DA:13,0
+DA:14,1
+end_of_record

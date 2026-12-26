@@ -1,0 +1,116 @@
+//! LCOV line records attach only to indexed paths. No path from the report is opened.
+use crate::model::Index;
+use anyhow::{ensure, Context, Result};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
+
+#[derive(Default, Debug)]
+pub struct Coverage {
+    pub files: HashMap<String, Vec<Measurement>>,
+    pub unmatched: usize,
+}
+
+#[derive(Debug)]
+pub struct Measurement {
+    pub line: usize,
+    pub hits: u64,
+    pub test: Option<Arc<str>>,
+}
+
+pub fn lcov(text: &str, idx: &Index) -> Result<Coverage> {
+    ensure!(text.len() <= 2_097_152, "Coverage exceeds 2 MiB.");
+    let known: HashMap<_, _> = idx
+        .files
+        .iter()
+        .map(|f| (f.path.as_str(), f.lines))
+        .collect();
+    let mut result = Coverage::default();
+    let mut test = None;
+    let mut source = None;
+    let mut grouped = BTreeMap::new();
+    for line in text.lines().map(str::trim) {
+        if let Some(name) = line.strip_prefix("TN:") {
+            ensure!(
+                source.is_none() && name.len() <= 160 && !name.chars().any(char::is_control),
+                "Invalid LCOV test label."
+            );
+            test = (!name.is_empty()).then(|| Arc::<str>::from(name));
+        } else if let Some(path) = line.strip_prefix("SF:") {
+            ensure!(
+                source.is_none() && !path.is_empty(),
+                "Expected a new LCOV source record."
+            );
+            let path = path.strip_prefix("./").unwrap_or(path);
+            source = Some(path);
+        } else if let Some(data) = line.strip_prefix("DA:") {
+            let path = source.context("Missing LCOV source.")?;
+            let mut fields = data.split(',');
+            let n = fields
+                .next()
+                .context("Missing line number")?
+                .parse::<usize>()?;
+            let hits = fields
+                .next()
+                .context("Missing execution count")?
+                .parse::<u64>()?;
+            ensure!(n > 0, "Expected one-based LCOV line numbers.");
+            if known.get(path).is_none_or(|&size| n > size) {
+                result.unmatched += 1;
+                continue;
+            }
+            let count = grouped.entry((path, n, test.clone())).or_insert(0u64);
+            *count = count.checked_add(hits).context("Line count overflow")?;
+        } else if line == "end_of_record" {
+            ensure!(source.take().is_some(), "Unexpected end of LCOV record.");
+        }
+    }
+    ensure!(source.is_none(), "Incomplete LCOV record.");
+    ensure!(
+        !grouped.is_empty(),
+        "No measured lines matched. Use repository-relative SF paths."
+    );
+    for ((path, line, test), hits) in grouped {
+        if !result.files.contains_key(path) {
+            result.files.insert(path.to_owned(), vec![]);
+        }
+        result
+            .files
+            .get_mut(path)
+            .unwrap()
+            .push(Measurement { line, hits, test });
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn line_counts_are_scoped_and_unmatched_paths_never_resolve_by_suffix() {
+        let mut idx = Index::new(".");
+        idx.files.push(crate::model::FileEntry {
+            path: "lib/a.ts".into(),
+            lines: 3,
+            lang: "typescript".into(),
+            is_entrypoint: false,
+            mtime: 0,
+        });
+        let input="TN:one\nSF:./lib/a.ts\nDA:1,2\nDA:1,3,checksum\nDA:3,0\nDA:4,6\nend_of_record\nTN:two\nSF:lib/a.ts\nDA:1,1\nend_of_record\nSF:../lib/a.ts\nDA:1,4\nend_of_record";
+        let c = lcov(input, &idx).unwrap();
+        assert_eq!(c.unmatched, 2);
+        let rows = &c.files["lib/a.ts"];
+        assert_eq!(rows.iter().map(|v| v.hits).collect::<Vec<_>>(), [5, 1, 0]);
+        assert_eq!(rows[1].test.as_deref(), Some("two"));
+        for bad in [
+            "DA:1,4",
+            "SF:lib/a.ts\nDA:1,0",
+            "SF:lib/a.ts\nDA:0,2\nend_of_record",
+            "SF:lib/a.ts\nDA:1,-2\nend_of_record",
+            "SF:/lib/a.ts\nDA:1,7\nend_of_record",
+        ] {
+            assert!(lcov(bad, &idx).is_err());
+        }
+    }
+}

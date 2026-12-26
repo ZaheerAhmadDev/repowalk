@@ -90,8 +90,11 @@
     "crates/gui/src/atlas/review/project/proof.rs",
     "crates/gui/src/atlas/review/tour.rs",
     "docs/assets/review/git-witness.png",
-    "docs/assets/review/tour-start.png"
+    "docs/assets/review/tour-start.png",
+    "crates/core/src/coverage.rs",
+    "docs/assets/review/lcov.png",
+    "docs/example-coverage.info"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T14:00:09Z"
+  "updated": "2026-12-26T14:02:11Z"
 }

@@ -5,6 +5,7 @@ mod cache_lock;
 pub mod changes;
 pub mod cognitive;
 pub mod complexity;
+pub mod coverage;
 pub mod discover;
 pub mod export;
 pub mod feature;
