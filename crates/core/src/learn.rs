@@ -77,7 +77,8 @@ const STAMP_VERSION: u32 = 2;
 /// function. A revision-2 cache has no cognitive scores (they would load as
 /// `0`), so it is a miss and the repo is re-analyzed once.
 /// Revision 4 canonicalizes mixed-language output and invalidates stale type links.
-pub const LEARN_REVISION: u32 = 4;
+/// Revision 5 counts bare JS/TS initializer identifiers as reads.
+pub const LEARN_REVISION: u32 = 5;
 
 /// Progress event for the UI (F1). `done`/`total` are per-phase: `done` starts
 /// at 0 and ends at `total` for every phase. The four counts are running

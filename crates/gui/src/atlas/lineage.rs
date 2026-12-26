@@ -1,5 +1,5 @@
 //! One-hop, bidirectional evidence from the immutable index. Restrict the
-//! grammar to plain Python statements and uniquely identified bindings.
+//! grammar to plain Python and JS/TS statements and uniquely identified bindings.
 use super::{Catalog, Index, Kind};
 use repowalk_core::{
     analysis::{Analysis, UseKind, VarKind},
@@ -9,6 +9,44 @@ use repowalk_core::{
 use std::collections::{BTreeMap, HashMap};
 
 const LIMIT: usize = 25_000;
+
+pub fn supported(file: &str) -> bool {
+    matches!(
+        file.rsplit_once('.').map(|(_, e)| e),
+        Some("py" | "ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs")
+    )
+}
+
+// Only names and simple type annotations. Dropping a rest, default or
+// destructured parameter would shift every following argument.
+fn parameters(signature: &str) -> Option<Vec<&str>> {
+    let (_, tail) = signature.split_once('(')?;
+    let (params, _) = tail.split_once(')')?;
+    let params = params.trim().trim_end_matches(',').trim();
+    if params.is_empty() {
+        return Some(Vec::new());
+    }
+    params
+        .split(',')
+        .map(|item| {
+            let (name, annotation) = item.split_once(':').unwrap_or((item, ""));
+            let name = name.trim();
+            if name.is_empty()
+                || matches!(name, "self" | "cls")
+                || !name
+                    .chars()
+                    .all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '$')
+                || !annotation
+                    .chars()
+                    .all(|ch| ch.is_alphanumeric() || " _[].|".contains(ch))
+            {
+                return None;
+            }
+            Some(name)
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum Transfer {
     Argument(usize),
@@ -50,7 +88,7 @@ impl Lineage {
         let mut graph = Self::default();
         let mut ids = HashMap::new();
         for (i, v) in a.variables.iter().enumerate() {
-            if !v.file.ends_with(".py") {
+            if !supported(&v.file) {
                 continue;
             }
             ids.entry(v.id.as_str())
@@ -69,7 +107,7 @@ impl Lineage {
             let Some((file, Some(line))) = c.location(idx, i) else {
                 continue;
             };
-            if !file.ends_with(".py") {
+            if !supported(file) {
                 continue;
             }
             let dest = c.ids.get(&e.callee).filter(|_| c.resolved(i));
@@ -81,7 +119,7 @@ impl Lineage {
         let mut rows = BTreeMap::new();
         for (i, u) in a.uses.iter().enumerate() {
             if !matches!(u.kind, UseKind::VarRead | UseKind::VarWrite)
-                || !u.file.ends_with(".py")
+                || !supported(&u.file)
                 || u.snippet.len() > 2048
             {
                 continue;
@@ -103,7 +141,13 @@ impl Lineage {
         let mut assigned = Vec::new();
         for ((file, line), refs) in rows {
             let src = a.uses[refs[0].1].snippet.trim();
-            let Some(tree) = syntax::parse_python(src) else {
+            let python = file.ends_with(".py");
+            let tree = if python {
+                syntax::parse_python(src)
+            } else {
+                syntax::parse_script(syntax::script_kind(file), src)
+            };
+            let Some(tree) = tree else {
                 continue;
             };
             let root = tree.root_node();
@@ -130,22 +174,39 @@ impl Lineage {
                     }
                 }
             }
-            if !matches!(stmt.kind(), "expression_statement" | "return_statement") {
+            if !matches!(
+                stmt.kind(),
+                "expression_statement"
+                    | "return_statement"
+                    | "lexical_declaration"
+                    | "variable_declaration"
+            ) || stmt.named_child_count() != 1
+            {
                 continue;
             }
             let Some(mut expr) = stmt.named_child(0) else {
                 continue;
             };
             let mut target = None;
-            if expr.kind() == "assignment" {
+            if matches!(
+                expr.kind(),
+                "assignment" | "assignment_expression" | "variable_declarator"
+            ) {
+                let declaration = expr.kind() == "variable_declarator";
                 let Some(lhs) = expr
-                    .child_by_field_name("left")
+                    .child_by_field_name(if declaration { "name" } else { "left" })
                     .filter(|n| n.kind() == "identifier")
                 else {
                     continue;
                 };
                 target = binding(&src[lhs.byte_range()], UseKind::VarWrite).map(|(id, _)| id);
-                let Some(rhs) = expr.child_by_field_name("right") else {
+                if declaration && target.is_none() {
+                    let key = format!("{file}:{line}:{}", &src[lhs.byte_range()]);
+                    target = ids.get(key.as_str()).copied().flatten();
+                }
+                let Some(rhs) =
+                    expr.child_by_field_name(if declaration { "value" } else { "right" })
+                else {
                     continue;
                 };
                 expr = rhs;
@@ -163,7 +224,7 @@ impl Lineage {
                     }
                 }
             }
-            if expr.kind() != "call" {
+            if !matches!(expr.kind(), "call" | "call_expression") {
                 continue;
             }
             let Some(&Some((dest, confidence))) = calls.get(&(file, line)) else {
@@ -173,37 +234,29 @@ impl Lineage {
                 continue;
             };
             let sym = &idx.symbols[s];
-            if !sym.file.ends_with(".py") || sym.container.is_some() {
+            if !supported(&sym.file)
+                || sym.file.ends_with(".py") != python
+                || sym.container.is_some()
+            {
                 continue;
             }
             let Some(func) = expr.child_by_field_name("function") else {
                 continue;
             };
-            if !matches!(func.kind(), "identifier" | "attribute")
-                || src[func.byte_range()].rsplit('.').next() != Some(&sym.name)
+            if !matches!(
+                func.kind(),
+                "identifier" | "attribute" | "member_expression"
+            ) || src[func.byte_range()].rsplit('.').next() != Some(&sym.name)
             {
                 continue;
             }
             let Some(args) = expr.child_by_field_name("arguments") else {
                 continue;
             };
-            let Some((_, params)) = sym.signature.split_once('(') else {
+            let Some(params) = parameters(&sym.signature) else {
                 continue;
             };
-            let Some(params) = params.strip_suffix(')') else {
-                continue;
-            };
-            let params: Vec<_> = params
-                .split(',')
-                .map(str::trim)
-                .filter(|p| !p.is_empty())
-                .collect();
-            if params.len() != args.named_child_count()
-                || params.iter().any(|p| {
-                    matches!(*p, "self" | "cls")
-                        || !p.chars().all(|ch| ch.is_alphanumeric() || ch == '_')
-                })
-            {
+            if params.len() != args.named_child_count() {
                 continue;
             }
             let mut cursor = args.walk();
@@ -211,12 +264,14 @@ impl Lineage {
             if arguments.iter().any(|n| {
                 matches!(
                     n.kind(),
-                    "keyword_argument" | "list_splat" | "dictionary_splat"
+                    "keyword_argument" | "list_splat" | "dictionary_splat" | "spread_element"
                 )
             }) {
                 continue;
             }
-            if let Some(to) = target {
+            if let Some(to) = target.filter(|_| {
+                !sym.signature.contains("async ") && !sym.signature.contains("function*")
+            }) {
                 assigned.push((sym.id.as_str(), to, line, confidence));
             }
             for (pos, (arg, param)) in arguments.iter().zip(params).enumerate() {
@@ -268,6 +323,32 @@ impl Lineage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn typed_and_script_transfers_preserve_positions_and_skip_spreads() {
+        assert_eq!(
+            parameters("def run(x: str, count: int) -> bool"),
+            Some(vec!["x", "count"])
+        );
+        assert_eq!(parameters("def run(x, *rest)"), None);
+        assert_eq!(parameters("function run({ key }, y) {"), None);
+        assert_eq!(parameters("function run(x: string = 'x') {"), None);
+        for (ext, typed) in [("ts", ": string"), ("js", "")] {
+            let root =
+                std::env::temp_dir().join(format!("rw-transfer-{ext}-{}", std::process::id()));
+            std::fs::create_dir_all(&root).unwrap();
+            std::fs::write(root.join(format!("m.{ext}")),format!("function clean(input{typed}) {{\n  const copy = input;\n  return copy;\n}}\nfunction save(item{typed}) {{\n  const result = clean(item);\n  const unknown = clean(...item);\n  return result;\n}}\n")).unwrap();
+            let (idx, a) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+            std::fs::remove_dir_all(root).unwrap();
+            let graph = Lineage::build(&Catalog::build(&idx), &idx, &a);
+            assert_eq!(
+                graph.count, 3,
+                "{ext}: {:?} {:?} {:?}",
+                graph.links, a.variables, a.uses
+            );
+            assert!(!graph.links.values().flatten().any(|e| e.site == 7));
+        }
+    }
+
     #[test]
     fn assignment_argument_return_and_dynamic_gap() {
         let root = std::env::temp_dir().join(format!("rw-value-{}", std::process::id()));
