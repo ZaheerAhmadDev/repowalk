@@ -241,7 +241,7 @@ fn show_transfers(
                 });
             }
         });
-    ui.weak("Plain Python assignments, positional calls and direct returns only. Branches, computed expressions and dynamic targets can leave gaps.");
+    ui.weak("Simple Python and JS/TS assignments, positional calls and direct returns only. Branches, computed expressions and dynamic targets can leave gaps.");
     next
 }
 
@@ -345,7 +345,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
     }
     if f.transfers.is_none() && f.loading_transfers.is_none() && f.error.is_none() {
         if let (Some((i, _)), Some(a)) = (&f.trace, &analysis) {
-            if a.variables[*i].file.ends_with(".py") {
+            if super::lineage::supported(&a.variables[*i].file) {
                 let (tx, rx) = mpsc::channel();
                 f.loading_transfers = Some(rx);
                 let (catalog, idx, a, ctx) = (c.clone(), idx.clone(), a.clone(), ctx.clone());
@@ -397,7 +397,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             ui.weak("Indexed references in source order. Execution order and dynamic storage are unknown.");
             if ui.link(format!("Declaration   {}:{}",v.file,v.decl_line)).clicked(){action=Some(Action::Source(v.file.clone(),v.decl_line));}
             let mut next=None;
-            if v.file.ends_with(".py") {
+            if super::lineage::supported(&v.file) {
                 if let Some(graph)=&f.transfers{ next=show_transfers(ui,graph,a,*i,&mut action); }
                 else if f.loading_transfers.is_some(){ui.spinner();}
             }

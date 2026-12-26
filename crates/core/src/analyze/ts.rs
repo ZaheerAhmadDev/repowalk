@@ -756,7 +756,6 @@ fn is_binding_identifier(node: Node) -> bool {
     };
     match parent.kind() {
         "formal_parameters"
-        | "variable_declarator"
         | "required_parameter"
         | "optional_parameter"
         | "rest_pattern"
@@ -769,7 +768,7 @@ fn is_binding_identifier(node: Node) -> bool {
             .child_by_field_name("left")
             .map(|l| l.id() == node.id())
             .unwrap_or(false),
-        "public_field_definition" | "field_definition" => parent
+        "variable_declarator" | "public_field_definition" | "field_definition" => parent
             .child_by_field_name("name")
             .or_else(|| parent.child_by_field_name("property"))
             .map(|n| n.id() == node.id())
@@ -1296,6 +1295,23 @@ mod tests {
         assert!(cfg.nodes.iter().any(|n| n.kind == CfgKind::Return));
         assert!(cfg.nodes.iter().any(|n| n.kind == CfgKind::Entry));
         assert!(cfg.nodes.iter().any(|n| n.kind == CfgKind::Exit));
+    }
+
+    #[test]
+    fn initializer_identifier_reads_its_source_binding() {
+        for path in ["initializer.ts", "initializer.js"] {
+            let out = run(path, "const input = 5;\nconst copy = input;\n");
+            assert_eq!(
+                out.variables
+                    .iter()
+                    .find(|v| v.name == "input")
+                    .unwrap()
+                    .reads,
+                1
+            );
+            let copy = out.variables.iter().find(|v| v.name == "copy").unwrap();
+            assert_eq!((copy.reads, copy.writes), (0, 1));
+        }
     }
 
     #[test]
