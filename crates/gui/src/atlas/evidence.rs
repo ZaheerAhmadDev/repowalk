@@ -124,6 +124,8 @@ pub struct Finder {
     journey: Option<super::journey::Journey>,
     trace: Option<(usize, Vec<usize>)>,
     reverse: bool,
+    transfers: Option<super::lineage::Lineage>,
+    loading_transfers: Option<mpsc::Receiver<super::lineage::Lineage>>,
 }
 impl Finder {
     pub fn start(&mut self, q: &str) {
@@ -150,6 +152,97 @@ fn target(c: &super::Catalog, hit: &Hit) -> Option<usize> {
     let node = &c.nodes[id];
     (matches!(node.kind, super::Kind::Symbol(_)) && node.label == hit.name && c.file(id) == file)
         .then_some(id)
+}
+
+fn trace_steps(a: &Analysis, i: usize) -> (usize, Vec<usize>) {
+    let v = &a.variables[i];
+    let mut steps: Vec<_> = a
+        .uses
+        .iter()
+        .enumerate()
+        .filter_map(|(j, u)| (u.target == v.id && u.file == v.file).then_some(j))
+        .collect();
+    steps.sort_by_key(|&j| (a.uses[j].line, a.uses[j].col));
+    (i, steps)
+}
+
+fn show_transfers(
+    ui: &mut egui::Ui,
+    graph: &super::lineage::Lineage,
+    a: &Analysis,
+    i: usize,
+    action: &mut Option<Action>,
+) -> Option<usize> {
+    use super::lineage::Transfer;
+    let mut next = None;
+    let links = graph.links.get(&i).map(Vec::as_slice).unwrap_or_default();
+    ui.strong("Possible value transfers");
+    if links.is_empty() {
+        ui.weak("No supported transfer found here.");
+    }
+    if graph.limited {
+        ui.colored_label(
+            t::warning(),
+            "Partial results · 25,000 statements or transfers reached.",
+        );
+    }
+    ScrollArea::vertical()
+        .id_salt(("transfer", i))
+        .max_height(164.)
+        .auto_shrink([false, true])
+        .show_rows(ui, t::row_height(), links.len(), |ui, range| {
+            for link in &links[range] {
+                let (direction, other) = if link.from == i {
+                    ("To", link.to)
+                } else {
+                    ("From", link.from)
+                };
+                let v = &a.variables[other];
+                let source = &a.variables[link.from];
+                let mut place = &source.file;
+                let label = match link.kind {
+                    Transfer::Assignment => "Assignment".to_string(),
+                    Transfer::Argument(pos) => format!("Argument {pos}"),
+                    Transfer::Return(_) => {
+                        place = &a.variables[link.to].file;
+                        "Return".into()
+                    }
+                };
+                ui.horizontal(|ui| {
+                    ui.colored_label(t::info(), label);
+                    if let Some(conf) = link.confidence {
+                        ui.weak(format!("{conf:?}"));
+                    }
+                    if let Transfer::Return(line) = link.kind {
+                        if ui
+                            .link(format!("L{line}"))
+                            .on_hover_text(format!("Return in {}", source.file))
+                            .clicked()
+                        {
+                            *action = Some(Action::Source(source.file.clone(), line));
+                        }
+                        ui.weak("to");
+                    }
+                    if ui
+                        .link(format!("L{}", link.site))
+                        .on_hover_text(place)
+                        .clicked()
+                    {
+                        *action = Some(Action::Source(place.clone(), link.site));
+                    }
+                    let text = format!("{direction} {}    ·    {}:{}", v.name, v.file, v.decl_line);
+                    if ui
+                        .add(egui::Button::new(&text).truncate())
+                        .on_hover_text(format!("Trace {text}"))
+                        .clicked()
+                    {
+                        next = Some(other);
+                    }
+                });
+            }
+        });
+    ui.weak("Plain Python assignments, positional calls and direct returns only. Branches, computed expressions and dynamic targets can leave gaps.");
+    next
 }
 
 fn show_journey(
@@ -237,6 +330,32 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             }
         }
     }
+    if let Some(rx) = &f.loading_transfers {
+        match rx.try_recv() {
+            Ok(graph) => {
+                f.transfers = Some(graph);
+                f.loading_transfers = None;
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                f.loading_transfers = None;
+                f.error = Some("Value trace worker stopped".into());
+            }
+            Err(mpsc::TryRecvError::Empty) => {}
+        }
+    }
+    if f.transfers.is_none() && f.loading_transfers.is_none() && f.error.is_none() {
+        if let (Some((i, _)), Some(a)) = (&f.trace, &analysis) {
+            if a.variables[*i].file.ends_with(".py") {
+                let (tx, rx) = mpsc::channel();
+                f.loading_transfers = Some(rx);
+                let (catalog, idx, a, ctx) = (c.clone(), idx.clone(), a.clone(), ctx.clone());
+                std::thread::spawn(move || {
+                    let _ = tx.send(super::lineage::Lineage::build(&catalog, &idx, &a));
+                    ctx.request_repaint();
+                });
+            }
+        }
+    }
     egui::Window::new("Find evidence").default_width(730.).open(&mut open).vscroll(true).show(ctx,|ui|{
         ui.weak("Search the index or ask a local question. Scan disk to include API routes, requests, environment keys, flags and storage names.");
         ui.horizontal_wrapped(|ui|{
@@ -275,8 +394,14 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                 ui.toggle_value(&mut f.reverse,"Reverse order");
                 if ui.button("Back to results").clicked(){back=true;}
             });
-            ui.weak("Binding references in source order. Argument passing, aliases, dynamic storage and runtime order remain unknown.");
+            ui.weak("Indexed references in source order. Execution order and dynamic storage are unknown.");
             if ui.link(format!("Declaration   {}:{}",v.file,v.decl_line)).clicked(){action=Some(Action::Source(v.file.clone(),v.decl_line));}
+            let mut next=None;
+            if v.file.ends_with(".py") {
+                if let Some(graph)=&f.transfers{ next=show_transfers(ui,graph,a,*i,&mut action); }
+                else if f.loading_transfers.is_some(){ui.spinner();}
+            }
+            ui.strong("References");
             if steps.is_empty(){ui.weak("No resolved uses found for this binding.");}
             ScrollArea::vertical().id_salt(("steps",i,f.reverse)).max_height(310.).show_rows(ui,t::row_height(),steps.len(),|ui,range|{
                 for j in range{
@@ -286,6 +411,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                 }
             });
             if back { f.trace=None; }
+            else if let Some(other)=next { f.trace=Some(trace_steps(a,other)); }
             return;
         }
         ui.strong(format!("Results for “{}”   ·   {}{}",results.query,results.hits.len(),if results.hits.len()==300 {" (limit reached)"}else{""}));
@@ -320,10 +446,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     if let (Some(i),Some(a))=(hit.variable,analysis.as_ref()){
                         if ui.small_button("Trace").clicked(){
                             f.reverse=intent==Intent::Origin;
-                            let v=&a.variables[i];
-                            let mut steps:Vec<_>=a.uses.iter().enumerate().filter_map(|(j,u)|(u.target==v.id && u.file==v.file).then_some(j)).collect();
-                            steps.sort_by_key(|&j|(a.uses[j].line,a.uses[j].col));
-                            f.trace=Some((i,steps));
+                            f.trace=Some(trace_steps(a,i));
                         }
                     }
                     ui.colored_label(t::info(),hit.kind);

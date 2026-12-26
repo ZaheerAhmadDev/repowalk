@@ -11,6 +11,7 @@ pub use canvas::motif;
 mod data;
 mod guide;
 mod journey;
+mod lineage;
 mod questions;
 use crate::{
     app::{App, Mode, Selection},

@@ -79,8 +79,11 @@
     "docs/assets/review/today.png",
     "crates/gui/src/graph/render.rs",
     "docs/assets/review/display-restore.png",
-    "docs/assets/review/light-scale.png"
+    "docs/assets/review/light-scale.png",
+    "crates/gui/src/atlas/lineage.rs",
+    "docs/assets/review/receipt.png",
+    "docs/assets/review/value-links.png"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T13:37:23Z"
+  "updated": "2026-12-26T13:41:16Z"
 }

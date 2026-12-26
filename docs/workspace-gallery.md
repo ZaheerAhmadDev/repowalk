@@ -39,9 +39,19 @@ Search for `checkout` to find the definition, static calls and related files. Se
 
 ![Checkout search results](assets/review/checkout.png)
 
-Search for `postage` and choose **Trace** beside `shipping/quote.py`. The initial assignment, adjustment and return all reference the same binding. **Reverse order** reads back from the return.
+## Trace a value across three files
+
+Search for `postage` and select **Trace** beside `orders/checkout.py`. The value returned by the shipping function is assigned on line 10 and passed as argument 2 on line 11. The call into shipping is a name match. Check the source before trusting it.
+
+![Postage passing through checkout between files](assets/review/value-links.png)
+
+Select **From postage** beside the return. The initial assignment, adjustment and return in `shipping/quote.py` reference the same binding. **Reverse order** reads back from the return.
 
 ![Postage references](assets/review/trace.png)
+
+Follow **To postage** back to checkout, then **To postage** beside argument 2. The final read uses the parameter in the returned receipt. This view cannot establish which branches ran.
+
+![Receipt parameter and its caller](assets/review/receipt.png)
 
 ## Review the patch
 
