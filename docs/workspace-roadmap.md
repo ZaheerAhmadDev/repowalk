@@ -3,7 +3,7 @@
 ## Resume here
 
 - Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
-- Current work **2E / 5 / 6**. Add optional evidence discovery, data trace and model-free explanations. Recheck the final comparison labels in the gallery.
+- Current work **2E / 5A / 5C**. Wire discover::scan to opt-in GUI search, map and source navigation.
 - This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
 - Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
 - Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
@@ -68,6 +68,7 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 
 - [ ] **5A** Trace a value from origin through assignments, arguments, returns, transformations and storage. Show line-level evidence in both directions and explicit gaps at unsupported dynamic behavior.
 - [ ] **5B** Discover feature paths such as login, checkout and upload. Link UI triggers, routes, middleware, handlers, downstream services and storage. Keep alternative paths and uncertainty visible.
+- [x] **5C.1** Opt-in syntax adapters for literal route and request paths and configuration, environment, flag and storage names. Keep defaults, queries and payloads out.
 - [ ] **5C** Add optional framework adapters for API routes, database models/tables/queries, configuration, environment variable names and feature flags. Avoid exposing secret values. Connect results to search and impact.
 - [ ] **5D** Map tests to implementation via evidence and optional coverage data. Distinguish inferred association, measured execution and unknown. Validate adapters on small positive and negative fixtures.
 
@@ -108,3 +109,4 @@ Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow sc
 - **4A** · Changes joins Overview, Explore, Health and Saved. Local Git comparison with name-status, selected source patch, symbol/import differences, stepped review, tracked HEAD bookmark and current-index impact jump. Verified staged, working, initial, detached, commits, branch, binary, rename, delete, nested paths and unchanged index on a disposable repo. 508 workspace tests and Clippy green. Requires Git, UTF-8 paths and local objects. Snapshot previews capped at 2 MiB per source and 4 MiB per patch. Review refresh is explicit. Worktree data can change between selection and refresh.
 - **4D** · File and symbol impact show shortest paths, hop-level confidence and links to available source lines. Candidate test files use path conventions. Four Atlas data tests passed including cycles, deleted targets, sibling isolation, ambiguous links and exact-only filtering. The simulation concerns definitions present in the current index. Already deleted files need historical indexing for their former callers.
 - **4B.1 / 4C.1 / 7B.1** · Added aligned local structure with static relation hints, possible duplicate counts, folder and path filters, next/previous within matches and a 100-commit history picker. Verified temp Git history and structure alignment. Native demo followed shipping/quote.py to a two-hop caller. 510 Rust tests passed and strict Clippy green. Replaced a missing arrow glyph with a word after inspection. Historical project-wide reachability and cycles remain open.
+- **5C.1** · Reuse the bundled syntax parsers, limit each file to 2 MiB and the inventory to 50,000 names. Positive Python, Go, TypeScript and Rust fixture and negative comment, query string, default value and dynamic argument checks passed with cargo test -p repowalk-core --lib discover::. These are API patterns, not confirmed runtime handlers. No GUI entry point in this slice.
