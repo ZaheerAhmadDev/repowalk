@@ -44,6 +44,8 @@ struct Bookmark {
     kind: Option<EdgeKind>,
     exact: bool,
     #[serde(default)]
+    grouped: bool,
+    #[serde(default)]
     camera: canvas::Camera,
     #[serde(default)]
     section: usize,
@@ -61,6 +63,7 @@ impl Bookmark {
             folder: file.kind == Kind::Folder,
             kind: a.filter.kind,
             exact: a.filter.exact,
+            grouped: a.filter.grouped,
             camera: a.camera,
             section: a.section,
             panel: a.panel,
@@ -71,6 +74,7 @@ impl Bookmark {
         a.filter = Filter {
             kind: self.kind,
             exact: self.exact,
+            grouped: self.grouped,
         };
         a.camera = self.camera;
         a.panel = self.panel.min(2);

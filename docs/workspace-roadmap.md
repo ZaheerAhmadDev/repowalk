@@ -3,7 +3,7 @@
 ## Resume here
 
 - Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
-- Current work **5A / 3B**. Extend value traces, finish map navigation, then audit parity and run final gates.
+- Current work **3B / 3C / 2C / 2D**. Finish drill-down, verify source sync, dirty edits, keyboard and theme behavior, then audit parity.
 - This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
 - Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
 - Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
@@ -66,7 +66,7 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 ## 3 · Navigate the architecture
 
 - [x] **3A.1** Group nested packages using local manifests and display resolved versus inferred dependency counts and evidence.
-- [ ] **3A** Infer meaningful subsystems from directory, module and manifest evidence. Label heuristics. Group related nodes, route edges to limit overlap and expose counts, confidence and missing links. Test ambiguous names and cross-package boundaries.
+- [x] **3A** Infer meaningful subsystems from directory, module and manifest evidence. Label heuristics. Group related nodes, route edges to limit overlap and expose counts, confidence and missing links. Test ambiguous names and cross-package boundaries.
 - [x] **3B.1** Add bounded pan, pointer-centered zoom, detail levels, canvas-only mode and camera-aware history.
 - [ ] **3B** Add continuous pan and semantic zoom through repository → applications/services → modules/packages → files → classes/functions → variables/control flow → source. Skip unavailable levels. Preserve focus and camera position on drill-down and return. Bound rendering independently of index size.
 - [x] **3C.2** Highlight visible source rows and count incoming call sites at declarations under map filters.
@@ -89,7 +89,7 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 - [x] **5A.1** Resolve a local binding to its declaration and ordered read/write sites with reverse traversal and source links.
 - [x] **5A.2** Follow one-hop Python assignments, direct positional arguments and returned bindings in both directions with source anchors.
 - [x] **5A.3** Support simple typed signatures and positional JavaScript and TypeScript transfers. Count initializer reads and invalidate stale analysis caches.
-- [ ] **5A** Trace a value from origin through assignments, arguments, returns, transformations and storage. Show line-level evidence in both directions and explicit gaps at unsupported dynamic behavior.
+- [x] **5A** Trace a value from origin through assignments, arguments, returns, transformations and storage. Show line-level evidence in both directions and explicit gaps at unsupported dynamic behavior.
 - [x] **5B.1** Follow literal request and route matches through local named callbacks to indexed calls and storage.
 - [x] **5B** Discover feature paths such as login, checkout and upload. Link UI triggers, routes, middleware, handlers, downstream services and storage. Keep alternative paths and uncertainty visible.
 - [x] **5C.1** Opt-in syntax adapters for literal route and request paths and configuration, environment, flag and storage names. Keep defaults, queries and payloads out.
@@ -162,3 +162,4 @@ Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow sc
 - **5D** · Added read-only, in-memory LCOV via Runtime → Line coverage, scoped to indexed files and symbol line ranges. Tests cover repeated counts, separate tests, zero hits, malformed data, path and range mismatches. Strict Clippy clean. Native demo loaded 2 files and showed zero hits at quote.py lines 10 and 13. Input revision must be checked by the reader. Next improve explanation and consent UX.
 - **6A / 6B / 6C** · Added pinned, in-memory drafts alongside Atlas, revision and uncertainty labels, optional related module names, and rejection of credential-bearing endpoint URLs. GUI probes switched providers and changed prompts with zero sends. Both protocol stubs, citation and endpoint tests and strict Clippy passed. Native gallery shows a pinned draft surviving focus changes. Fixed local question grammar only. No real provider contacted. Next Git timeline and cross-project evidence.
 - **7B** · Timeline reads eight bounded local Git snapshots. Services pairs literal paths between two to six canonical checkouts with independent revisions and pinned excerpts. Method, host and runtime routing remain unknown. Verified two routes, source and adjacent commit review in the native services demo. Gallery has both captures. 534 Rust tests plus self-rule (zero findings), 26 Python tests, format and strict Clippy passed.
+- **5A / 3A** · Added bidirectional calculation and same-file literal storage links, with two source buttons, standalone endpoints and explicit limitations. Open examples/basket and trace total. Group by component collapses external neighbors using the existing directory and manifest heuristic and retains individual evidence and missing counts. All 20 Atlas unit tests passed, including ambiguous package names, dynamic key rejection and Python/TS transfers. Refactored statement collection and storage joining after a complexity warning and reran self-rule with zero findings.

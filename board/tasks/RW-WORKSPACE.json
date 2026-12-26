@@ -100,8 +100,10 @@
     "crates/gui/src/atlas/review/projects.rs",
     "docs/assets/review/service-evidence.png",
     "docs/assets/review/timeline.png",
-    "scripts/services_demo.py"
+    "scripts/services_demo.py",
+    "crates/core/src/syntax.rs",
+    "examples/basket/totals.ts"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T14:08:49Z"
+  "updated": "2026-12-26T14:11:47Z"
 }

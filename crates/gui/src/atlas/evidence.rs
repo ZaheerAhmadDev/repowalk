@@ -177,6 +177,24 @@ fn show_transfers(
     let mut next = None;
     let links = graph.links.get(&i).map(Vec::as_slice).unwrap_or_default();
     ui.strong("Possible value transfers");
+    let endpoints = graph.storage.get(&i).map(Vec::as_slice).unwrap_or_default();
+    if !endpoints.is_empty() {
+        ScrollArea::vertical()
+            .id_salt(("storage", i))
+            .max_height(70.)
+            .show_rows(ui, t::row_height(), endpoints.len(), |ui, range| {
+                for e in &endpoints[range] {
+                    let direction = if e.write { "Write to" } else { "Read from" };
+                    if ui
+                        .link(format!("{direction} {}  ·  L{}", e.store, e.line))
+                        .clicked()
+                    {
+                        *action = Some(Action::Source(a.variables[i].file.clone(), e.line));
+                    }
+                }
+            });
+        ui.weak("Same file, API and key only. Lifetime, execution order and runtime values are unknown.");
+    }
     if links.is_empty() {
         ui.weak("No supported transfer found here.");
     }
@@ -201,6 +219,8 @@ fn show_transfers(
                 let source = &a.variables[link.from];
                 let mut place = &source.file;
                 let label = match link.kind {
+                    Transfer::Calculation => "Calculation".to_string(),
+                    Transfer::Storage(_) => "Storage".to_string(),
                     Transfer::Assignment => "Assignment".to_string(),
                     Transfer::Argument(pos) => format!("Argument {pos}"),
                     Transfer::Return(_) => {
@@ -230,6 +250,12 @@ fn show_transfers(
                     {
                         *action = Some(Action::Source(place.clone(), link.site));
                     }
+                    if let Transfer::Storage(read) = link.kind {
+                        ui.weak("to");
+                        if ui.link(format!("L{read}")).clicked() {
+                            *action = Some(Action::Source(place.clone(), read));
+                        }
+                    }
                     let text = format!("{direction} {}    ·    {}:{}", v.name, v.file, v.decl_line);
                     if ui
                         .add(egui::Button::new(&text).truncate())
@@ -241,7 +267,7 @@ fn show_transfers(
                 });
             }
         });
-    ui.weak("Simple Python and JS/TS assignments, positional calls and direct returns only. Branches, computed expressions and dynamic targets can leave gaps.");
+    ui.weak("Python and JS/TS only. Branches, nested calls, dynamic keys and unresolved targets can leave gaps.");
     next
 }
 

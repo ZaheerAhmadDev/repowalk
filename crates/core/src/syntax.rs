@@ -86,3 +86,76 @@ pub fn query(
 ) -> Option<&'static Query> {
     slot.get_or_init(|| Query::new(&lang, source).ok()).as_ref()
 }
+
+/// Names used directly by an arithmetic or concatenation expression. Reject
+/// the entire expression on a call, access, interpolation or conditional.
+pub fn arithmetic_inputs<'s>(expr: tree_sitter::Node<'_>, src: &'s str) -> Option<Vec<&'s str>> {
+    let mut stack = vec![expr];
+    let mut names = Vec::new();
+    while let Some(n) = stack.pop() {
+        let text = src.get(n.byte_range())?;
+        match n.kind() {
+            "identifier" => names.push(text),
+            "integer" | "float" | "number" => (),
+            "string" if text.starts_with(['\'', '"']) => (),
+            "parenthesized_expression" if n.named_child_count() == 1 => {
+                stack.push(n.named_child(0)?)
+            }
+            "binary_operator" | "binary_expression" => {
+                let op = src.get(n.child_by_field_name("operator")?.byte_range())?;
+                if !matches!(op, "+" | "-" | "*" | "/" | "//" | "%" | "**") {
+                    return None;
+                }
+                stack.push(n.child_by_field_name("right")?);
+                stack.push(n.child_by_field_name("left")?);
+            }
+            _ => return None,
+        }
+    }
+    Some(names)
+}
+
+/// A literal key and a single binding at a known key/value API. Keys are
+/// used only to join sites in the same file, never included in the UI label.
+pub fn storage_call<'s>(
+    expr: tree_sitter::Node<'_>,
+    src: &'s str,
+    python: bool,
+) -> Option<(&'s str, &'s str, Option<&'s str>)> {
+    let api = src.get(expr.child_by_field_name("function")?.byte_range())?;
+    let (store, method) = api.split_once('.')?;
+    let write = match (python, store, method) {
+        (false, "sessionStorage" | "localStorage", "setItem") | (true, "cache", "set") => true,
+        (false, "sessionStorage" | "localStorage", "getItem") | (true, "cache", "get") => false,
+        _ => return None,
+    };
+    let args = expr.child_by_field_name("arguments")?;
+    if args.named_child_count() != 1 + usize::from(write) {
+        return None;
+    }
+    let key = args.named_child(0)?;
+    if key.kind() != "string" {
+        return None;
+    }
+    let raw = src.get(key.byte_range())?;
+    let key = raw.get(1..raw.len().checked_sub(1)?)?;
+    if !raw.starts_with(['\'', '"'])
+        || key.is_empty()
+        || key.len() > 96
+        || !key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_-.:".contains(c))
+    {
+        return None;
+    }
+    let value = if write {
+        let name = args.named_child(1)?;
+        if name.kind() != "identifier" {
+            return None;
+        }
+        Some(src.get(name.byte_range())?)
+    } else {
+        None
+    };
+    Some((store, key, value))
+}

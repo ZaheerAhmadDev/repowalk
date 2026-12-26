@@ -171,6 +171,22 @@ mod tests {
         assert_eq!(c.guide.source_files, 2);
         assert_eq!(c.guide.packages.len(), 3);
         assert_eq!(c.boundaries.len(), 1);
+        let focus = c.ids["apps/a/src/lib.ts"];
+        let grouped = c.view(
+            &idx,
+            focus,
+            super::super::Filter {
+                grouped: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(grouped.outgoing, vec![(c.ids["apps/b"], 2)]);
+        assert_eq!((grouped.incomplete, grouped.exact), (1, 1));
+        assert_eq!(grouped.evidence.len(), 3);
+        assert_eq!(
+            c.view(&idx, focus, Default::default()).outgoing,
+            vec![(c.ids["apps/b/src/lib.ts"], 2)]
+        );
         let b = &c.boundaries[0];
         assert_eq!(
             (b.from, b.to, b.links, b.exact),
