@@ -203,7 +203,7 @@ fn extract_all(
 
 /// Route one file through [`Lang::from_walk`] (R-27). Unsupported languages
 /// contribute nothing here — they are surfaced by [`unsupported_languages`].
-fn extract_symbols(
+pub(crate) fn extract_symbols(
     path: &str,
     lang: &str,
     source: &str,

@@ -14,12 +14,15 @@ pub enum Page {
     Overview,
     #[default]
     Explore,
+    Changes,
     Health,
     Saved,
 }
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 struct Journal {
+    #[serde(default)]
+    reviewed: Option<String>,
     maps: Vec<Bookmark>,
     visited: BTreeSet<String>,
 }
@@ -55,6 +58,7 @@ impl Bookmark {
 #[derive(Default)]
 pub struct Workspace {
     pub page: Page,
+    pub(super) review: super::review::Review,
     projects: BTreeMap<String, Journal>,
     root: String,
     last: Option<usize>,
@@ -78,7 +82,14 @@ impl Workspace {
     pub fn save(&self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, STORAGE, &self.projects);
     }
+    pub(super) fn reviewed(&self) -> Option<String> {
+        self.projects.get(&self.root)?.reviewed.clone()
+    }
+    pub(super) fn mark(&mut self, head: String) {
+        self.journal().reviewed = Some(head);
+    }
     pub fn switch(&mut self, root: &Path) {
+        self.review = Default::default();
         self.root = root
             .canonicalize()
             .unwrap_or_else(|_| root.to_owned())
@@ -98,6 +109,7 @@ pub fn navigation(ui: &mut Ui, app: &mut App) {
     for (page, label) in [
         (Page::Overview, "Overview"),
         (Page::Explore, "Explore"),
+        (Page::Changes, "Changes"),
         (Page::Health, "Health"),
         (Page::Saved, "Saved"),
     ] {
@@ -171,7 +183,7 @@ pub fn explore_tools(ui: &mut Ui, app: &mut App) {
     }
 }
 
-fn jump(app: &mut App, id: usize) {
+pub(super) fn jump(app: &mut App, id: usize) {
     app.selection = None;
     app.set_mode(Mode::Atlas);
     app.atlas.go(id);
@@ -449,6 +461,7 @@ pub fn body(ui: &mut Ui, app: &mut App) {
                 .show(ui, |ui| match page {
                     Page::Overview => overview(ui, app, &idx),
                     Page::Saved => saved(ui, app, &idx),
+                    Page::Changes => super::review::ui(ui, app),
                     _ => {}
                 });
         });
