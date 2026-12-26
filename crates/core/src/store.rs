@@ -24,7 +24,9 @@ use std::path::{Path, PathBuf};
 
 /// Schema of the stamp sidecar. Independent of `SCHEMA_VERSION`: it is
 /// pipeline-internal bookkeeping, not part of the frozen `index.json` contract.
-const CACHE_HEADER_VERSION: u32 = 1;
+/// Version 3 also retires indexes with ambiguous same-module ties marked exact.
+/// Version 2 retires indexes that treated module declarations as callable.
+const CACHE_HEADER_VERSION: u32 = 3;
 
 /// `<root>/.repowalk/index.json`
 pub fn cache_path(root: &Path) -> PathBuf {
