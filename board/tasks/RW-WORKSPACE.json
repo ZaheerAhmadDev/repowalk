@@ -95,8 +95,13 @@
     "docs/assets/review/lcov.png",
     "docs/example-coverage.info",
     "docs/assets/review/ask-panel.png",
-    "docs/assets/review/ask-pin.png"
+    "docs/assets/review/ask-pin.png",
+    "crates/core/src/changes/architecture/projects.rs",
+    "crates/gui/src/atlas/review/projects.rs",
+    "docs/assets/review/service-evidence.png",
+    "docs/assets/review/timeline.png",
+    "scripts/services_demo.py"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T14:04:18Z"
+  "updated": "2026-12-26T14:08:49Z"
 }

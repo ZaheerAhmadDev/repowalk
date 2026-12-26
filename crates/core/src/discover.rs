@@ -204,8 +204,14 @@ fn callbacks(node: Node<'_>, src: &str) -> Vec<String> {
         .collect()
 }
 
-const CAP: usize = 50_000;
-fn collect(file: usize, path: &str, lang: &str, src: &str, out: &mut Vec<Signal>) -> bool {
+pub(crate) const CAP: usize = 50_000;
+pub(crate) fn collect(
+    file: usize,
+    path: &str,
+    lang: &str,
+    src: &str,
+    out: &mut Vec<Signal>,
+) -> bool {
     let tree = match lang {
         "python" => syntax::parse_python(src),
         "javascript" | "typescript" => syntax::parse_script(syntax::script_kind(path), src),

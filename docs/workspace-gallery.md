@@ -167,3 +167,13 @@ Open RepoWalk’s own `crates` directory to see manifest-based groups. In this s
 Scroll down for the suggested reading order and functions with many independent control-flow paths. Selecting a function focuses it in Atlas. Complexity alone cannot identify a business rule.
 
 ![Reading order and complexity on RepoWalk](assets/review/reading.png)
+
+## Follow a request across two checkouts
+
+Run `python3 scripts/services_demo.py ../store` with a new destination. Open the printed storefront directory in RepoWalk. In **Overview → Services** add the absolute path printed for orders, then choose **Scan commits**. Click either end to inspect its committed code. Both examples use the same literal path. Verify the HTTP method, host and any routing rules before treating a match as a dependency.
+
+![Checkout request matched to the Python route with pinned source](assets/review/service-evidence.png)
+
+**Changes → Timeline** shows how storefront grew from a single file to two cross-file links. Choose **Compare** on the newest row to inspect the change against the preceding snapshot.
+
+![Three storefront snapshots with cross-file link counts](assets/review/timeline.png)

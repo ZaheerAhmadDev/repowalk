@@ -48,6 +48,8 @@ Open **Inspector** beside an Atlas map to browse source. Select a line to focus 
 
 ## Review local changes
 
+**Overview → Services** scans the local HEADs of two to six Git checkouts. Select either end of a literal request/route match to see its committed source. Project identity uses the canonical local path. Hosts, HTTP methods, proxies and deployment are unverified. **Changes → Timeline** compares up to eight recent local snapshots for the open project. Adjacent rows may span merges. [Try both with the example services](docs/workspace-gallery.md#follow-a-request-across-two-checkouts).
+
 **Changes** uses the installed Git command. Compare local commits, branches, staged files or disk changes including untracked files. **History** lists up to 100 commits affecting the opened project. **Remember HEAD** stores a commit ID as a baseline. Select **Compare** to refresh. Review only repositories you trust with your local Git configuration.
 
 Use **Review tour** to step through grouped changes. The top-level files come first, followed by folders and a final group of likely tests. Each stop suggests what to verify.
