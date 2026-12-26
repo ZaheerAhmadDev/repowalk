@@ -5,6 +5,7 @@ mod canvas;
 pub mod evidence;
 pub mod inspector;
 mod review;
+mod runtime;
 pub mod workspace;
 pub use canvas::motif;
 mod data;
@@ -30,6 +31,7 @@ pub struct Atlas {
     impact: Option<data::Impact>,
     section: usize,
     panel: usize,
+    runtime: runtime::Runtime,
     pub finder: evidence::Finder,
     pub assistant: assistant::Assistant,
 }
@@ -93,7 +95,12 @@ impl Atlas {
                 return v.clone();
             }
         }
-        let v = Arc::new(self.catalog.view(idx, self.current, self.filter));
+        let v = Arc::new(self.catalog.with_trace(
+            idx,
+            self.current,
+            self.filter,
+            self.runtime.overlay.as_ref(),
+        ));
         self.impact = None;
         self.cached = Some((self.current, self.filter, v.clone()));
         v
@@ -376,6 +383,9 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             ui.selectable_value(&mut a.filter.kind, Some(EdgeKind::Import), "Imports");
             ui.separator();
             ui.checkbox(&mut a.filter.exact, "Exact only");
+            if a.runtime.controls(ui, &idx, &c) {
+                a.cached = None;
+            }
         });
     }
     if a.current != id {
@@ -420,8 +430,10 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 egui::Label::new(RichText::new(description).color(t::text_secondary())).truncate(),
             );
         }
-        if let Some(next) = canvas::draw(ui, &c, id, &v) {
-            a.go(next);
+        match canvas::draw(ui, &c, id, &v) {
+            Some(canvas::Pick::Node(next)) => a.go(next),
+            Some(canvas::Pick::Edge(i)) => source = c.location(&idx, i),
+            None => (),
         }
     }
     ui.horizontal_wrapped(|ui| {
@@ -545,7 +557,18 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                         "imports"
                     }
                 );
-                let meta = format!("{:?}    {:?}", e.kind, e.confidence);
+                let run = if let Some(o) = &a.runtime.overlay {
+                    if e.kind != EdgeKind::Call {
+                        String::new()
+                    } else {
+                        o.counts
+                            .get(&i)
+                            .map_or("Unobserved · ".into(), |n| format!("Seen {n}× · "))
+                    }
+                } else {
+                    String::new()
+                };
+                let meta = format!("{run}{:?}    {:?}", e.kind, e.confidence);
                 let response =
                     sidebar::data_row(ui, false, row, &label, Some(Meta::tinted(&meta, color)));
                 if location.is_some() {

@@ -19,7 +19,11 @@ fn connect(p: &Painter, start: Pos2, end: Pos2, color: Color32) {
     ));
 }
 
-pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<usize> {
+pub enum Pick {
+    Node(usize),
+    Edge(usize),
+}
+pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<Pick> {
     let width = ui.available_width();
     let height = (ui.available_height() * 0.56).clamp(112., 420.);
     let (r, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
@@ -143,14 +147,31 @@ pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<usize> {
             } else {
                 (focus.right_center(), card.left_center())
             };
-            connect(&p, start, end, colors[col]);
-            let detail = if c.nodes[key].parent == id {
+            let &(edge, hits) = &v.links[&(col == 0, key)];
+            let ink = if hits > 0 { t::success() } else { colors[col] };
+            connect(&p, start, end, ink);
+            let mid = start.lerp(end, 0.5);
+            let button = ui
+                .interact(
+                    Rect::from_center_size(mid, Vec2::splat(18.)),
+                    ui.id().with(("edge", col, key)),
+                    Sense::click(),
+                )
+                .on_hover_text("Open supporting source")
+                .on_hover_cursor(CursorIcon::PointingHand);
+            p.circle_filled(mid, if button.hovered() { 6. } else { 4. }, ink);
+            if button.clicked() {
+                next = Some(Pick::Edge(edge));
+            }
+            let detail = if hits > 0 {
+                format!("Seen {hits}× · {num} links")
+            } else if c.nodes[key].parent == id {
                 "internal".to_string()
             } else {
                 format!("{num} link{}", if num == 1 { "" } else { "s" })
             };
             if node(card, key, col, detail) {
-                next = Some(key);
+                next = Some(Pick::Node(key));
             }
         }
     }
@@ -167,7 +188,7 @@ pub fn draw(ui: &mut Ui, c: &Catalog, id: usize, v: &View) -> Option<usize> {
         format!("{kind}  ·  {} lines", focus_node.lines),
     ) && !focus_node.children.is_empty()
     {
-        next = Some(focus_node.children[0]);
+        next = Some(Pick::Node(focus_node.children[0]));
     }
     next
 }

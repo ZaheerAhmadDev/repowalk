@@ -25,6 +25,7 @@ pub mod search;
 pub mod store;
 pub mod syntax;
 pub mod tour;
+pub mod trace;
 pub mod types;
 pub mod walk;
 

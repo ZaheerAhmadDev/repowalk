@@ -42,6 +42,16 @@ Open **Inspector** beside an Atlas map to browse source. Select a line to focus 
 
 **Before / after** aligns definitions, calls and imports within the selected file. Related calls match changed names and may refer to different definitions. **Source diff** shows the patch. **Explore file impact** uses the currently indexed repository. Reopen after editing to refresh the index. Deleted definitions and other revisions may have different callers.
 
+### Import a call trace
+
+In **Explore → Atlas**, focus a file, choose **Runtime**, paste JSON and click **Match trace**. Use one run per import. The example below illustrates the format.
+
+```json
+{"run":"example","revision":"abc123","test":"test_checkout","calls":[{"file":"main.py","line":8,"target":"orders/checkout.py:7"}]}
+```
+
+Use repository-relative paths, one-based source lines and the target definition ID. The test label is optional. The importer counts repeated calls and skips ambiguous or missing sites. Verify that the reported revision matches your checkout. The overlay trusts the supplied run metadata. Static links missing from the trace can still execute. Click a connection dot to open supporting source. Trace data stays in memory and clears on project switch.
+
 ## Optional explanations
 
 **Ask AI** starts with an offline summary and source links. Its editable context includes names, paths and static links. Check these for sensitive identifiers. Edit the question, redact anything sensitive and choose **Send**. **Copy prompt** also works offline. Cancel stops the local request process. A provider may already have received the prompt. Generated text can be wrong. Check it against Evidence. The index and reports never consume model output.
