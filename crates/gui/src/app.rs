@@ -12,6 +12,7 @@ use std::sync::Arc;
 mod repository_open;
 use repository_open::{LearnedRepository, OpenEvent, RepositoryOpen};
 
+use crate::atlas::workspace::{self, Page};
 use crate::theme;
 use crate::{diagrams, flow, graph, icons, quick_open, read, sidebar, tabs, text, usage};
 
@@ -54,6 +55,7 @@ pub enum TracePick {
 }
 
 pub struct App {
+    pub workspace: workspace::Workspace,
     pub atlas: crate::atlas::Atlas,
     pub repo: Option<PathBuf>,
     pub repo_input: String,
@@ -228,6 +230,7 @@ impl App {
         };
 
         let mut app = App {
+            workspace: workspace::Workspace::restore(cc),
             atlas: Default::default(),
             repo: None,
             repo_input: repo
@@ -321,7 +324,7 @@ impl App {
     /// Keep the active workspace intact until the destination is ready to adopt.
     pub fn poll_progress(&mut self) {
         match self.repository_open.poll(!self.dirty_edits.is_empty()) {
-            Some(OpenEvent::Adopt(repo, learned)) => self.adopt_repository(repo, *learned),
+            Some(OpenEvent::Adopt(repo, learned)) => self.finish_open(repo, *learned),
             Some(OpenEvent::ConfirmDiscard) => self.status.clear(),
             Some(OpenEvent::Failed(error)) => {
                 self.error = Some(error);
@@ -331,7 +334,16 @@ impl App {
         }
     }
 
+    fn finish_open(&mut self, repo: PathBuf, learned: LearnedRepository) {
+        let resume = self.restore.is_some();
+        self.adopt_repository(repo, learned);
+        if !resume {
+            self.workspace.page = Page::Overview;
+        }
+    }
+
     fn adopt_repository(&mut self, repo: PathBuf, learned: LearnedRepository) {
+        self.workspace.switch(&repo);
         let idx = Arc::new(learned.index);
         self.remember_recent(&repo);
         self.repo = Some(repo);
@@ -385,6 +397,7 @@ impl App {
     /// One selection drives every pane (plan §4.2). File selections also open
     /// or activate a document tab (the VS Code-shell behaviour).
     pub fn select(&mut self, sel: Selection) {
+        self.workspace.page = Page::Explore;
         match &sel {
             Selection::File(path) => {
                 self.open_in_tabs(path.clone());
@@ -500,6 +513,7 @@ impl App {
     /// toolbar segments, the Tab/g keys, the palette) goes through here so the
     /// tab strip and the mode stay one truth.
     pub fn set_mode(&mut self, mode: Mode) {
+        self.workspace.page = Page::Explore;
         if mode == Mode::Atlas {
             self.sidebar_tab = sidebar::Tab::Onboard;
             self.show_sidebar = true;
@@ -659,6 +673,7 @@ impl App {
             });
         }
         if plain(Key::Slash) && !editing {
+            self.workspace.page = Page::Explore;
             // Raise the Search panel like the palette's sibling action does:
             // the focus flag was otherwise consumed only when the panel
             // happened to be rendered later, i.e. `/` did nothing visible.
@@ -979,6 +994,25 @@ impl App {
 
     /// Top toolbar: segmented mode control, open-repo button, export menu,
     /// metrics strip. Recognition-over-recall: shortcuts shown in tooltips.
+    fn lenses(&mut self, ui: &mut egui::Ui) {
+        for (mode, label, hint) in [
+            (Mode::Atlas, "Atlas", "Explore dependencies"),
+            (Mode::Text, "Text", "Tab"),
+            (Mode::Read, "Read", "Ctrl+E"),
+            (Mode::Graph, "Graph", "g"),
+            (Mode::Flow, "Flow", "Trace a path"),
+            (
+                Mode::Diagrams,
+                "Diagrams",
+                "Control flow, types and modules",
+            ),
+        ] {
+            if mode_segment(ui, label, hint, self.mode == mode).clicked() {
+                self.set_mode(mode);
+            }
+        }
+    }
+
     fn toolbar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::space_3();
@@ -997,21 +1031,10 @@ impl App {
                 crate::atlas::brand(ui);
                 ui.separator();
             }
-            for (mode, label, hint) in [
-                (Mode::Atlas, "Atlas", "Explore dependencies"),
-                (Mode::Text, "Text", "Tab"),
-                (Mode::Read, "Read", "Ctrl+E"),
-                (Mode::Graph, "Graph", "g"),
-                (Mode::Flow, "Flow", "Trace a path"),
-                (
-                    Mode::Diagrams,
-                    "Diagrams",
-                    "Control flow, types and modules",
-                ),
-            ] {
-                if mode_segment(ui, label, hint, self.mode == mode).clicked() {
-                    self.set_mode(mode);
-                }
+            if self.index.is_some() {
+                workspace::navigation(ui, self);
+            } else {
+                self.lenses(ui);
             }
             ui.separator();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1490,7 +1513,7 @@ impl App {
         let (keep, discard) = modal.inner;
         if discard {
             if let Some((repo, result)) = self.repository_open.confirm_discard() {
-                self.adopt_repository(repo, *result);
+                self.finish_open(repo, *result);
             }
         } else if keep || modal.should_close() {
             self.repository_open.cancel();
@@ -1586,6 +1609,15 @@ impl eframe::App for App {
             .show(ui, |ui| {
                 ui.set_min_height(theme::TOOLBAR_HEIGHT - theme::space_4());
                 self.toolbar(ui);
+                if self.index.is_some() && self.workspace.page == Page::Explore {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = theme::space_1();
+                        ui.spacing_mut().button_padding.x = theme::space_2();
+                        self.lenses(ui);
+                        ui.separator();
+                        workspace::explore_tools(ui, self);
+                    });
+                }
             });
 
         egui::Panel::bottom("status")
@@ -1597,7 +1629,7 @@ impl eframe::App for App {
                     .inner_margin(egui::Margin::symmetric(12, 3)),
             )
             .show(ui, |ui| self.status_bar(ui));
-        if self.index.is_some() {
+        if self.index.is_some() && self.workspace.page == Page::Explore {
             // The activity bar: the icon strip that selects the side panel.
             egui::Panel::left("activity_bar")
                 .resizable(false)
@@ -1614,7 +1646,14 @@ impl eframe::App for App {
             // The side panel itself (Ctrl+B hides it). Its cap is dynamic: the
             // panel may never claim more than ~55% of the screen, so on a small
             // window the central pane keeps a working majority.
-            if self.show_sidebar {
+            if self.mode != Mode::Atlas {
+                self.workspace.preview_reset();
+            }
+            if self.show_sidebar
+                && !(self.mode == Mode::Atlas
+                    && self.workspace.inspector
+                    && ctx.viewport_rect().width() < 1050.)
+            {
                 let screen_w = ctx.viewport_rect().width();
                 let max_side =
                     (screen_w * 0.55).clamp(theme::SIDEBAR_MIN + 40.0, theme::SIDEBAR_MAX);
@@ -1628,6 +1667,7 @@ impl eframe::App for App {
                         sidebar::ui(ui, self);
                     });
             }
+            crate::atlas::inspector::panel(ui, self);
         }
         // Central pane: tab strip → breadcrumbs → the active document view.
         let mode = self.mode;
@@ -1636,6 +1676,10 @@ impl eframe::App for App {
                 if self.repository_open.progress().is_none() {
                     text::open_repository(ui, self);
                 }
+                return;
+            }
+            if self.workspace.page != Page::Explore {
+                workspace::body(ui, self);
                 return;
             }
             if mode == Mode::Atlas {
@@ -1703,6 +1747,7 @@ impl eframe::App for App {
             density: theme::active_density(),
         };
         eframe::set_value(storage, SESSION_KEY, &session);
+        self.workspace.save(storage);
     }
 }
 

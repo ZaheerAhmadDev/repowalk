@@ -1422,3 +1422,36 @@ fn atlas_frame_profile() {
     frames.sort_unstable();
     println!("files {files}, prepare {preparation:?}, shell {shell:?}, adopt {adoption:?}, first {first:?}, navigate p50 {:?}, p95 {:?}, max {:?}", frames[49], frames[94], frames[99]);
 }
+
+#[test]
+fn project_overview_to_inspector_and_saved_filter() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .finish_open(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    h.get_by_label("Explore dependencies").click();
+    h.run_steps(3);
+    h.get_by_label("Exact only").click();
+    h.run_steps(2);
+    h.get_by_label("Pin map").click();
+    h.run_steps(2);
+    h.get_by_label("Inspector").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Edit file").is_some());
+    let path = match h.state().selection.as_ref().unwrap() {
+        Selection::File(path) => path.clone(),
+        _ => panic!("expected file"),
+    };
+    h.get_by_label("Exact only").click();
+    h.run_steps(2);
+    h.get_by_label("Saved").click();
+    h.run_steps(3);
+    h.get_by_label(&path).click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Unpin").is_some());
+    h.get_by_label("Health").click();
+    h.run_steps(3);
+    assert_eq!(h.state().workspace.page, Page::Health);
+}

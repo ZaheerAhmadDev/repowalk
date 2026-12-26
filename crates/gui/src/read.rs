@@ -43,6 +43,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             file_header(ui, app, &idx, &file);
+            footer(ui, app, &idx, &file);
 
             theme::section_header(ui, "Symbols");
             symbol_list(ui, app, &idx, &file);
@@ -68,9 +69,6 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
             theme::section_header(ui, "Usage");
             usage_strip(ui, app, &idx, &file);
-
-            theme::section_header(ui, "Open");
-            footer(ui, app, &idx, &file);
 
             ui.add_space(theme::space_6());
         });

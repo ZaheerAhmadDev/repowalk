@@ -2,6 +2,8 @@
 //! every list. The atlas never opens editor buffers while browsing.
 mod assistant;
 mod canvas;
+pub mod inspector;
+pub mod workspace;
 pub use canvas::motif;
 mod data;
 use crate::{
@@ -20,6 +22,7 @@ pub struct Atlas {
     pub catalog: Arc<Catalog>,
     current: usize,
     previous: Vec<usize>,
+    forward: Vec<usize>,
     filter: Filter,
     cached: Option<(usize, Filter, Arc<View>)>,
     impact: Option<Vec<(usize, usize)>>,
@@ -42,6 +45,7 @@ impl Atlas {
             if self.previous.len() == 100 {
                 self.previous.remove(0);
             }
+            self.forward.clear();
             self.previous.push(self.current);
             self.current = id;
             self.section = 0;
@@ -261,6 +265,7 @@ pub fn sidebar(ui: &mut Ui, app: &mut App) {
 pub fn ui(ui: &mut Ui, app: &mut App) {
     let Some(idx) = app.index.clone() else { return };
     let title = name(app);
+    workspace::record_visit(app);
     let a = &mut app.atlas;
     let c = a.catalog.clone();
     if c.nodes.len() <= 1 {
@@ -296,7 +301,13 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                     .on_hover_text("Back")
                     .clicked()
                 {
+                    a.forward.push(a.current);
                     a.current = a.previous.pop().unwrap();
+                    a.section = 0;
+                }
+                if !a.forward.is_empty() && ui.button("Forward").clicked() {
+                    a.previous.push(a.current);
+                    a.current = a.forward.pop().unwrap();
                     a.section = 0;
                 }
                 for &part in path.iter().rev() {
