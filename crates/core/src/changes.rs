@@ -556,6 +556,24 @@ mod tests {
             "x.py"
         );
         assert_eq!(report.cycles, vec![vec!["x.py", "y.py"]]);
+        assert_eq!(report.cycle_links(0).len(), 2);
+        assert_eq!(report.former[0].0, "x.py");
+        assert_eq!(report.former[0].1, 2);
+        let witness = report.witness("test_order.py");
+        assert_eq!(witness.len(), 1);
+        assert_eq!(
+            report.links[witness[0]].after.as_ref().unwrap().first_call,
+            Some(1)
+        );
+        assert!(comparison.excerpt(&sub, true, "x.py", Some(2)).unwrap()[1]
+            .1
+            .contains("cost"));
+        assert!(
+            !comparison.excerpt(&sub, false, "x.py", Some(2)).unwrap()[1]
+                .1
+                .contains("cost")
+        );
+        assert!(comparison.excerpt(&sub, false, "../outside", None).is_err());
         assert_eq!(report.lost, vec![("y.py".into(), "cost".into(), 2)]);
         assert_eq!(
             report.affected,

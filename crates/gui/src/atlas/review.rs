@@ -1,6 +1,7 @@
 //! Explicit, local change review. Side-by-side facts are read from Git.
 //! Navigation always opens the independently indexed working tree.
 mod project;
+mod tour;
 use super::{t, App};
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use repowalk_core::changes::{self, Comparison, Detail, Target};
@@ -35,6 +36,7 @@ fn poll<T>(rx: &mut Option<Response<T>>) -> Option<Result<T, String>> {
 #[derive(Default)]
 pub(super) struct Review {
     project: project::Project,
+    tour: tour::Tour,
     base: String,
     revision: String,
     mode: usize,
@@ -288,6 +290,7 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         match result {
             Ok(data) => {
                 let any = !data.changes.is_empty();
+                state.tour = tour::Tour::build(&data);
                 state.snapshot = Some(Arc::new(data));
                 if any {
                     state.select(ui, root.clone(), 0);
@@ -317,6 +320,7 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         ));
         if let Some(i) = state.project.show(ui, &c, &root) {
             state.folder.clear();
+            state.tour.clear();
             state.search.clear();
             state.map = false;
             state.select(ui, root.clone(), i);
@@ -342,6 +346,16 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         }
         let mut choose = None;
         ui.horizontal_wrapped(|ui| {
+            if state.tour.controls(ui) {
+                state.search.clear();
+                state.folder.clear();
+                if let Some(rows) = state.tour.rows() {
+                    state.select(ui, root.clone(), rows[0]);
+                }
+            }
+            if state.tour.rows().is_some() {
+                return;
+            }
             ui.add(
                 egui::TextEdit::singleline(&mut state.search)
                     .hint_text("Filter paths")
@@ -360,12 +374,15 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             }
         });
         let matches = |path: &str| path.starts_with(&state.folder) && path.contains(&state.search);
-        let rows: Vec<_> = c
-            .changes
-            .iter()
-            .enumerate()
-            .filter(|(_, ch)| matches(&ch.path))
-            .collect();
+        let rows: Vec<_> = if let Some(group) = state.tour.rows() {
+            group.iter().map(|&i| (i, &c.changes[i])).collect()
+        } else {
+            c.changes
+                .iter()
+                .enumerate()
+                .filter(|(_, ch)| matches(&ch.path))
+                .collect()
+        };
         if rows.is_empty() {
             ui.weak("No matching paths.");
             return;
@@ -381,7 +398,7 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             {
                 choose = Some(rows[position - 1].0);
             }
-            ui.label(format!("{} of {} matching files", position + 1, rows.len()));
+            ui.label(format!("File {} of {}", position + 1, rows.len()));
             if ui
                 .add_enabled(position + 1 < rows.len(), egui::Button::new("Next file"))
                 .clicked()
@@ -390,6 +407,9 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             }
         });
         let ch = &c.changes[state.current];
+        if state.tour.rows().is_some() {
+            ui.colored_label(t::info(), tour::question(&ch.path, ch.status));
+        }
         let mut list = |ui: &mut Ui| {
             ScrollArea::vertical()
                 .id_salt("changes-list")

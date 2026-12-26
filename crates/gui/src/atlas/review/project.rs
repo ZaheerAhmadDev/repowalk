@@ -1,5 +1,6 @@
 //! Compare project-wide file links independently of the live Atlas index.
 mod maps;
+mod proof;
 use super::{job, poll, t, tag_color, Comparison, Response};
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use repowalk_core::changes::architecture::Report;
@@ -15,6 +16,7 @@ pub(super) struct Project {
     selected: Option<String>,
     tab: u8,
     maps: maps::Maps,
+    proof: Option<proof::Proof>,
 }
 
 impl Project {
@@ -61,6 +63,12 @@ impl Project {
                     Some(Err(e))=>{ui.colored_label(t::warning(),e);return;}
                     Some(Ok(r))=>r,
                 };
+                if let Some(proof)=&mut self.proof{
+                    if let Some(msg)=&self.selected{ui.colored_label(t::warning(),msg);}
+                    if proof.show(ui,c,root,&mut select){self.proof=None;self.selected=None;}
+                    return;
+                }
+
                 ui.horizontal_wrapped(|ui|{
                     ui.selectable_value(&mut self.tab,4,"Maps");
                     for (i,(title,count)) in [("File links",r.links.len()),("Cycle groups",r.cycles.len()),("Lost callers",r.lost.len()),("Entry points and tests",r.affected.len())].iter().enumerate(){
@@ -70,18 +78,20 @@ impl Project {
                 ui.weak(format!("{} to {} source files · {} to {} unresolved or ambiguous sites excluded. Static analysis includes unique name matches.",r.files[0],r.files[1],r.gaps[0],r.gaps[1]));
                 if let Some(msg)=&self.selected{ui.colored_label(t::warning(),msg);}
                 ui.separator();
+                let mut inspect=|row|{self.proof=Some(proof::Proof::new(r,self.tab,row));self.selected=None;};
                 if self.tab==4 {
                     self.maps.show(ui,r,&mut select);
                 } else if self.tab==0 {
-                    links(ui,r,&mut self.visible,&mut self.only_related,refresh,&mut select);
+                    links(ui,r,&mut self.visible,&mut self.only_related,refresh,&mut inspect);
                 }else{
-                    consequences(ui,r,self.tab,&mut select);
+                    consequences(ui,r,self.tab,&mut inspect);
                 }
             });
         if feedback.is_some() || pick.is_some() {
             self.selected = feedback;
         }
         if pick.is_some() {
+            self.proof = None;
             self.open = false;
         }
         pick
@@ -102,7 +112,7 @@ fn links(
     visible: &mut Vec<usize>,
     only_related: &mut bool,
     mut refresh: bool,
-    select: &mut impl FnMut(&[&str]),
+    inspect: &mut impl FnMut(usize),
 ) {
     if ui
         .checkbox(only_related, "Only changed links and neighbors")
@@ -113,7 +123,7 @@ fn links(
     if refresh {
         *visible = filtered_links(r, *only_related);
     }
-    ui.weak("Hover for evidence. Select a link touching an edited file to review the patch.");
+    ui.weak("Hover for evidence. Select a link to compare source evidence and open the patch.");
     ui.columns(2, |cols| {
         cols[0].strong("Before");
         cols[1].strong("After");
@@ -160,14 +170,14 @@ fn links(
                             .on_hover_text(hint)
                             .clicked()
                         {
-                            select(&[&link.from, &link.to]);
+                            inspect(i);
                         }
                     }
                 });
             }
         });
 }
-fn consequences(ui: &mut Ui, r: &Report, tab: u8, select: &mut impl FnMut(&[&str])) {
+fn consequences(ui: &mut Ui, r: &Report, tab: u8, inspect: &mut impl FnMut(usize)) {
     let count = match tab {
         1 => {
             ui.weak("New or changed groups of mutually reachable files. Group membership can change when files move.");
@@ -199,13 +209,13 @@ fn consequences(ui: &mut Ui, r: &Report, tab: u8, select: &mut impl FnMut(&[&str
                             .on_hover_text(&label)
                             .clicked()
                         {
-                            select(&group.iter().map(String::as_str).collect::<Vec<_>>());
+                            inspect(i);
                         }
                     }
                     2 => {
                         let (path, name, line) = &r.lost[i];
                         if ui.link(format!("{path}:{line}   {name}")).clicked() {
-                            select(&[path]);
+                            inspect(i);
                         }
                     }
                     _ => {
@@ -221,7 +231,7 @@ fn consequences(ui: &mut Ui, r: &Report, tab: u8, select: &mut impl FnMut(&[&str
                             _ => format!("{hops} hops to {target}"),
                         };
                         if ui.link(format!("{kind}   {path}   ·   {reason}")).clicked() {
-                            select(&[target]);
+                            inspect(i);
                         }
                     }
                 }
