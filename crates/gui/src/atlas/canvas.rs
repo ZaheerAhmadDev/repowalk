@@ -3,7 +3,7 @@ use super::{Catalog, Kind, View};
 use crate::{icons, theme as t};
 use eframe::egui::{epaint::CubicBezierShape, *};
 
-fn connect(p: &Painter, start: Pos2, end: Pos2, color: Color32) {
+pub(super) fn connect(p: &Painter, start: Pos2, end: Pos2, color: Color32) {
     let dx = vec2((end.x - start.x) * 0.52, 0.);
     p.add(CubicBezierShape::from_points_stroke(
         [start, start + dx, end - dx, end],
@@ -56,7 +56,7 @@ impl Camera {
             self.zoom(1.0 / 0.85, Vec2::ZERO);
         }
     }
-    fn transform(&mut self, ui: &Ui, r: Rect, response: &Response) -> Pos2 {
+    pub(super) fn transform(&mut self, ui: &Ui, r: Rect, response: &Response) -> Pos2 {
         if !self.scale.is_finite()
             || !(0.7..=2.5).contains(&self.scale)
             || self.pan.iter().any(|p| !p.is_finite())

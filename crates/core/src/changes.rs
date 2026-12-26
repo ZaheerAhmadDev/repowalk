@@ -548,6 +548,13 @@ mod tests {
         let comparison = compare(&sub, "HEAD", Target::Worktree).unwrap();
         let report = comparison.architecture(&sub).unwrap();
         assert_eq!(report.files, [3, 3]);
+        assert_eq!(report.nodes["x.py"].status, '~');
+        assert_eq!(report.nodes["test_order.py"].status, '?');
+        assert_eq!(report.nodes["x.py"].incoming.len(), 2);
+        assert_eq!(
+            report.links[report.nodes["test_order.py"].outgoing[0]].to,
+            "x.py"
+        );
         assert_eq!(report.cycles, vec![vec!["x.py", "y.py"]]);
         assert_eq!(report.lost, vec![("y.py".into(), "cost".into(), 2)]);
         assert_eq!(
@@ -575,6 +582,7 @@ mod tests {
             .architecture(&sub)
             .unwrap();
         assert!(disk.cycles.is_empty());
+        assert_eq!(disk.nodes["y.py"].status, '-');
         assert!(disk.links.iter().any(|r| r.status == '-' && r.to == "y.py"));
         fs::remove_dir_all(root).unwrap();
     }

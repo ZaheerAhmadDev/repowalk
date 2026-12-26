@@ -60,7 +60,15 @@ Use **Today** on the Changes page or ask “What changed today?” to review loc
 ![Local history alongside uncommitted changes](assets/review/today.png)
 
 
-In **Changes**, choose **Compare architecture**. The edited tree adds three source files. The API and test now both point to checkout. The duplicate definition leaves one formerly resolved link ambiguous, changing the count for stock from two to one. Open **Entry points and tests** and choose the main entry to review its affected dependency.
+In **Changes**, choose **Compare architecture**. The edited tree adds three source files. The API and test now both point to checkout. The duplicate definition leaves one formerly resolved link ambiguous, changing the count for stock from two to one. The center represents the same file on both sides. Drag or zoom either pane to move both.
+
+![Aligned before and after dependency maps](assets/review/review-map.png)
+
+Check **Consequences only**, then select the stock file. Only the link from checkout remains. **Open patch** takes you to the added definition.
+
+![Changed links around stock](assets/review/review-focus.png)
+
+Choose **File links** for the full comparison table. Open **Entry points and tests** to investigate an affected dependency.
 
 ![Project-wide architecture comparison](assets/review/project-map.png)
 
