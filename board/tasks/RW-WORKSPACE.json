@@ -42,8 +42,23 @@
     "crates/gui/src/atlas/assistant.rs",
     "crates/core/src/trace.rs",
     "crates/gui/src/atlas/canvas.rs",
-    "crates/gui/src/atlas/runtime.rs"
+    "crates/gui/src/atlas/runtime.rs",
+    "docs/assets/review/adapters.png",
+    "docs/assets/review/checkout.png",
+    "docs/assets/review/comparison.png",
+    "docs/assets/review/duplicate.png",
+    "docs/assets/review/edge-source.png",
+    "docs/assets/review/health.png",
+    "docs/assets/review/path.png",
+    "docs/assets/review/runtime.png",
+    "docs/assets/review/saved.png",
+    "docs/assets/review/symbol.png",
+    "docs/assets/review/trace.png",
+    "docs/assets/review/workspace.png",
+    "docs/example-trace.json",
+    "docs/workspace-gallery.md",
+    "scripts/review_demo.py"
   ],
   "created": "2026-12-26T04:30:29Z",
-  "updated": "2026-12-26T05:38:24Z"
+  "updated": "2026-12-26T13:10:01Z"
 }

@@ -3,7 +3,7 @@
 ## Resume here
 
 - Task `RW-WORKSPACE` · branch `revamp/visual-workspace` · baseline `e92d772` · status **in progress**
-- Current work **7A.1**. Finish verifying the runtime overlay. Check /workspace/scratch/{test7,self7,build7} logs, rerun all gates below and fix failures. Test native import of /workspace/scratch/run.json in /workspace/scratch/review-example (illustrative data). Then continue all open items including 3B/C, saved sessions, historical analysis and the gallery.
+- Current work **3B / 3C / 3D**. Improve canvas navigation and resume saved work across sessions. On another machine use git fetch origin and switch to revamp/visual-workspace. The sample and trace in docs/workspace-gallery.md replace dependencies on temporary files.
 - This file is the durable plan for the approved follow-up to Atlas. Read this section and the current phase first. Older v2/v3 exclusions of Git review and optional AI are superseded here. Existing shipped behavior is the compatibility baseline.
 - Start with `git status -sb`, `git log -6 --oneline` and the task in `board/tasks/RW-WORKSPACE.json`. Preserve unrelated work. If interrupted mid-edit, inspect the diff and last checkpoint before restarting.
 - Each ID below is a deliverable with an acceptance condition. [ ] means open, [x] means verified. Split partial tasks into smaller checkboxes. Commit small working slices. Update this section and append a checkpoint with evidence, limitations and the exact next action in each slice. Keep the board task open through phase 7. Never mark a goal complete on the strength of a design or screenshot.
@@ -83,10 +83,11 @@ Local Rust desktop first. Keep navigation, tracing, evidence and exports usable 
 
 ## 7 · Extend with evidence
 
-- [ ] **7A.1** Verify runtime import, unmatched sites, test labels and clickable source lines on a native checkout example.
-- [ ] **7A** Overlay opt-in runtime traces on static paths. Identify run, revision, observed calls and unobserved possibilities. Do not auto-execute a checkout.
+- [x] **7A.1** Verify runtime import, unmatched sites, test labels and clickable source lines on a native checkout example.
+- [x] **7A** Overlay opt-in runtime traces on static paths. Identify run, revision, observed calls and unobserved possibilities. Do not auto-execute a checkout.
 - [x] **7B.1** Select a baseline or target from the latest 100 local commits touching this checkout.
 - [ ] **7B** Build a Git architecture timeline and multi-repository explorer for frontend, backend and services. Maintain stable project identities, revisions and evidence at boundaries.
+- [x] **7C.1** Publish a repeatable Git review example, illustrative run and native screenshot walkthrough.
 - [ ] **7C** Generate navigable architecture documentation with source links, revision and uncertainty. Retain existing exports. Refresh the example gallery and walkthrough for shipped workflows.
 
 ## Verification and checkpoints
@@ -117,3 +118,4 @@ Use fixtures and RepoWalk’s own crates. For UI changes exercise wide/narrow sc
 - **2E / 5A.1** · Find evidence opens via Overview, Search or Ctrl+P. Ranked search test passed, Clippy green. On the native 12-file example, Scan disk returned 5 signals across route, request, flag, environment and storage. Traced postage to two writes and one read, opened the supporting line and followed shipping impact to a possible test. Disk scans opt-in, latest results local to the active repository, first 300 shown. Source order describes references only. Value transfer across calls and dynamic dispatch still open.
 - **6A.1 / 6B.1** · Model-free counts and reading suggestions, static anchors, bounded structural context with no raw docs, signatures or excerpts, provider cancellation, hard worker timeout and verified citation buttons. Updated README for current workflows. 513 Rust tests, strict Clippy, 3 Python provider stub tests and 23 board tests passed. No live provider contacted. User-provided text and identifiers may still be sensitive. A provider may receive data before cancellation. Broader question routing, persistent panel and revision labels remain open.
 - **7A / 3C in progress** · Added memory-only JSON trace matching, run, supplied revision and optional test labels, observed counts on map and evidence, clickable edge dots. Formatting and strict Clippy passed. Full tests and self-rule launched, review logs before claiming verification. No native import verified yet. Revision is user-reported. Earlier verified slice 02fe958 passed 513 tests. Native gallery captures in /workspace/scratch/screens are drafts, update them after native checks.
+- **7A, 7A.1, 7C.1** · Verified 514 workspace tests, 3 provider tests, 23 board checks, zero self-rule findings. Desktop import matched 3 sites and showed test and revision labels. Selecting the quote edge opened orders/checkout.py at the call. The trace is illustrative and relies on reported revision metadata. Duplicate, stale and malformed records are tested. Recreated all twelve files in a fresh checkout with identical contents. Screenshots and fixture now live in Git.
