@@ -6,8 +6,22 @@ use std::sync::{mpsc, Arc, Mutex};
 
 pub(super) struct LearnedRepository {
     pub index: Index,
+    pub catalog: crate::atlas::Catalog,
+    pub metrics: repowalk_core::metrics::Metrics,
     pub analysis: Analysis,
     pub warning: Option<String>,
+}
+
+impl LearnedRepository {
+    pub fn new(index: Index, analysis: Analysis, warning: Option<String>) -> Self {
+        Self {
+            catalog: crate::atlas::Catalog::build(&index),
+            metrics: repowalk_core::metrics::compute(&index),
+            index,
+            analysis,
+            warning,
+        }
+    }
 }
 
 type LearnResult = Result<LearnedRepository, String>;
@@ -87,19 +101,15 @@ impl RepositoryOpen {
                 ctx.request_repaint();
             };
             let learned = match learn::learn(&path, &report) {
-                Ok((index, analysis)) => Ok(LearnedRepository {
-                    index,
-                    analysis,
-                    warning: None,
-                }),
+                Ok((index, analysis)) => Ok(LearnedRepository::new(index, analysis, None)),
                 Err(e) => match pipeline::build_index(&path, &|_| {}) {
-                    Ok(index) => Ok(LearnedRepository {
+                    Ok(index) => Ok(LearnedRepository::new(
                         index,
-                        analysis: Analysis::new(),
-                        warning: Some(format!(
+                        Analysis::new(),
+                        Some(format!(
                             "analysis unavailable ({e:#}) — showing the index only"
                         )),
-                    }),
+                    )),
                     Err(_) => Err(format!("{e:#}")),
                 },
             };

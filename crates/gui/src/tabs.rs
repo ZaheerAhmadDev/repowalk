@@ -53,6 +53,7 @@ impl TabView {
                 }
             }
             None => match self.mode {
+                Mode::Atlas => "Atlas".into(),
                 Mode::Text => "Editor".into(),
                 Mode::Graph => "Call graph".into(),
                 Mode::Flow => "Flow trace".into(),
@@ -99,6 +100,9 @@ impl App {
             .iter()
             .position(|t| t.file.as_deref() == Some(&file))
         {
+            if self.tabs[hit].mode == Mode::Atlas {
+                self.tabs[hit].mode = Mode::Text;
+            }
             self.activate_tab(hit);
             return;
         }
@@ -219,7 +223,9 @@ pub fn tab_strip(ui: &mut egui::Ui, app: &mut App) {
                         }
                         None => {
                             let icon = match tab.mode {
-                                crate::app::Mode::Graph => crate::icons::GRAPH,
+                                crate::app::Mode::Atlas | crate::app::Mode::Graph => {
+                                    crate::icons::GRAPH
+                                }
                                 crate::app::Mode::Flow => crate::icons::ARROW_RIGHT,
                                 crate::app::Mode::Diagrams => crate::icons::BEAKER,
                                 crate::app::Mode::Read => crate::icons::OWNER_GUIDE,

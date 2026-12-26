@@ -22,6 +22,7 @@ pub type GraphState = ((usize, usize, bool, bool), crate::graph::render::WalkGra
 pub enum Mode {
     #[default]
     Text,
+    Atlas,
     Graph,
     Flow,
     /// v2: CFG / type / module diagrams (F2, F3).
@@ -53,6 +54,7 @@ pub enum TracePick {
 }
 
 pub struct App {
+    pub atlas: crate::atlas::Atlas,
     pub repo: Option<PathBuf>,
     pub repo_input: String,
     pub index: Option<Arc<Index>>,
@@ -226,6 +228,7 @@ impl App {
         };
 
         let mut app = App {
+            atlas: Default::default(),
             repo: None,
             repo_input: repo
                 .as_ref()
@@ -352,13 +355,15 @@ impl App {
         self.pending_graph_focus = None;
         self.flow = Default::default();
         let files = idx.files.len();
-        self.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
+        self.cached_metrics = Some(Arc::new(learned.metrics));
+        self.atlas = crate::atlas::Atlas::new(learned.catalog);
+        self.set_mode(Mode::Atlas);
         self.index = Some(idx);
         self.sidebar_tab = sidebar::Tab::Onboard;
         let analysis = learned.analysis;
         self.status = learned.warning.unwrap_or_else(|| {
             format!(
-                "learned {files} files · {} variables · {} cfgs · {} types",
+                "Indexed {files} files   ·   {} variables   ·   {} control flows   ·   {} types",
                 analysis.variables.len(),
                 analysis.cfgs.len(),
                 analysis.types.len(),
@@ -495,6 +500,21 @@ impl App {
     /// toolbar segments, the Tab/g keys, the palette) goes through here so the
     /// tab strip and the mode stay one truth.
     pub fn set_mode(&mut self, mode: Mode) {
+        if mode == Mode::Atlas {
+            self.sidebar_tab = sidebar::Tab::Onboard;
+            self.show_sidebar = true;
+            self.atlas.follow(self.selection.as_ref());
+        }
+        let mut jump = None;
+        if self.mode == Mode::Atlas && matches!(mode, Mode::Text | Mode::Read) {
+            if let Some(sel) = self.selection.clone() {
+                self.select(sel);
+                jump = self.jump_line;
+                if self.sidebar_tab == sidebar::Tab::Onboard {
+                    self.show_sidebar = false;
+                }
+            }
+        }
         self.mode = mode;
         if let Some(tab) = self.tabs.get_mut(self.active_tab) {
             tab.mode = mode;
@@ -502,7 +522,7 @@ impl App {
                 tab.diagrams = self.diagrams.tab;
             }
         }
-        self.jump_line = None;
+        self.jump_line = jump;
     }
 
     pub fn open_file_with(&mut self, path: String, line: Option<usize>) {
@@ -608,6 +628,12 @@ impl App {
         // without this gate every `g` in the editor flipped the pane to
         // Graph. Ctrl-combos keep working while editing.
         let editing = ctx.egui_wants_keyboard_input();
+        if self.atlas.assistant.visible() {
+            if esc {
+                self.atlas.assistant.close();
+            }
+            return;
+        }
         if self.show_command_palette {
             // While the palette is open, only Esc / Ctrl+K apply globally.
             if esc || ctrl_k {
@@ -659,7 +685,7 @@ impl App {
                 Mode::Graph => Mode::Flow,
                 Mode::Flow => Mode::Diagrams,
                 Mode::Diagrams => Mode::Read,
-                Mode::Read => Mode::Text,
+                Mode::Read | Mode::Atlas => Mode::Text,
             });
         }
         if slash && !editing {
@@ -690,7 +716,8 @@ impl App {
             // to the selection when no file buffer is open yet.
             self.set_mode(Mode::Read);
         }
-        if !editing && (j || k || (enter && self.mode == Mode::Text)) {
+        let navigate = self.mode == Mode::Text || self.sidebar_tab == sidebar::Tab::Search;
+        if !editing && (j || k || (enter && navigate)) {
             let items = self.sidebar_list_entries();
             if j {
                 self.list_cursor = self.list_cursor.saturating_add(1);
@@ -699,7 +726,7 @@ impl App {
                 self.list_cursor = self.list_cursor.saturating_sub(1);
             }
             self.list_cursor = self.list_cursor.min(items.len().saturating_sub(1));
-            if enter && self.mode == Mode::Text {
+            if enter && navigate {
                 if let Some(sel) = items.get(self.list_cursor) {
                     self.select(sel.clone());
                 }
@@ -718,9 +745,12 @@ impl App {
                 .map(sidebar::search::Row::selection)
                 .collect();
         }
-        let mut entries: Vec<Selection> = repowalk_core::tour::tour(idx, 20)
-            .into_iter()
-            .map(|t| Selection::File(t.path))
+        let mut entries: Vec<Selection> = self
+            .atlas
+            .tour(idx)
+            .iter()
+            .take(20)
+            .map(|t| Selection::File(t.path.clone()))
             .collect();
         entries.extend(
             idx.symbols
@@ -761,6 +791,7 @@ impl App {
             }
             if let Ok(mode) = std::env::var("REPOWALK_AUTOSHOT_MODE") {
                 let mode = match mode.as_str() {
+                    "atlas" => Some(Mode::Atlas),
                     "graph" => Some(Mode::Graph),
                     "flow" => Some(Mode::Flow),
                     "diagrams" => Some(Mode::Diagrams),
@@ -968,221 +999,147 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::space_3();
 
-            // Segmented mode control (Fitts: adjacent large targets).
-            let text_active = self.mode == Mode::Text;
-            let graph_active = self.mode == Mode::Graph;
-            let flow_active = self.mode == Mode::Flow;
-            let diagrams_active = self.mode == Mode::Diagrams;
-            let read_active = self.mode == Mode::Read;
-            if mode_segment(ui, "Text", "Tab", text_active).clicked() {
-                self.set_mode(Mode::Text);
+            let width = ui.available_width();
+            let compact = width < 1020.;
+            ui.spacing_mut().item_spacing.x = if compact { 2. } else { theme::space_1() };
+            ui.spacing_mut().button_padding.x = if width < 700. {
+                2.
+            } else if compact {
+                6.
+            } else {
+                theme::space_3()
+            };
+            if !compact {
+                crate::atlas::brand(ui);
+                ui.separator();
             }
-            if mode_segment(ui, "Graph", "Tab", graph_active).clicked() {
-                self.set_mode(Mode::Graph);
+            for (mode, label, hint) in [
+                (Mode::Atlas, "Atlas", "Explore dependencies"),
+                (Mode::Text, "Text", "Tab"),
+                (Mode::Read, "Read", "Ctrl+E"),
+                (Mode::Graph, "Graph", "g"),
+                (Mode::Flow, "Flow", "Trace a path"),
+                (
+                    Mode::Diagrams,
+                    "Diagrams",
+                    "Control flow, types and modules",
+                ),
+            ] {
+                if mode_segment(ui, label, hint, self.mode == mode).clicked() {
+                    self.set_mode(mode);
+                }
             }
-            if mode_segment(ui, "Flow", "Tab", flow_active).clicked() {
-                self.set_mode(Mode::Flow);
-            }
-            if mode_segment(ui, "Diagrams", "Tab", diagrams_active).clicked() {
-                self.set_mode(Mode::Diagrams);
-            }
-            if mode_segment(ui, "Read", "Ctrl+E", read_active).clicked() {
-                self.set_mode(Mode::Read);
-            }
-
             ui.separator();
-
-            // Icon buttons, VS Code style: an icon + a tooltip that names the
-            // action and its shortcut (recognition over recall).
-            if ui
-                .add(egui::Button::new(
-                    crate::icons::glyph(crate::icons::OPEN, 15.0).color(theme::text_secondary()),
-                ))
-                .on_hover_text("Open repository — pick a folder, or paste a path in the dialog")
-                .clicked()
-            {
-                // Unify with the palette: both open the same "Open repository"
-                // dialog (typed path + OS browse), so the verb and the flow
-                // never diverge between surfaces.
-                self.show_open_popup = true;
-            }
-            if ui
-                .add(egui::Button::new(
-                    crate::icons::glyph(crate::icons::SEARCH, 15.0).color(theme::text_secondary()),
-                ))
-                .on_hover_text("Quick open a file (Ctrl+P)")
-                .clicked()
-            {
-                self.show_quick_open = true;
-                self.quick_open_query.clear();
-            }
-            if ui
-                .add(egui::Button::new(
-                    crate::icons::glyph(crate::icons::EXPORT_ICON, 15.0)
-                        .color(theme::text_secondary()),
-                ))
-                .on_hover_text("Command palette (Ctrl+K)")
-                .clicked()
-            {
-                self.show_command_palette = true;
-                self.palette_query.clear();
-            }
-
-            ui.separator();
-
-            // Menus get icon labels with tooltips (one font per text widget,
-            // so the chevron lives in the tooltip, not the glyph run).
-            let export = ui.menu_button(
-                crate::icons::glyph(crate::icons::EXPORT_ICON, 15.0).color(theme::text_secondary()),
-                |ui| {
-                    if ui.button("Window to PNG").clicked() {
-                        self.export_png(ui.ctx());
-                        ui.close();
-                    }
-                    if ui.button("Tour + health to Markdown").clicked() {
-                        self.export_markdown();
-                        ui.close();
-                    }
-                    if ui.button("Architecture report to Markdown").clicked() {
-                        self.export_architecture_report();
-                        ui.close();
-                    }
-                    ui.separator();
-                    // v2 diagrams: the same core emitters `repowalk graph` uses, so
-                    // the file the GUI writes and the file the CLI prints are equal.
-                    ui.menu_button("Diagrams to Mermaid (.mmd)", |ui| {
-                        if ui.button("Call graph").clicked() {
-                            self.export_diagram(Diagram::CallGraph, "mermaid", "mmd");
-                            ui.close();
-                        }
-                        if ui.button("Types").clicked() {
-                            self.export_diagram(Diagram::Types, "mermaid", "mmd");
-                            ui.close();
-                        }
-                        if ui.button("Modules").clicked() {
-                            self.export_diagram(Diagram::Modules, "mermaid", "mmd");
-                            ui.close();
-                        }
-                        if ui.button("Directory tree").clicked() {
-                            self.export_diagram(
-                                Diagram::Directory { imports: false },
-                                "mermaid",
-                                "mmd",
-                            );
-                            ui.close();
-                        }
-                    });
-                    ui.menu_button("Diagrams to Graphviz DOT (.dot)", |ui| {
-                        if ui.button("Call graph").clicked() {
-                            self.export_diagram(Diagram::CallGraph, "dot", "dot");
-                            ui.close();
-                        }
-                        if ui.button("Types").clicked() {
-                            self.export_diagram(Diagram::Types, "dot", "dot");
-                            ui.close();
-                        }
-                        if ui.button("Modules").clicked() {
-                            self.export_diagram(Diagram::Modules, "dot", "dot");
-                            ui.close();
-                        }
-                        if ui.button("Directory tree").clicked() {
-                            self.export_diagram(
-                                Diagram::Directory { imports: false },
-                                "dot",
-                                "dot",
-                            );
-                            ui.close();
-                        }
-                    });
-                    ui.menu_button("Diagrams to PNG (.png)", |ui| {
-                        if ui.button("Call graph").clicked() {
-                            self.export_diagram(Diagram::CallGraph, "png", "png");
-                            ui.close();
-                        }
-                        if ui.button("Modules").clicked() {
-                            self.export_diagram(Diagram::Modules, "png", "png");
-                            ui.close();
-                        }
-                    });
-                    ui.menu_button("Diagrams to SVG (.svg)", |ui| {
-                        if ui.button("Call graph").clicked() {
-                            self.export_diagram(Diagram::CallGraph, "svg", "svg");
-                            ui.close();
-                        }
-                        if ui.button("Types").clicked() {
-                            self.export_diagram(Diagram::Types, "svg", "svg");
-                            ui.close();
-                        }
-                        if ui.button("Modules").clicked() {
-                            self.export_diagram(Diagram::Modules, "svg", "svg");
-                            ui.close();
-                        }
-                        if ui.button("Directory tree").clicked() {
-                            self.export_diagram(
-                                Diagram::Directory { imports: false },
-                                "svg",
-                                "svg",
-                            );
-                            ui.close();
-                        }
-                    });
-                },
-            );
-            export
-                .response
-                .on_hover_text("Export — PNG, Markdown reports, diagrams");
-
-            // F13: the palette is switchable at runtime; the choice applies
-            // immediately and the dark values stay the source of truth.
-            let view = ui.menu_button(
-                crate::icons::glyph(crate::icons::GEAR, 15.0).color(theme::text_secondary()),
-                |ui| {
-                    let dark = self.theme_mode == theme::ThemeMode::Dark;
-                    if ui.selectable_label(dark, "Dark theme").clicked() {
-                        self.theme_mode = theme::ThemeMode::Dark;
-                        theme::apply_theme(ui.ctx(), self.theme_mode);
-                        ui.close();
-                    }
-                    if ui.selectable_label(!dark, "Light theme").clicked() {
-                        self.theme_mode = theme::ThemeMode::Light;
-                        theme::apply_theme(ui.ctx(), self.theme_mode);
-                        ui.close();
-                    }
-                    ui.separator();
-                    // U1 display polish: density is a theme token, so switching
-                    // it re-applies the whole style immediately.
-                    let compact = theme::active_density() == theme::Density::Compact;
-                    if ui
-                        .selectable_label(!compact, "Comfortable spacing")
-                        .clicked()
-                    {
-                        theme::set_density(theme::Density::Comfortable);
-                        theme::apply_theme(ui.ctx(), self.theme_mode);
-                        ui.close();
-                    }
-                    if ui.selectable_label(compact, "Compact spacing").clicked() {
-                        theme::set_density(theme::Density::Compact);
-                        theme::apply_theme(ui.ctx(), self.theme_mode);
-                        ui.close();
-                    }
-                },
-            );
-            view.response.on_hover_text("View (theme, density, Ctrl+T)");
-
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.weak(repowalk_core::VERSION);
-                if let (Some(idx), Some(m)) = (&self.index, &self.cached_metrics) {
-                    // Cached once per index (poll_progress): this strip used
-                    // to recompute SCC + p99 sorts every single frame.
-                    ui.weak(format!(
-                        "{} files · {} LOC · {} cycles",
-                        idx.files.len(),
-                        m.total_loc,
-                        m.cycles.len()
-                    ));
+                if ui
+                    .button(icons::glyph(icons::OPEN, 16.))
+                    .on_hover_text("Open repository")
+                    .clicked()
+                {
+                    self.show_open_popup = true;
+                }
+                // F13: the palette is switchable at runtime; the choice applies
+                // immediately and the dark values stay the source of truth.
+                let view = ui.menu_button(
+                    crate::icons::glyph(crate::icons::GEAR, 15.0).color(theme::text_secondary()),
+                    |ui| {
+                        let dark = self.theme_mode == theme::ThemeMode::Dark;
+                        if ui.selectable_label(dark, "Dark theme").clicked() {
+                            self.theme_mode = theme::ThemeMode::Dark;
+                            theme::apply_theme(ui.ctx(), self.theme_mode);
+                            ui.close();
+                        }
+                        if ui.selectable_label(!dark, "Light theme").clicked() {
+                            self.theme_mode = theme::ThemeMode::Light;
+                            theme::apply_theme(ui.ctx(), self.theme_mode);
+                            ui.close();
+                        }
+                        ui.separator();
+                        // U1 display polish: density is a theme token, so switching
+                        // it re-applies the whole style immediately.
+                        let compact = theme::active_density() == theme::Density::Compact;
+                        if ui
+                            .selectable_label(!compact, "Comfortable spacing")
+                            .clicked()
+                        {
+                            theme::set_density(theme::Density::Comfortable);
+                            theme::apply_theme(ui.ctx(), self.theme_mode);
+                            ui.close();
+                        }
+                        if ui.selectable_label(compact, "Compact spacing").clicked() {
+                            theme::set_density(theme::Density::Compact);
+                            theme::apply_theme(ui.ctx(), self.theme_mode);
+                            ui.close();
+                        }
+                    },
+                );
+                view.response.on_hover_text("View (theme, density, Ctrl+T)");
+
+                self.export_menu(ui);
+                if ui
+                    .button(if compact { "Keys" } else { "Commands" })
+                    .on_hover_text("Command palette (Ctrl+K)")
+                    .clicked()
+                {
+                    self.show_command_palette = true;
+                    self.palette_query.clear();
+                }
+                if ui
+                    .button(icons::glyph(icons::SEARCH, 16.))
+                    .on_hover_text("Quick open a file (Ctrl+P)")
+                    .clicked()
+                {
+                    self.show_quick_open = true;
+                    self.quick_open_query.clear();
                 }
             });
         });
+    }
+
+    fn export_menu(&mut self, ui: &mut egui::Ui) {
+        ui.menu_button(icons::glyph(icons::EXPORT_ICON, 16.), |ui| {
+            ui.strong("Export");
+            if ui.button("Window to PNG").clicked() {
+                self.export_png(ui.ctx());
+                ui.close();
+            }
+            if ui.button("Tour + health to Markdown").clicked() {
+                self.export_markdown();
+                ui.close();
+            }
+            if ui.button("Architecture report to Markdown").clicked() {
+                self.export_architecture_report();
+                ui.close();
+            }
+            ui.separator();
+            for (title, format, ext) in [
+                ("Mermaid", "mermaid", "mmd"),
+                ("Graphviz DOT", "dot", "dot"),
+                ("PNG", "png", "png"),
+                ("SVG", "svg", "svg"),
+            ] {
+                ui.menu_button(format!("Diagrams to {title} (.{ext})"), |ui| {
+                    for (name, diagram) in [
+                        ("Call graph", Diagram::CallGraph),
+                        ("Modules", Diagram::Modules),
+                        ("Types", Diagram::Types),
+                        ("Directory tree", Diagram::Directory { imports: false }),
+                    ] {
+                        if format == "png"
+                            && !matches!(diagram, Diagram::CallGraph | Diagram::Modules)
+                        {
+                            continue;
+                        }
+                        if ui.button(name).clicked() {
+                            self.export_diagram(diagram, format, ext);
+                            ui.close();
+                        }
+                    }
+                });
+            }
+        })
+        .response
+        .on_hover_text("Export diagrams and reports");
     }
 
     /// Bottom status bar: transient status / errors, always-visible feedback.
@@ -1420,6 +1377,7 @@ impl App {
             self.palette_query.clear();
             self.palette_cursor = 0;
             match action.kind {
+                PaletteKind::ModeAtlas => self.set_mode(Mode::Atlas),
                 PaletteKind::ModeText => self.set_mode(Mode::Text),
                 PaletteKind::ModeGraph => self.set_mode(Mode::Graph),
                 PaletteKind::ModeFlow => self.set_mode(Mode::Flow),
@@ -1645,41 +1603,67 @@ impl eframe::App for App {
                 ui.set_min_height(theme::TOOLBAR_HEIGHT - theme::space_4());
                 self.toolbar(ui);
             });
-        ui.separator();
 
-        // The activity bar: the icon strip that selects the side panel.
-        egui::Panel::left("activity_bar")
+        egui::Panel::bottom("status")
             .resizable(false)
-            .exact_size(theme::ACTIVITY_BAR_WIDTH)
+            .exact_size(theme::STATUS_BAR_HEIGHT)
             .frame(
                 egui::Frame::new()
-                    .fill(theme::surface_e1())
-                    .inner_margin(egui::Margin::symmetric(0, theme::space_2() as i8)),
+                    .fill(theme::surface_e0())
+                    .inner_margin(egui::Margin::symmetric(12, 3)),
             )
-            .show(ui, |ui| {
-                activity_bar(self, ui);
-            });
-
-        // The side panel itself (Ctrl+B hides it). Its cap is dynamic: the
-        // panel may never claim more than ~55% of the screen, so on a small
-        // window the central pane keeps a working majority.
-        if self.show_sidebar {
-            let screen_w = ctx.viewport_rect().width();
-            let max_side = (screen_w * 0.55).clamp(theme::SIDEBAR_MIN + 40.0, theme::SIDEBAR_MAX);
-            egui::Panel::left("sidebar")
-                .resizable(true)
-                .default_size(theme::SIDEBAR_DEFAULT)
-                .min_size(theme::SIDEBAR_MIN)
-                .max_size(max_side)
+            .show(ui, |ui| self.status_bar(ui));
+        if self.index.is_some() {
+            // The activity bar: the icon strip that selects the side panel.
+            egui::Panel::left("activity_bar")
+                .resizable(false)
+                .exact_size(theme::ACTIVITY_BAR_WIDTH)
+                .frame(
+                    egui::Frame::new()
+                        .fill(theme::surface_e1())
+                        .inner_margin(egui::Margin::symmetric(0, theme::space_2() as i8)),
+                )
                 .show(ui, |ui| {
-                    ui.add_space(theme::space_1());
-                    sidebar::ui(ui, self);
+                    activity_bar(self, ui);
                 });
-        }
 
+            // The side panel itself (Ctrl+B hides it). Its cap is dynamic: the
+            // panel may never claim more than ~55% of the screen, so on a small
+            // window the central pane keeps a working majority.
+            if self.show_sidebar {
+                let screen_w = ctx.viewport_rect().width();
+                let max_side =
+                    (screen_w * 0.55).clamp(theme::SIDEBAR_MIN + 40.0, theme::SIDEBAR_MAX);
+                egui::Panel::left("sidebar")
+                    .resizable(true)
+                    .default_size(theme::SIDEBAR_DEFAULT)
+                    .min_size(theme::SIDEBAR_MIN)
+                    .max_size(max_side)
+                    .show(ui, |ui| {
+                        ui.add_space(theme::space_1());
+                        sidebar::ui(ui, self);
+                    });
+            }
+        }
         // Central pane: tab strip → breadcrumbs → the active document view.
         let mode = self.mode;
         egui::CentralPanel::default().show(ui, |ui| {
+            if self.index.is_none() {
+                if self.repository_open.progress().is_none() {
+                    text::open_repository(ui, self);
+                }
+                return;
+            }
+            if mode == Mode::Atlas {
+                egui::Frame::new()
+                    .inner_margin(if ui.available_width() > 680. {
+                        theme::space_3() as i8
+                    } else {
+                        0
+                    })
+                    .show(ui, |ui| crate::atlas::ui(ui, self));
+                return;
+            }
             // While reading diagrams, the active tab keeps the sub-tab truthful.
             if mode == Mode::Diagrams {
                 let diagrams_tab = self.diagrams.tab;
@@ -1699,6 +1683,7 @@ impl eframe::App for App {
             theme::separator(ui);
             ui.add_space(theme::space_1());
             match mode {
+                Mode::Atlas => unreachable!(),
                 Mode::Text => text::ui(ui, self),
                 Mode::Graph => graph::ui(ui, self),
                 Mode::Flow => flow::ui(&ctx, ui, self),
@@ -1707,20 +1692,8 @@ impl eframe::App for App {
             }
         });
 
-        // Bottom status bar.
-        ui.separator();
-        egui::Frame::new()
-            .fill(theme::surface_e0())
-            .inner_margin(egui::Margin::symmetric(
-                theme::space_3() as i8,
-                theme::space_1() as i8,
-            ))
-            .show(ui, |ui| {
-                ui.set_min_height(theme::STATUS_BAR_HEIGHT - theme::space_2());
-                self.status_bar(ui);
-            });
-
         // Overlays.
+        self.atlas.assistant.window(&ctx);
         self.open_popup(&ctx);
         self.command_palette(&ctx);
         self.shortcuts_window(&ctx);
@@ -1756,22 +1729,19 @@ impl eframe::App for App {
 /// VS Code highlights the icon column.
 fn activity_bar(app: &mut App, ui: &mut egui::Ui) {
     let items = [
+        (sidebar::Tab::Onboard, icons::GRAPH, "Overview and Repo 101"),
         (sidebar::Tab::Explorer, icons::FILES, "Explorer"),
         (sidebar::Tab::Search, icons::SEARCH, "Search"),
         (sidebar::Tab::Map, icons::MAP, "Map"),
         (sidebar::Tab::Usage, icons::USAGE, "Usage"),
         (sidebar::Tab::Health, icons::HEALTH, "Health"),
         (sidebar::Tab::Notes, icons::NOTES, "Notes"),
-        (sidebar::Tab::Onboard, icons::OWNER_GUIDE, "Repo 101"),
     ];
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = theme::space_2();
         for (tab, icon, name) in items {
-            let active = app.sidebar_tab == tab;
-            let size = egui::vec2(
-                theme::ACTIVITY_BAR_WIDTH - 2.0 * theme::space_2(),
-                theme::space_6(),
-            );
+            let active = app.show_sidebar && app.sidebar_tab == tab;
+            let size = egui::Vec2::splat(theme::ACTIVITY_BAR_WIDTH - theme::space_2());
             let (_, resp) = ui.allocate_exact_size(size, egui::Sense::click());
             let resp = resp.on_hover_text(format!(
                 "{name} panel{}",
@@ -1781,6 +1751,17 @@ fn activity_bar(app: &mut App, ui: &mut egui::Ui) {
                     ""
                 }
             ));
+            if active || resp.hovered() {
+                ui.painter().rect_filled(
+                    resp.rect,
+                    6,
+                    if active {
+                        theme::surface_selected()
+                    } else {
+                        theme::surface_hover()
+                    },
+                );
+            }
             if active {
                 let edge = egui::Rect::from_min_max(
                     resp.rect.min,
@@ -1836,7 +1817,11 @@ fn mode_segment(ui: &mut egui::Ui, label: &str, shortcut: &str, active: bool) ->
     } else {
         egui::RichText::new(label).color(theme::text_secondary())
     };
-    let resp = ui.add(egui::Button::new(text).frame(false));
+    let resp = ui.add(
+        egui::Button::new(text)
+            .frame_when_inactive(active)
+            .selected(active),
+    );
     let resp = resp.on_hover_text(format!("{label} mode ({shortcut})"));
     if active {
         let rect = resp.rect;
@@ -1853,6 +1838,7 @@ fn mode_segment(ui: &mut egui::Ui, label: &str, shortcut: &str, active: bool) ->
 
 #[derive(Clone)]
 enum PaletteKind {
+    ModeAtlas,
     ModeText,
     ModeGraph,
     ModeFlow,
@@ -1891,6 +1877,11 @@ struct PaletteAction {
 
 fn palette_actions(app: &App) -> Vec<PaletteAction> {
     let mut actions = vec![
+        PaletteAction {
+            label: "Explore dependencies in Atlas".into(),
+            hint: "",
+            kind: PaletteKind::ModeAtlas,
+        },
         PaletteAction {
             label: "Switch to Text mode".to_string(),
             hint: "Tab",

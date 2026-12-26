@@ -22,7 +22,6 @@ use repowalk_core::complexity;
 use repowalk_core::metrics;
 use repowalk_core::model::Index;
 use repowalk_core::modules;
-use repowalk_core::tour;
 
 use crate::app::{App, Selection};
 use crate::sidebar::{data_row, Meta};
@@ -61,7 +60,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             theme::separator(ui);
             where_risk(ui, app, &idx, analysis.as_deref());
             theme::separator(ui);
-            where_start(ui, app, &idx, &cen);
+            where_start(ui, app, &cen);
             theme::separator(ui);
             live_state(ui, app, analysis.as_deref());
         });
@@ -370,7 +369,7 @@ fn where_risk(ui: &mut egui::Ui, app: &mut App, idx: &Index, analysis: Option<&A
 
 // ── 4. Where to start ───────────────────────────────────────────────────────
 
-fn where_start(ui: &mut egui::Ui, app: &mut App, idx: &Index, cen: &Census) {
+fn where_start(ui: &mut egui::Ui, app: &mut App, cen: &Census) {
     theme::section_header(ui, "Where to start");
 
     // Entry points first: the first thing to read in an unfamiliar repo.
@@ -405,9 +404,10 @@ fn where_start(ui: &mut egui::Ui, app: &mut App, idx: &Index, cen: &Census) {
     // Then the tour's ranked order (fan-in + entrypoint + docs − depth, SCCs
     // collapsed); reuse core's ranking rather than re-deriving it here.
     muted(ui, "suggested reading order");
-    let items = tour::tour(idx, MAX_TOUR + cen.entrypoints.len());
+    let catalog = app.atlas.catalog.clone();
+    let items = &catalog.tour;
     let mut shown = 0usize;
-    for item in &items {
+    for item in items {
         if cen.entrypoints.contains(&item.path) {
             continue;
         }
