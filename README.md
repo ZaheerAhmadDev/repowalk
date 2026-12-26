@@ -11,7 +11,7 @@
 Build this fork from source with [Rust 1.95 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
 
 ```sh
-git clone https://github.com/hassanraza-ai/repowalk.git
+git clone --branch revamp/visual-workspace https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
 cargo run --release -p repowalk-gui -- ./fixtures/sample
 ```
@@ -31,6 +31,10 @@ Fresh repositories open in **Overview**. Choose **Explore dependencies** to star
 **Inspector** keeps source and map side by side. Select a line to focus the enclosing symbol. The × marker counts indexed incoming call sites under the current filters. Source highlighting is line-based and previews clip individual lines at 2 KiB. Choose **Summary** for facts, **Used by** or **Uses** for neighbors and supporting lines, **Impact → Tests only** for likely tests, or **Run** for sites in an imported trace. **Ask** prepares an editable prompt locally.
 
 The gear menu changes theme, spacing and interface scale. **Reduce motion** skips widget transitions and the graph search pulse. Use **Reset Zoom** for the default interface size. The percentage on the map controls its camera separately.
+
+### Explore inside a map node
+
+Choose **Drill down** or zoom in past 160% to reveal folders, files, definitions, methods and indexed variables where available. Pick **Control flow** to follow the selected function or **Trace** beside a binding to follow its value. **Back** restores the previous position and filters. **Group by component** bundles external neighbors by package or top folder. Check the individual source sites in Evidence. [See the basket example](docs/workspace-gallery.md#go-from-a-class-to-a-stored-value).
 
 ## Investigate a feature
 
@@ -209,7 +213,3 @@ Contributions are welcome. Look for small, labeled issues to get started, and op
 ## License
 
 [Apache-2.0](LICENSE). This is Hassan Raza’s fork of [RepoWalk by Zaheer Ahmad and contributors](https://github.com/ZaheerAhmadDev/repowalk).
-
-### Explore inside a map node
-
-Choose **Drill down** or zoom in past 160% to reveal folders, files, definitions, methods and indexed variables where available. Pick **Control flow** to follow the selected function or **Trace** beside a binding to follow its value. **Back** restores the previous position and filters. **Group by component** bundles external neighbors by package or top folder. Check the individual source sites in Evidence. [See the basket example](docs/workspace-gallery.md#go-from-a-class-to-a-stored-value).

@@ -496,6 +496,9 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                     n.lines,
                     n.children.len()
                 ),
+                Kind::Symbol(i) if idx.symbols[i].signature.is_empty() => {
+                    format!("{:?}   ·   {}", idx.symbols[i].kind, idx.symbols[i].name)
+                }
                 Kind::Symbol(i) => format!(
                     "{:?}   ·   {}",
                     idx.symbols[i].kind, idx.symbols[i].signature

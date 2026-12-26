@@ -261,7 +261,31 @@ pub(super) fn draw(
                 )
                 .on_hover_text("Open supporting source")
                 .on_hover_cursor(CursorIcon::PointingHand);
-            p.circle_filled(mid, if button.hovered() { 6. } else { 4. }, ink);
+            button.widget_info(|| {
+                WidgetInfo::labeled(
+                    WidgetType::Button,
+                    true,
+                    format!(
+                        "Open evidence {} {}",
+                        if col == 0 { "from" } else { "to" },
+                        c.nodes[key].key
+                    ),
+                )
+            });
+            let active = button.hovered() || button.has_focus();
+            let emphasis = if t::reduced_motion() {
+                if active {
+                    1.
+                } else {
+                    0.
+                }
+            } else {
+                ui.ctx().animate_bool(button.id, active)
+            };
+            p.circle_filled(mid, 4. + 2. * emphasis, ink);
+            if button.has_focus() {
+                p.circle_stroke(mid, 8., Stroke::new(1.5, t::text_primary()));
+            }
             if button.clicked() {
                 next = Some(Pick::Edge(edge));
             }
@@ -290,7 +314,11 @@ pub(super) fn draw(
         focus,
         id,
         1,
-        format!("{kind}  ·  {} lines", focus_node.lines),
+        format!(
+            "{kind}  ·  {} line{}",
+            focus_node.lines,
+            if focus_node.lines == 1 { "" } else { "s" }
+        ),
     ) {
         if !focus_node.children.is_empty() {
             next = Some(Pick::Inside);

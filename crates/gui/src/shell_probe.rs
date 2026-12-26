@@ -1548,3 +1548,73 @@ fn atlas_drill_from_class_to_method_and_trace() {
     }
     assert!(h.query_by_label_contains("Indexed references").is_some());
 }
+
+#[test]
+fn editor_save_keep_and_discard_round_trip_on_disk() {
+    let mut h = harness();
+    let root = std::env::temp_dir().join(format!(
+        "rw-edits-{}-{:?}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&root).unwrap();
+    let path = "sample.py";
+    let disk = root.join(path);
+    std::fs::write(&disk, "old").unwrap();
+    std::fs::write(root.join("next.py"), "next").unwrap();
+    let app = h.state_mut();
+    app.adopt_repository(
+        root.clone(),
+        LearnedRepository::new(sample_index(), Analysis::new(), None),
+    );
+    app.open_in_tabs(path.into());
+    app.editor_buffers.insert(path.into(), "saved".into());
+    app.dirty_edits.insert(path.into());
+    app.save_open_file();
+    assert_eq!(std::fs::read_to_string(&disk).unwrap(), "saved");
+    assert!(!app.dirty_edits.contains(path));
+    app.editor_buffers.insert(path.into(), "draft".into());
+    app.dirty_edits.insert(path.into());
+    app.request_close_tab(0);
+    h.run_steps(3);
+    h.get_by_label("Keep editing").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().editor_buffers[path], "draft");
+    let app = h.state_mut();
+    app.request_close_tab(0);
+    // A newly opened file must not be discarded by a stale tab index.
+    app.open_in_tabs("next.py".into());
+    app.tabs.swap(0, 1);
+    app.activate_tab(0);
+    h.run_steps(3);
+    h.get_by_label("Discard").click_accesskit();
+    h.run_steps(3);
+    let app = h.state_mut();
+    assert_eq!(app.tabs[0].file.as_deref(), Some("next.py"));
+    assert!(!app.editor_buffers.contains_key(path));
+    assert!(!app.dirty_edits.contains(path));
+    app.open_in_tabs(path.into());
+    assert_eq!(app.editor_buffers[path], "saved");
+    assert_eq!(std::fs::read_to_string(disk).unwrap(), "saved");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn atlas_accessible_connection_opens_source() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, a) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let app = h.state_mut();
+    app.adopt_repository(root, LearnedRepository::new(idx, a, None));
+    app.atlas
+        .follow(Some(&Selection::Symbol("tool.py:9".into())));
+    h.run_steps(3);
+    h.get_by_label("Open evidence from tool.py:4")
+        .click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().open_file.as_deref(), Some("tool.py"));
+    assert_eq!(h.state().mode, Mode::Text);
+}
