@@ -607,11 +607,7 @@ fn switching_repositories_preserves_dirty_tabs_until_commit() {
     h.run_steps(3);
     h.get_by_label("Cancel opening").click();
     h.run_steps(3);
-    let ready = || LearnedRepository {
-        index: sample_index(),
-        analysis: Analysis::new(),
-        warning: None,
-    };
+    let ready = || LearnedRepository::new(sample_index(), Analysis::new(), None);
     assert!(detached.send(Ok(ready())).is_err());
     h.run_steps(2);
     assert_original(h.state());
@@ -693,11 +689,11 @@ fn finishing_a_learn_lands_on_repo_101() {
         .state_mut()
         .repository_open
         .start_controlled("sample".into())
-        .send(Ok(LearnedRepository {
-            index: sample_index(),
-            analysis: Analysis::new(),
-            warning: None,
-        }))
+        .send(Ok(LearnedRepository::new(
+            sample_index(),
+            Analysis::new(),
+            None
+        )))
         .is_ok());
     harness.state_mut().poll_progress();
     harness.run_steps(2);
@@ -1277,4 +1273,59 @@ fn search_focus_centers_and_pulses_in_both_graph_layouts() {
         h.run_steps(60);
         assert!(pulse().is_none(), "the pulse should expire");
     }
+}
+
+#[test]
+fn atlas_navigates_from_a_learned_index_to_the_source() {
+    let mut h = harness();
+    h.state_mut().adopt_repository(
+        "sample".into(),
+        LearnedRepository::new(sample_index(), Analysis::new(), None),
+    );
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Atlas);
+    h.get_by_label("Exact only").click();
+    h.run_steps(2);
+    h.get_by_label("File impact").click();
+    h.run_steps(2);
+    assert!(dump_tree(&h).contains("potential dependents"));
+    h.get_by_label("Ask AI").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Send to local model").is_some());
+    assert!(h.query_by_label("Hosted API").is_some());
+}
+
+#[test]
+fn atlas_opens_indexed_file_and_returns_at_small_width() {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(760., 480.))
+        .build_eframe(|cc| App::new(cc));
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    h.get_by_label("Open source").click();
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert!(h.state().open_file.is_some());
+    h.get_by_label("Atlas").click();
+    h.run_steps(3);
+    assert!(h.state().show_sidebar);
+    assert!(h.query_by_label("Dependency map").is_some());
+}
+
+#[test]
+fn atlas_evidence_routes_to_verified_call_site() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let a = h.state_mut();
+    a.adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    a.atlas.follow(Some(&Selection::Symbol("tool.py:9".into())));
+    h.run_steps(3);
+    h.get_by_label("Inspect tool.py:6").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().open_file.as_deref(), Some("tool.py"));
+    assert_eq!(h.state().mode, Mode::Text);
 }

@@ -329,9 +329,9 @@ pub const CORNER_SM: u8 = 3;
 pub const CORNER_MD: u8 = 4;
 
 // ── Type scale ──────────────────────────────────────────────────────────────
-pub const FONT_SMALL: f32 = 11.0;
-pub const FONT_BODY: f32 = 13.0;
-pub const FONT_BUTTON: f32 = 13.0;
+pub const FONT_SMALL: f32 = 12.0;
+pub const FONT_BODY: f32 = 14.0;
+pub const FONT_BUTTON: f32 = 14.0;
 pub const FONT_HEADING: f32 = 17.0;
 pub const FONT_CODE: f32 = 13.0;
 
@@ -587,6 +587,24 @@ pub fn list_row(
     resp
 }
 
+pub const WELCOME_TITLE: f32 = 30.;
+pub const ATLAS_TITLE: f32 = 22.;
+pub const MAP_ROW: f32 = 68.;
+pub fn map_colors() -> [Color32; 3] {
+    if active_mode() == ThemeMode::Dark {
+        [
+            Color32::from_rgb(176, 153, 255),
+            Color32::from_rgb(107, 176, 255),
+            Color32::from_rgb(61, 211, 178),
+        ]
+    } else {
+        [
+            Color32::from_rgb(99, 63, 192),
+            accent(),
+            Color32::from_rgb(12, 111, 95),
+        ]
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

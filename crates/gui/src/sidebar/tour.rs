@@ -4,16 +4,12 @@ use eframe::egui;
 use crate::app::{App, Selection};
 use crate::sidebar::data_row;
 use crate::theme;
-use repowalk_core::tour;
-
-/// Files offered by the tour; Enter walks the same order (see `App`).
-const TOUR_LEN: usize = 20;
-
 pub fn ui(ui: &mut egui::Ui, app: &mut App) {
-    let Some(idx) = app.index.clone() else {
+    if app.index.is_none() {
         return;
     };
-    let items = tour::tour(&idx, TOUR_LEN);
+    let catalog = app.atlas.catalog.clone();
+    let items = &catalog.tour;
 
     theme::section_header(ui, "Tour — start here");
     if items.is_empty() {
@@ -32,7 +28,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         .id_salt("sidebar-tour")
         .max_height(cap)
         .show(ui, |ui| {
-            for (i, item) in items.iter().enumerate() {
+            for (i, item) in items.iter().take(20).enumerate() {
                 let selected = app.open_file.as_deref() == Some(item.path.as_str());
                 let name = format!("{}. {}", i + 1, item.path);
                 let resp = data_row(ui, selected, ("tour-item", i), name, None);

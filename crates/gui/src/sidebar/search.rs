@@ -200,6 +200,11 @@ fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                     )
                 });
                 resp.context_menu(|ui| {
+                    if ui.button("Explore in Atlas").clicked() {
+                        app.selection = Some(sel.clone());
+                        app.set_mode(crate::app::Mode::Atlas);
+                        ui.close();
+                    }
                     if ui.button("Focus in Graph").clicked() {
                         app.focus_in_graph(sel.clone());
                         ui.close();

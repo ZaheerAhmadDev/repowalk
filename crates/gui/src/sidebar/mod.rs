@@ -61,6 +61,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
         Tab::Usage => crate::usage::ui(ui, app),
         Tab::Health => crate::health::ui(ui, app),
         Tab::Notes => crate::notes::ui(ui, app),
+        Tab::Onboard if app.mode == crate::app::Mode::Atlas => crate::atlas::sidebar(ui, app),
         Tab::Onboard => crate::onboard::ui(ui, app),
     }
 }

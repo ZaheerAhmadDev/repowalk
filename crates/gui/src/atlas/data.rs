@@ -1,0 +1,373 @@
+//! Immutable navigation index. Edges and symbols stay in the shared Index.
+//! Node 0 is the repository. All other nodes have exactly one parent.
+use repowalk_core::{
+    flow::CallerLookup,
+    model::{Confidence, EdgeKind, Index},
+};
+use std::collections::{BTreeMap, HashMap};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Folder,
+    File(usize),
+    Symbol(usize),
+}
+pub struct Node {
+    pub key: String,
+    pub label: String,
+    pub parent: usize,
+    pub kind: Kind,
+    pub children: Vec<usize>,
+    incident: Vec<usize>,
+    pub lines: usize,
+}
+
+#[derive(Default)]
+pub struct Catalog {
+    pub nodes: Vec<Node>,
+    pub ids: HashMap<String, usize>,
+    ends: Vec<(Option<usize>, Option<usize>)>,
+    pub start: usize,
+    pub largest: Vec<usize>,
+    pub tour: Vec<repowalk_core::tour::TourItem>,
+}
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub struct Filter {
+    pub kind: Option<EdgeKind>,
+    pub exact: bool,
+}
+
+#[derive(Default)]
+pub struct View {
+    pub incoming: Vec<(usize, usize)>,
+    pub outgoing: Vec<(usize, usize)>,
+    pub evidence: Vec<usize>,
+    pub incomplete: usize,
+}
+
+impl Catalog {
+    fn insert(&mut self, key: &str, label: &str, parent: usize, kind: Kind, lines: usize) -> usize {
+        let id = self.nodes.len();
+        self.ids.entry(key.to_owned()).or_insert(id);
+        self.nodes.push(Node {
+            key: key.into(),
+            label: label.into(),
+            parent,
+            kind,
+            lines,
+            children: vec![],
+            incident: vec![],
+        });
+        if id != 0 {
+            self.nodes[parent].children.push(id);
+        }
+        id
+    }
+
+    pub fn build(idx: &Index) -> Self {
+        let mut c = Self::default();
+        c.insert("", "Repository", 0, Kind::Folder, 0);
+        for (i, f) in idx.files.iter().enumerate() {
+            let mut parent = 0;
+            c.nodes[0].lines += f.lines;
+            for (end, _) in f.path.match_indices('/') {
+                let key = &f.path[..end];
+                parent = c.ids.get(key).copied().unwrap_or_else(|| {
+                    c.insert(
+                        key,
+                        key.rsplit('/').next().unwrap(),
+                        parent,
+                        Kind::Folder,
+                        0,
+                    )
+                });
+                c.nodes[parent].lines += f.lines;
+            }
+            c.insert(
+                &f.path,
+                f.path.rsplit('/').next().unwrap(),
+                parent,
+                Kind::File(i),
+                f.lines,
+            );
+        }
+        for (i, s) in idx.symbols.iter().enumerate() {
+            if let Some(&file) = c.ids.get(&s.file) {
+                c.insert(
+                    &s.id,
+                    &s.name,
+                    file,
+                    Kind::Symbol(i),
+                    s.end_line.saturating_sub(s.start_line) + 1,
+                );
+            }
+        }
+        let lookup = CallerLookup::new(idx);
+        for (i, e) in idx.edges.iter().enumerate() {
+            let raw = match e.kind {
+                EdgeKind::Call => lookup.owner(&e.caller, e.line).map_or(&e.caller, |s| &s.id),
+                EdgeKind::Import => &e.caller,
+            };
+            let mut a = c
+                .ids
+                .get(raw)
+                .copied()
+                .filter(|&id| c.nodes[id].kind != Kind::Folder);
+            // Pipeline appends one call edge per call site before imports.
+            // Duplicate names may hide the symbol owner, but the site still
+            // identifies the file. Check alignment before relying on it.
+            if e.kind == EdgeKind::Call {
+                if let Some(site) = idx.call_sites.get(i).filter(|s| {
+                    s.line == e.line && s.enclosing.as_ref().unwrap_or(&s.file) == &e.caller
+                }) {
+                    if let Some(&file) = c.ids.get(&site.file) {
+                        if a.is_none_or(|id| c.file(id) != file) {
+                            a = Some(file);
+                        }
+                    }
+                }
+            }
+            let b = match e.confidence {
+                Confidence::Exact | Confidence::NameOnly => c.ids.get(&e.callee).copied(),
+                _ => None,
+            };
+            c.ends.push((a, b));
+            for mut id in [a, b].into_iter().flatten() {
+                while id != 0 {
+                    let n = &mut c.nodes[id];
+                    if n.incident.last() == Some(&i) {
+                        break;
+                    }
+                    n.incident.push(i);
+                    id = n.parent;
+                }
+            }
+        }
+        c.largest = c.nodes[0].children.clone();
+        c.largest
+            .sort_by_key(|&id| (std::cmp::Reverse(c.nodes[id].lines), &c.nodes[id].key));
+        c.largest.truncate(6);
+        drop(lookup);
+        c.tour = repowalk_core::tour::tour(idx, idx.files.len());
+        c.start = c
+            .nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(id, n)| {
+                let Kind::File(i) = n.kind else { return None };
+                let f = &idx.files[i];
+                Some((
+                    repowalk_core::walk::is_auxiliary_path(&f.path),
+                    !f.is_entrypoint,
+                    std::cmp::Reverse(
+                        n.incident
+                            .iter()
+                            .filter(|&&i| matches!(c.ends[i], (Some(_), Some(_))))
+                            .count(),
+                    ),
+                    &n.key,
+                    id,
+                ))
+            })
+            .min()
+            .map_or(0, |x| x.4);
+        c
+    }
+
+    pub fn file(&self, id: usize) -> usize {
+        if matches!(self.nodes[id].kind, Kind::Symbol(_)) {
+            self.nodes[id].parent
+        } else {
+            id
+        }
+    }
+
+    pub fn location(&self, idx: &Index, i: usize) -> Option<(&str, Option<usize>)> {
+        self.ends[i].0.map(|id| {
+            (
+                self.nodes[self.file(id)].key.as_str(),
+                (idx.edges[i].line > 0).then_some(idx.edges[i].line),
+            )
+        })
+    }
+
+    pub fn view(&self, idx: &Index, id: usize, filter: Filter) -> View {
+        let n = &self.nodes[id];
+        let mut v = View::default();
+        let mut incoming = BTreeMap::new();
+        let mut outgoing = BTreeMap::new();
+        let inside = |mut other: usize| {
+            while other != 0 && other != id {
+                other = self.nodes[other].parent;
+            }
+            other == id
+        };
+        for &i in &n.incident {
+            let e = &idx.edges[i];
+            if filter.kind.is_some_and(|k| k != e.kind)
+                || (filter.exact && e.confidence != Confidence::Exact)
+            {
+                continue;
+            }
+            let (a, b) = self.ends[i];
+            if a.is_none() || b.is_none() {
+                if filter.exact {
+                    continue;
+                }
+                v.incomplete += 1;
+            }
+            v.evidence.push(i);
+            let (Some(a), Some(b)) = (a, b) else { continue };
+            let target = |other| {
+                if matches!(n.kind, Kind::Symbol(_)) {
+                    other
+                } else {
+                    self.file(other)
+                }
+            };
+            match (inside(a), inside(b)) {
+                (true, false) => *outgoing.entry(target(b)).or_default() += 1,
+                (false, true) => *incoming.entry(target(a)).or_default() += 1,
+                // A file can be self-contained. Expose the destination
+                // definitions of its internal calls instead of a self-loop.
+                (true, true) if matches!(n.kind, Kind::File(_)) && b != id => {
+                    *outgoing.entry(b).or_default() += 1
+                }
+                _ => {}
+            }
+        }
+        let rank = |counts: BTreeMap<usize, usize>| {
+            let mut nodes: Vec<_> = counts.into_iter().collect();
+            nodes.sort_by_key(|&(id, count)| (std::cmp::Reverse(count), &self.nodes[id].key));
+            nodes
+        };
+        v.incoming = rank(incoming);
+        v.outgoing = rank(outgoing);
+        v
+    }
+}
+
+impl Catalog {
+    /// Potential *file* impact, measured in reverse dependency hops. Stop at
+    /// already visited files (including cycles) and never infer missing ends.
+    pub fn impact(&self, idx: &Index, id: usize, filter: Filter) -> Vec<(usize, usize)> {
+        use std::collections::{HashSet, VecDeque};
+        let root = self.file(id);
+        let mut seen = HashSet::from([root]);
+        let mut pending = VecDeque::from([(root, 0)]);
+        let mut result = vec![];
+        while let Some((file, depth)) = pending.pop_front() {
+            for &i in &self.nodes[file].incident {
+                let e = &idx.edges[i];
+                let (Some(a), Some(b)) = self.ends[i] else {
+                    continue;
+                };
+                if self.file(b) != file
+                    || filter.kind.is_some_and(|k| k != e.kind)
+                    || (filter.exact && e.confidence != Confidence::Exact)
+                {
+                    continue;
+                }
+                let other = self.file(a);
+                if seen.insert(other) {
+                    pending.push_back((other, depth + 1));
+                    result.push((other, depth + 1));
+                }
+            }
+        }
+        result.sort_by_key(|&(key, depth)| (depth, &self.nodes[key].key));
+        result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use repowalk_core::model::{Edge, FileEntry, Symbol, SymbolKind};
+
+    fn chain(len: usize) -> Index {
+        let mut idx = Index::new("example");
+        for i in 0..len {
+            let path = format!("src/{i}.rs");
+            idx.files.push(FileEntry {
+                path: path.clone(),
+                lang: "rust".into(),
+                lines: 5,
+                mtime: 0,
+                is_entrypoint: i == 0,
+            });
+            idx.symbols.push(Symbol {
+                id: format!("{path}:1"),
+                name: format!("f{i}"),
+                kind: SymbolKind::Function,
+                signature: String::new(),
+                doc: String::new(),
+                start_line: 1,
+                end_line: 5,
+                container: None,
+                file: path,
+            });
+            idx.edges.push(Edge {
+                caller: format!("f{i}"),
+                callee: format!("src/{}.rs:1", (i + 1) % len),
+                line: 2,
+                kind: EdgeKind::Call,
+                confidence: if i == 0 {
+                    Confidence::NameOnly
+                } else {
+                    Confidence::Exact
+                },
+            });
+        }
+        idx
+    }
+
+    #[test]
+    fn cycle_and_confidence() {
+        let idx = chain(3);
+        let c = Catalog::build(&idx);
+        let id = c.ids["src/2.rs"];
+        assert_eq!(c.start, c.ids["src/0.rs"]);
+        assert_eq!(
+            c.impact(&idx, id, Filter::default()),
+            vec![(c.ids["src/1.rs"], 1), (c.start, 2)]
+        );
+        let exact = Filter {
+            exact: true,
+            kind: None,
+        };
+        assert_eq!(c.impact(&idx, id, exact).len(), 1);
+        assert_eq!(c.view(&idx, c.start, exact).outgoing.len(), 0);
+        assert_eq!(c.location(&idx, 0), Some(("src/0.rs", Some(2))));
+        assert_eq!(
+            c.view(&idx, c.ids["src"], Filter::default()).evidence.len(),
+            3
+        );
+    }
+
+    #[test]
+    fn ambiguous_caller_never_becomes_a_source() {
+        let mut idx = chain(3);
+        idx.symbols[2].name = "f1".into();
+        let c = Catalog::build(&idx);
+        assert_eq!(c.location(&idx, 1), None);
+        let v = c.view(&idx, c.ids["src/2.rs:1"], Filter::default());
+        assert_eq!(v.incomplete, 1);
+        assert!(v.incoming.is_empty());
+    }
+
+    #[test]
+    fn large_index_preserves_all_neighbors_and_ranking() {
+        let mut idx = chain(10000);
+        for e in &mut idx.edges {
+            e.callee = "src/0.rs:1".into();
+        }
+        let c = Catalog::build(&idx);
+        let v = c.view(&idx, c.start, Filter::default());
+        assert_eq!(v.incoming.len(), 9999);
+        assert_eq!(c.nodes[v.incoming[0].0].key, "src/1.rs");
+        assert_eq!(c.tour.len(), 10000);
+        assert_eq!(c.nodes[c.ids["src"]].lines, 50000);
+    }
+}
