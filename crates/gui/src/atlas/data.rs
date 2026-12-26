@@ -295,35 +295,83 @@ impl Catalog {
     }
 }
 
+#[derive(Default)]
+pub struct Impact {
+    pub root: usize,
+    pub rows: Vec<(usize, usize)>,
+    pub tests: usize,
+    // dependent -> one shortest step towards root and its evidence edge.
+    via: HashMap<usize, (usize, usize)>,
+    pub path: Vec<(usize, usize, usize)>,
+}
+
+impl Impact {
+    pub fn explain(&mut self, mut id: usize) {
+        self.path.clear();
+        while let Some(&(next, edge)) = self.via.get(&id) {
+            self.path.push((id, next, edge));
+            id = next;
+        }
+    }
+}
+
+pub fn test_path(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    path.split('/')
+        .any(|p| matches!(p, "test" | "tests" | "__tests__" | "spec"))
+        || name.starts_with("test_")
+        || name.contains("_test.")
+        || name.contains(".test.")
+        || name.contains(".spec.")
+}
+
 impl Catalog {
-    /// Potential *file* impact, measured in reverse dependency hops. Stop at
-    /// already visited files (including cycles) and never infer missing ends.
-    pub fn impact(&self, idx: &Index, id: usize, filter: Filter) -> Vec<(usize, usize)> {
+    /// Reverse breadth-first traversal. A symbol change never expands to
+    /// unrelated siblings, even if the file containing it has many imports.
+    pub fn impact(&self, idx: &Index, root: usize, filter: Filter) -> Impact {
         use std::collections::{HashSet, VecDeque};
-        let root = self.file(id);
-        let mut seen = HashSet::from([root]);
+        let project = |id| {
+            if matches!(self.nodes[root].kind, Kind::Symbol(_)) {
+                id
+            } else {
+                self.file(id)
+            }
+        };
         let mut pending = VecDeque::from([(root, 0)]);
-        let mut result = vec![];
-        while let Some((file, depth)) = pending.pop_front() {
-            for &i in &self.nodes[file].incident {
+        let mut result = Impact {
+            root,
+            ..Default::default()
+        };
+        let mut tests = HashSet::new();
+        while let Some((focus, depth)) = pending.pop_front() {
+            for &i in &self.nodes[focus].incident {
                 let e = &idx.edges[i];
                 let (Some(a), Some(b)) = self.ends[i] else {
                     continue;
                 };
-                if self.file(b) != file
+                if project(b) != focus
                     || filter.kind.is_some_and(|k| k != e.kind)
                     || (filter.exact && e.confidence != Confidence::Exact)
                 {
                     continue;
                 }
-                let other = self.file(a);
-                if seen.insert(other) {
-                    pending.push_back((other, depth + 1));
-                    result.push((other, depth + 1));
+                let other = project(a);
+                if other == root || result.via.contains_key(&other) {
+                    continue;
+                }
+                result.via.insert(other, (focus, i));
+                pending.push_back((other, depth + 1));
+                result.rows.push((other, depth + 1));
+                let file = self.file(other);
+                if test_path(&self.nodes[file].key) {
+                    tests.insert(file);
                 }
             }
         }
-        result.sort_by_key(|&(key, depth)| (depth, &self.nodes[key].key));
+        result.tests = tests.len();
+        result
+            .rows
+            .sort_by_key(|&(key, depth)| (depth, &self.nodes[key].key));
         result
     }
 }
@@ -377,20 +425,52 @@ mod tests {
         let id = c.ids["src/2.rs"];
         assert_eq!(c.start, c.ids["src/0.rs"]);
         assert_eq!(
-            c.impact(&idx, id, Filter::default()),
+            c.impact(&idx, id, Filter::default()).rows,
             vec![(c.ids["src/1.rs"], 1), (c.start, 2)]
         );
         let exact = Filter {
             exact: true,
             kind: None,
         };
-        assert_eq!(c.impact(&idx, id, exact).len(), 1);
+        assert_eq!(c.impact(&idx, id, exact).rows.len(), 1);
         assert_eq!(c.view(&idx, c.start, exact).outgoing.len(), 0);
         assert_eq!(c.location(&idx, 0), Some(("src/0.rs", Some(2))));
         assert_eq!(
             c.view(&idx, c.ids["src"], Filter::default()).evidence.len(),
             3
         );
+    }
+
+    #[test]
+    fn removal_witness_stops_at_root_and_excludes_siblings() {
+        let mut idx = chain(3);
+        let mut sibling = idx.symbols[2].clone();
+        sibling.name = "unused".into();
+        sibling.id = "src/2.rs:6".into();
+        sibling.start_line = 6;
+        sibling.end_line = 8;
+        idx.symbols.push(sibling);
+        let c = Catalog::build(&idx);
+        let mut impact = c.impact(&idx, c.ids["src/2.rs:1"], Filter::default());
+        assert_eq!(impact.rows.len(), 2);
+        impact.explain(c.ids["src/0.rs:1"]);
+        assert_eq!(
+            impact.path.iter().map(|step| step.2).collect::<Vec<_>>(),
+            vec![0, 1]
+        );
+        assert!(c
+            .impact(&idx, c.ids["src/2.rs:6"], Filter::default())
+            .rows
+            .is_empty());
+        idx.symbols.pop();
+        idx.symbols.pop();
+        let c = Catalog::build(&idx);
+        assert!(c
+            .impact(&idx, c.ids["src/2.rs"], Filter::default())
+            .rows
+            .is_empty());
+        assert!(test_path("pkg/tests/main.rs") && test_path("a.spec.ts"));
+        assert!(!test_path("contest/main.rs"));
     }
 
     #[test]
