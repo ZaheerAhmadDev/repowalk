@@ -102,18 +102,50 @@ fn build_index_report_from_files(
 ) -> anyhow::Result<IndexReport> {
     let total = files.len();
     let unsupported = unsupported_languages(&files);
-    if let Some(index) = crate::store::load_valid(root, &files) {
-        progress("parse", total, total);
-        progress("resolve", total, total);
-        return Ok(IndexReport { index, unsupported });
+    let mut reused = BTreeMap::<String, ParsedFile>::new();
+    if let Some((index, unchanged)) = crate::store::reusable(root, &files) {
+        if unchanged.len() == total && index.files.len() == total {
+            progress("parse", total, total);
+            progress("resolve", total, total);
+            return Ok(IndexReport { index, unsupported });
+        }
+        for file in unchanged {
+            reused.insert(file, ParsedFile::default());
+        }
+        for symbol in index.symbols {
+            if let Some(data) = reused.get_mut(&symbol.file) {
+                data.0.push(symbol);
+            }
+        }
+        for site in index.call_sites {
+            if let Some(data) = reused.get_mut(&site.file) {
+                data.1.push(site);
+            }
+        }
+        for import in index.imports {
+            if let Some(data) = reused.get_mut(&import.file) {
+                data.2.push(import);
+            }
+        }
     }
 
     let mut idx = Index::new(root.to_string_lossy());
     idx.files = files;
     progress("parse", 0, total);
-    let parsed = extract_all(root, &idx.files, 0)?;
-    for (done, item) in parsed.into_iter().enumerate() {
-        let (symbols, sites, imports) = item?;
+    let changed: Vec<_> = idx
+        .files
+        .iter()
+        .filter(|f| !reused.contains_key(&f.path))
+        .cloned()
+        .collect();
+    let mut parsed = extract_all(root, &changed, 0)?.into_iter();
+    for (done, file) in idx.files.iter().enumerate() {
+        let (symbols, sites, imports) = match reused.remove(&file.path) {
+            Some(old) => old,
+            None => parsed
+                .next()
+                .ok_or_else(|| anyhow::anyhow!("missing parse result for {}", file.path))??,
+        };
         idx.symbols.extend(symbols);
         idx.call_sites.extend(sites);
         idx.imports.extend(imports);
@@ -171,7 +203,7 @@ fn extract_all(
 
 /// Route one file through [`Lang::from_walk`] (R-27). Unsupported languages
 /// contribute nothing here — they are surfaced by [`unsupported_languages`].
-fn extract_symbols(
+pub(crate) fn extract_symbols(
     path: &str,
     lang: &str,
     source: &str,

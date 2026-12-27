@@ -1,28 +1,103 @@
 # RepoWalk
 
-![RepoWalk. Open a repository, find a starting point, and follow the code.](docs/assets/repowalk-workflow.svg)
+![RepoWalk Atlas showing the sample code and its indexed relationships](docs/assets/atlas.png)
 
-**A local-first desktop explorer for unfamiliar codebases.** Start with a suggested reading tour, inspect the source behind a symbol, then trace its callers and dependencies. No AI service, account, or API key is required.
+**A local-first desktop explorer for unfamiliar codebases.** Start at an entry point, explore one dependency neighborhood at a time and open the source behind each link. No AI service, account, or API key is required.
 
-[Try the bundled example](#quick-start) · [Explore the workflow](#a-first-walkthrough) · [Architecture and internals](docs/architecture.md) · [Upstream project](https://github.com/ZaheerAhmadDev/repowalk)
+[View the screenshot walkthrough](docs/workspace-gallery.md) · [Try the bundled example](#quick-start) · [Explore the workflow](#a-first-walkthrough) · [Architecture and internals](docs/architecture.md) · [Upstream project](https://github.com/ZaheerAhmadDev/repowalk)
 
 ## Quick start
 
 Build this fork from source with [Rust 1.95 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
 
 ```sh
-git clone https://github.com/hassanraza-ai/repowalk.git
+git clone --branch revamp/visual-workspace https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
 cargo run --release -p repowalk-gui -- ./fixtures/sample
 ```
 
 Use `.` to explore RepoWalk itself, pass a different directory, or open one from the app. The first build downloads Rust dependencies; the analysis itself runs locally.
 
+## Explore in Atlas
+
+Fresh repositories open in **Overview**. Choose **Explore dependencies** to start at a likely production entry point. Atlas favors files with more mapped links and breaks ties by path. A restored session keeps its previous mode. Select **Explore** and **Atlas** in the toolbar to return.
+
+1. Click the repository name above the map for a size overview and full contents. Browse folders, files and symbols. **Tour** suggests a reading order and **Repo 101** explains structure and health.
+2. Follow **Used by** to callers and importers, or **Uses** to dependencies. File views show internal calls by target symbol. Folder views show links across the folder boundary. Select a neighbor to refocus, or use **Back** and breadcrumbs. The lists below the map include every mapped neighbor.
+3. Filter calls and imports. **Exact only** uses static resolution, including unique matches in a shared directory. This cannot establish runtime behavior. Ambiguous and missing endpoints stay out of traversal. Click **Evidence** rows to open the caller at its indexed line, or the importing file when line data is absent.
+4. **File impact** follows reverse dependencies through cycles and lists potential dependents by shortest hop count. Select **Symbol impact** to restrict traversal to that definition. Use **Path** to inspect individual hops and confidence. Test names only suggest associations. Changing filters also changes the impact analysis.
+5. Use **/** to search and right-click a result for **Explore in Atlas**. Reopen the repository to refresh after changes.
+
+**Inspector** keeps source and map side by side. Select a line to focus the enclosing symbol. The × marker counts indexed incoming call sites under the current filters. Source highlighting is line-based and previews clip individual lines at 2 KiB. Choose **Summary** for facts, **Used by** or **Uses** for neighbors and supporting lines, **Impact → Tests only** for likely tests, or **Run** for sites in an imported trace. **Ask** prepares an editable prompt locally.
+
+The gear menu changes theme, spacing and interface scale. **Reduce motion** skips widget transitions and the graph search pulse. Use **Reset Zoom** for the default interface size. The percentage on the map controls its camera separately.
+
+### Explore inside a map node
+
+Choose **Drill down** or zoom in past 160% to reveal folders, files, definitions, methods and indexed variables where available. Pick **Control flow** to follow the selected function or **Trace** beside a binding to follow its value. **Back** restores the previous position and filters. **Group by component** bundles external neighbors by package or top folder. Check the individual source sites in Evidence. [See the basket example](docs/workspace-gallery.md#go-from-a-class-to-a-stored-value).
+
+## Investigate a feature
+
+Use **Find evidence** in Overview, Search or Quick Open. Enter a name like `checkout` to find definitions, calls, imports and variables. Choose **Trace** on a variable to step through that binding’s indexed reads and writes. Reverse order helps trace back from a return statement. In Python and JS/TS, follow either direction through simple assignments, arithmetic, concatenation, resolved positional parameters and direct returns. Storage links pair literal keys in the same file for browser local/session storage or Python `cache.get` and `cache.set`. Inspect both lines. A match cannot prove the runtime store, order or branch taken. Dynamic keys and nested calls can leave gaps. Try tracing `total` in [examples/basket](examples/basket/totals.ts).
+
+For Python, JavaScript and TypeScript, **Possible value transfers** shows direct assignments, simple positional arguments and calls assigned to a variable when the callee returns a named binding. Click a linked binding to follow it, or a line number to open the source. The local worker checks up to 25,000 indexed statements and records at most 25,000 transfers. It supports simple parameter annotations. It skips ambiguous calls, spread arguments, destructured parameters and unsupported signatures. Complex or multiline expressions can leave gaps. A name-only match may be wrong.
+
+Expand **Example questions · offline** and edit the name before selecting **Find**. Try “Who calls checkout?”, “What if I remove checkout?”, “Why does checkout exist?” or “Where does postage come from?”. Pick a matching definition or binding. “Where should I start?” opens the guided tour. “What changed today?” opens Git commits since local midnight. Unsupported questions use ordinary search. The templates never call a model.
+
+**Scan disk and find** reads supported source files on demand. Leave the query blank to list inferred routes, requests, flags, environment and config keys, and storage names. The scan recognizes limited literal patterns such as `app.post("/checkout")`, `fetch("/checkout")` and `os.getenv("REGION")`. Check the source for similarly named APIs. Each file is limited to 2 MiB, the scan to 50,000 references and the results to the best 300 matches. The scan excludes unsaved buffers.
+
+Choose **Follow** next to a request or route. RepoWalk groups matching literal paths and shows possible middleware, handlers, calls, storage and configuration references. Open a step to inspect the source. Same-file DOM listeners and JSX handlers can lead into a request when a unique named function matches. Search also recognizes selected Django model and query forms, SQLAlchemy tables and model queries, and named Prisma operations. These are syntax matches. They exclude query arguments and SQL contents. Only unique named callbacks in the registering file can start a call trace. Check HTTP methods, service boundaries and actual execution separately. The trace stops after four call levels or 160 steps.
+
+Open **Inspector** beside an Atlas map to browse source. Select a line to focus its innermost definition. **Pin map** saves the current location, lens, zoom and filters under **Saved**, scoped to this checkout. **Canvas only** hides the side panels until Escape. Drag to pan, scroll to zoom and select the percentage to reset. When reopening the same session, RepoWalk restores your map and inspector. Symbols that are missing or ambiguous cannot be restored.
+
+## Review local changes
+
+**Overview → Services** scans the local HEADs of two to six Git checkouts. Select either end of a literal request/route match to see its committed source. Project identity uses the canonical local path. Hosts, HTTP methods, proxies and deployment are unverified. **Changes → Timeline** compares up to eight recent local snapshots for the open project. Adjacent rows may span merges. [Try both with the example services](docs/workspace-gallery.md#follow-a-request-across-two-checkouts).
+
+**Changes** uses the installed Git command. Compare local commits, branches, staged files or disk changes including untracked files. **History** lists up to 100 commits affecting the opened project. **Remember HEAD** stores a commit ID as a baseline. Select **Compare** to refresh. Review only repositories you trust with your local Git configuration.
+
+Use **Review tour** to step through grouped changes. The top-level files come first, followed by folders and a final group of likely tests. Each stop suggests what to verify.
+
+Choose **Compare architecture** to independently resolve both sides of a patch. The two maps share a camera, a focus file and matching positions. A missing link leaves a gap. Select a neighbor to refocus both maps or search the file picker. **Consequences only** hides unchanged context. **File links** lists all relationships. Hover for exact and inferred counts. Check cycle groups, functions with no remaining resolved calls, and potential effects on entry points or tests. Select a link or consequence to read the corresponding side of the comparison. The view shows call lines, actual internal cycle links, a former caller for lost definitions, or one shortest route to a changed file. **Review patch** opens a related changed file when present. Imports without line numbers show the file beginning. Results use supported local Git sources only, with up to 20,000 source files or 128 MiB per side and 2 MiB per file. Comparisons read the working tree on demand. Select **Compare** again after further edits. Test associations do not measure execution.
+
+**Before / after** aligns definitions, calls and imports within the selected file. Related calls match changed names and may refer to different definitions. **Source diff** shows the patch. **Explore file impact** uses the currently indexed repository. Reopen after editing to refresh the index. Deleted definitions and other revisions may have different callers.
+
+### Import a call trace
+
+In **Explore → Atlas**, focus a file, choose **Runtime**, paste JSON and click **Match trace**. Use one run per import. The example below illustrates the format.
+
+```json
+{"run":"example","revision":"abc123","test":"test_checkout","calls":[{"file":"main.py","line":8,"target":"orders/checkout.py:7"}]}
+```
+
+For line counts, open **Runtime → Line coverage**, paste [example LCOV](docs/example-coverage.info) and select **Load coverage**. Use **Inspector → Run** to see the selected file or function. Only exact repository-relative `SF` paths and in-range `DA` records are matched. `TN` is the optional test label. Zero, positive counts and missing records are distinct. Repeated entries for the same file, test and line are summed. Check the revision yourself. The app keeps these measurements in memory and never executes the project.
+
+For call traces, use repository-relative paths, one-based source lines and the target definition ID. The test label is optional. The importer counts repeated calls and skips ambiguous or missing sites. Verify that the reported revision matches your checkout. The overlay trusts the supplied run metadata. Static links missing from the trace can still execute. Click a connection dot to open supporting source. Trace data stays in memory and clears on project switch.
+
+## Share an architecture guide
+
+Choose **Export → Architecture report to Markdown** or run `repowalk report . > repowalk-architecture.md` at the repository root. The source guide links to the reading order and hotspots, with relative file links and line anchors. The report records local HEAD at export if Git is available. The index can also contain uncommitted code. Keep the Markdown beside its source tree and review it for sensitive names before sharing.
+
+## Optional explanations
+
+**Ask AI** starts with an offline summary and source links. Its editable context includes names, paths and static links. Check these for sensitive identifiers. Edit the question, redact anything sensitive and choose **Send**. **Copy prompt** also works offline. Cancel stops the local request process. A provider may already have received the prompt. Generated text can be wrong. Check it against Evidence. The index and reports never consume model output.
+
+**Inspector → Ask** keeps the draft beside the map while you navigate. The focus stays pinned until you choose **Replace with current selection**. A new project clears the draft and any answer. Hosted mode can append neighboring definition names to the editable preview. The revision identifies HEAD when indexing finished. Changes on disk can differ. The panel distinguishes exact static evidence, name matches, unknowns and generated explanations. Neither the draft nor the answer is saved across sessions.
+
+Sending uses Python 3.10+ on PATH and an OpenAI-compatible chat completions endpoint. No Python packages or model weights ship with the app. Configure the environment before launching.
+
+| Choice | Configuration |
+| --- | --- |
+| Local model (default) | Run a local server bound to loopback. The helper posts to `http://127.0.0.1:11434/v1/chat/completions`. Set `REPOWALK_LOCAL_PORT` to change the port. Enter the installed model name or set `REPOWALK_LOCAL_MODEL`. The suggested name is `qwen2.5-coder:3b`. |
+| Hosted API | Set `REPOWALK_API_URL` to the full HTTPS chat completions URL and supply `REPOWALK_API_KEY` through your environment. Enter the provider model name or set `REPOWALK_API_MODEL`. Only send material you are allowed to share. Provider costs and retention policies apply. |
+
+The initial context is capped at 4,000 characters. The edited prompt including the question is limited to 6,000. The helper requests up to 600 output tokens, uses a 90-second socket timeout and does not follow redirects. Closing the window does not retract a sent request.
+
 ## A first walkthrough
 
 | Start with a question | Try this |
 | --- | --- |
-| Where do I begin? | Open **Repo 101**, then use **Tour** to get a reading order with a reason for each stop. |
+| Where do I begin? | Open **Atlas** and select **Tour**. Follow the full reading order with **Previous** and **Next** or **K** and **J**. Each stop explains why the file matters. |
 | What does this function do? | Search for the symbol, open its source, then use **Read** to connect the file outline, references, and diagrams. |
 | Who actually calls it? | Select the symbol and choose **Show resolved call sites**. Open a caller directly at the indexed line. |
 | How does it fit into the system? | Choose **Focus in Graph** to locate the symbol. Drill into a folder in the Layered layout and use breadcrumbs to return. |
@@ -108,13 +183,16 @@ The shared Rust core walks a repository, extracts definitions and references wit
 
 ```sh
 cargo fmt --all -- --check
-cargo test --workspace
+cargo test --workspace --locked
+python3 -B scripts/test_ask.py
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 ---
 
 ## Roadmap
+
+See the [workspace roadmap and agent handoff](docs/workspace-roadmap.md) for the active plan, progress and verification steps.
 
 Shipped in 2.0: TypeScript / JavaScript, SVG graph export, control-flow / types / modules diagrams, usage and reference panels, notes, light theme, repo 101, a force ⇄ layered graph layout toggle, and CI guardrails.
 
@@ -124,11 +202,7 @@ Shipped since 2.0: **U1 session persistence** — a relaunch reopens the last re
 
 Remaining work in the [v3 plan](docs/v3-plan.md) includes font scaling, richer syntax highlighting, and caller markers.
 
-Deliberately **not** planned — these would make repowalk something it is not:
-- AI/LLM summaries (the whole point is ground truth you can verify yourself)
-- Refactoring / editing automation (repowalk tells you what the code is, not what it should be)
-- Git churn, diff and watch modes (the analysis is keyed to a checkout, not to history)
-- A Tauri / web port (a desktop app that never touches the network)
+Automatic refactoring and web ports remain outside this desktop workflow.
 
 ---
 

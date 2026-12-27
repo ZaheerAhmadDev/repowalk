@@ -33,7 +33,7 @@ pub fn run(md: bool, json_out: bool, path: &Path) -> anyhow::Result<()> {
     if json_out {
         print!("{}", render_json(&art, &findings, &unsupported));
     } else {
-        let markdown = export::markdown_report(&art.index, &art.analysis);
+        let markdown = export::checkout_report(path, &art.index, &art.analysis);
         print!("{}", with_unsupported_row(&markdown, &unsupported));
         print!("{}", render_guardrails(&findings));
     }

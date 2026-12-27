@@ -6,8 +6,24 @@ use std::sync::{mpsc, Arc, Mutex};
 
 pub(super) struct LearnedRepository {
     pub index: Index,
+    pub catalog: crate::atlas::Catalog,
+    pub metrics: repowalk_core::metrics::Metrics,
     pub analysis: Analysis,
     pub warning: Option<String>,
+}
+
+impl LearnedRepository {
+    pub fn new(index: Index, analysis: Analysis, warning: Option<String>) -> Self {
+        let mut catalog = crate::atlas::Catalog::build(&index);
+        catalog.prepare_guide(&index, &analysis);
+        Self {
+            catalog,
+            metrics: repowalk_core::metrics::compute(&index),
+            index,
+            analysis,
+            warning,
+        }
+    }
 }
 
 type LearnResult = Result<LearnedRepository, String>;
@@ -86,23 +102,27 @@ impl RepositoryOpen {
                 *progress.lock().unwrap() = snapshot;
                 ctx.request_repaint();
             };
-            let learned = match learn::learn(&path, &report) {
-                Ok((index, analysis)) => Ok(LearnedRepository {
-                    index,
-                    analysis,
-                    warning: None,
-                }),
+            // The pending open owns the other progress handle. Superseding or
+            // cancelling the open drops it, including while analysis is running.
+            let cancelled = || Arc::strong_count(&progress) == 1;
+            let learned = match learn::learn_cancellable(&path, &report, &cancelled) {
+                _ if cancelled() => return,
+                Ok((index, analysis)) => Ok(LearnedRepository::new(index, analysis, None)),
                 Err(e) => match pipeline::build_index(&path, &|_| {}) {
-                    Ok(index) => Ok(LearnedRepository {
+                    Ok(index) => Ok(LearnedRepository::new(
                         index,
-                        analysis: Analysis::new(),
-                        warning: Some(format!(
+                        Analysis::new(),
+                        Some(format!(
                             "analysis unavailable ({e:#}) — showing the index only"
                         )),
-                    }),
+                    )),
                     Err(_) => Err(format!("{e:#}")),
                 },
             };
+            let learned = learned.map(|mut repo| {
+                repo.catalog.head = repowalk_core::changes::local_head(&path);
+                repo
+            });
             let _ = result.send(learned);
             ctx.request_repaint();
         });

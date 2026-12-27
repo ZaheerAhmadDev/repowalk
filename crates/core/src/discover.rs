@@ -1,0 +1,394 @@
+//! Optional on-demand discovery. Keep only names and positions from source,
+//! never literal defaults, SQL payloads, request bodies or environment values.
+use crate::{model::Index, syntax};
+use std::{io::Read, path::Path};
+use tree_sitter::Node;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Signal {
+    pub kind: &'static str,
+    pub name: String,
+    pub file: usize,
+    pub line: usize,
+    pub callbacks: Vec<String>,
+}
+
+#[derive(Default)]
+pub struct Inventory {
+    pub signals: Vec<Signal>,
+    pub scanned: usize,
+    pub skipped: usize,
+    pub truncated: bool,
+}
+
+fn literal(text: &str) -> Option<&str> {
+    let q = text.chars().next()?;
+    if !matches!(q, '\'' | '"' | '`') {
+        return None;
+    }
+    text.strip_prefix(q)?.strip_suffix(q)
+}
+
+fn name(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 96
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c))
+}
+
+fn event_target<'a>(node: Node<'_>, src: &'a str) -> Option<&'a str> {
+    let id = match node.kind() {
+        "identifier" => node,
+        "arrow_function" => {
+            let body = node.child_by_field_name("body")?;
+            if body.kind() != "call_expression" {
+                return None;
+            }
+            body.child_by_field_name("function")?
+        }
+        _ => return None,
+    };
+    let value = src.get(id.byte_range())?;
+    (id.kind() == "identifier" && name(value)).then_some(value)
+}
+
+fn query(function: &str) -> Option<String> {
+    let mut parts = function.split('.');
+    let (a, b, op) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() || !name(a) || !name(b) {
+        return None;
+    }
+    match (a, b, op) {
+        (
+            _,
+            "objects",
+            "get" | "all" | "filter" | "create" | "update" | "delete" | "get_or_create",
+        )
+        | (
+            "prisma",
+            _,
+            "findUnique" | "findFirst" | "findMany" | "create" | "update" | "delete" | "upsert"
+            | "count",
+        ) => Some(function.into()),
+        _ => None,
+    }
+}
+
+fn signal(n: Node<'_>, src: &str) -> Option<(&'static str, String)> {
+    let text = |n: Node<'_>| src.get(n.byte_range());
+    let (func, value) = match n.kind() {
+        "jsx_attribute" => {
+            let event = text(n.named_child(0)?)?;
+            if !matches!(event, "onClick" | "onSubmit" | "onChange" | "onDrop") {
+                return None;
+            }
+            let target = event_target(n.named_child(1)?.named_child(0)?, src)?;
+            return Some(("Trigger", format!("{event}  {target}")));
+        }
+        "class_definition" => {
+            let bases = n.child_by_field_name("superclasses")?;
+            let mut cursor = bases.walk();
+            if bases.named_children(&mut cursor).any(|b| {
+                matches!(
+                    text(b),
+                    Some("models.Model" | "db.Model" | "DeclarativeBase")
+                )
+            }) {
+                let key = text(n.child_by_field_name("name")?)?;
+                return name(key).then(|| ("Model", key.into()));
+            }
+            return None;
+        }
+        "assignment" if n.child_by_field_name("left").and_then(text) == Some("__tablename__") => {
+            let table = literal(text(n.child_by_field_name("right")?)?)?;
+            return name(table).then(|| ("Storage", table.into()));
+        }
+        "member_expression"
+            if n.child_by_field_name("object").and_then(text) == Some("process.env") =>
+        {
+            let key = text(n.child_by_field_name("property")?)?;
+            return name(key).then(|| ("Environment", key.to_owned()));
+        }
+        "subscript" if n.child_by_field_name("value").and_then(text) == Some("os.environ") => (
+            "os.getenv",
+            literal(text(n.child_by_field_name("subscript")?)?)?,
+        ),
+        "call" | "call_expression" => {
+            let func = text(n.child_by_field_name("function")?)?;
+            if let Some(query) = query(func) {
+                return Some(("Query", query));
+            }
+            let args = n.child_by_field_name("arguments")?;
+            let arg = args.named_child(0)?;
+            if func.ends_with(".addEventListener") {
+                let event = literal(text(arg)?)?;
+                if !matches!(event, "click" | "submit" | "change" | "drop") {
+                    return None;
+                }
+                let target = event_target(args.named_child(1)?, src)?;
+                return Some(("Trigger", format!("{event}  {target}")));
+            }
+            if matches!(func, "session.query" | "db.session.query") && arg.kind() == "identifier" {
+                let model = text(arg)?;
+                return name(model).then(|| ("Query", format!("{model} · {func}")));
+            }
+            (func, literal(text(arg)?)?)
+        }
+        _ => return None,
+    };
+    let kind = match func {
+        "os.getenv" | "os.environ.get" | "os.Getenv" | "os.LookupEnv" | "env::var"
+        | "std::env::var" => "Environment",
+        "config.get" | "settings.get" | "viper.GetString" => "Config",
+        "flags.enabled" | "flags.isEnabled" | "isFeatureEnabled" => "Flag",
+        "db.table" | "db.collection" | "db.Table" | "Table" => "Storage",
+        "fetch" | "axios.get" | "axios.post" => "Request",
+        _ => {
+            let (obj, method) = func.split_once('.')?;
+            if !matches!(obj, "app" | "router" | "api" | "server" | "http")
+                || !matches!(
+                    method,
+                    "get" | "put" | "patch" | "post" | "delete" | "route" | "HandleFunc"
+                )
+            {
+                return None;
+            }
+            "Route"
+        }
+    };
+    if matches!(kind, "Request" | "Route") {
+        if value.starts_with('/')
+            && !value.starts_with("//")
+            && value.len() <= 160
+            && value
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"-_/.:{}".contains(&c))
+        {
+            return Some((kind, format!("{func}  {value}")));
+        }
+        return None;
+    }
+    name(value).then(|| (kind, value.to_owned()))
+}
+
+// Use syntax and retain only identifiers. Anonymous and dynamic callback
+// expressions remain explicit gaps instead of exposing their source.
+fn callbacks(node: Node<'_>, src: &str) -> Vec<String> {
+    let ident = |n: Node<'_>| {
+        if n.kind() != "identifier" {
+            return None;
+        }
+        src.get(n.byte_range())
+            .filter(|s| s.len() <= 128)
+            .map(str::to_owned)
+    };
+    if let Some(parent) = node.parent().filter(|p| p.kind() == "decorator") {
+        return parent
+            .parent()
+            .and_then(|p| p.child_by_field_name("definition"))
+            .and_then(|n| n.child_by_field_name("name"))
+            .and_then(ident)
+            .into_iter()
+            .collect();
+    }
+    let Some(args) = node.child_by_field_name("arguments") else {
+        return vec![];
+    };
+    let mut cursor = args.walk();
+    args.named_children(&mut cursor)
+        .filter(|n| !n.is_extra())
+        .skip(1)
+        .take(32)
+        .map(|n| ident(n).unwrap_or_default())
+        .collect()
+}
+
+pub(crate) const CAP: usize = 50_000;
+pub(crate) fn collect(
+    file: usize,
+    path: &str,
+    lang: &str,
+    src: &str,
+    out: &mut Vec<Signal>,
+) -> bool {
+    let tree = match lang {
+        "python" => syntax::parse_python(src),
+        "javascript" | "typescript" => syntax::parse_script(syntax::script_kind(path), src),
+        "rust" => syntax::parse_rust(src),
+        "go" => syntax::parse_go(src),
+        _ => None,
+    };
+    let Some(tree) = tree else {
+        return false;
+    };
+    let mut cursor = tree.walk();
+    loop {
+        let n = cursor.node();
+        if let Some((kind, name)) = signal(n, src) {
+            out.push(Signal {
+                file,
+                line: n.start_position().row + 1,
+                kind,
+                callbacks: if kind == "Route" {
+                    callbacks(n, src)
+                } else {
+                    vec![]
+                },
+                name,
+            });
+            if out.len() >= CAP {
+                return true;
+            }
+        }
+        if cursor.goto_first_child() {
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return true;
+            }
+        }
+    }
+}
+
+/// Explicit rescan of supported files on disk. Skip symlinks, oversize files
+/// and paths that no longer point inside the same checkout.
+pub fn scan(root: &Path, idx: &Index, cancelled: impl Fn() -> bool) -> std::io::Result<Inventory> {
+    let root = root.canonicalize()?;
+    let mut result = Inventory::default();
+    for (i, file) in idx.files.iter().enumerate() {
+        if cancelled() || result.signals.len() >= CAP {
+            result.truncated = true;
+            break;
+        }
+        if !matches!(
+            file.lang.as_str(),
+            "python" | "javascript" | "typescript" | "rust" | "go"
+        ) {
+            continue;
+        }
+        let read = || -> Option<String> {
+            let path = root.join(&file.path);
+            if !path.symlink_metadata().ok()?.is_file() {
+                return None;
+            }
+            let path = path.canonicalize().ok()?;
+            if !path.starts_with(&root) {
+                return None;
+            }
+            let mut src = String::new();
+            std::fs::File::open(path)
+                .ok()?
+                .take(2_097_153)
+                .read_to_string(&mut src)
+                .ok()?;
+            (src.len() <= 2_097_152).then_some(src)
+        };
+        if read().is_some_and(|src| collect(i, &file.path, &file.lang, &src, &mut result.signals)) {
+            result.scanned += 1;
+        } else {
+            result.skipped += 1;
+        }
+    }
+    result.truncated |= result.signals.len() >= CAP;
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn named_events_and_orm_operations_discard_arguments() {
+        let mut out = vec![];
+        assert!(collect(
+            0,
+            "shop.tsx",
+            "typescript",
+            r#"
+            <button onClick={() => buy("SECRET")} onChange={dynamic.handler} />;
+            form.addEventListener("submit",send);
+            form.addEventListener("dynamic",send);
+            prisma.order.findMany({where:{key:"SECRET"}});
+            prisma[table].findMany({});
+        "#,
+            &mut out
+        ));
+        assert!(collect(
+            1,
+            "api.py",
+            "python",
+            r#"
+class Order(models.Model):
+    __tablename__ = 'orders'
+Order.objects.filter(key="SECRET")
+db.session.query(Order)
+db.execute("select SECRET")
+shadow.objects.unknown("SECRET")
+"#,
+            &mut out
+        ));
+        assert_eq!(
+            out.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+            [
+                "onClick  buy",
+                "submit  send",
+                "prisma.order.findMany",
+                "Order",
+                "orders",
+                "Order.objects.filter",
+                "Order · db.session.query"
+            ]
+        );
+    }
+
+    #[test]
+    fn adapters_keep_names_but_drop_defaults_dynamic_values_comments_and_queries() {
+        let mut out = vec![];
+        for (lang, src) in [
+            (
+                "python",
+                r#"# os.getenv('BAD')
+@app.post("/checkout")
+def run():
+    url=os.environ.get("DB_URL","SECRET")
+    db.table('orders')
+    os.getenv(dynamic)
+    txt="app.get('/BAD')"
+    os.environ['REGION']
+"#,
+            ),
+            (
+                "typescript",
+                r#"router.get('/login', auth, handler); fetch('/checkout'); fetch('/login?token=SECRET'); const key=process.env.PORT; flags.enabled("beta");"#,
+            ),
+            (
+                "go",
+                r#"package main
+func f(){os.Getenv("HOME")}"#,
+            ),
+            ("rust", r#"fn f(){std::env::var("API_KEY");}"#),
+        ] {
+            assert!(collect(0, "a.ts", lang, src, &mut out));
+        }
+        assert_eq!(
+            out.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+            vec![
+                "app.post  /checkout",
+                "DB_URL",
+                "orders",
+                "REGION",
+                "router.get  /login",
+                "fetch  /checkout",
+                "PORT",
+                "beta",
+                "HOME",
+                "API_KEY"
+            ]
+        );
+        assert_eq!(out[0].line, 2);
+        assert_eq!(out[0].callbacks, vec!["run"]);
+        assert_eq!(out[4].callbacks, vec!["auth", "handler"]);
+        assert!(out[5].callbacks.is_empty());
+    }
+}

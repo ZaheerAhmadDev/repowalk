@@ -31,7 +31,8 @@
 //! Everything here is deterministic: same index → byte-identical output, even
 //! for an empty index, a file with no directories, self-imports, or cycles.
 use crate::analysis::{ModuleEdge, ModuleEdgeKind, ModuleKind, ModuleNode};
-use crate::model::Index;
+use crate::model::{Edge, EdgeKind, Index};
+use crate::resolve::{path_suffixes, PathHit};
 use petgraph::algo::tarjan_scc;
 use petgraph::graph::DiGraph;
 use std::collections::{BTreeMap, BTreeSet};
@@ -58,6 +59,21 @@ const MODULE_ROOT_FILES: &[&str] = &[
 /// Nodes are deterministic (same repo → same ids/order). `Import` edges come
 /// from `Index::imports`, `Submodule` edges from the file/dir tree.
 pub fn build(index: &Index) -> (Vec<ModuleNode>, Vec<ModuleEdge>) {
+    let imports = crate::resolve::resolve_imports(&index.files, &index.imports);
+    build_with_imports(index, imports.iter())
+}
+
+/// The learn pipeline already resolved imports for this snapshot. Keep the
+/// public builder above for callers constructing an index from raw imports.
+pub(crate) fn build_resolved(index: &Index) -> (Vec<ModuleNode>, Vec<ModuleEdge>) {
+    let imports = index.edges.iter().filter(|e| e.kind == EdgeKind::Import);
+    build_with_imports(index, imports)
+}
+
+fn build_with_imports<'a>(
+    index: &Index,
+    imports: impl Iterator<Item = &'a Edge>,
+) -> (Vec<ModuleNode>, Vec<ModuleEdge>) {
     // Deterministic, de-duplicated file order (input order must not matter).
     let mut paths: Vec<&str> = index.files.iter().map(|f| f.path.as_str()).collect();
     paths.sort_unstable();
@@ -145,9 +161,10 @@ pub fn build(index: &Index) -> (Vec<ModuleNode>, Vec<ModuleEdge>) {
 
     // Import edges: file-level resolution, then map to the finest node present.
     let mut import_counts: BTreeMap<(String, String), usize> = BTreeMap::new();
-    for e in crate::resolve::resolve_imports(&index.files, &index.imports) {
-        let from = endpoint_node(&e.caller, &nodes);
-        let to = endpoint_node(&e.callee, &nodes);
+    let mut suffixes = None;
+    for e in imports {
+        let from = endpoint_node(&e.caller, &nodes, &mut suffixes);
+        let to = endpoint_node(&e.callee, &nodes, &mut suffixes);
         if let (Some(from), Some(to)) = (from, to) {
             *import_counts.entry((from, to)).or_insert(0) += 1;
         }
@@ -341,7 +358,11 @@ fn ancestor_dirs(path: &str, crate_root: &str) -> Vec<String> {
 
 /// Map an import endpoint (a resolved file path, a raw target, or a directory)
 /// onto the finest node that exists for it, or `None` when nothing matches.
-fn endpoint_node(s: &str, nodes: &BTreeMap<String, ModuleNode>) -> Option<String> {
+fn endpoint_node<'a>(
+    s: &str,
+    nodes: &'a BTreeMap<String, ModuleNode>,
+    suffixes: &mut Option<BTreeMap<&'a str, PathHit<'a>>>,
+) -> Option<String> {
     if nodes.contains_key(s) {
         return Some(s.to_string());
     }
@@ -368,9 +389,10 @@ fn endpoint_node(s: &str, nodes: &BTreeMap<String, ModuleNode>) -> Option<String
         if nodes.contains_key(&cand) {
             return Some(cand);
         }
-        let suffix = format!("/{cand}");
-        if let Some(id) = nodes.keys().find(|id| id.ends_with(&suffix)) {
-            return Some(id.to_string());
+        let by_suffix =
+            suffixes.get_or_insert_with(|| path_suffixes(nodes.keys().map(String::as_str)));
+        if let Some(hit) = by_suffix.get(cand.as_str()) {
+            return Some(hit.first.to_string());
         }
     }
     None
@@ -430,6 +452,25 @@ mod tests {
 
     fn node<'a>(nodes: &'a [ModuleNode], id: &str) -> &'a ModuleNode {
         nodes.iter().find(|n| n.id == id).expect("node exists")
+    }
+
+    #[test]
+    fn pipeline_and_raw_imports_agree_on_files_folders_and_misses() {
+        let mut idx = Index::new("/demo");
+        idx.files = vec![
+            file("src/main.rs", 5),
+            file("src/a.rs", 1),
+            file("lib/nested/b.rs", 1),
+        ];
+        idx.imports = ["crate::a", "nested", "nested", "missing"]
+            .map(|name| imp("src/main.rs", name))
+            .to_vec();
+        idx.edges = crate::resolve::resolve_imports(&idx.files, &idx.imports);
+        let resolved = build_resolved(&idx);
+        assert_eq!(resolved, build(&idx));
+        assert!(resolved.1.iter().any(|edge| edge.to == "lib/nested"
+            && edge.kind == ModuleEdgeKind::Import
+            && edge.count == 2));
     }
 
     #[test]

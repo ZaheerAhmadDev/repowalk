@@ -59,5 +59,12 @@ pub fn png(index: &Index, analysis: &Analysis, diagram: &Diagram) -> Vec<u8> {
 /// Self-contained Markdown architecture report (overview, module map, hotspots,
 /// complexity table, diagrams as Mermaid fences).
 pub fn markdown_report(index: &Index, analysis: &Analysis) -> String {
-    report::markdown(index, analysis)
+    report::markdown(index, analysis, None)
+}
+
+/// Optional Git provenance is resolved only for a user-requested report.
+/// The pure renderer remains available to callers with an in-memory index.
+pub fn checkout_report(root: &std::path::Path, index: &Index, analysis: &Analysis) -> String {
+    let head = crate::changes::revision(root, "HEAD").ok();
+    report::markdown(index, analysis, head.as_deref())
 }

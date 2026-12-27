@@ -61,7 +61,7 @@ fn is_noise(name: &OsStr) -> bool {
     name.to_str().is_some_and(|n| SKIP_DIRS.contains(&n))
 }
 
-fn lang_of(path: &Path) -> String {
+pub(crate) fn lang_of(path: &Path) -> String {
     let Some(ext) = path.extension().and_then(OsStr::to_str) else {
         return "other".to_string();
     };
@@ -119,7 +119,7 @@ pub(crate) fn file_size(path: &Path) -> u64 {
     std::fs::metadata(path).map(|m| m.len()).unwrap_or(0)
 }
 
-fn is_entrypoint(rel: &Path, text: &str) -> bool {
+pub(crate) fn is_entrypoint(rel: &Path, text: &str) -> bool {
     let name = rel.file_name().and_then(OsStr::to_str).unwrap_or("");
     if name == "main.rs" || name == "lib.rs" || name == "__main__.py" {
         return true;
@@ -151,6 +151,17 @@ fn python_dunder_main(text: &str) -> bool {
         let code = line.split('#').next().unwrap_or("");
         code.contains("__main__")
     })
+}
+
+/// Test-path convention only. Does not establish coverage.
+pub fn test_path(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    path.split('/')
+        .any(|p| matches!(p, "test" | "tests" | "__tests__" | "spec"))
+        || name.starts_with("test_")
+        || name.contains("_test.")
+        || name.contains(".test.")
+        || name.contains(".spec.")
 }
 
 #[cfg(test)]

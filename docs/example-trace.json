@@ -1,0 +1,10 @@
+{
+  "run": "Illustrative run",
+  "revision": "demo",
+  "test": "test_checkout",
+  "calls": [
+    {"file":"test_checkout.py","line":5,"target":"orders/checkout.py:7"},
+    {"file":"orders/checkout.py","line":10,"target":"shipping/quote.py:6"},
+    {"file":"orders/checkout.py","line":11,"target":"orders/receipt.py:4"}
+  ]
+}

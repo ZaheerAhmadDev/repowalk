@@ -384,6 +384,9 @@ fn pulse_key() -> egui::Id {
 
 /// Whether the search-focus ring is still animating (drives `request_repaint`).
 pub fn pulse_active(ctx: &egui::Context) -> bool {
+    if crate::theme::reduced_motion() {
+        return false;
+    }
     let Some((_, _, start)) =
         ctx.data(|d| d.get_temp::<(String, crate::graph::filter::GraphLayout, f64)>(pulse_key()))
     else {
@@ -754,32 +757,6 @@ struct RawInfo {
     god: bool,
 }
 
-/// Call-edge callers are keyed by the enclosing NAME in the index; the graph
-/// must key nodes on canonical symbol ids. Without this, a name-keyed caller
-/// that is also a live symbol drew as a second GHOST node ("(root)" module) —
-/// the same function appearing twice. Mirrors core::flow::CallGraph::caller_key:
-/// ids round-trip; a unique same-name symbol whose range contains the call line
-/// wins; anything ambiguous stays raw (honest partial resolution, no guessing).
-fn canonical_caller(
-    sym_of: &BTreeMap<&str, &Symbol>,
-    by_name: &BTreeMap<&str, Vec<&Symbol>>,
-    raw: &str,
-    line: usize,
-) -> String {
-    if sym_of.contains_key(raw) {
-        return raw.to_owned();
-    }
-    let mut cands = by_name
-        .get(raw)
-        .into_iter()
-        .flatten()
-        .filter(|s| s.start_line <= line && line <= s.end_line);
-    match (cands.next(), cands.next()) {
-        (Some(hit), None) => hit.id.clone(),
-        _ => raw.to_owned(),
-    }
-}
-
 /// The repo-relative path an endpoint stands for: a symbol's file, a bare
 /// `file:` node's path, or the raw id.
 fn endpoint_path<'a>(id: &'a str, sym_of: &BTreeMap<&str, &'a Symbol>) -> &'a str {
@@ -908,18 +885,14 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
         .filter(|f| f.is_entrypoint)
         .map(|f| f.path.as_str())
         .collect();
-    let sym_of: BTreeMap<&str, &Symbol> = idx.symbols.iter().map(|s| (s.id.as_str(), s)).collect();
+    let lookup = repowalk_core::flow::CallerLookup::new(idx);
+    let sym_of = lookup.symbols();
 
     let languages: BTreeMap<_, _> = idx
         .files
         .iter()
         .map(|f| (f.path.as_str(), f.lang.as_str()))
         .collect();
-    let mut by_name = BTreeMap::<_, Vec<_>>::new();
-    for sym in &idx.symbols {
-        by_name.entry(sym.name.as_str()).or_default().push(sym);
-    }
-
     let mut meta: BTreeMap<String, NodeMeta> = BTreeMap::new();
     let mut members: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut edges: BTreeMap<(String, String), (EdgeKind, Confidence)> = BTreeMap::new();
@@ -934,14 +907,16 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
         if !p.confidence.keeps(e.confidence) {
             continue;
         }
-        let caller = canonical_caller(&sym_of, &by_name, &e.caller, e.line);
-        if !endpoint_kept_base(&caller, &sym_of, &languages, p)
-            || !endpoint_kept_base(&e.callee, &sym_of, &languages, p)
+        let caller = lookup
+            .owner(&e.caller, e.line)
+            .map_or(e.caller.as_str(), |s| s.id.as_str());
+        if !endpoint_kept_base(caller, sym_of, &languages, p)
+            || !endpoint_kept_base(&e.callee, sym_of, &languages, p)
         {
             continue;
         }
-        let a_info = raw_info(&caller, &sym_of, &entry_files, p.god_files);
-        let b_info = raw_info(&e.callee, &sym_of, &entry_files, p.god_files);
+        let a_info = raw_info(caller, sym_of, &entry_files, p.god_files);
+        let b_info = raw_info(&e.callee, sym_of, &entry_files, p.god_files);
         if let Some(m) = p.module {
             if a_info.module != m || b_info.module != m {
                 continue;
@@ -950,12 +925,12 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
         // Directory scope: an edge is drawn only when both endpoints are in
         // scope, but a crossing edge still contributes its in-scope endpoint
         // as a node (closing a folder must not blank the canvas).
-        let a_in = filter::path_kept(endpoint_path(&caller, &sym_of), p.directory);
-        let b_in = filter::path_kept(endpoint_path(&e.callee, &sym_of), p.directory);
+        let a_in = filter::path_kept(endpoint_path(caller, sym_of), p.directory);
+        let b_in = filter::path_kept(endpoint_path(&e.callee, sym_of), p.directory);
         if !a_in && !b_in {
             continue;
         }
-        let a = a_in.then(|| ensure_node(&caller, &a_info, p, &mut meta, &mut members));
+        let a = a_in.then(|| ensure_node(caller, &a_info, p, &mut meta, &mut members));
         let b = b_in.then(|| ensure_node(&e.callee, &b_info, p, &mut meta, &mut members));
         if let (Some(a), Some(b)) = (a, b) {
             if a != b {
@@ -971,9 +946,9 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
                 || id
                     .strip_prefix("file:")
                     .is_some_and(|path| languages.contains_key(path)))
-            && endpoint_kept(id, &sym_of, &languages, p)
+            && endpoint_kept(id, sym_of, &languages, p)
     }) {
-        let info = raw_info(id, &sym_of, &entry_files, p.god_files);
+        let info = raw_info(id, sym_of, &entry_files, p.god_files);
         if p.module.is_none_or(|module| module == info.module) {
             ensure_node(id, &info, p, &mut meta, &mut members);
         }
@@ -1353,9 +1328,11 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                             meta.save(ui);
                             flags.user_adjusted = true;
                             save_nav_flags(ui, flags);
-                            ui.data_mut(|data| {
-                                data.insert_temp(pulse_id, (key, state.layout, now))
-                            });
+                            if !crate::theme::reduced_motion() {
+                                ui.data_mut(|data| {
+                                    data.insert_temp(pulse_id, (key, state.layout, now))
+                                });
+                            }
                             ui.ctx().request_repaint();
                         }
                         None => {
@@ -1369,7 +1346,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 {
                     let progress = ((now - start) / PULSE_SECONDS) as f32;
                     let node = g.g().node_weights().find(|node| {
-                        node.payload().id == id && layout == state.layout && progress < 1.0
+                        !crate::theme::reduced_motion()
+                            && node.payload().id == id
+                            && layout == state.layout
+                            && progress < 1.0
                     });
                     if let Some(node) = node {
                         let meta =

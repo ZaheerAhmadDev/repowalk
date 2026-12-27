@@ -2,6 +2,7 @@
 use eframe::egui;
 
 mod app;
+mod atlas;
 mod diagrams;
 mod explain;
 mod export;

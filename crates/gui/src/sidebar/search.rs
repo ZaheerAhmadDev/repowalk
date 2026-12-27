@@ -148,6 +148,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     if box_resp.response.changed() {
         app.list_cursor = 0;
     }
+    if ui.link("Find evidence").clicked() {
+        app.atlas.finder.start(&app.query);
+    }
     if app.search_focus {
         app.search_focus = false;
         box_resp.response.request_focus();
@@ -200,6 +203,11 @@ fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                     )
                 });
                 resp.context_menu(|ui| {
+                    if ui.button("Explore in Atlas").clicked() {
+                        app.selection = Some(sel.clone());
+                        app.set_mode(crate::app::Mode::Atlas);
+                        ui.close();
+                    }
                     if ui.button("Focus in Graph").clicked() {
                         app.focus_in_graph(sel.clone());
                         ui.close();

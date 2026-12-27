@@ -24,7 +24,9 @@ use std::path::{Path, PathBuf};
 
 /// Schema of the stamp sidecar. Independent of `SCHEMA_VERSION`: it is
 /// pipeline-internal bookkeeping, not part of the frozen `index.json` contract.
-const CACHE_HEADER_VERSION: u32 = 1;
+/// Version 3 also retires indexes with ambiguous same-module ties marked exact.
+/// Version 2 retires indexes that treated module declarations as callable.
+const CACHE_HEADER_VERSION: u32 = 3;
 
 /// `<root>/.repowalk/index.json`
 pub fn cache_path(root: &Path) -> PathBuf {
@@ -116,22 +118,39 @@ pub fn cache_valid(root: &Path, files: &[FileEntry]) -> bool {
 
 /// Load and validate one snapshot so the caller can reuse that exact value.
 pub(crate) fn load_valid(root: &Path, files: &[FileEntry]) -> Option<Index> {
-    let idx = load(root)?;
-    if idx.version != SCHEMA_VERSION {
-        return None;
-    }
-    let header = load_header(root)?;
+    let (idx, unchanged) = reusable(root, files)?;
+    (unchanged.len() == files.len() && files.len() == idx.files.len()).then_some(idx)
+}
 
-    // The current file set must have exactly the recorded cardinality, and every
-    // path must match by stamp — compared as a set so ordering cannot matter.
-    if files.len() != header.files.len() {
+/// Validate the old snapshot before borrowing any file-local parse results.
+/// Never reuse resolved edges across a changed set of files.
+pub(crate) fn reusable(
+    root: &Path,
+    files: &[FileEntry],
+) -> Option<(Index, std::collections::BTreeSet<String>)> {
+    let idx = load(root)?;
+    let header = load_header(root)?;
+    if idx.version != SCHEMA_VERSION
+        || idx.files.len() != header.files.len()
+        || idx
+            .files
+            .iter()
+            .zip(&header.files)
+            .any(|(file, stamp)| file.path != stamp.path)
+    {
         return None;
     }
-    let mut current: Vec<FileStamp> = files.iter().map(|f| stamp_of(root, &f.path)).collect();
-    current.sort_by(|a, b| a.path.cmp(&b.path));
-    let mut recorded = header.files;
-    recorded.sort_by(|a, b| a.path.cmp(&b.path));
-    (current == recorded).then_some(idx)
+    let old: std::collections::BTreeMap<_, _> =
+        header.files.iter().map(|s| (s.path.as_str(), s)).collect();
+    let unchanged = files
+        .iter()
+        .filter(|file| {
+            old.get(file.path.as_str())
+                .is_some_and(|s| **s == stamp_of(root, &file.path))
+        })
+        .map(|file| file.path.clone())
+        .collect();
+    Some((idx, unchanged))
 }
 
 #[cfg(test)]

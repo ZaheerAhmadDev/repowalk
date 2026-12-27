@@ -2,8 +2,11 @@
 pub mod analysis;
 pub mod analyze;
 mod cache_lock;
+pub mod changes;
 pub mod cognitive;
 pub mod complexity;
+pub mod coverage;
+pub mod discover;
 pub mod export;
 pub mod feature;
 pub mod flow;
@@ -23,6 +26,7 @@ pub mod search;
 pub mod store;
 pub mod syntax;
 pub mod tour;
+pub mod trace;
 pub mod types;
 pub mod walk;
 

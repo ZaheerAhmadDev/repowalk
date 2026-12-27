@@ -76,7 +76,9 @@ const STAMP_VERSION: u32 = 2;
 /// Revision 3 stores [`crate::analysis::FunctionCfg::cognitive`] on every
 /// function. A revision-2 cache has no cognitive scores (they would load as
 /// `0`), so it is a miss and the repo is re-analyzed once.
-pub const LEARN_REVISION: u32 = 3;
+/// Revision 4 canonicalizes mixed-language output and invalidates stale type links.
+/// Revision 5 counts bare JS/TS initializer identifiers as reads.
+pub const LEARN_REVISION: u32 = 5;
 
 /// Progress event for the UI (F1). `done`/`total` are per-phase: `done` starts
 /// at 0 and ends at `total` for every phase. The four counts are running
@@ -144,12 +146,27 @@ pub fn analysis_for(root: &Path) -> Option<Analysis> {
 /// Reuses the cached analysis for unchanged files; only changed/added files are
 /// re-analyzed. A missing/unreadable `root` is an `Err` (never a panic).
 pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(Index, Analysis)> {
+    learn_cancellable(root, progress, &|| false)
+}
+
+/// Cancel between stages or between analyzed files. Never publish partial analysis.
+pub fn learn_cancellable(
+    root: &Path,
+    progress: &dyn Fn(LearnProgress),
+    cancelled: &dyn Fn() -> bool,
+) -> anyhow::Result<(Index, Analysis)> {
+    let check = || -> anyhow::Result<()> {
+        anyhow::ensure!(!cancelled(), "opening cancelled");
+        Ok(())
+    };
+    check()?;
     let lock = crate::cache_lock::CacheLock::acquire(root)?;
     let empty = Analysis::new();
 
     // ---- walk -------------------------------------------------------------
     emit(progress, "walk", 0, 0, &empty);
     let files = crate::walk::walk(root)?;
+    check()?;
     emit(progress, "walk", files.len(), files.len(), &empty);
 
     // Fresh stamps. We keep our own `files` for this: `index.json` may be a
@@ -171,6 +188,7 @@ pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(I
         .collect();
 
     // ---- parse + resolve (delegated to the pipeline) ----------------------
+    check()?;
     let idx = crate::pipeline::build_index_from_files(
         &lock,
         root,
@@ -191,6 +209,7 @@ pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(I
     // torn/absent write (R-24) never heals. So an unloadable artifact is treated
     // as full staleness — every analyzable file is forced into re-analysis and
     // the sidecar is rewritten at the end.
+    check()?;
     let cached = crate::analysis::load(root);
 
     // Stamps are only trusted when the artifact they describe actually loaded.
@@ -214,29 +233,53 @@ pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(I
         })
         .map(|f| f.path.clone())
         .collect();
+    // A deleted declaration has no current stamp. A new declaration can
+    // resolve a previously unknown use, which has no old edge to follow.
+    // Rust resolves names in path order, so invalidate the affected suffix.
     if let Some(old) = &cached {
-        loop {
-            let extra: Vec<String> = old
-                .type_edges
-                .iter()
-                .filter_map(|edge| {
-                    let from_file = symbol_file(&edge.from);
-                    let to_file = symbol_file(&edge.to);
-                    if from_file != to_file
-                        && stale.contains(&to_file)
-                        && current.contains_key(&from_file)
-                        && !stale.contains(&from_file)
-                    {
-                        Some(from_file)
-                    } else {
-                        None
-                    }
-                })
-                .collect();
-            if extra.is_empty() {
-                break;
-            }
-            stale.extend(extra);
+        let removed = |path: &str| !current.contains_key(path);
+        let previous = old
+            .types
+            .iter()
+            .filter(|t| removed(&t.file) || stale.contains(&t.file))
+            .map(|t| &t.file);
+        let added = idx
+            .symbols
+            .iter()
+            .filter(|s| {
+                stale.contains(&s.file)
+                    && matches!(
+                        s.kind,
+                        crate::model::SymbolKind::Struct
+                            | crate::model::SymbolKind::Enum
+                            | crate::model::SymbolKind::Trait
+                            | crate::model::SymbolKind::Class
+                    )
+            })
+            .map(|s| &s.file);
+        if let Some(first) = previous.chain(added).min() {
+            stale.extend(
+                files
+                    .iter()
+                    .filter(|f| f.lang == "rust" && f.path > *first)
+                    .map(|f| f.path.clone()),
+            );
+        }
+        // An impl in a separate file can emit an inheritance edge whose
+        // endpoints both belong to other files. Its owner is absent from
+        // the frozen shape, so refresh Rust together in that case.
+        if old
+            .type_edges
+            .iter()
+            .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit)
+            && (!stale.is_empty() || old_stamps.len() != current.len())
+        {
+            stale.extend(
+                files
+                    .iter()
+                    .filter(|f| f.lang == "rust")
+                    .map(|f| f.path.clone()),
+            );
         }
     }
     // A file needs re-analysis when it is analyzable and its stamp changed
@@ -279,7 +322,7 @@ pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(I
 
     // Symbols grouped by file so each analyzer sees only its own file's symbols.
     let mut symbols_by_file: BTreeMap<String, Vec<Symbol>> = BTreeMap::new();
-    for s in &idx.symbols {
+    for s in idx.symbols.iter().filter(|s| stale.contains(&s.file)) {
         symbols_by_file
             .entry(s.file.clone())
             .or_default()
@@ -293,7 +336,17 @@ pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(I
     // hand each file an empty type table and drop those edges. Parsing stays
     // parallel; the parsers and queries are reused, which is where the time
     // went.
+    let mut known = BTreeMap::new();
+    let mut cached_types = analysis
+        .types
+        .iter()
+        .filter(|_| total > 0)
+        .map(|t| (t.file.clone(), t.name.clone(), t.id.clone()))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .peekable();
     for (i, f) in needs.iter().enumerate() {
+        check()?;
         let Some(lang) = crate::analyze::Lang::from_walk(&f.lang) else {
             continue;
         };
@@ -302,19 +355,42 @@ pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(I
             .get(f.path.as_str())
             .map(Vec::as_slice)
             .unwrap_or(&[]);
-        crate::analyze::analyze(f.path.as_str(), lang, &source, symbols, &mut analysis);
+        while cached_types
+            .peek()
+            .is_some_and(|(file, _, _)| file < &f.path)
+        {
+            let (_, name, id) = cached_types.next().unwrap();
+            known.insert(name, id);
+        }
+        if lang == crate::analyze::Lang::Rust {
+            crate::analyze::rust::append(&f.path, &source, symbols, &mut analysis, &mut known);
+        } else {
+            let mut local = Analysis::new();
+            crate::analyze::analyze(&f.path, lang, &source, symbols, &mut local);
+            known.extend(local.types.iter().map(|t| (t.name.clone(), t.id.clone())));
+            analysis.types.extend(local.types);
+            analysis.type_edges.extend(local.type_edges);
+            analysis.variables.extend(local.variables);
+            analysis.uses.extend(local.uses);
+            analysis.cfgs.extend(local.cfgs);
+        }
         emit(progress, "analyze", i + 1, total, &analysis);
     }
 
+    check()?;
+    if total > 0 {
+        crate::analyze::rust::sort_analysis(&mut analysis);
+    }
     // ---- modules (repo-level, deterministic) ------------------------------
     // Derived from the frozen index; `modules::build` is already sorted, so the
     // result is stored verbatim. Folded into the analyze→cache boundary.
-    let (modules, module_edges) = crate::modules::build(&idx);
+    let (modules, module_edges) = crate::modules::build_resolved(&idx);
     analysis.modules = modules;
     analysis.module_edges = module_edges;
 
     // ---- cache ------------------------------------------------------------
     emit(progress, "cache", 0, 1, &analysis);
+    check()?;
     crate::analysis::save_locked(&lock, root, &analysis)?;
     save_stamps(
         root,
@@ -1074,5 +1150,70 @@ mod tests {
             second.type_edges
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn cancelled_learn_leaves_the_previous_analysis_intact() {
+        let root = temp_root("cancel");
+        write_fixture(&root);
+        let (_, old) = learn(&root, &|_| {}).unwrap();
+        std::fs::write(root.join("extra.py"), "def newer(): return 1").unwrap();
+        let stop = std::cell::Cell::new(false);
+        let result = learn_cancellable(&root, &|p| stop.set(p.phase == "analyze"), &|| stop.get());
+        assert!(result.is_err());
+        assert_eq!(analysis_for(&root), Some(old));
+        assert!(learn(&root, &|_| {})
+            .unwrap()
+            .1
+            .cfgs
+            .iter()
+            .any(|c| c.symbol.starts_with("extra.py:")));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn incremental_edits_renames_deletions_and_additions_match_cold_data() {
+        let root = temp_root("parity");
+        let write = |file: &str, data: &str| std::fs::write(root.join(file), data).unwrap();
+        let check = || {
+            let (mut idx, analysis) = learn(&root, &|_| {}).unwrap();
+            std::fs::remove_dir_all(root.join(".repowalk")).unwrap();
+            let (mut fresh, clean) = learn(&root, &|_| {}).unwrap();
+            idx.indexed_at.clear();
+            fresh.indexed_at.clear();
+            assert_eq!(
+                serde_json::to_vec(&idx).unwrap(),
+                serde_json::to_vec(&fresh).unwrap()
+            );
+            assert_eq!(analysis, clean);
+        };
+        write("a.rs", "pub struct Base { n: i32 }");
+        write(
+            "d.rs",
+            "struct Child { item: Base }
+fn child(b: Base) {}",
+        );
+        write("e.rs", "struct Later { item: Child }");
+        write(
+            "f.py",
+            "import g
+def run(): return g.work()",
+        );
+        write("g.py", "def work(): return 1");
+        check();
+        std::fs::rename(root.join("a.rs"), root.join("b.rs")).unwrap();
+        check();
+        std::fs::remove_file(root.join("b.rs")).unwrap();
+        check();
+        write("a.rs", "pub struct Base;");
+        check();
+        write("a.rs", "pub struct Base { later: Later }");
+        write(
+            "f.py",
+            "import g
+def run(): return g.replacement(2)",
+        );
+        check();
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

@@ -142,8 +142,16 @@ pub enum Density {
 }
 
 thread_local! {
+    static REDUCE_MOTION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static DENSITY: std::cell::Cell<Density> =
         const { std::cell::Cell::new(Density::Comfortable) };
+}
+
+pub fn set_reduced_motion(value: bool) {
+    REDUCE_MOTION.with(|r| r.set(value));
+}
+pub fn reduced_motion() -> bool {
+    REDUCE_MOTION.with(|r| r.get())
 }
 
 /// Install the spacing density for this thread.
@@ -329,9 +337,9 @@ pub const CORNER_SM: u8 = 3;
 pub const CORNER_MD: u8 = 4;
 
 // ── Type scale ──────────────────────────────────────────────────────────────
-pub const FONT_SMALL: f32 = 11.0;
-pub const FONT_BODY: f32 = 13.0;
-pub const FONT_BUTTON: f32 = 13.0;
+pub const FONT_SMALL: f32 = 12.0;
+pub const FONT_BODY: f32 = 14.0;
+pub const FONT_BUTTON: f32 = 14.0;
 pub const FONT_HEADING: f32 = 17.0;
 pub const FONT_CODE: f32 = 13.0;
 
@@ -383,10 +391,7 @@ pub fn module_color(module: &str) -> Color32 {
     palette[(h % palette.len() as u64) as usize]
 }
 
-/// Apply the token set for `mode` to the egui context. `ThemeMode::Dark`
-/// reproduces the original `apply` byte-for-byte (it reads [`DARK`], whose
-/// values are the legacy constants); `ThemeMode::Light` installs [`LIGHT`] with
-/// the same spacing, metrics and widget layout, only the colours change.
+/// Apply the token set for `mode` while retaining spacing and widget layout.
 pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     // Install the runtime palette first: every token accessor reads it, so the
     // app's own painted surfaces switch together with egui's widget visuals.
@@ -400,6 +405,11 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     ctx.set_theme(theme);
 
     let mut style = (*ctx.style_of(theme)).clone();
+    style.animation_time = if reduced_motion() {
+        0.
+    } else {
+        egui::Style::default().animation_time
+    };
 
     // The icon font (VS Code codicons) rides along with the theme switch —
     // `icons::register` is idempotent, so toggling never re-pushes it.
@@ -472,9 +482,11 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     v.widgets.hovered.bg_stroke = Stroke::new(1.0, p.border_strong);
     v.widgets.hovered.corner_radius = corner;
 
-    v.widgets.active.bg_fill = p.accent_pressed;
-    v.widgets.active.weak_bg_fill = p.accent_pressed;
-    v.widgets.active.fg_stroke = Stroke::new(1.0, Color32::WHITE);
+    // egui also uses the pressed widget foreground for strong labels on
+    // ordinary panels. Use a surface and text pair that works in both roles.
+    v.widgets.active.bg_fill = p.surface_selected;
+    v.widgets.active.weak_bg_fill = p.surface_selected;
+    v.widgets.active.fg_stroke = Stroke::new(1.0, p.text);
     v.widgets.active.bg_stroke = Stroke::new(1.0, p.accent);
     v.widgets.active.corner_radius = corner;
 
@@ -587,6 +599,24 @@ pub fn list_row(
     resp
 }
 
+pub const WELCOME_TITLE: f32 = 30.;
+pub const ATLAS_TITLE: f32 = 22.;
+pub const MAP_ROW: f32 = 68.;
+pub fn map_colors() -> [Color32; 3] {
+    if active_mode() == ThemeMode::Dark {
+        [
+            Color32::from_rgb(176, 153, 255),
+            Color32::from_rgb(107, 176, 255),
+            Color32::from_rgb(61, 211, 178),
+        ]
+    } else {
+        [
+            Color32::from_rgb(99, 63, 192),
+            accent(),
+            Color32::from_rgb(12, 111, 95),
+        ]
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -721,6 +751,26 @@ mod tests {
         }
     }
 
+    #[test]
+    fn strong_labels_remain_legible_after_switching_themes() {
+        let ctx = egui::Context::default();
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            apply_theme(&ctx, mode);
+            let style = ctx.style_of(if mode == ThemeMode::Light {
+                egui::Theme::Light
+            } else {
+                egui::Theme::Dark
+            });
+            let v = &style.visuals;
+            for bg in [v.panel_fill, v.window_fill, v.widgets.active.bg_fill] {
+                assert!(
+                    contrast(v.strong_text_color(), bg) >= 4.5,
+                    "{mode:?} {bg:?}"
+                );
+            }
+        }
+    }
+
     /// (b) Light-theme legibility, computed from the sRGB bytes.
     /// Targets: AAA (>= 7:1) primary/secondary body text on the surface and
     /// the accent as link text on the background; AA (>= 4.5:1) muted text and
@@ -766,7 +816,7 @@ mod tests {
             let r = contrast(c, LIGHT.background);
             assert!(r >= 4.5, "{name} on background {r:.2} < 4.5 (AA)");
         }
-        // Active widget label sits on the pressed accent fill.
+        // Custom accent buttons can still use a white label.
         let on_active = contrast(Color32::WHITE, LIGHT.accent_pressed);
         assert!(
             on_active >= 4.5,
@@ -812,6 +862,19 @@ mod tests {
             );
         }
         assert_eq!(seen.len(), 8);
+    }
+
+    #[test]
+    fn reduced_motion_survives_theme_switch_and_can_be_reset() {
+        let ctx = egui::Context::default();
+        set_reduced_motion(true);
+        for mode in [ThemeMode::Dark, ThemeMode::Light] {
+            apply_theme(&ctx, mode);
+            assert_eq!(ctx.global_style().animation_time, 0.);
+        }
+        set_reduced_motion(false);
+        apply_theme(&ctx, ThemeMode::Dark);
+        assert!(ctx.global_style().animation_time > 0.);
     }
 
     /// U1 display polish: Compact density must actually shrink the spacing and

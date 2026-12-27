@@ -30,7 +30,6 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         );
         return;
     };
-    let index_key = Arc::as_ptr(&idx) as usize;
     let Some(file) = current_file(app) else {
         hint(
             ui,
@@ -43,7 +42,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         .id_salt("reading-view")
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            file_header(ui, app, &idx, &file, index_key);
+            file_header(ui, app, &idx, &file);
+            footer(ui, app, &idx, &file);
 
             theme::section_header(ui, "Symbols");
             symbol_list(ui, app, &idx, &file);
@@ -69,9 +69,6 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
             theme::section_header(ui, "Usage");
             usage_strip(ui, app, &idx, &file);
-
-            theme::section_header(ui, "Open");
-            footer(ui, app, &idx, &file);
 
             ui.add_space(theme::space_6());
         });
@@ -103,7 +100,7 @@ fn file_symbols<'a>(idx: &'a Index, file: &str) -> Vec<&'a Symbol> {
     symbols
 }
 
-fn file_header(ui: &mut egui::Ui, app: &App, idx: &Index, file: &str, index_key: usize) {
+fn file_header(ui: &mut egui::Ui, app: &App, idx: &Index, file: &str) {
     let name = std::path::Path::new(file)
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
@@ -154,7 +151,9 @@ fn file_header(ui: &mut egui::Ui, app: &App, idx: &Index, file: &str, index_key:
     });
 
     // Where this file sits in the recommended reading order.
-    if let Some((rank, total, why)) = tour_rank(ui, idx, file, index_key) {
+    let tour = app.atlas.tour(idx);
+    if let Some((i, item)) = tour.iter().enumerate().find(|(_, item)| item.path == file) {
+        let (rank, total, why) = (i + 1, tour.len(), &item.why);
         ui.add_space(theme::space_1());
         ui.label(
             egui::RichText::new(format!("Read #{rank} of {total} · {why}"))
@@ -215,48 +214,6 @@ fn health_chips(app: &App, idx: &Index, file: &str) -> Vec<(String, egui::Color3
         chips.push((format!("{lines} lines · no health flags"), theme::success()));
     }
     chips
-}
-
-/// The file's place in `tour::tour`, cached per index so the whole-repo tour is
-/// not recomputed on every repaint. Returns `(rank, total, why)`.
-fn tour_rank(
-    ui: &egui::Ui,
-    idx: &Index,
-    file: &str,
-    index_key: usize,
-) -> Option<(usize, usize, String)> {
-    #[derive(Clone)]
-    struct Cache {
-        key: (usize, usize),
-        items: Vec<(String, String)>,
-    }
-    let id = egui::Id::new("reading-view-tour");
-    let key = (index_key, idx.files.len());
-    let items = match ui.ctx().data(|d| d.get_temp::<Cache>(id)) {
-        Some(cache) if cache.key == key => cache.items,
-        _ => {
-            let items: Vec<(String, String)> =
-                repowalk_core::tour::tour(idx, idx.files.len().max(1))
-                    .into_iter()
-                    .map(|item| (item.path, item.why))
-                    .collect();
-            ui.ctx().data_mut(|d| {
-                d.insert_temp(
-                    id,
-                    Cache {
-                        key,
-                        items: items.clone(),
-                    },
-                )
-            });
-            items
-        }
-    };
-    let total = items.len();
-    items
-        .iter()
-        .position(|(path, _)| path == file)
-        .map(|rank| (rank + 1, total, items[rank].1.clone()))
 }
 
 /// Every symbol in the file, clickable, with its one-line signature.

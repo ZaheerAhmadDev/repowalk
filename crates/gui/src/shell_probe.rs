@@ -607,11 +607,7 @@ fn switching_repositories_preserves_dirty_tabs_until_commit() {
     h.run_steps(3);
     h.get_by_label("Cancel opening").click();
     h.run_steps(3);
-    let ready = || LearnedRepository {
-        index: sample_index(),
-        analysis: Analysis::new(),
-        warning: None,
-    };
+    let ready = || LearnedRepository::new(sample_index(), Analysis::new(), None);
     assert!(detached.send(Ok(ready())).is_err());
     h.run_steps(2);
     assert_original(h.state());
@@ -693,11 +689,11 @@ fn finishing_a_learn_lands_on_repo_101() {
         .state_mut()
         .repository_open
         .start_controlled("sample".into())
-        .send(Ok(LearnedRepository {
-            index: sample_index(),
-            analysis: Analysis::new(),
-            warning: None,
-        }))
+        .send(Ok(LearnedRepository::new(
+            sample_index(),
+            Analysis::new(),
+            None
+        )))
         .is_ok());
     harness.state_mut().poll_progress();
     harness.run_steps(2);
@@ -1011,6 +1007,7 @@ fn session_round_trips_through_storage() {
         recent_repos: vec!["/tmp/a".to_owned(), "/tmp/b".to_owned()],
         graph_layout: crate::graph::filter::GraphLayout::Layered,
         density: theme::Density::Compact,
+        reduce_motion: true,
     };
 
     let mut storage = MemStorage::default();
@@ -1277,4 +1274,347 @@ fn search_focus_centers_and_pulses_in_both_graph_layouts() {
         h.run_steps(60);
         assert!(pulse().is_none(), "the pulse should expire");
     }
+}
+
+#[test]
+fn atlas_navigates_from_a_learned_index_to_the_source() {
+    let mut h = harness();
+    h.state_mut().adopt_repository(
+        "sample".into(),
+        LearnedRepository::new(sample_index(), Analysis::new(), None),
+    );
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Atlas);
+    h.get_by_label("Exact only").click();
+    h.run_steps(2);
+    h.get_by_label("File impact").click();
+    h.run_steps(2);
+    assert!(dump_tree(&h).contains("potential dependents"));
+    h.get_by_label("Ask AI").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Send to local model").is_some());
+    assert!(h.query_by_label("Hosted API").is_some());
+}
+
+#[test]
+fn atlas_opens_indexed_file_and_returns_at_small_width() {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(760., 480.))
+        .build_eframe(|cc| App::new(cc));
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    h.get_by_label("Open source").click();
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert!(h.state().open_file.is_some());
+    h.get_by_label("Atlas").click();
+    h.run_steps(3);
+    assert!(h.state().show_sidebar);
+    assert!(h.query_by_label("Dependency map").is_some());
+}
+
+#[test]
+fn atlas_evidence_routes_to_verified_call_site() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let a = h.state_mut();
+    a.adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    a.atlas.follow(Some(&Selection::Symbol("tool.py:9".into())));
+    h.run_steps(3);
+    h.get_by_label("Inspect tool.py:6").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().open_file.as_deref(), Some("tool.py"));
+    assert_eq!(h.state().mode, Mode::Text);
+}
+
+#[test]
+fn atlas_tour_navigates_beyond_twenty_and_resets_on_switch() {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(760., 480.))
+        .build_eframe(|cc| App::new(cc));
+    let mut idx = sample_index();
+    for i in 0..80 {
+        let mut file = idx.files[0].clone();
+        file.path = format!("src/item_{i:02}.rs");
+        file.is_entrypoint = false;
+        idx.files.push(file);
+    }
+    let learned = LearnedRepository::new(idx, Default::default(), None);
+    let twentieth = learned.catalog.tour[19].path.clone();
+    let next = learned.catalog.tour[20].clone();
+    let next_label = format!("21. {}", next.path);
+    h.state_mut().adopt_repository("first".into(), learned);
+    h.state_mut()
+        .atlas
+        .follow(Some(&Selection::File(twentieth.clone())));
+    h.run_steps(3);
+    h.get_by_label("Tour").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("20 of 81").is_some());
+    h.get_by_label("Next").click();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::File(next.path)));
+    assert!(h.query_by_label("21 of 81").is_some());
+    assert!(h.query_by_label(&next.why).is_some());
+    h.get_by_label("Previous").click();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::File(twentieth)));
+    h.key_press(egui::Key::J);
+    h.run_steps(3);
+    assert!(h.query_by_label("21 of 81").is_some());
+    h.key_press(egui::Key::K);
+    h.run_steps(3);
+    assert!(h.query_by_label("20 of 81").is_some());
+
+    h.get_by_role_and_label(accesskit::Role::Label, &next_label)
+        .click();
+    h.run_steps(3);
+    assert!(h.query_by_label("21 of 81").is_some());
+
+    h.state_mut().adopt_repository(
+        "second".into(),
+        LearnedRepository::new(sample_index(), Default::default(), None),
+    );
+    h.run_steps(3);
+    h.get_by_label("Tour").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("1 of 1").is_some());
+}
+
+#[test]
+#[ignore = "opt-in local profiling with a disposable RW_BENCH_ROOT"]
+fn atlas_frame_profile() {
+    use std::time::Instant;
+
+    let root = PathBuf::from(std::env::var_os("RW_BENCH_ROOT").expect("set RW_BENCH_ROOT"));
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let files = idx.files.len();
+    let start = Instant::now();
+    let learned = LearnedRepository::new(idx, analysis, None);
+    let preparation = start.elapsed();
+    let start = Instant::now();
+    let mut h = harness();
+    let shell = start.elapsed();
+    let start = Instant::now();
+    h.state_mut().adopt_repository(root, learned);
+    let adoption = start.elapsed();
+    let start = Instant::now();
+    h.step();
+    let first = start.elapsed();
+    h.run_steps(2);
+    h.get_by_label("Tour").click();
+    h.run_steps(3);
+    let catalog = h.state().atlas.catalog.clone();
+    assert!(catalog.tour.len() >= 100);
+    let mut frames = Vec::new();
+    for i in 0..100 {
+        let stop = &catalog.tour[i * catalog.tour.len() / 100];
+        let selection = Selection::File(stop.path.clone());
+        let start = Instant::now();
+        h.state_mut().atlas.follow(Some(&selection));
+        h.step();
+        frames.push(start.elapsed());
+        assert_eq!(h.state().selection.as_ref(), Some(&selection));
+    }
+    frames.sort_unstable();
+    println!("files {files}, prepare {preparation:?}, shell {shell:?}, adopt {adoption:?}, first {first:?}, navigate p50 {:?}, p95 {:?}, max {:?}", frames[49], frames[94], frames[99]);
+}
+
+#[test]
+fn project_overview_to_inspector_and_saved_filter() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .finish_open(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    h.get_by_label("Explore dependencies").click();
+    h.run_steps(3);
+    h.get_by_label("Exact only").click();
+    h.run_steps(2);
+    h.get_by_label("Pin map").click();
+    h.run_steps(2);
+    h.get_by_label("Inspector").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Edit file").is_some());
+    h.get_by_label("Summary").click();
+    h.run_steps(2);
+    assert!(h.query_by_label("Static evidence").is_some());
+    h.get_by_label("Impact").click();
+    h.run_steps(2);
+    h.get_by_label("Tests only").click();
+    h.run_steps(2);
+    h.get_by_label("Run").click();
+    h.run_steps(2);
+    assert!(h
+        .query_by_label("No run loaded. Use Runtime on the map to import a call trace.")
+        .is_some());
+    h.get_by_label("Ask").click();
+    h.run_steps(3);
+    h.get_by_label("Hosted API").click();
+    h.run_steps(2);
+    h.get_by_label("Trace calls").click();
+    h.run_steps(2);
+    h.get_by_label("Local model").click();
+    h.run_steps(2);
+    assert_eq!(h.state().atlas.assistant.sends, 0);
+    h.get_by_label("Source").click();
+    h.run_steps(2);
+    h.get_by_label("Canvas only").click();
+    h.run_steps(3);
+    assert!(h.state().atlas.expanded);
+    assert!(h.query_by_label("Edit file").is_none());
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert!(h.query_by_label("Edit file").is_some());
+    let path = match h.state().selection.as_ref().unwrap() {
+        Selection::File(path) => path.clone(),
+        _ => panic!("expected file"),
+    };
+    h.get_by_label("Exact only").click();
+    h.run_steps(2);
+    h.get_by_label("Saved").click();
+    h.run_steps(3);
+    h.get_by_label(&path).click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Unpin").is_some());
+    h.get_by_label("Health").click();
+    h.run_steps(3);
+    assert_eq!(h.state().workspace.page, Page::Health);
+}
+
+#[test]
+fn atlas_source_focus_and_history_preserve_a_dirty_buffer() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let app = h.state_mut();
+    app.adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    let path = "tool.py";
+    app.atlas.follow(Some(&Selection::File(path.into())));
+    app.workspace.inspector = true;
+    h.run_steps(3);
+    h.get_by_label("Edit file").click_accesskit();
+    h.run_steps(2);
+    let app = h.state_mut();
+    app.editor_buffers
+        .get_mut(path)
+        .unwrap()
+        .push_str("\n# local edit\n");
+    app.dirty_edits.insert(path.into());
+    app.set_mode(Mode::Atlas);
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("Unsaved buffer").is_some());
+    h.get_by_label_contains("def step_one").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::Symbol("tool.py:9".into()))
+    );
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::File(path.into())));
+    h.get_by_label("Forward").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::Symbol("tool.py:9".into()))
+    );
+    assert!(h.state().dirty_edits.contains(path));
+    assert!(h.state().editor_buffers[path].ends_with("# local edit\n"));
+}
+
+#[test]
+fn atlas_drill_from_class_to_method_and_trace() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/basket");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    for label in [
+        "Basket    ·    Class",
+        "save    ·    Method",
+        "Trace total ",
+    ] {
+        h.get_by_label("Drill down").click_accesskit();
+        h.run_steps(3);
+        h.get_by_label_contains(label).click_accesskit();
+        h.run_steps(3);
+    }
+    assert!(h.query_by_label_contains("Indexed references").is_some());
+}
+
+#[test]
+fn editor_save_keep_and_discard_round_trip_on_disk() {
+    let mut h = harness();
+    let root = std::env::temp_dir().join(format!(
+        "rw-edits-{}-{:?}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&root).unwrap();
+    let path = "sample.py";
+    let disk = root.join(path);
+    std::fs::write(&disk, "old").unwrap();
+    std::fs::write(root.join("next.py"), "next").unwrap();
+    let app = h.state_mut();
+    app.adopt_repository(
+        root.clone(),
+        LearnedRepository::new(sample_index(), Analysis::new(), None),
+    );
+    app.open_in_tabs(path.into());
+    app.editor_buffers.insert(path.into(), "saved".into());
+    app.dirty_edits.insert(path.into());
+    app.save_open_file();
+    assert_eq!(std::fs::read_to_string(&disk).unwrap(), "saved");
+    assert!(!app.dirty_edits.contains(path));
+    app.editor_buffers.insert(path.into(), "draft".into());
+    app.dirty_edits.insert(path.into());
+    app.request_close_tab(0);
+    h.run_steps(3);
+    h.get_by_label("Keep editing").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().editor_buffers[path], "draft");
+    let app = h.state_mut();
+    app.request_close_tab(0);
+    // A newly opened file must not be discarded by a stale tab index.
+    app.open_in_tabs("next.py".into());
+    app.tabs.swap(0, 1);
+    app.activate_tab(0);
+    h.run_steps(3);
+    h.get_by_label("Discard").click_accesskit();
+    h.run_steps(3);
+    let app = h.state_mut();
+    assert_eq!(app.tabs[0].file.as_deref(), Some("next.py"));
+    assert!(!app.editor_buffers.contains_key(path));
+    assert!(!app.dirty_edits.contains(path));
+    app.open_in_tabs(path.into());
+    assert_eq!(app.editor_buffers[path], "saved");
+    assert_eq!(std::fs::read_to_string(disk).unwrap(), "saved");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn atlas_accessible_connection_opens_source() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, a) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let app = h.state_mut();
+    app.adopt_repository(root, LearnedRepository::new(idx, a, None));
+    app.atlas
+        .follow(Some(&Selection::Symbol("tool.py:9".into())));
+    h.run_steps(3);
+    h.get_by_label("Open evidence from tool.py:4")
+        .click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().open_file.as_deref(), Some("tool.py"));
+    assert_eq!(h.state().mode, Mode::Text);
 }
