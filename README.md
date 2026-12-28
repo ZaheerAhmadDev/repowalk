@@ -1,22 +1,48 @@
 # RepoWalk
 
-![RepoWalk Atlas showing the sample code and its indexed relationships](docs/assets/atlas.png)
-
 **A local-first desktop explorer for unfamiliar codebases.** Start at an entry point, explore one dependency neighborhood at a time and open the source behind each link. No AI service, account, or API key is required.
 
-[View the screenshot walkthrough](docs/workspace-gallery.md) · [Try the bundled example](#quick-start) · [Explore the workflow](#a-first-walkthrough) · [Architecture and internals](docs/architecture.md) · [Upstream project](https://github.com/ZaheerAhmadDev/repowalk)
+[![Atlas shows three callers of checkout, two outgoing links and the highlighted Python function](docs/assets/review/callers.png)](docs/assets/review/callers.png)
+
+[See more screenshots](#repowalk-in-pictures) · [Try the bundled example](#quick-start) · [Explore the workflow](#a-first-walkthrough) · [Architecture and internals](docs/architecture.md) · [Upstream project](https://github.com/ZaheerAhmadDev/repowalk)
 
 ## Quick start
 
 Build this fork from source with [Rust 1.95 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
 
 ```sh
-git clone --branch revamp/visual-workspace https://github.com/hassanraza-ai/repowalk.git
+git clone --branch main https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
 cargo run --release -p repowalk-gui -- ./fixtures/sample
 ```
 
 Use `.` to explore RepoWalk itself, pass a different directory, or open one from the app. The first build downloads Rust dependencies; the analysis itself runs locally.
+
+## RepoWalk in pictures
+
+These desktop screenshots follow an example checkout feature. Select an image to see the source lines and labels at full size.
+
+| Where should I start? | Which functions need a closer look? |
+| --- | --- |
+| [![Overview suggests main.py and groups the orders and shipping components by size](docs/assets/review/workspace.png)](docs/assets/review/workspace.png) | [![Health ranks modules by complexity and lists functions worth inspecting](docs/assets/review/health.png)](docs/assets/review/health.png) |
+| **Overview** suggests an entry point and maps links between components. | **Health** shows where complexity is concentrated. |
+
+| What happens after a click? | Where does the request go? |
+| --- | --- |
+| [![A TypeScript click leads to a possible Python checkout route, with unresolved calls marked as gaps](docs/assets/review/journey.png)](docs/assets/review/journey.png) | [![Two local Git checkouts share a checkout path, with the Python route open at its commit](docs/assets/review/service-evidence.png)](docs/assets/review/service-evidence.png) |
+| **Find evidence** follows a click to a possible API handler and marks gaps. | **Services** matches request paths across local repositories and opens the committed code. |
+
+| What changed in this patch? | Which lines did the test cover? |
+| --- | --- |
+| [![Before and after maps show new links from api.py and test_checkout.py to checkout.py](docs/assets/review/review-map.png)](docs/assets/review/review-map.png) | [![Imported LCOV data shows hits and misses in the shipping function beside its dependency map](docs/assets/review/lcov.png)](docs/assets/review/lcov.png) |
+| **Changes** shows how a patch adds two callers to checkout. | **Run** shows which shipping lines the imported coverage report recorded as executed. |
+
+| Where does this value come from? | What can I learn offline? |
+| --- | --- |
+| [![The total combines subtotal and fee, with a possible link to a later localStorage read](docs/assets/review/value-storage.png)](docs/assets/review/value-storage.png) | [![The Ask inspector separates offline evidence from the editable prompt for a local model or hosted API](docs/assets/review/ask-panel.png)](docs/assets/review/ask-panel.png) |
+| **Trace** follows the basket total from a calculation to a possible storage read. | **Ask** shows offline findings and lets you review a prompt before sending it to a model. |
+
+[Walk through all 39 screenshots and run the examples locally](docs/workspace-gallery.md)
 
 ## Explore in Atlas
 
