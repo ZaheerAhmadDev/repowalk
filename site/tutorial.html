@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="An eight-minute Urdu and English tutorial. Follow the new fee from the Git diff to the Python test, then check the coverage in RepoWalk."
+      content="Learn RepoWalk with Flask 3.1.2, two real tests and a repeatable investigation. English narration and captions."
     />
     <meta name="color-scheme" content="dark" />
-    <title>Checkout lab · RepoWalk</title>
+    <title>Flask field guide · RepoWalk</title>
     <link rel="icon" href="media/mark.svg" />
     <link rel="stylesheet" href="css/walk.css" />
     <script defer src="js/walk.js"></script>
@@ -36,160 +36,200 @@
     <main id="main" class="wrap">
       <section class="watch">
         <div class="eyebrow">
-          Python lab &nbsp; / &nbsp; Urdu + English &nbsp; / &nbsp; 8:15
+          Field guide &nbsp; / &nbsp; Flask 3.1.2 &nbsp; / &nbsp; English
         </div>
-        <h1>Did the test <em>catch the fee?</em></h1>
-        <div class="theater">
+        <h1>Inside Flask <em>with RepoWalk</em></h1>
+        <div class="theater field">
           <video
             controls
             playsinline
             preload="metadata"
             width="1280"
             height="720"
-            poster="media/cover.png"
-            src="media/RepoWalk-Tutorial.mp4"
-            aria-label="Checkout review with Urdu and English narration"
+            aria-label="English field guide to RepoWalk"
+            poster="media/flask.png"
+            src="media/RepoWalk-Flask.mp4"
           >
             <track
-              kind="subtitles"
-              src="media/en.vtt"
+              kind="captions"
+              src="media/flask.vtt"
               label="English"
               srclang="en"
               default
             />
-            <track
-              kind="subtitles"
-              src="media/ur.vtt"
-              label="اردو"
-              srclang="ur"
-            />
           </video>
           <div class="chapters" role="group" aria-label="Play a chapter">
-            <button data-time="0.000"><span>00:00</span>The missing fee</button
-            ><button data-time="32.000">
-              <span>00:32</span>Build the checkout lab</button
-            ><button data-time="96.250"><span>01:36</span>Read the patch</button
-            ><button data-time="158.500">
-              <span>02:38</span>Trace the callers</button
-            ><button data-time="246.042">
-              <span>04:06</span>Run the local test</button
-            ><button data-time="302.833">
-              <span>05:02</span>Inspect line coverage</button
-            ><button data-time="359.708">
-              <span>05:59</span>Add an international order</button
-            ><button data-time="416.625">
-              <span>06:56</span>Verify both prices</button
-            ><button data-time="475.500">
-              <span>07:55</span>Review checklist
-            </button>
+            <button data-time="0.000"><span>00:00</span>The Flask puzzle</button
+            ><button data-time="28.042">
+              <span>00:28</span>Build and index</button
+            ><button data-time="68.875">
+              <span>01:08</span>Overview and tour</button
+            ><button data-time="104.833">
+              <span>01:44</span>Atlas and impact</button
+            ><button data-time="170.042"><span>02:50</span>Find and read</button
+            ><button data-time="214.458">
+              <span>03:34</span>Trace the value</button
+            ><button data-time="284.583">
+              <span>04:44</span>Inspect callers</button
+            ><button data-time="332.542">
+              <span>05:32</span>Flow, graphs and diagrams</button
+            ><button data-time="381.833">
+              <span>06:21</span>Command line tools</button
+            ><button data-time="432.500">
+              <span>07:12</span>Measure two tests</button
+            ><button data-time="511.833">
+              <span>08:31</span>Import a call trace</button
+            ><button data-time="531.167"><span>08:51</span>Read twice</button
+            ><button data-time="561.208">
+              <span>09:21</span>Review a real commit</button
+            ><button data-time="610.708">
+              <span>10:10</span>Compare architecture</button
+            ><button data-time="665.458">
+              <span>11:05</span>Routes, services and storage</button
+            ><button data-time="719.333"><span>11:59</span>Optional AI</button
+            ><button data-time="764.000">
+              <span>12:44</span>Workspace controls</button
+            ><button data-time="837.958">
+              <span>13:57</span>Reports and guardrails</button
+            ><button data-time="884.500"><span>14:44</span>Practice</button>
           </div>
         </div>
         <div class="resources">
-          <a download href="media/RepoWalk-Tutorial.mp4">↓ MP4 · 13.7 MiB</a
-          ><a download href="media/en.vtt">English VTT</a
-          ><a download href="media/ur.vtt" lang="ur" dir="rtl">اردو سب ٹائٹل</a
-          ><a href="#lab">Jump to commands ↓</a>
+          <a href="media/RepoWalk-Flask.mp4" download>↓ MP4 · 15:08</a
+          ><a href="media/flask.vtt" download>English captions</a
+          ><a href="#lab">Run the lab ↓</a
+          ><a href="index.html#launch">60-second film</a
+          ><a href="checkout.html">Earlier checkout tutorial</a>
         </div>
       </section>
       <article id="lab" class="block">
-        <div class="eyebrow">Follow along</div>
-        <h2>Run the checkout lab</h2>
-        <h3>1. Prepare the lab</h3>
+        <div class="eyebrow">Reproduce the investigation</div>
+        <h2>One message, two reads</h2>
         <p>
-          Use a Bash terminal with Git, Rust 1.95+, Python 3, pip and venv.
-          Already cloned RepoWalk? Start at the build command from its root. Use
-          new sibling directories for the demo and virtual environment.
+          Why can Flask read a message twice after removing it from the session?
+          Start from
+          <a
+            href="https://github.com/pallets/flask/blob/2c1b30d0503cfb064f1cb252e6614a06915a362a/src/flask/helpers.py#L352"
+            >the reader at line 352</a
+          >. Check the call at
+          <a
+            href="https://github.com/pallets/flask/blob/2c1b30d0503cfb064f1cb252e6614a06915a362a/tests/test_basic.py#L604"
+            >line 604 of the upstream test</a
+          >. Two writes and a single read leave that question open.
+        </p>
+        <h3>1. Open the release</h3>
+        <p>
+          Use a new workspace with Bash, Git, Rust 1.95+, Python 3.12, pip and
+          venv. The desktop app needs a graphical session. These commands put
+          both repositories side by side.
         </p>
         <div class="snippet">
           <pre><code>git clone https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
-cargo build --release -p repowalk-gui
-python3 scripts/tutorial_demo.py ../checkout-demo
-python3 -m venv ../rw-env
-source ../rw-env/bin/activate
-python -m pip install pytest coverage</code></pre>
-          <button type="button" class="copy">Copy</button>
+cargo build --release -p repowalk-cli -p repowalk-gui
+export PATH=&quot;$PWD/target/release:$PATH&quot;
+cd ..
+git clone --depth 12 -b 3.1.2 https://github.com/pallets/flask.git
+git -C flask rev-parse --short HEAD
+repowalk-gui flask</code></pre>
+          <button class="copy" type="button">Copy</button>
         </div>
-        <h3>2. Open the desktop app</h3>
+        <h3>2. Find the reader</h3>
         <p>
-          In a second terminal at the RepoWalk root, open the lab. In Changes,
-          select shipping/quote.py. Compare architecture, then follow
-          checkout.py to quote.py in Explore → Atlas. Turn off Group by
-          component to see individual files.
+          From a second terminal in the workspace, inspect the name-only hop
+          between test and helper. Compare Atlas with Exact only on and off.
+          Open Diagrams → Control flow and find the cache check at line 384.
         </p>
         <div class="snippet">
-          <pre><code>./target/release/repowalk-gui ../checkout-demo</code></pre>
-          <button type="button" class="copy">Copy</button>
+          <pre><code>export PATH=&quot;$PWD/repowalk/target/release:$PATH&quot;
+repowalk learn flask
+repowalk map flask
+repowalk tour flask
+repowalk find get_flashed_messages flask
+repowalk explain get_flashed_messages flask
+repowalk flow test_flashes get_flashed_messages flask
+repowalk refs src/flask/helpers.py:352 flask
+repowalk variables src/flask/helpers.py flask</code></pre>
+          <button class="copy" type="button">Copy</button>
         </div>
-        <h3>3. Measure the local order</h3>
+        <h3>3. Run two real tests</h3>
         <p>
-          Return to the first terminal. Run only the checkout test in this
-          trusted lab. The API and browser files are examples for static
-          analysis. The shipping module should report 75% with lines 10, 13 and
-          17 missing.
+          Review the upstream checkout before executing its tests. Use the
+          pinned pytest version for this tag. The extraction keeps the nine
+          executable lines in the reader, plus the LCOV file header and
+          terminator.
         </p>
         <div class="snippet">
-          <pre><code>cd ../checkout-demo
-python -m coverage run -m pytest -q test_checkout.py
-python -m coverage report -m shipping/quote.py
-python -m coverage lcov --include=shipping/quote.py -o ../local.info</code></pre>
-          <button type="button" class="copy">Copy</button>
+          <pre><code>python3 -m venv env
+source env/bin/activate
+python -m pip install Flask==3.1.2 pytest==8.3.5 coverage
+cd flask
+export PYTHONPATH=src
+for case in flashes extended_flashing; do
+  python -m coverage run -m pytest -q &quot;tests/test_basic.py::test_$case&quot;
+  python -m coverage lcov --include=src/flask/helpers.py -o &quot;../$case.info&quot;
+  awk &#x27;/^SF:|^DA:38[3-9],|^DA:39[01],|^end_of_record/&#x27; &quot;../$case.info&quot; &gt; &quot;../$case.short&quot;
+  cat &quot;../$case.short&quot;
+done</code></pre>
+          <button class="copy" type="button">Copy</button>
         </div>
-        <h3>4. Inspect the missing call</h3>
+        <h3>4. Verify the two reports</h3>
         <p>
-          Copy all of ../local.info. With quote.py in focus, choose Runtime →
-          Line coverage, paste the report and click Load coverage. Open
-          Inspector → Run. Select L13 to see where the local zone skips the fee.
-          “Test unknown” means the file has no per-test label. A zero means the
-          line was missed during this run.
+          In Atlas, focus get_flashed_messages. Choose Runtime → Line coverage.
+          Paste the contents of the first .short file and load it. Under
+          Inspector → Run, seven of nine lines show hits. Repeat with the second
+          file. Lines 388 and 391 change from zero to one. These results
+          describe the selected lines only.
         </p>
-        <a class="screen" href="media/before.webp"
-          ><img
-            width="1600"
-            height="1000"
-            src="media/before.webp"
-            alt="Before · 9 of 12 statements covered"
-            loading="lazy"
-          /><span>Before · 9 of 12 statements covered ↗</span></a
-        >
-        <h3>5. Test the international rate</h3>
+        <h3>5. Record a call and read twice</h3>
         <p>
-          Append this function to test_checkout.py with two blank lines above
-          it. Keep the existing test. The same notebook costs 350 cents to ship
-          locally. For international delivery, add 500 cents for the zone and 15
-          for the new surcharge.
-        </p>
-        <div class="snippet">
-          <pre><code>def test_international():
-    result = checkout([(&quot;Notebook&quot;, 1, 350)], &quot;international&quot;)
-    assert result[&quot;postage&quot;] == 865</code></pre>
-          <button type="button" class="copy">Copy</button>
-        </div>
-        <h3>6. Verify both prices</h3>
-        <p>
-          Save and rerun from checkout-demo. Replace the report in Runtime with
-          ../after.info. Both tests should pass. Lines 13 and 17 now have hits,
-          leaving line 10 uncovered. For practice, try an empty basket and
-          predict the postage first.
+          Review <a href="flask_lab.py">flask_lab.py</a> in the RepoWalk
+          checkout. From the Flask root, run the profiler and copy the last JSON
+          line into Runtime → Call trace → Match trace. The next command reads
+          the message twice in one request. For the exercise, predict what the
+          final command returns when the first call excludes the message
+          category.
         </p>
         <div class="snippet">
-          <pre><code>python -m coverage run -m pytest -q test_checkout.py
-python -m coverage report -m shipping/quote.py
-python -m coverage lcov --include=shipping/quote.py -o ../after.info</code></pre>
-          <button type="button" class="copy">Copy</button>
+          <pre><code>python ../repowalk/site/flask_lab.py trace
+python ../repowalk/site/flask_lab.py
+python ../repowalk/site/flask_lab.py filtered</code></pre>
+          <button class="copy" type="button">Copy</button>
         </div>
-        <a class="screen" href="media/after.webp"
-          ><img
-            width="1600"
-            height="1000"
-            src="media/after.webp"
-            alt="After · 11 of 12 statements covered"
-            loading="lazy"
-          /><span>After · 11 of 12 statements covered ↗</span></a
-        >
+        <details>
+          <summary>Check the answer</summary>
+          <p>
+            The first filtered result is empty. The second read still includes
+            the pair <code>("info", "Saved")</code>. Line 386 caches the
+            original list before line 388 applies a filter to a local variable.
+          </p>
+        </details>
+        <h3>6. Compare and export</h3>
         <p>
-          Recorded in the RepoWalk desktop app with synthetic Urdu and English
-          narration. Use the player’s captions menu to switch languages.
+          In Changes, compare <code>49b7e7b</code> with <code>9822a03</code>.
+          Open Compare architecture and inspect the streaming refactor. It
+          touches helpers.py for a separate reason. Return to the parent folder
+          to export your results. Use a fresh checkout for the report path.
+        </p>
+        <div class="snippet">
+          <pre><code>cd ..
+repowalk complexity --by function --top 3 flask
+repowalk graph --scope cfg --symbol get_flashed_messages --format svg flask &gt; reader.svg
+repowalk report flask &gt; flask/architecture.md</code></pre>
+          <button class="copy" type="button">Copy</button>
+        </div>
+        <p>
+          For the cross-service, browser storage and request examples see the
+          <a
+            href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/workspace-gallery.md"
+            >workspace gallery</a
+          >. The AI section covers configuration and prompt review. No model
+          request was sent.
+        </p>
+        <p>
+          Recorded with RepoWalk using synthetic English narration. Flask source
+          and tests © 2010 Pallets.
+          <a href="media/Flask-LICENSE.txt">License and disclaimer</a>.
         </p>
       </article>
     </main>

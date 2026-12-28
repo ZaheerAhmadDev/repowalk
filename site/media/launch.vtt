@@ -1,0 +1,41 @@
+WEBVTT
+
+00:00:00.250 --> 00:00:05.750
+Thirty-five thousand lines of
+code. Where would you start?
+
+00:00:06.250 --> 00:00:11.750
+Here's a real question. Why can
+Flask read a message twice?
+
+00:00:12.250 --> 00:00:17.750
+Open Flask in RepoWalk. Search for
+the function that reads messages.
+
+00:00:18.250 --> 00:00:23.750
+Six possible callers. Pick a
+test and jump to the line.
+
+00:00:24.250 --> 00:00:29.750
+Follow the code. The first read
+removes the message from the session.
+
+00:00:30.250 --> 00:00:35.750
+But look here. Flask keeps a copy
+for the rest of that request.
+
+00:00:36.250 --> 00:00:41.750
+Run the test. Bring the
+coverage back into the map.
+
+00:00:42.250 --> 00:00:47.750
+Now compare a second test. Watch
+the category filter light up.
+
+00:00:48.250 --> 00:00:53.750
+Check the history, pin your findings,
+and share the source behind them.
+
+00:00:54.250 --> 00:00:59.750
+Explore locally. Add a model
+if you want one. Try RepoWalk.

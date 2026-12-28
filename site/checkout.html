@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="An eight-minute Urdu and English tutorial. Follow the new fee from the Git diff to the Python test, then check the coverage in RepoWalk."
+    />
+    <meta name="color-scheme" content="dark" />
+    <title>Checkout lab · RepoWalk</title>
+    <link rel="icon" href="media/mark.svg" />
+    <link rel="stylesheet" href="css/walk.css" />
+    <script defer src="js/walk.js"></script>
+  </head>
+  <body>
+    <a href="#main" class="skip">Skip to content</a>
+    <header>
+      <div class="wrap bar">
+        <a class="logo" href="index.html"
+          ><img src="media/mark.svg" alt="" width="28" height="28" />RepoWalk</a
+        >
+        <nav>
+          <a href="index.html#workspace">Workspace</a
+          ><a href="tutorial.html">Tutorial</a
+          ><a
+            href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/workspace-gallery.md"
+            >Docs</a
+          >
+        </nav>
+        <a class="git" href="https://github.com/hassanraza-ai/repowalk"
+          >GitHub ↗</a
+        >
+      </div>
+    </header>
+    <main id="main" class="wrap">
+      <section class="watch">
+        <div class="eyebrow">
+          Python lab &nbsp; / &nbsp; Urdu + English &nbsp; / &nbsp; 8:15
+        </div>
+        <h1>Did the test <em>catch the fee?</em></h1>
+        <div class="theater">
+          <video
+            controls
+            playsinline
+            preload="metadata"
+            width="1280"
+            height="720"
+            poster="media/cover.png"
+            src="media/RepoWalk-Tutorial.mp4"
+            aria-label="Checkout review with Urdu and English narration"
+          >
+            <track
+              kind="subtitles"
+              src="media/en.vtt"
+              label="English"
+              srclang="en"
+              default
+            />
+            <track
+              kind="subtitles"
+              src="media/ur.vtt"
+              label="اردو"
+              srclang="ur"
+            />
+          </video>
+          <div class="chapters" role="group" aria-label="Play a chapter">
+            <button data-time="0.000"><span>00:00</span>The missing fee</button
+            ><button data-time="32.000">
+              <span>00:32</span>Build the checkout lab</button
+            ><button data-time="96.250"><span>01:36</span>Read the patch</button
+            ><button data-time="158.500">
+              <span>02:38</span>Trace the callers</button
+            ><button data-time="246.042">
+              <span>04:06</span>Run the local test</button
+            ><button data-time="302.833">
+              <span>05:02</span>Inspect line coverage</button
+            ><button data-time="359.708">
+              <span>05:59</span>Add an international order</button
+            ><button data-time="416.625">
+              <span>06:56</span>Verify both prices</button
+            ><button data-time="475.500">
+              <span>07:55</span>Review checklist
+            </button>
+          </div>
+        </div>
+        <div class="resources">
+          <a download href="media/RepoWalk-Tutorial.mp4">↓ MP4 · 13.7 MiB</a
+          ><a download href="media/en.vtt">English VTT</a
+          ><a download href="media/ur.vtt" lang="ur" dir="rtl">اردو سب ٹائٹل</a
+          ><a href="#lab">Jump to commands ↓</a>
+        </div>
+      </section>
+      <article id="lab" class="block">
+        <div class="eyebrow">Follow along</div>
+        <h2>Run the checkout lab</h2>
+        <h3>1. Prepare the lab</h3>
+        <p>
+          Use a Bash terminal with Git, Rust 1.95+, Python 3, pip and venv.
+          Already cloned RepoWalk? Start at the build command from its root. Use
+          new sibling directories for the demo and virtual environment.
+        </p>
+        <div class="snippet">
+          <pre><code>git clone https://github.com/hassanraza-ai/repowalk.git
+cd repowalk
+cargo build --release -p repowalk-gui
+python3 scripts/tutorial_demo.py ../checkout-demo
+python3 -m venv ../rw-env
+source ../rw-env/bin/activate
+python -m pip install pytest coverage</code></pre>
+          <button type="button" class="copy">Copy</button>
+        </div>
+        <h3>2. Open the desktop app</h3>
+        <p>
+          In a second terminal at the RepoWalk root, open the lab. In Changes,
+          select shipping/quote.py. Compare architecture, then follow
+          checkout.py to quote.py in Explore → Atlas. Turn off Group by
+          component to see individual files.
+        </p>
+        <div class="snippet">
+          <pre><code>./target/release/repowalk-gui ../checkout-demo</code></pre>
+          <button type="button" class="copy">Copy</button>
+        </div>
+        <h3>3. Measure the local order</h3>
+        <p>
+          Return to the first terminal. Run only the checkout test in this
+          trusted lab. The API and browser files are examples for static
+          analysis. The shipping module should report 75% with lines 10, 13 and
+          17 missing.
+        </p>
+        <div class="snippet">
+          <pre><code>cd ../checkout-demo
+python -m coverage run -m pytest -q test_checkout.py
+python -m coverage report -m shipping/quote.py
+python -m coverage lcov --include=shipping/quote.py -o ../local.info</code></pre>
+          <button type="button" class="copy">Copy</button>
+        </div>
+        <h3>4. Inspect the missing call</h3>
+        <p>
+          Copy all of ../local.info. With quote.py in focus, choose Runtime →
+          Line coverage, paste the report and click Load coverage. Open
+          Inspector → Run. Select L13 to see where the local zone skips the fee.
+          “Test unknown” means the file has no per-test label. A zero means the
+          line was missed during this run.
+        </p>
+        <a class="screen" href="media/before.webp"
+          ><img
+            width="1600"
+            height="1000"
+            src="media/before.webp"
+            alt="Before · 9 of 12 statements covered"
+            loading="lazy"
+          /><span>Before · 9 of 12 statements covered ↗</span></a
+        >
+        <h3>5. Test the international rate</h3>
+        <p>
+          Append this function to test_checkout.py with two blank lines above
+          it. Keep the existing test. The same notebook costs 350 cents to ship
+          locally. For international delivery, add 500 cents for the zone and 15
+          for the new surcharge.
+        </p>
+        <div class="snippet">
+          <pre><code>def test_international():
+    result = checkout([(&quot;Notebook&quot;, 1, 350)], &quot;international&quot;)
+    assert result[&quot;postage&quot;] == 865</code></pre>
+          <button type="button" class="copy">Copy</button>
+        </div>
+        <h3>6. Verify both prices</h3>
+        <p>
+          Save and rerun from checkout-demo. Replace the report in Runtime with
+          ../after.info. Both tests should pass. Lines 13 and 17 now have hits,
+          leaving line 10 uncovered. For practice, try an empty basket and
+          predict the postage first.
+        </p>
+        <div class="snippet">
+          <pre><code>python -m coverage run -m pytest -q test_checkout.py
+python -m coverage report -m shipping/quote.py
+python -m coverage lcov --include=shipping/quote.py -o ../after.info</code></pre>
+          <button type="button" class="copy">Copy</button>
+        </div>
+        <a class="screen" href="media/after.webp"
+          ><img
+            width="1600"
+            height="1000"
+            src="media/after.webp"
+            alt="After · 11 of 12 statements covered"
+            loading="lazy"
+          /><span>After · 11 of 12 statements covered ↗</span></a
+        >
+        <p>
+          Recorded in the RepoWalk desktop app with synthetic Urdu and English
+          narration. Use the player’s captions menu to switch languages.
+        </p>
+      </article>
+    </main>
+    <footer class="wrap bar">
+      <a class="logo" href="index.html"
+        ><img src="media/mark.svg" width="23" height="23" alt="" />RepoWalk</a
+      >
+      <a href="reference.html">Original guide</a><a href="v2.html">v2 tour</a
+      ><a href="https://github.com/hassanraza-ai/repowalk/issues">Issues ↗</a
+      ><a href="https://github.com/hassanraza-ai/repowalk">Source ↗</a>
+    </footer>
+  </body>
+</html>

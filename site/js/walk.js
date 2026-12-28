@@ -14,7 +14,7 @@ function inspect(file) {
   document.querySelector(".evidence code").textContent = file.dataset.code;
 }
 files.forEach((file) => file.addEventListener("click", () => inspect(file)));
-const versions = all(".toggle button");
+const versions = all(".demo .toggle button");
 versions.forEach((toggle, index) =>
   toggle.addEventListener("click", () => {
     select(versions, toggle);
@@ -62,7 +62,7 @@ all(".copy").forEach((button) =>
   }),
 );
 
-const player = document.querySelector("video");
+const player = document.querySelector(".theater video");
 if (player) {
   const chapters = all("[data-time]");
   chapters.forEach((button) =>
@@ -83,4 +83,25 @@ if (player) {
   };
   sync();
   player.addEventListener("timeupdate", sync);
+}
+
+const film = document.querySelector("#film");
+if (film) {
+  const layouts = all("[data-layout]");
+  const changeLayout = (layout) => {
+    const format = layout.dataset.layout;
+    select(layouts, layout);
+    if (film.getAttribute("src") === "media/launch-" + format + ".mp4") return;
+    const time = film.ended ? 0 : film.currentTime;
+    const playing = !film.paused;
+    film.dataset.layout = format;
+    film.poster = "media/" + format + ".webp";
+    film.src = "media/launch-" + format + ".mp4";
+    if (time) film.currentTime = time;
+    if (playing) film.play().catch(() => film.focus());
+  };
+  layouts.forEach((button) =>
+    button.addEventListener("click", () => changeLayout(button)),
+  );
+  if (window.matchMedia("(max-width: 630px)").matches) changeLayout(layouts[1]);
 }

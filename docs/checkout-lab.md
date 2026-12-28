@@ -1,6 +1,6 @@
 # RepoWalk checkout lab
 
-[Watch the bilingual tutorial](https://hassanraza-ai.github.io/repowalk/tutorial.html) · [MP4](https://hassanraza-ai.github.io/repowalk/media/RepoWalk-Tutorial.mp4) · [English captions](../site/media/en.vtt) · [Urdu captions](../site/media/ur.vtt)
+[Watch the bilingual tutorial](https://hassanraza-ai.github.io/repowalk/checkout.html) · [MP4](https://hassanraza-ai.github.io/repowalk/media/RepoWalk-Tutorial.mp4) · [English captions](../site/media/en.vtt) · [Urdu captions](../site/media/ur.vtt)
 
 Spoken Urdu and English alternate throughout. Both subtitle tracks cover the full video. The narration uses synthetic voices.
 

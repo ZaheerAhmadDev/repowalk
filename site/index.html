@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Map code locally, trace calls to their source and check what a test actually ran. Explore the Python checkout tutorial in Urdu and English."
+      content="Map code locally, trace calls to their source and check what a test actually ran. Watch RepoWalk in action and explore Flask with an English video guide."
     />
     <meta name="color-scheme" content="dark" />
     <title>RepoWalk — Explore your codebase</title>
@@ -45,9 +45,7 @@
           </p>
           <div class="actions">
             <a href="#install" class="primary">Get started <span>↓</span></a
-            ><a href="tutorial.html" class="secondary"
-              >▷ &nbsp; Tutorial &nbsp; 8:15</a
-            >
+            ><a href="#launch" class="secondary">▷ &nbsp; Watch &nbsp; 1:00</a>
           </div>
         </div>
         <div
@@ -139,6 +137,52 @@
           </div>
         </div>
       </section>
+      <section class="block release" id="launch">
+        <div>
+          <div class="eyebrow">Launch film &nbsp; / &nbsp; 60 seconds</div>
+          <h2>One message.<br /><em>Two reads?</em></h2>
+          <p>
+            Follow a real Flask message from a test into the framework. Switch
+            formats to see the same investigation composed for a wide screen or
+            a phone.
+          </p>
+          <div
+            class="toggle formats"
+            role="group"
+            aria-label="Launch video layout"
+          >
+            <button type="button" aria-pressed="true" data-layout="landscape">
+              Landscape · 16:9</button
+            ><button type="button" aria-pressed="false" data-layout="portrait">
+              Portrait · 9:16
+            </button>
+          </div>
+          <div class="resources">
+            <a href="media/launch-landscape.mp4" download>↓ Landscape</a
+            ><a href="media/launch-portrait.mp4" download>↓ Portrait</a>
+          </div>
+        </div>
+        <div class="stage">
+          <video
+            id="film"
+            width="1920"
+            height="1080"
+            aria-label="RepoWalk launch film"
+            controls
+            playsinline
+            preload="none"
+            poster="media/landscape.webp"
+            src="media/launch-landscape.mp4"
+          >
+            <track
+              kind="captions"
+              src="media/launch.vtt"
+              srclang="en"
+              label="English"
+            />
+          </video>
+        </div>
+      </section>
       <section id="workspace" class="block">
         <div class="eyebrow">Inside the app</div>
         <h2>One change, three views.</h2>
@@ -192,17 +236,22 @@
             loading="lazy"
             width="1280"
             height="720"
-            alt="Watch the checkout tutorial in Urdu and English"
-            src="media/cover.png"
+            alt="Watch the RepoWalk field guide to Flask"
+            src="media/flask.png"
         /></a>
         <div>
-          <div class="eyebrow">Urdu + English &nbsp; / &nbsp; 8:15</div>
-          <h2>A passing test missed a fee.</h2>
+          <div class="eyebrow">
+            English &nbsp; / &nbsp; 19 chapters &nbsp; / &nbsp; 15:08
+          </div>
+          <h2>Inside Flask with RepoWalk</h2>
           <p>
-            Reproduce the gap in Python. Follow the call, add the missing test
-            and check the result on line 13.
+            Trace a function to six possible callers, compare two upstream
+            tests, and see why a message survives a second read.
           </p>
-          <a href="tutorial.html" class="primary">Watch the walkthrough →</a>
+          <a class="primary" href="tutorial.html">Watch the tutorial →</a>
+          <p>
+            <a href="checkout.html">Earlier checkout lab · Urdu + English</a>
+          </p>
         </div>
       </section>
       <section class="block" id="install">
