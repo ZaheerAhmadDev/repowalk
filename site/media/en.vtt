@@ -1,0 +1,448 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.750
+Assalamualaikum! Our checkout test passed.
+
+00:00:03.792 --> 00:00:08.167
+But did it actually check
+the new shipping fee?
+
+00:00:08.208 --> 00:00:12.208
+We'll use RepoWalk to follow
+a real call through a small
+
+00:00:12.250 --> 00:00:16.167
+Python project, then measure
+exactly which lines ran.
+
+00:00:16.208 --> 00:00:23.958
+Keep an eye on line thirteen. We'll change
+the test and see what happens to that line.
+
+00:00:24.000 --> 00:00:28.000
+You can follow this whole
+review offline once the tools
+
+00:00:28.042 --> 00:00:31.958
+are installed. You won't
+need a model or an API key.
+
+00:00:32.000 --> 00:00:35.333
+Start at the root of the RepoWalk repository.
+
+00:00:35.375 --> 00:00:40.042
+The commands below the video are
+for a Linux or Mac terminal.
+
+00:00:40.083 --> 00:00:44.667
+You'll need Git, Python,
+and Rust. If you already
+
+00:00:44.708 --> 00:00:48.792
+have the desktop app, skip the build step.
+
+00:00:48.833 --> 00:00:52.208
+Build the desktop package
+in release mode. The first
+
+00:00:52.250 --> 00:00:55.875
+build can take a few minutes,
+so pause here if needed.
+
+00:00:55.917 --> 00:00:59.417
+Now run the tutorial demo script. Choose a new
+
+00:00:59.458 --> 00:01:03.333
+folder next to RepoWalk,
+outside its Git history.
+
+00:01:03.375 --> 00:01:08.250
+It creates a small Git repository.
+The first commit contains
+
+00:01:08.292 --> 00:01:13.375
+the original code, and the changes
+are left for us to review.
+
+00:01:13.417 --> 00:01:17.208
+Create a virtual environment
+alongside the project and
+
+00:01:17.250 --> 00:01:21.417
+activate it. That keeps installed
+packages out of our map.
+
+00:01:21.458 --> 00:01:29.458
+Install two tools. Pytest runs the tests,
+and coverage records which lines execute.
+
+00:01:29.500 --> 00:01:32.250
+In a second terminal at the RepoWalk root,
+
+00:01:32.292 --> 00:01:36.208
+launch the desktop app with
+the path to the checkout demo.
+
+00:01:36.250 --> 00:01:40.167
+Start with Changes. Reading the patch first
+
+00:01:40.208 --> 00:01:44.250
+gives us a question to take into the graph.
+
+00:01:44.292 --> 00:01:47.792
+Look for the shipping
+folder and select quote.py.
+
+00:01:47.833 --> 00:01:51.667
+The removed line used to
+call the zone fee directly.
+
+00:01:51.708 --> 00:01:55.250
+The new line calls a helper
+named international fee.
+
+00:01:55.292 --> 00:01:59.958
+Scroll down and you'll find it adds
+fifteen cents to the zone fee.
+
+00:02:00.000 --> 00:02:04.750
+Notice the condition above it.
+This code applies to every
+
+00:02:04.792 --> 00:02:09.167
+zone except local.
+The name alone could mislead us.
+
+00:02:09.208 --> 00:02:12.792
+Now select the new test file.
+Which destination does
+
+00:02:12.833 --> 00:02:16.417
+it use? Take a second to
+read the second argument.
+
+00:02:16.458 --> 00:02:19.542
+It says local. The order contains a single
+
+00:02:19.583 --> 00:02:23.250
+notebook weighing three
+hundred and fifty grams.
+
+00:02:23.292 --> 00:02:26.125
+The test checks the postage on the receipt.
+
+00:02:26.167 --> 00:02:30.208
+It's a useful assertion,
+but it only covers the local price.
+
+00:02:30.250 --> 00:02:34.208
+Before writing a second test, let's see how
+
+00:02:34.250 --> 00:02:38.458
+this change reaches the rest of the project.
+
+00:02:38.500 --> 00:02:43.042
+Click Compare architecture.
+Read the labels at the top of each side,
+
+00:02:43.083 --> 00:02:46.750
+and check that you're comparing
+the intended versions.
+
+00:02:46.792 --> 00:02:51.042
+Find checkout in the earlier version.
+The sample program already
+
+00:02:51.083 --> 00:02:54.917
+used it. Now look for new
+connections on the other side.
+
+00:02:54.958 --> 00:02:59.750
+The new test also calls checkout.
+This gives us a short
+
+00:02:59.792 --> 00:03:04.250
+path to investigate without
+starting a web server.
+
+00:03:04.292 --> 00:03:08.375
+Close the comparison,
+switch to Explore, and select the
+
+00:03:08.417 --> 00:03:12.958
+entry file named main.py.
+Hide the sidebar if you need room.
+
+00:03:13.000 --> 00:03:17.500
+Read the central file first.
+On the right are its dependencies.
+
+00:03:17.542 --> 00:03:20.917
+Click the card for checkout to move the focus.
+
+00:03:20.958 --> 00:03:25.708
+On the left you can see who
+uses checkout. On the right,
+
+00:03:25.750 --> 00:03:30.250
+look for stock, the shipping quote,
+and the receipt.
+
+00:03:30.292 --> 00:03:34.167
+Open the checkout source and
+read these three calls in order.
+
+00:03:34.208 --> 00:03:37.500
+The first one checks the
+quantities in our basket.
+
+00:03:37.542 --> 00:03:41.708
+The next call passes the items
+and the zone into the shipping
+
+00:03:41.750 --> 00:03:46.042
+calculation. The last one returns
+a receipt with that result.
+
+00:03:46.083 --> 00:03:51.875
+Uncheck Group by component and
+select quote.py. Notice that the
+
+00:03:51.917 --> 00:03:58.667
+estimator uses it too. Changing a
+shared rule could affect both screens.
+
+00:03:58.708 --> 00:04:03.000
+These links suggest where to look.
+To find out what actually ran,
+
+00:04:03.042 --> 00:04:06.000
+we'll collect evidence from the test itself.
+
+00:04:06.042 --> 00:04:10.125
+Go back to the terminal with
+the virtual environment active.
+
+00:04:10.167 --> 00:04:14.750
+Change directories into the checkout
+demo before running coverage.
+
+00:04:14.792 --> 00:04:19.792
+Run pytest through coverage
+and specify the checkout
+
+00:04:19.833 --> 00:04:24.833
+test file. Only run code
+you've reviewed and trust.
+
+00:04:24.875 --> 00:04:28.458
+One test passed. Now ask for
+a report on the shipping
+
+00:04:28.500 --> 00:04:31.792
+quote file, including the
+missing line numbers.
+
+00:04:31.833 --> 00:04:35.375
+Nine of twelve statements ran.
+Three were missed.
+
+00:04:35.417 --> 00:04:38.792
+Those are lines ten, thirteen, and seventeen.
+
+00:04:38.833 --> 00:04:42.708
+Export just the shipping
+quote file as LCOV, using the
+
+00:04:42.750 --> 00:04:47.167
+include option. That keeps the
+report short enough to paste.
+
+00:04:47.208 --> 00:04:51.250
+Open the report in a text editor.
+Find the source file record
+
+00:04:51.292 --> 00:04:55.208
+for the shipping quote.
+Its path should match the project.
+
+00:04:55.250 --> 00:04:58.958
+Look for the entry for line thirteen. The zero
+
+00:04:59.000 --> 00:05:02.792
+after the comma tells us this line didn't run.
+
+00:05:02.833 --> 00:05:07.042
+Select the entire report and
+copy it. Back in RepoWalk,
+
+00:05:07.083 --> 00:05:10.792
+keep the quote file in
+focus and click Runtime.
+
+00:05:10.833 --> 00:05:18.292
+Choose Line coverage and paste the text into
+the input box. Load the coverage report.
+
+00:05:18.333 --> 00:05:22.708
+Open the inspector and switch to Run.
+Check the file name first.
+
+00:05:22.750 --> 00:05:26.750
+You should see the same nine
+covered lines out of twelve.
+
+00:05:26.792 --> 00:05:30.583
+Select line thirteen to jump
+to the source. We know the
+
+00:05:30.625 --> 00:05:35.125
+condition above it was evaluated
+because line twelve has a hit.
+
+00:05:35.167 --> 00:05:41.792
+But the zone was local. That made the condition false,
+so the extra fee was skipped.
+
+00:05:41.833 --> 00:05:45.625
+Line seventeen is the
+calculation inside the helper.
+
+00:05:45.667 --> 00:05:50.583
+A hit on the function definition
+alone doesn't mean its body ran.
+
+00:05:50.625 --> 00:05:54.333
+Line ten handles zero weight.
+That's a separate case.
+
+00:05:54.375 --> 00:05:59.667
+Let's change just the destination first
+so we can isolate the difference.
+
+00:05:59.708 --> 00:06:03.625
+Before writing an assertion,
+work out the expected amount.
+
+00:06:03.667 --> 00:06:07.292
+Open the rates file and
+check the first weight band.
+
+00:06:07.333 --> 00:06:12.042
+Our notebook weighs three hundred and
+fifty grams. That's within the five
+
+00:06:12.083 --> 00:06:16.792
+hundred gram limit, so the base price
+is three hundred and fifty cents.
+
+00:06:16.833 --> 00:06:20.542
+For an international destination,
+the zone fee is five
+
+00:06:20.583 --> 00:06:24.167
+hundred cents.
+The new helper adds another fifteen.
+
+00:06:24.208 --> 00:06:27.292
+Add those three amounts.
+The result we expect on
+
+00:06:27.333 --> 00:06:30.625
+the receipt is eight hundred
+and sixty five cents.
+
+00:06:30.667 --> 00:06:34.500
+Open the checkout test in your
+editor. Keep the existing
+
+00:06:34.542 --> 00:06:38.667
+local test, and add a second
+function with a distinct name.
+
+00:06:38.708 --> 00:06:43.292
+Use the same basket, and change the
+second argument to international.
+
+00:06:43.333 --> 00:06:47.625
+Keeping the weight fixed makes
+the two results easy to compare.
+
+00:06:47.667 --> 00:06:52.000
+Check the postage field
+in the returned receipt
+
+00:06:52.042 --> 00:06:56.583
+against the amount we calculated.
+Save the file.
+
+00:06:56.625 --> 00:07:01.375
+Run the same coverage command again.
+This time, make sure pytest
+
+00:07:01.417 --> 00:07:06.542
+reports two passing tests.
+If it finds one, check the function name.
+
+00:07:06.583 --> 00:07:10.750
+Export a fresh report with
+a different filename.
+
+00:07:10.792 --> 00:07:16.042
+Copy the new contents,
+and replace the old text in Runtime.
+
+00:07:16.083 --> 00:07:19.167
+Load it, then reopen Run
+on the shipping quote.
+
+00:07:19.208 --> 00:07:22.500
+Eleven out of twelve
+statements are now covered.
+
+00:07:22.542 --> 00:07:26.750
+Look at thirteen and seventeen
+together. Both now show a hit.
+
+00:07:26.792 --> 00:07:31.000
+The test reached the new call
+and the calculation inside it.
+
+00:07:31.042 --> 00:07:35.750
+The local test still passes too.
+We've checked both prices,
+
+00:07:35.792 --> 00:07:39.458
+and we can point to the exact lines that ran.
+
+00:07:39.500 --> 00:07:43.083
+One gap remains. For practice,
+try an empty basket
+
+00:07:43.125 --> 00:07:46.708
+and predict the postage
+before you run the test.
+
+00:07:46.750 --> 00:07:50.708
+For a real review, record the input,
+the expected price,
+
+00:07:50.750 --> 00:07:55.458
+and the missed case. A percentage
+by itself leaves all three out.
+
+00:07:55.500 --> 00:08:00.792
+Next time you open an unfamiliar
+project, start with one change.
+
+00:08:00.833 --> 00:08:05.875
+Trace its callers, read the condition,
+then test both sides.
+
+00:08:05.917 --> 00:08:11.167
+You'll find the commands,
+both caption tracks, and the exercise below.
+
+00:08:11.208 --> 00:08:14.833
+Thanks for walking through
+this review with us.

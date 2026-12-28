@@ -164,7 +164,7 @@ def test_checkout():
 }
 
 
-def create(destination):
+def create(destination, *, patch=PATCH):
     destination.mkdir(parents=True, exist_ok=False)
     # Do not inherit a parent worktree or its index when run from a hook.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -174,7 +174,7 @@ def create(destination):
                         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull,
                         *args], cwd=destination, env=env, check=True)
 
-    for files in (BASE, PATCH):
+    for files in (BASE, patch):
         for name, source in files.items():
             path = destination / name
             path.parent.mkdir(parents=True, exist_ok=True)
