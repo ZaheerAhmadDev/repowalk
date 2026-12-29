@@ -4,7 +4,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
-## [Unreleased] — branch `vscode-ui` (post-2.0.0 feature batch B5)
+## [2.1.0-preview.4] - 2026-12-29
+
+### Added
+
+- Inspector grows a call map as you follow callers and callees. Pan, zoom, fit all branches or restart at a symbol. [Follow two callers in Flask](docs/spatial-map.md).
+- Open a local Git worktree with the folder picker. Review complex functions, uncertain links and cycles in Health.
+
+### Changed
+
+- Graph displays indexed names at full zoom. Back and Forward preserve Inspector branches and their clickable source links.
+- Flow and all five diagram views have updated navigation. The desktop packages use the RepoWalk icon and the bundled CLI reports the preview version.
+- [Desktop download guide](docs/desktop-preview-4.md) covers Linux, Windows, universal macOS and the CLI container.
+
+## Earlier development on `vscode-ui` (post-2.0.0 feature batch B5)
 
 Everything below shipped on the `vscode-ui` branch after the `2.0.0` tag; the release
 branch `prerelease-v2` stays frozen at the release. Still
