@@ -108,6 +108,17 @@ nav,
   letter-spacing: -0.8px;
 }
 
+.thumbnails a {
+  flex: none;
+  padding: 5px 5px 8px;
+  background: var(--panel);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  text-align: center;
+  font: 600 15px Space, sans-serif;
+  color: var(--muted);
+}
+
 .bar a:hover,
 .actions a:hover {
   text-decoration: none;
@@ -550,6 +561,16 @@ video {
   color: var(--muted);
 }
 
+.gallery-controls button {
+  background: var(--panel);
+  border: 1px solid #435268;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 22px;
+  width: 46px;
+  height: 46px;
+}
+
 .chapters button:hover,
 .chapters [aria-current="true"] {
   background: #203753;
@@ -791,6 +812,13 @@ footer {
   color: var(--mint);
 }
 
+.source-build summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--blue);
+  font-weight: 600;
+}
+
 #lab summary {
   cursor: pointer;
 }
@@ -827,6 +855,12 @@ footer {
   }
 }
 
+.gallery-controls,
+.package-meta {
+  font: 14px var(--mono);
+  color: var(--muted);
+}
+
 .gallery-heading,
 .gallery-controls:not([hidden]),
 .showcase figcaption,
@@ -851,22 +885,6 @@ footer {
 
 .gallery-heading h2 {
   margin: 0;
-}
-
-.gallery-controls,
-.package-meta {
-  font: 14px var(--mono);
-  color: var(--muted);
-}
-
-.gallery-controls button {
-  background: var(--panel);
-  border: 1px solid #435268;
-  border-radius: 10px;
-  color: var(--ink);
-  font-size: 22px;
-  width: 46px;
-  height: 46px;
 }
 
 .gallery-controls button:hover,
@@ -903,17 +921,6 @@ footer {
   padding: 8px 7px 14px;
   scrollbar-color: #435268 var(--bg);
   scrollbar-width: thin;
-}
-
-.thumbnails a {
-  flex: none;
-  padding: 5px 5px 8px;
-  background: var(--panel);
-  border: 2px solid transparent;
-  border-radius: 12px;
-  text-align: center;
-  font: 600 15px Space, sans-serif;
-  color: var(--muted);
 }
 
 .thumbnails img {
@@ -987,13 +994,6 @@ footer {
 .preview-note {
   font-size: 15px;
   max-width: none;
-}
-
-.source-build summary {
-  cursor: pointer;
-  padding: 12px 0;
-  color: var(--blue);
-  font-weight: 600;
 }
 
 @media (width <= 870px) {

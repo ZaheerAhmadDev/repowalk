@@ -1,0 +1,9 @@
+{
+  "id": "RW-PAGES-DEPLOY",
+  "title": "Publish the site through the configured GitHub Pages branch",
+  "status": "in_progress",
+  "assignee": "Codex",
+  "phase": "integration",
+  "artifacts": [".github/workflows/deploy-pages.yml", "site/css/walk.css"],
+  "skill": "skills/repowalk/repowalk-ci-gates/SKILL.md"
+}
