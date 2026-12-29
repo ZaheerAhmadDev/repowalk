@@ -13,7 +13,7 @@ jobs:
         arch: [x86_64, aarch64]
     outputs:
       revision: ${{ steps.source.outputs.revision }}
-    runs-on: macos-26-intel
+    runs-on: ${{ startsWith(github.ref, 'refs/heads/universal/') && 'macos-26' || 'macos-26-intel' }}
     env:
       CARGO_PROFILE_RELEASE_STRIP: debuginfo
       CARGO_PROFILE_RELEASE_OPT_LEVEL: '1'
@@ -46,7 +46,7 @@ jobs:
           retention-days: 1
   universal:
     needs: compile
-    runs-on: macos-26-intel
+    runs-on: ${{ startsWith(github.ref, 'refs/heads/universal/') && 'macos-26' || 'macos-26-intel' }}
     permissions:
       actions: read
       contents: read
@@ -86,7 +86,9 @@ jobs:
           if-no-files-found: error
   attach:
     needs: universal
-    if: startsWith(github.ref, 'refs/tags/desktop-v') || startsWith(github.ref, 'refs/heads/universal/desktop-v')
+    # Recovery builds use the alternate runner pool and leave a verified
+    # artifact for manual attachment, avoiding a race with the tag workflow.
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
