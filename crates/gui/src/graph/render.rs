@@ -553,6 +553,13 @@ fn place_captions(ui: &egui::Ui, g: &mut WalkGraph, id: &str) {
             std::cmp::Reverse(n.payload().fan_in),
         )
     });
+    let limit = if meta.zoom < 0.65 {
+        12
+    } else if meta.zoom < 0.95 {
+        32
+    } else {
+        usize::MAX
+    };
     let mut used = Vec::new();
     for i in order {
         let node = g.node_mut(i).unwrap();
@@ -576,7 +583,8 @@ fn place_captions(ui: &egui::Ui, g: &mut WalkGraph, id: &str) {
                 ),
             egui::vec2(width, 20.),
         );
-        d.hide_caption = d.dimmed || used.iter().any(|&other| r.intersects(other));
+        d.hide_caption =
+            d.dimmed || used.len() >= limit || used.iter().any(|&other| r.intersects(other));
         if !d.hide_caption {
             used.push(r);
         }
@@ -592,6 +600,18 @@ fn normalize_positions(ui: &mut egui::Ui, g: &mut WalkGraph, canvas: egui::Vec2,
         return;
     };
     let center = pos.center();
+    // Dense forests and force clouds need space along the long axis too.
+    // A bounded stretch keeps small components recognizable.
+    let room = canvas / 1.08 - extra_min - extra_max;
+    let stretch = |space: f32, span: f32| {
+        if g.node_count() > 60 && span > 0. {
+            (space / span).clamp(scale, scale * 1.9)
+        } else {
+            scale
+        }
+    };
+    let sx = stretch(room.x, pos.width());
+    let sy = stretch(room.y, pos.height());
     let zoom = (canvas.x * canvas.y / (g.node_count().max(1) as f32 * 4400.))
         .sqrt()
         .clamp(0.35, 1.);
@@ -600,8 +620,8 @@ fn normalize_positions(ui: &mut egui::Ui, g: &mut WalkGraph, canvas: egui::Vec2,
         if let Some(node) = g.node_mut(idx) {
             let p = node.location();
             node.set_location(egui::pos2(
-                (offset.x + (p.x - center.x) * scale) / zoom,
-                (offset.y + (p.y - center.y) * scale) / zoom,
+                (offset.x + (p.x - center.x) * sx) / zoom,
+                (offset.y + (p.y - center.y) * sy) / zoom,
             ));
         }
     }
@@ -1230,9 +1250,6 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         save_state(ui.ctx(), state.clone());
     }
 
-    if state.total_nodes == 0 {
-        app.pending_graph_focus = None;
-    }
     if state.layout == GraphLayout::Connections && state.total_nodes > 0 {
         super::connections::ui(ui, app, &mut state);
         save_state(ui.ctx(), state);

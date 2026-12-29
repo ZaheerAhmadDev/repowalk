@@ -412,7 +412,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             if ui.button("Read file").clicked() {
                 action = Some(Mode::Read);
             }
-            if !narrow && ui.button("Focus in graph").clicked() {
+            if ui.button("Focus in graph").clicked() {
                 action = Some(Mode::Graph);
             }
         }
@@ -429,7 +429,10 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     });
     let previous_scale = a.camera.scale;
     if id != 0 {
+        egui::Frame::new().fill(t::surface_e0()).corner_radius(t::CORNER_MD).stroke((1.,t::border_strong())).inner_margin(t::space_1()).show(ui,|ui|{
+        ui.set_min_width(ui.available_width());
         ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x=t::space_1();
             ui.selectable_value(&mut a.filter.kind, None, "All links");
             ui.selectable_value(&mut a.filter.kind, Some(EdgeKind::Call), "Calls");
             ui.selectable_value(&mut a.filter.kind, Some(EdgeKind::Import), "Imports");
@@ -437,11 +440,12 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             ui.checkbox(&mut a.filter.exact, "Exact only");
             ui.checkbox(&mut a.filter.grouped, "Group by component")
                 .on_hover_text("Bundle external links by package manifest or top folder. This is a directory heuristic. Evidence retains individual sites.");
+            ui.separator();
             a.camera.controls(ui);
             if a.runtime.controls(ui, &idx, &c) {
                 a.cached = None;
             }
-        });
+        });});
     }
     if a.current != id {
         ui.ctx().request_repaint();

@@ -212,7 +212,7 @@ fn neighborhood(
     let mut picked = None;
     let n = &net.nodes[focus];
     let colors = [theme::info(), theme::success()];
-    let wide = ui.available_width() >= 700.;
+    let wide = ui.available_width() >= 760.;
     let height = ui.available_height().max(220.);
     let count = if wide {
         (((height - 45.) / 80.) as usize).clamp(1, 12)
@@ -340,6 +340,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App, state: &mut GraphUiState) {
     explorer.current = Some(n.id.clone());
     explorer.history.retain(|id| net.find(id).is_some());
     let mut picked = None;
+    let searching = !state.search.trim().is_empty();
     egui::Frame::new()
         .fill(theme::bg_base())
         .stroke(Stroke::new(1., theme::border_strong()))
@@ -364,43 +365,45 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App, state: &mut GraphUiState) {
                 );
             });
             ui.separator();
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    let query = state.search.trim();
-                    if query.is_empty() {
-                        picked =
-                            picked.or_else(|| neighborhood(ui, &net, focus, &mut explorer.pages));
-                    } else {
-                        let mut count = 0;
-                        for (i, node) in net
-                            .nodes
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, n)| filter::matches_search(query, &[&n.label, &n.id]))
-                        {
-                            if count < 100
-                                && ui
-                                    .add(
-                                        egui::Button::new(format!(
-                                            "{}   ·   {}",
-                                            node.label, node.id
-                                        ))
-                                        .truncate(),
-                                    )
-                                    .clicked()
-                            {
-                                picked = Some(i);
-                            }
-                            count += 1;
-                        }
-                        ui.label(if count > 100 {
-                            format!("First 100 of {count} matches. Narrow your search.")
-                        } else {
-                            format!("{count} matches")
-                        });
-                    }
+            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]);
+            if !searching {
+                scroll.id_salt(("links", focus)).show(ui, |ui| {
+                    picked = picked.or_else(|| neighborhood(ui, &net, focus, &mut explorer.pages));
                 });
+            } else {
+                let query = state.search.trim().to_lowercase();
+                let matches: Vec<_> = net
+                    .nodes
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| {
+                        n.label.to_lowercase().contains(&query)
+                            || n.id.to_lowercase().contains(&query)
+                    })
+                    .collect();
+                ui.weak(format!("{} matches", matches.len()));
+                let row = ui.spacing().interact_size.y;
+                scroll.id_salt(("matches", query)).show_rows(
+                    ui,
+                    row,
+                    matches.len(),
+                    |ui, range| {
+                        for &(index, node) in &matches[range] {
+                            let label = format!("{}     ·     {}", node.label, node.id);
+                            if ui
+                                .add_sized(
+                                    [ui.available_width(), row],
+                                    egui::Button::new(&label).truncate(),
+                                )
+                                .on_hover_text(label)
+                                .clicked()
+                            {
+                                picked = Some(index);
+                            }
+                        }
+                    },
+                );
+            }
         });
     if let Some(index) = picked {
         let id = &net.nodes[index].id;
@@ -408,7 +411,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App, state: &mut GraphUiState) {
         if let Some(module) = id.strip_prefix("cluster:") {
             state.collapsed.remove(module);
             explorer.current = None;
-        } else if matches!(app.trace_pick, TracePick::None) && index == focus {
+        } else if matches!(app.trace_pick, TracePick::None) && index == focus && !searching {
             if !n.has_source {
                 app.status = "No unique source location for this name.".into();
                 return;

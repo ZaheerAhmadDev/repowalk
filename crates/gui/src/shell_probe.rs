@@ -503,7 +503,7 @@ fn flow_view_explains_its_endpoints_in_place() {
     assert!(tree.contains("Start (A)"), "A slot missing:\n{tree}");
     assert!(tree.contains("End (B)"), "B slot missing:\n{tree}");
     assert!(
-        tree.contains("not set"),
+        tree.contains("Select a function"),
         "empty endpoint state missing:\n{tree}"
     );
     assert_eq!(

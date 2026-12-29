@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['packages/**']
+    tags: ["desktop-v*"]
 permissions:
   contents: read
 jobs:
@@ -10,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-22.04, windows-2025, macos-15, macos-15-intel]
+        runner: [ubuntu-22.04, windows-2025, macos-26, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
@@ -27,3 +28,26 @@ jobs:
           name: desktop-${{ matrix.runner }}
           path: dist/*
           if-no-files-found: error
+
+  attach:
+    # Maintainers create the draft first. Build jobs have no release permissions.
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/desktop-v') && !cancelled()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: packages
+      - name: Verify checksums and attach to an existing draft
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check ./*.sha256
+          test "$(gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" ./RepoWalk-*

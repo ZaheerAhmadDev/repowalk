@@ -101,12 +101,18 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
     let width = (ui.available_width() * 0.43).max(220.);
     egui::Panel::right("inspector")
         .resizable(true)
+        .frame(
+            egui::Frame::new()
+                .fill(t::surface_e0())
+                .stroke((1., t::border_strong()))
+                .inner_margin(t::space_2()),
+        )
         .min_size(width.min(320.))
         .max_size(width)
         .default_size(width.min(420.))
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.heading("Details");
                 if ui.button("Edit file").clicked() {
                     open = true;

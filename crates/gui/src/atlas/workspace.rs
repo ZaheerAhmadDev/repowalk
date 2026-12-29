@@ -295,17 +295,17 @@ pub(super) fn start_tour(app: &mut App) {
 }
 
 fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(10.);
-    ui.label(RichText::new(title).strong().size(17.));
+    ui.add_space(t::space_3());
+    ui.label(RichText::new(title).strong().size(t::FONT_HEADING));
     ui.add_space(3.);
 }
 
 fn card(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
     egui::Frame::new()
         .fill(t::surface_e2())
-        .stroke((1., t::border_subtle()))
-        .corner_radius(10)
-        .inner_margin(16.)
+        .stroke((1., t::border_strong()))
+        .corner_radius(t::CORNER_MD)
+        .inner_margin(t::space_4())
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             body(ui);
@@ -318,13 +318,26 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
         return;
     };
     ui.label(RichText::new(name(app)).size(30.).strong());
-    ui.weak(format!(
-        "{} files    /    {} symbols    /    {} lines    /    {} entry points",
-        idx.files.len(),
-        idx.symbols.len(),
-        m.total_loc,
-        m.entrypoints.len()
-    ));
+    ui.horizontal_wrapped(|ui| {
+        for (label, count) in [
+            ("Files", idx.files.len()),
+            ("Symbols", idx.symbols.len()),
+            ("Lines", m.total_loc),
+            ("Entry points", m.entrypoints.len()),
+        ] {
+            egui::Frame::new()
+                .fill(t::surface_e0())
+                .stroke((1., t::border_strong()))
+                .corner_radius(t::CORNER_MD)
+                .inner_margin(t::space_2())
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.colored_label(t::text_secondary(), label);
+                        ui.strong(count.to_string());
+                    });
+                });
+        }
+    });
     if idx.files.is_empty() || c.nodes.len() < 2 {
         ui.label("No supported source found. Open a folder with Rust, Python, Go, JavaScript or TypeScript files.");
         if ui.button("Choose folder").clicked() {
@@ -380,7 +393,14 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
             "Suggested starting file based on entry points and indexed links."
         });
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Explore dependencies").clicked() {
+            if ui
+                .add(
+                    egui::Button::new("Explore dependencies")
+                        .fill(t::surface_selected())
+                        .stroke((1., t::accent())),
+                )
+                .clicked()
+            {
                 jump(app, c.start);
             }
             if ui.button("Guided tour").clicked() {

@@ -42,17 +42,17 @@ impl Camera {
         self.scale = next;
     }
     pub fn controls(&mut self, ui: &mut Ui) {
-        if ui.small_button("−").on_hover_text("Zoom out").clicked() {
+        if ui.button("−").on_hover_text("Zoom out").clicked() {
             self.zoom(0.85, Vec2::ZERO);
         }
         if ui
-            .small_button(format!("{:.0}%", self.scale * 100.))
+            .button(format!("{:.0}%", self.scale * 100.))
             .on_hover_text("Fit map · drag to pan, scroll to zoom")
             .clicked()
         {
             *self = Self::default();
         }
-        if ui.small_button("+").on_hover_text("Zoom in").clicked() {
+        if ui.button("+").on_hover_text("Zoom in").clicked() {
             self.zoom(1.0 / 0.85, Vec2::ZERO);
         }
     }
