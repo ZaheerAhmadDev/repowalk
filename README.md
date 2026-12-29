@@ -12,9 +12,9 @@
 | --- | --- | --- |
 | [Linux · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz) | `RepoWalk Desktop` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz.sha256) |
 | [Windows · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip) | `RepoWalk Desktop.exe` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip.sha256) |
-| [macOS 12+ · Apple silicon and Intel · Preview 3](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-macos-universal.tar.gz) | `RepoWalk.app` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-macos-universal.tar.gz.sha256) |
+| [macOS 12+ · Apple silicon and Intel](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz) | `RepoWalk.app` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz.sha256) |
 
-The Mac download remains on Preview 3 while the universal build runs. Windows may show an unknown publisher warning. The Mac app is ad hoc signed and has no Apple notarization. Run `repowalk --version` to check for `2.1.0-preview.4`.
+Windows may show an unknown publisher warning. The Mac app is ad hoc signed and has no Apple notarization. Run `repowalk --version` to check for `2.1.0-preview.4`.
 
 **Try it** in **Explore → Graph → Connections**. Search for `a.rs`, follow the import to `b.rs`, then open the source. [Follow the same steps with screenshots](docs/desktop-walkthrough.md).
 
