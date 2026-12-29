@@ -798,7 +798,15 @@ fn paint_edges(
 
         let pts: Vec<egui::Pos2>;
         let label_at: egui::Pos2;
-        if !back && layout.nodes[b].depth > layout.nodes[a].depth {
+        if !back && layout.nodes[b].depth == layout.nodes[a].depth && a != b {
+            // A branch can rejoin a peer on its own row. Routing that segment
+            // through the loop lane would cross the source label twice.
+            let Some((start, end)) = super::motion::ports(ra, rb) else {
+                continue;
+            };
+            pts = vec![start, end];
+            label_at = start.lerp(end, 0.5);
+        } else if !back && layout.nodes[b].depth > layout.nodes[a].depth {
             // Forward: elbow through the empty gap just above the target row.
             let sx = ra.center().x;
             let tx = rb.center().x;

@@ -166,6 +166,11 @@ fn example_follows_a_real_path_and_each_tab_resumes_its_step() {
     assert_eq!(flow.playback.playhead, 1.);
     assert_eq!(flow.detail, Some(b));
     flow.switch_tab(FlowTab::Feature);
+    assert_eq!(flow.detail, Some(a.clone()));
+    flow.sync(&Some((a.clone(), a.clone())), None);
     assert_eq!(flow.detail, Some(a));
+    flow.switch_tab(FlowTab::Trace);
+    assert_eq!(flow.detail, None);
+    assert_eq!(flow.playback.playhead, 0.);
     assert_eq!(example(&Index::new("")), None);
 }

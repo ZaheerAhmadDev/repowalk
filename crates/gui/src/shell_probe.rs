@@ -1751,6 +1751,7 @@ fn workspace_history_restores_inspector_health_and_branching() {
     h.run_steps(3);
     assert_eq!(h.state().selection, Some(Selection::File("util.rs".into())));
     assert!(h.query_by_label("Static evidence").is_some());
+    assert!(h.query_by_label("Trail · 2").is_some());
     h.get_by_label("Back").click_accesskit();
     h.run_steps(3);
     assert_eq!(h.state().selection, Some(Selection::File("main.rs".into())));

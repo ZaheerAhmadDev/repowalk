@@ -230,13 +230,20 @@ pub(super) fn controls(ui: &mut Ui, app: &mut App) {
 // A visit is an exploration step, not necessarily a verified call edge.
 pub(in crate::atlas) fn trail(ui: &mut Ui, h: &History, catalog: &super::Catalog) -> Option<usize> {
     let mut path = Vec::new();
+    let mut last = None;
     for (position, v) in h.visits.iter().enumerate().take(h.cursor + 1) {
         if v.page != Page::Explore || v.mode != Mode::Atlas {
             continue;
         }
         if let Some(node) = catalog.nodes.get(v.location.id) {
             if !matches!(node.kind, Kind::Folder) {
+                // Coming back from a diagram or source view can revisit the
+                // same caller. Keep its newest visit without duplicating it.
+                if last == Some(v.location.id) {
+                    path.pop();
+                }
                 path.push((position, node));
+                last = Some(v.location.id);
             }
         }
     }
@@ -266,11 +273,7 @@ pub(in crate::atlas) fn trail(ui: &mut Ui, h: &History, catalog: &super::Catalog
             .on_hover_text(
                 "Visited locations, newest first. These are navigation steps, not confirmed calls.",
             );
-            let n = if ui.available_width() > t::SIDEBAR_DEFAULT {
-                3
-            } else {
-                2
-            };
+            let n = if ui.available_width() > 336. { 3 } else { 2 };
             let visible = &path[path.len().saturating_sub(n)..];
             let width =
                 (ui.available_width() / visible.len() as f32 - t::space_2()).max(t::space_6());

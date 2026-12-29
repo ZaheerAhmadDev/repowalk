@@ -119,8 +119,12 @@ impl FlowState {
                 }
             }
             self.seeded_trace = trace.clone();
-            self.detail = None;
-            self.playback.playhead = 0.0;
+            if self.tab == FlowTab::Trace {
+                self.detail = None;
+                self.playback.playhead = 0.0;
+            } else {
+                self.paused[FlowTab::Trace as usize] = Default::default();
+            }
         }
         if let Some(Selection::Symbol(id)) = selection {
             if self.wave_source.is_empty() && self.seeded_symbol.as_deref() != Some(id.as_str()) {
