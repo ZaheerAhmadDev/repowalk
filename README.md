@@ -32,7 +32,7 @@ At **06:56**, [check the second run](site/media/after.webp). The new assertion v
 | --- | --- | --- |
 | [Linux · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-linux-x86_64.tar.gz) | `RepoWalk Desktop` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-linux-x86_64.tar.gz.sha256) |
 | [Windows · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-windows-x86_64.zip) | `RepoWalk Desktop.exe` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-windows-x86_64.zip.sha256) |
-| [macOS 12+ · Apple silicon and Intel · release assets](https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.3) | `RepoWalk.app` | [Build status](https://github.com/hassanraza-ai/repowalk/actions/runs/52493396322) |
+| [macOS 12+ · Apple silicon and Intel](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-macos-universal.tar.gz) | `RepoWalk.app` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-macos-universal.tar.gz.sha256) |
 
 Windows may show an unknown publisher warning. The Mac app is ad hoc signed and has no Apple notarization. The CLI still reports workspace version 2.0.0.
 
@@ -43,7 +43,7 @@ Windows may show an unknown publisher warning. The Mac app is ad hoc signed and 
 Build this fork from source with [Rust 1.95 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
 
 ```sh
-git clone --branch revamp/graph-workspace https://github.com/hassanraza-ai/repowalk.git
+git clone https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
 cargo run --release -p repowalk-gui -- ./fixtures/sample
 ```
@@ -51,6 +51,8 @@ cargo run --release -p repowalk-gui -- ./fixtures/sample
 Use `.` to explore RepoWalk itself, pass a different directory, or open one from the app. The first build downloads Rust dependencies; the analysis itself runs locally.
 
 ## RepoWalk in pictures
+
+[Browse the 13 desktop screenshots](https://hassanraza-ai.github.io/repowalk/#workspace)
 
 **Follow a call in Flask.** Open **Explore → Graph → Connections** to see callers, callees and each link’s confidence. Search across the filtered graph, including nodes outside the 400-node overview. [See the illustrated walkthrough](docs/desktop-walkthrough.md).
 

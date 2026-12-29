@@ -10,8 +10,11 @@
     "scripts/package-desktop.py",
     ".github/workflows/desktop-packages.yml",
     "skills/repowalk/repowalk-desktop-bundles/SKILL.md",
-    "https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.3"
+    "https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.3",
+    "site/index.html",
+    "site/media/graph",
+    "https://hassanraza-ai.github.io/repowalk/"
   ],
   "skill": "skills/repowalk/repowalk-gui-hci/SKILL.md",
-  "verification": "cargo test --workspace --locked passed 545, ignored 4. Format and Clippy passed. Linux and Windows packages verified. Mac release checks continue independently on GitHub."
+  "verification": "cargo test --workspace --locked passed 545, ignored 4. Format and Clippy passed. All six release assets verified by SHA-256. Chromium gallery, keyboard, download and layout checks passed at 320, 390, 960 and 1440 px."
 }
