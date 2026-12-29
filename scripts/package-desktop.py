@@ -7,9 +7,11 @@ import shutil
 import subprocess
 import struct
 import tempfile
+import tomllib
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
+version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--target", help="Rust target triple for a cross build")
 args = parser.parse_args()
@@ -51,6 +53,8 @@ with tempfile.TemporaryDirectory() as tmp:
             CFBundleName="RepoWalk", CFBundleExecutable="repowalk-gui",
             CFBundleIconFile="RepoWalk.icns",
             CFBundleIdentifier="dev.repowalk.desktop", CFBundlePackageType="APPL",
+            CFBundleShortVersionString=version.split("-")[0],
+            CFBundleVersion=version.replace("-preview.", "b"),
             NSHighResolutionCapable=True,
         )))
     shutil.copy2(binary / cli, package / cli)
@@ -59,7 +63,7 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["codesign", "--force", "--sign", "-", package / "RepoWalk.app"], check=True)
     launch = "RepoWalk.app" if system == "macos" else gui
     (package / "START HERE.txt").write_text(
-        f"RepoWalk  |  {system} {arch}\n\nExtract the whole archive. Open {launch}.\n"
+        f"RepoWalk {version}  |  {system} {arch}\n\nExtract the whole archive. Open {launch}.\n"
         "Choose a repository folder or try the included sample folder.\n"
         "In Explore, select Graph and click a connection to follow it.\n"
         f"Optional command line from this folder: ./{cli} map sample\n\n"
@@ -72,6 +76,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for path in (gui, cli):
         assert (unpacked / path).read_bytes() == (package / path).read_bytes()
     if not target:
+        assert subprocess.check_output([unpacked / cli, "--version"], text=True).strip() == f"repowalk {version}"
         subprocess.run([unpacked / cli, "map", unpacked / "sample"], check=True)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     (out / (archive.name + ".sha256")).write_text(f"{digest}  {archive.name}\n", encoding="ascii")
