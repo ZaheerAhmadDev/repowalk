@@ -55,10 +55,10 @@ use std::path::{Path, PathBuf};
 
 /// Current on-disk stamp-cache schema (independent of `ANALYSIS_VERSION`).
 ///
-/// Version 2 replaced the `(seconds mtime, line count)` stamp with
-/// `(nanosecond mtime, byte size)` so a same-second edit or a preserved-mtime
-/// size change is a miss (R-14); a version-1 sidecar is rejected outright.
-const STAMP_VERSION: u32 = 2;
+/// Version 2 added nanosecond mtime and byte size; version 3 adds a content
+/// fingerprint so same-size edits are detected even when the filesystem
+/// reports the same mtime.
+const STAMP_VERSION: u32 = 3;
 
 /// Producer revision of the [`learn`] pipeline's output.
 ///
@@ -94,13 +94,13 @@ pub struct LearnProgress {
 
 /// One file's incremental stamp: nanosecond mtime + byte size (R-14).
 ///
-/// Nanoseconds catch two edits inside one whole second; size catches an edit
-/// that preserved the mtime (`git checkout` / `touch -r`). Neither can be
-/// confused by the old whole-second `(mtime, lines)` stamp.
+/// The content fingerprint catches same-size edits when the filesystem
+/// preserves the timestamp; mtime and size remain cheap cache diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Stamp {
     mtime_nanos: u64,
     size: u64,
+    content_hash: u64,
 }
 
 /// The `.repowalk/analysis-stamps.json` payload.
@@ -159,15 +159,16 @@ pub fn learn(root: &Path, progress: &dyn Fn(LearnProgress)) -> anyhow::Result<(I
         .iter()
         .map(|f| {
             let full = root.join(f.path.as_str());
-            (
+            Ok((
                 f.path.clone(),
                 Stamp {
                     mtime_nanos: crate::walk::mtime_nanos(&full),
                     size: crate::walk::file_size(&full),
+                    content_hash: crate::walk::content_hash(&full)?,
                 },
-            )
+            ))
         })
-        .collect();
+        .collect::<anyhow::Result<_>>()?;
 
     // ---- parse + resolve (delegated to the pipeline) ----------------------
     let idx =
@@ -975,6 +976,10 @@ mod tests {
             "struct Foo { item: Bar }\nfn use_it(v: Bar) {}\n",
         )
         .unwrap();
+        let original_mtime = std::fs::metadata(root.join("a.rs"))
+            .unwrap()
+            .modified()
+            .unwrap();
         let (_, first) = learn(&root, &|_| {}).unwrap();
         assert!(
             first
@@ -985,6 +990,10 @@ mod tests {
             first.type_edges
         );
         std::fs::write(root.join("a.rs"), "pub struct Baz { n: i32 }\n").unwrap();
+        std::fs::File::open(root.join("a.rs"))
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(original_mtime))
+            .unwrap();
         let (_, second) = learn(&root, &|_| {}).unwrap();
         assert!(
             second.type_edges.iter().all(|e| e.to != "a.rs:Bar"),

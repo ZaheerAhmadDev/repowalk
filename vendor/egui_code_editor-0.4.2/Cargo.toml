@@ -64,7 +64,7 @@ path = "examples/tui.rs"
 test = true
 
 [dependencies.egui]
-version = "0.36"
+version = "0.38"
 optional = true
 
 [dependencies.opener]
@@ -79,4 +79,4 @@ optional = true
 version = "0.3"
 
 [dev-dependencies.eframe]
-version = "0.36"
+version = "0.38"

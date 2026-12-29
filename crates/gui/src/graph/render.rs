@@ -375,7 +375,7 @@ struct NavFlags {
 }
 
 fn nav_flags_id() -> egui::Id {
-    egui::Id::new("repowalk_graph_nav_flags")
+    egui::Id::unique("repowalk_graph_nav_flags")
 }
 
 fn load_nav_flags(ui: &egui::Ui) -> NavFlags {
@@ -399,7 +399,7 @@ pub struct NodePulse {
 }
 
 fn pulse_key() -> egui::Id {
-    egui::Id::new("repowalk_graph_pulse")
+    egui::Id::unique("repowalk_graph_pulse")
 }
 
 /// Start (or restart) a pulse on `id` at the current frame time.
@@ -594,7 +594,7 @@ fn normalize_positions(ui: &mut egui::Ui, g: &mut WalkGraph, canvas: egui::Vec2,
 }
 
 fn framed_size_id(id: &str) -> egui::Id {
-    egui::Id::new(("repowalk_graph_framed", id))
+    egui::Id::unique(("repowalk_graph_framed", id))
 }
 
 fn framed_size(ui: &egui::Ui, id: &str) -> Option<egui::Vec2> {
@@ -750,7 +750,7 @@ pub type WalkGraph = Graph<NodeInfo, EdgeInfo, Directed, DefaultIx, WalkNodeShap
 // ── Persistent view state (egui temp memory) ────────────────────────────────
 
 fn state_id() -> egui::Id {
-    egui::Id::new("repowalk_graph_ui_state")
+    egui::Id::unique("repowalk_graph_ui_state")
 }
 
 /// Load the remembered filter/cluster state for this graph view.
@@ -1413,7 +1413,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 // Handed to `interaction::handle` next frame (it runs before
                 // the widget, so this frame's click lands one frame later).
                 ui.ctx()
-                    .data_mut(|d| d.insert_temp(egui::Id::new("graph-node-clicked"), id));
+                    .data_mut(|d| d.insert_temp(egui::Id::unique("graph-node-clicked"), id));
             }
         });
 }

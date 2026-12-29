@@ -193,7 +193,7 @@ fn no_refs_hint(target: &str) -> String {
 }
 
 pub fn ui(ui: &mut egui::Ui, app: &mut App) {
-    let id = egui::Id::new("usage-refs-state");
+    let id = egui::Id::unique("usage-refs-state");
     let mut state = ui
         .ctx()
         .data_mut(|d| d.get_temp::<RefsState>(id))

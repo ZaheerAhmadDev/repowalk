@@ -112,11 +112,19 @@ pub(crate) fn mtime_nanos(path: &Path) -> u64 {
 
 /// File size in bytes (`0` when unavailable).
 ///
-/// Paired with [`mtime_nanos`] in the cache stamp: a same-second rewrite or a
-/// `git checkout` / `touch -r` that preserves mtime still changes the size (or
-/// the nanosecond mtime), so the cache is a miss instead of serving stale data.
+/// Paired with [`mtime_nanos`] and [`content_hash`] in the cache stamp.
 pub(crate) fn file_size(path: &Path) -> u64 {
     std::fs::metadata(path).map(|m| m.len()).unwrap_or(0)
+}
+
+/// Hash file contents for cache invalidation when timestamp and size are unchanged.
+pub(crate) fn content_hash(path: &Path) -> anyhow::Result<u64> {
+    use std::hash::{Hash, Hasher};
+
+    let bytes = std::fs::read(path)?;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    Ok(hasher.finish())
 }
 
 fn is_entrypoint(rel: &Path, text: &str) -> bool {

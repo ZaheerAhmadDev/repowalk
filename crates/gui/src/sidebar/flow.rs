@@ -96,7 +96,7 @@ fn pick_hits(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         TracePick::None => return,
     };
     egui::TextEdit::singleline(&mut app.flow.pick_query)
-        .id(egui::Id::new(("flow-pick-box", slot)))
+        .id(egui::Id::unique(("flow-pick-box", slot)))
         .hint_text(format!("fuzzy search symbols for {slot}…"))
         .desired_width(ui.available_width())
         .show(ui);

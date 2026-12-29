@@ -230,7 +230,7 @@ fn tour_rank(
         key: (usize, usize),
         items: Vec<(String, String)>,
     }
-    let id = egui::Id::new("reading-view-tour");
+    let id = egui::Id::unique("reading-view-tour");
     let key = (index_key, idx.files.len());
     let items = match ui.ctx().data(|d| d.get_temp::<Cache>(id)) {
         Some(cache) if cache.key == key => cache.items,

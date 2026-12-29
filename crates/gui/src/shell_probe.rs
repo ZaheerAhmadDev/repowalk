@@ -13,6 +13,7 @@ use egui_kittest::{kittest::Queryable, Harness};
 fn harness() -> Harness<'static, App> {
     Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
+        .allow_missing_glyphs()
         .build_eframe(|cc| App::new(cc))
 }
 
@@ -352,6 +353,7 @@ fn shell_survives_small_windows() {
     ] {
         let mut harness = Harness::builder()
             .with_size(egui::vec2(w, h))
+            .allow_missing_glyphs()
             .build_eframe(|cc| App::new(cc));
         harness.run_steps(3);
         let tree = dump_tree(&harness);

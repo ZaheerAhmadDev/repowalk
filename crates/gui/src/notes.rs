@@ -367,7 +367,7 @@ fn group_rows(rows: Vec<RowView>) -> Vec<(String, Vec<RowView>)> {
 // ── Panel ───────────────────────────────────────────────────────────────────
 
 pub fn ui(ui: &mut egui::Ui, app: &mut App) {
-    let id = egui::Id::new("notes-panel-state");
+    let id = egui::Id::unique("notes-panel-state");
     let mut state = ui
         .ctx()
         .data_mut(|d| d.get_temp::<UiState>(id))

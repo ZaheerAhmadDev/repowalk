@@ -104,7 +104,8 @@ pub struct App {
     pub editor_buffers: std::collections::HashMap<String, String>,
     pub error: Option<String>,
     pub progress: Arc<Mutex<IndexProgress>>,
-    pub pending_screenshot: Option<(u64, PathBuf)>,
+    screenshot_tx: std::sync::mpsc::Sender<(PathBuf, Arc<egui::ColorImage>)>,
+    screenshot_rx: std::sync::mpsc::Receiver<(PathBuf, Arc<egui::ColorImage>)>,
     pub status: String,
     /// B5-04: open documents for the VS Code tab strip, and which is active.
     pub tabs: Vec<crate::tabs::TabView>,
@@ -249,6 +250,7 @@ impl App {
             None
         };
 
+        let (screenshot_tx, screenshot_rx) = std::sync::mpsc::channel();
         let mut app = App {
             repo: None,
             repo_input: repo
@@ -282,7 +284,8 @@ impl App {
             editor_buffers: Default::default(),
             error: None,
             progress: Arc::new(Mutex::new(IndexProgress::default())),
-            pending_screenshot: None,
+            screenshot_tx,
+            screenshot_rx,
             status: String::new(),
             tabs: vec![crate::tabs::TabView::default()],
             active_tab: 0,
@@ -938,34 +941,21 @@ impl App {
             return;
         }
         DONE.store(true, std::sync::atomic::Ordering::Relaxed);
-        self.pending_screenshot = Some((0, PathBuf::from(path)));
-        crate::export::png::request_screenshot(ctx, 0);
+        self.request_png_screenshot(ctx, PathBuf::from(path));
     }
 
-    /// Drain `Event::Screenshot` for a pending export and write the PNG (RSK-23).
-    fn consume_screenshot_event(&mut self, ctx: &egui::Context) {
-        let Some((tag, path)) = &self.pending_screenshot else {
-            return;
-        };
-        let tag = *tag;
-        let path = path.clone();
-        let found = ctx.input(|i| {
-            i.events.iter().find_map(|e| match e {
-                egui::Event::Screenshot {
-                    image, user_data, ..
-                } => {
-                    let tag_ok = user_data
-                        .data
-                        .as_ref()
-                        .and_then(|d| d.downcast_ref::<u64>())
-                        .is_some_and(|t| *t == tag);
-                    tag_ok.then(|| Arc::clone(image))
-                }
-                _ => None,
-            })
+    fn request_png_screenshot(&self, ctx: &egui::Context, path: PathBuf) {
+        let sender = self.screenshot_tx.clone();
+        let repaint = ctx.clone();
+        crate::export::png::request_screenshot(ctx, move |image| {
+            let _ = sender.send((path, image));
+            repaint.request_repaint();
         });
-        if let Some(image) = found {
-            self.pending_screenshot = None;
+    }
+
+    /// Drain completed screenshot callbacks and write their PNGs (RSK-23).
+    fn consume_screenshot_event(&mut self) {
+        for (path, image) in self.screenshot_rx.try_iter() {
             match crate::export::png::save_png(&image, &path) {
                 Ok(()) => self.status = format!("saved {}", path.display()),
                 Err(e) => self.error = Some(format!("png export failed: {e}")),
@@ -973,16 +963,13 @@ impl App {
         }
     }
 
-    /// PNG export entry (RSK-23): request a viewport screenshot tagged for us.
+    /// PNG export entry (RSK-23): request a viewport screenshot.
     pub fn export_png(&mut self, ctx: &egui::Context) {
         let Some(repo) = self.repo.clone() else {
             self.error = Some("open a repository first".to_string());
             return;
         };
-        static TAG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        let tag = TAG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.pending_screenshot = Some((tag, repo.join("repowalk-graph.png")));
-        crate::export::png::request_screenshot(ctx, tag);
+        self.request_png_screenshot(ctx, repo.join("repowalk-graph.png"));
     }
 
     /// Markdown export entry (RSK-22): tour + health next to the repo.
@@ -1472,7 +1459,7 @@ impl App {
         // A modal, not a floating Window: the backdrop blocks clicks from
         // reaching the tree/canvas behind it, so dismissing the palette never
         // also selects whatever was underneath the pointer.
-        let modal = egui::Modal::new(egui::Id::new("command-palette"))
+        let modal = egui::Modal::new(egui::Id::unique("command-palette"))
             .backdrop_color(egui::Color32::from_black_alpha(48))
             .show(ctx, |ui| {
                 ui.set_width(width);
@@ -1654,7 +1641,7 @@ impl App {
             let p = self.progress.lock().unwrap();
             (p.done, p.total, p.phase.clone(), p.variables, p.cfgs)
         };
-        egui::Area::new(egui::Id::new("progress-overlay"))
+        egui::Area::new(egui::Id::unique("progress-overlay"))
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
@@ -1711,7 +1698,7 @@ impl eframe::App for App {
         self.graph_layout = crate::graph::render::load_state(&ctx).layout;
         self.adopt_folder_pick();
         self.handle_keyboard(&ctx);
-        self.consume_screenshot_event(&ctx);
+        self.consume_screenshot_event();
         self.maybe_autoshot(&ctx);
 
         // Top toolbar strip (the VS Code title/menu row).

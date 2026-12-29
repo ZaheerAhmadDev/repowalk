@@ -95,9 +95,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let width = (ctx.viewport_rect().width() * 0.9).min(420.0);
     // Modal so an outside click dismisses the switcher instead of selecting
     // the row behind it; the area is pinned to the top for the VS Code feel.
-    let area = egui::Modal::default_area(egui::Id::new("quick-open"))
+    let area = egui::Modal::default_area(egui::Id::unique("quick-open"))
         .anchor(Align2::CENTER_TOP, [0.0, 24.0]);
-    let modal = egui::Modal::new(egui::Id::new("quick-open"))
+    let modal = egui::Modal::new(egui::Id::unique("quick-open"))
         .area(area)
         .backdrop_color(egui::Color32::from_black_alpha(48))
         .show(&ctx, |ui| {

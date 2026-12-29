@@ -191,7 +191,7 @@ pub fn picker(ui: &mut egui::Ui, flow: &mut FlowState, idx: &Index) {
     }
 
     egui::TextEdit::singleline(&mut flow.feature_query)
-        .id(egui::Id::new("flow-feature-pick"))
+        .id(egui::Id::unique("flow-feature-pick"))
         .hint_text("search any symbol for the entrypoint…")
         .desired_width(ui.available_width())
         .show(ui);

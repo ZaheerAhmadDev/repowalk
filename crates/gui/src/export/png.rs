@@ -1,9 +1,7 @@
 //! Whole-window PNG export. OWNER: RSK-23 (spike).
 //!
-//! Spike result (eframe/egui 0.36): `ViewportCommand::Screenshot(user_data)` is
-//! delivered as `Event::Screenshot { image: Arc<ColorImage>, user_data, .. }` on a
-//! later frame's input. `request_screenshot` sends the tagged command; `App`
-//! matches the tag and calls [`save_png`].
+//! egui delivers viewport screenshots through a one-shot callback; the app
+//! pairs each callback with its output path and calls [`save_png`].
 //!
 //! The pinned stack has no image-encoding crate (zero new deps rule), so
 //! `save_png` emits a valid PNG with *stored* (uncompressed) deflate blocks —
@@ -11,10 +9,12 @@
 
 use eframe::egui;
 
-/// Ask the window manager for a screenshot; the reply arrives as
-/// `Event::Screenshot` carrying the same `tag` in `user_data`.
-pub fn request_screenshot(ctx: &egui::Context, tag: u64) {
-    ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(tag)));
+/// Ask the window manager for a screenshot and invoke `callback` with its pixels.
+pub fn request_screenshot(
+    ctx: &egui::Context,
+    callback: impl FnOnce(std::sync::Arc<egui::ColorImage>) + Send + 'static,
+) {
+    ctx.request_screenshot(callback);
 }
 
 /// Encode an RGBA8 `ColorImage` as PNG (8-bit, no interlace, stored blocks).
@@ -43,7 +43,7 @@ pub fn encode_png(image: &egui::ColorImage) -> Vec<u8> {
     for y in 0..h as usize {
         raw.push(0u8); // filter type: None
         for x in 0..w as usize {
-            let px = image.pixels[y * w as usize + x];
+            let px = image.pixels()[y * w as usize + x];
             raw.extend_from_slice(&px.to_array());
         }
     }
