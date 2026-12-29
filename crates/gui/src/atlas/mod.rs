@@ -6,6 +6,7 @@ pub mod evidence;
 pub mod inspector;
 mod review;
 mod runtime;
+mod spatial;
 pub mod workspace;
 pub use canvas::motif;
 mod data;
@@ -37,6 +38,7 @@ struct Location {
 #[derive(Default)]
 pub struct Atlas {
     pub catalog: Arc<Catalog>,
+    spatial: spatial::Map,
     current: usize,
     camera: canvas::Camera,
     drill: bool,
@@ -81,6 +83,11 @@ impl Atlas {
     }
     fn go(&mut self, id: usize) {
         if id != self.current {
+            if let Some((old, filter, view)) = &self.cached {
+                if *old == self.current && *filter == self.filter {
+                    self.spatial.follow(*old, id, view);
+                }
+            }
             self.camera = Default::default();
             self.drill = false;
             self.current = id;
@@ -415,6 +422,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             a.assistant.prepare(&c, &idx, a.current, &view);
         }
     });
+    let inspector = app.workspace.inspector && id != 0;
     let previous_scale = a.camera.scale;
     if id != 0 {
         egui::Frame::new().fill(t::surface_e0()).corner_radius(t::CORNER_MD).stroke((1.,t::border_strong())).inner_margin(t::space_1()).show(ui,|ui|{
@@ -430,8 +438,9 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             ui.checkbox(&mut a.filter.grouped, if narrow {"Group"}else{"Group by component"})
                 .on_hover_text("Bundle external links by package manifest or top folder. This is a directory heuristic. Evidence retains individual sites.");
             ui.separator();
-            a.camera.controls(ui);
+            if inspector {a.spatial.controls(ui);} else {a.camera.controls(ui);}
             if a.runtime.controls(ui, &idx, &c) {
+                a.spatial=Default::default();
                 a.cached = None;
             }
         });});
@@ -506,7 +515,12 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 egui::Label::new(RichText::new(description).color(t::text_secondary())).truncate(),
             );
         }
-        match canvas::draw(ui, &c, id, &v, &mut a.camera, a.expanded) {
+        let pick = if inspector {
+            a.spatial.draw(ui, &c, id, &v, a.filter, a.expanded)
+        } else {
+            canvas::draw(ui, &c, id, &v, &mut a.camera, a.expanded)
+        };
+        match pick {
             Some(canvas::Pick::Inside) => a.drill = !a.drill,
             Some(canvas::Pick::Inspect) => {
                 a.expanded = false;
@@ -517,7 +531,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             None => (),
         }
     }
-    if (previous_scale < 1.6) != (a.camera.scale < 1.6) {
+    if !inspector && (previous_scale < 1.6) != (a.camera.scale < 1.6) {
         a.drill = a.camera.scale >= 1.6;
         ui.ctx().request_repaint();
     }

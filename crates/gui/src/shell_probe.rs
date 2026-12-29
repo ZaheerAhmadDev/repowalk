@@ -1827,3 +1827,76 @@ fn inspector_follows_two_calls_and_reopens_the_previous_caller() {
         .query_by_label_contains(&format!("greet  ·  1  ·  {greet}"))
         .is_some());
 }
+
+#[test]
+fn inspector_caller_expands_in_place_and_keeps_the_previous_branch_clickable() {
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+    let mut idx = sample_index();
+    for (name, line) in [("parse", 15), ("load", 20), ("start", 25), ("other", 30)] {
+        let mut sym = idx.symbols[0].clone();
+        sym.name = name.into();
+        sym.id = format!("src/main.rs:{line}");
+        sym.start_line = line;
+        sym.end_line = line + 2;
+        idx.symbols.push(sym);
+    }
+    for (caller, callee) in [(10, 15), (20, 10), (25, 20), (30, 10)] {
+        idx.edges.push(Edge {
+            caller: format!("src/main.rs:{caller}"),
+            callee: format!("src/main.rs:{callee}"),
+            line: caller + 1,
+            kind: EdgeKind::Call,
+            confidence: Confidence::Exact,
+        });
+    }
+    let mut h = harness();
+    let app = h.state_mut();
+    app.adopt_repository(
+        "sample".into(),
+        LearnedRepository::new(idx, Analysis::new(), None),
+    );
+    app.editor_buffers
+        .insert("src/main.rs".into(), "// source\n".repeat(42));
+    app.atlas
+        .follow(Some(&Selection::Symbol("src/main.rs:10".into())));
+    app.workspace.inspector = true;
+    app.show_sidebar = false;
+    h.run_steps(3);
+    h.get_by_label("Used by").click_accesskit();
+    h.run_steps(3);
+    let center = h
+        .get_by_label("Open evidence from src/main.rs:20")
+        .rect()
+        .center();
+    assert!(center.y < h.get_by_label_contains("Evidence   ").rect().top());
+    h.get_by_label_contains("load  ·  1  ·  src/main.rs:20")
+        .click_accesskit();
+    h.run_steps(3);
+    let next = h
+        .get_by_label("Open evidence from src/main.rs:25")
+        .rect()
+        .center();
+    let retained = h
+        .get_by_label("Open evidence to src/main.rs:10")
+        .rect()
+        .center();
+    assert!(next.x < retained.x);
+    assert!(h
+        .query_by_label("Open evidence src/main.rs:30 to src/main.rs:10")
+        .is_some());
+    assert!(h
+        .query_by_label("Open evidence src/main.rs:10 to src/main.rs:15")
+        .is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    let restored = h
+        .get_by_label("Open evidence from src/main.rs:20")
+        .rect()
+        .center();
+    assert!((restored - retained).length() < 1.);
+    h.get_by_label("Open evidence src/main.rs:25 to src/main.rs:20")
+        .click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/main.rs"));
+}
