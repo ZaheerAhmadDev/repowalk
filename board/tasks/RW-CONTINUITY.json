@@ -1,1 +1,19 @@
-{"id":"RW-CONTINUITY","title":"Keep inspection context and refine workspace views","status":"in_progress","assignee":"Codex","phase":"integration","artifacts":["docs/continuity-roadmap.md"],"skill":"skills/repowalk/repowalk-gui-hci/SKILL.md"}
+{
+  "id": "RW-CONTINUITY",
+  "title": "Keep inspection context and refine workspace views",
+  "status": "done",
+  "assignee": "Codex",
+  "phase": "integration",
+  "artifacts": [
+    "docs/continuity-roadmap.md",
+    "docs/continuity-guide.md",
+    "docs/assets/continuity/",
+    "crates/gui/src/",
+    "crates/gui/assets/",
+    "crates/gui/build.rs",
+    "scripts/package-desktop.py",
+    "skills/repowalk/repowalk-navigation-history/SKILL.md",
+    "skills/meta/lessons-learned/entries/2026-12-29-ui-continuity.md"
+  ],
+  "skill": "skills/repowalk/repowalk-gui-hci/SKILL.md"
+}
