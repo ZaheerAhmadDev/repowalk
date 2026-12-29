@@ -271,7 +271,7 @@ fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
     });
 }
 
-fn header(ui: &mut egui::Ui, lay: &TypeLayout, edge_count: usize, reset: &mut bool) {
+fn header(ui: &mut egui::Ui, lay: &TypeLayout, edge_count: usize) {
     ui.horizontal(|ui| {
         ui.label(
             egui::RichText::new(format!("{} type(s) · {} edge(s)", lay.total, edge_count))
@@ -286,16 +286,6 @@ fn header(ui: &mut egui::Ui, lay: &TypeLayout, edge_count: usize, reset: &mut bo
             );
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .button("Reset")
-                .on_hover_text(
-                    "put every type box back on the deterministic grid \
-                     (double-click on empty canvas does the same)",
-                )
-                .clicked()
-            {
-                *reset = true;
-            }
             ui.vertical(|ui| {
                 // Dynamic: the explanatory captions are desktop furniture —
                 // on a narrow pane they get out of the way (the hover tags
@@ -352,8 +342,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let avail = ui.available_width();
     let columns = (((avail + GAP_X) / (BOX_W + GAP_X)).floor() as usize).max(1);
     let lay = layout(&analysis.types, columns);
-    let mut reset_requested = false;
-    header(ui, &lay, analysis.type_edges.len(), &mut reset_requested);
+
+    header(ui, &lay, analysis.type_edges.len());
 
     // Borrowed lookups built once per frame (no clones of the node vec).
     let drawn: std::collections::BTreeSet<&str> = lay.boxes.iter().map(|b| b.id.as_str()).collect();
@@ -386,16 +376,14 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             // No ScrollArea (B5-02): pan — dragging empty canvas — replaced
             // scrolling inside the canvas, so the plain wheel is free to zoom
             // about the cursor (the wheel no longer has a scroll to fight).
+            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
+            let mut state = interact::CanvasState::load(ui.ctx(), key);
+
+            let camera = interact::toolbar(ui, &state);
             let (rect, resp) =
                 ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
             let painter = ui.painter_at(rect);
             let origin = rect.min;
-            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
-            let mut state = interact::CanvasState::load(ui.ctx(), key);
-            if reset_requested {
-                state.reset();
-            }
-            let s = state.layer.scale;
 
             // Base items for the interact layer: module headers then type
             // boxes, in paint order. Every item belongs to its module group,
@@ -423,10 +411,12 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 .map(|(group, _)| (header_id(group), group_id(group)))
                 .chain(lay.boxes.iter().map(|b| (b.id.clone(), group_id(&b.group))))
                 .collect();
-            let (hovered, actions) = interact::frame_with(&resp, &mut state, &items, &member_of);
+            let (hovered, actions) =
+                interact::frame_with(&resp, &mut state, &items, camera, &member_of);
             if actions.double_clicked_empty {
                 state.reset();
             }
+            let s = state.layer.scale;
             let placed: Vec<Rect> = lay
                 .boxes
                 .iter()

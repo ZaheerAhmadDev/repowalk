@@ -229,13 +229,8 @@ fn picker(
 
 fn canvas(ui: &mut egui::Ui, cfg: &FunctionCfg, index: Option<&Index>) {
     let state_id = interact::canvas_key(STATE_ID, index).with(cfg.symbol.as_str());
-    let mut reset_requested = false;
-    badge_strip(
-        ui,
-        cfg,
-        &resolve_name(index, &cfg.symbol),
-        &mut reset_requested,
-    );
+
+    badge_strip(ui, cfg, &resolve_name(index, &cfg.symbol));
 
     let view = View::build(cfg);
     if view.capped {
@@ -268,11 +263,11 @@ fn canvas(ui: &mut egui::Ui, cfg: &FunctionCfg, index: Option<&Index>) {
     // scrolling inside the canvas, so the plain wheel is free to zoom about the
     // cursor with no painter-coordinates-vs-scroll-rows fight. The painter's
     // clip keeps off-canvas content from bleeding over the rest of the panel.
-    let (resp, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
     let mut state = interact::CanvasState::load(ui.ctx(), state_id);
-    if reset_requested {
-        state.reset();
-    }
+
+    let camera = interact::toolbar(ui, &state);
+    let (resp, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
+
     let origin = resp.rect.min.to_vec2();
     painter.rect_filled(
         resp.rect,
@@ -289,7 +284,7 @@ fn canvas(ui: &mut egui::Ui, cfg: &FunctionCfg, index: Option<&Index>) {
         .enumerate()
         .map(|(i, _)| (id_key(i), layout.nodes[i].rect))
         .collect();
-    let (hovered_id, actions) = interact::frame(&resp, &mut state, &items);
+    let (hovered_id, actions) = interact::frame(&resp, &mut state, &items, camera);
     if actions.double_clicked_empty {
         state.reset();
     }
@@ -339,7 +334,7 @@ fn canvas(ui: &mut egui::Ui, cfg: &FunctionCfg, index: Option<&Index>) {
 
 /// The cyclomatic / nesting badge strip above the canvas (+ the Reset action
 /// for the interact layer, which writes back through `reset`).
-fn badge_strip(ui: &mut egui::Ui, cfg: &FunctionCfg, name: &str, reset: &mut bool) {
+fn badge_strip(ui: &mut egui::Ui, cfg: &FunctionCfg, name: &str) {
     ui.horizontal(|ui| {
         ui.add(
             egui::Label::new(
@@ -357,16 +352,6 @@ fn badge_strip(ui: &mut egui::Ui, cfg: &FunctionCfg, name: &str, reset: &mut boo
                 .color(theme::text_muted()),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .button("Reset")
-                .on_hover_text(
-                    "put every node back on the deterministic layout \
-                     (double-click on empty canvas does the same)",
-                )
-                .clicked()
-            {
-                *reset = true;
-            }
             badge(
                 ui,
                 "nesting",

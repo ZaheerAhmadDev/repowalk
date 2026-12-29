@@ -333,8 +333,8 @@ pub const BREADCRUMB_HEIGHT: f32 = 24.0;
 /// Codicon glyph size in the activity bar (VS Code ~24 px icon strip).
 pub const ACTIVITY_ICON: f32 = 18.0;
 pub const TREE_INDENT: f32 = 14.0;
-pub const CORNER_SM: u8 = 3;
-pub const CORNER_MD: u8 = 4;
+pub const CORNER_SM: u8 = 5;
+pub const CORNER_MD: u8 = 8;
 
 // ── Type scale ──────────────────────────────────────────────────────────────
 pub const FONT_SMALL: f32 = 12.0;
@@ -440,7 +440,10 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     .into();
 
     style.spacing.item_spacing = egui::vec2(space_2(), space_2());
-    style.spacing.button_padding = egui::vec2(space_3(), space_1() + 1.0);
+    style.spacing.interact_size.y = row_height() + space_1();
+    style.spacing.button_padding = egui::vec2(space_2() + 2., space_1() + 1.);
+    style.spacing.combo_height = 300.;
+    style.spacing.text_edit_width = 180.;
     style.spacing.menu_margin = Margin::symmetric(space_2() as i8, space_2() as i8);
     style.spacing.indent = TREE_INDENT;
     style.spacing.scroll.bar_width = 8.0;
@@ -473,13 +476,13 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     v.widgets.inactive.bg_fill = p.surface_e2;
     v.widgets.inactive.weak_bg_fill = p.surface_e2;
     v.widgets.inactive.fg_stroke = Stroke::new(1.0, p.text_secondary);
-    v.widgets.inactive.bg_stroke = border;
+    v.widgets.inactive.bg_stroke = Stroke::new(1., p.border_strong);
     v.widgets.inactive.corner_radius = corner;
 
     v.widgets.hovered.bg_fill = p.surface_hover;
     v.widgets.hovered.weak_bg_fill = p.surface_hover;
     v.widgets.hovered.fg_stroke = Stroke::new(1.0, p.text);
-    v.widgets.hovered.bg_stroke = Stroke::new(1.0, p.border_strong);
+    v.widgets.hovered.bg_stroke = Stroke::new(1., p.accent);
     v.widgets.hovered.corner_radius = corner;
 
     // egui also uses the pressed widget foreground for strong labels on
@@ -510,7 +513,7 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
 
     // Scroll bars: solid, thin, derived from widget visuals (egui 0.36 ScrollStyle).
     style.spacing.scroll.floating = false;
-    style.spacing.scroll.foreground_color = true;
+    style.spacing.scroll.foreground_color = false;
 
     ctx.set_global_style(style);
 }

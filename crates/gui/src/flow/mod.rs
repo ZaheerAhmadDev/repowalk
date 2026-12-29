@@ -336,7 +336,7 @@ fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
     let both = !app.flow.trace_a.is_empty() && !app.flow.trace_b.is_empty();
     egui::Frame::new()
         .fill(theme::surface_e1())
-        .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
+        .stroke(egui::Stroke::new(1.0, theme::border_strong()))
         .corner_radius(theme::CORNER_MD)
         .inner_margin(egui::Margin::symmetric(
             theme::space_3() as i8,
@@ -357,25 +357,21 @@ fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                             .clicked()
                     {
                         std::mem::swap(&mut app.flow.trace_a, &mut app.flow.trace_b);
-                        app.trace = Some((
-                            app.flow.trace_a.clone(),
-                            app.flow.trace_b.clone(),
-                        ));
+                        app.trace = Some((app.flow.trace_a.clone(), app.flow.trace_b.clone()));
                         app.flow.detail = None;
                         app.flow.playback.playhead = 0.0;
                     }
                 });
             });
-            ui.label(
-                egui::RichText::new(
-                    "Choose where to start (A) and where to end (B) — the storyboard follows the shortest call path between them.",
-                )
-                .size(theme::FONT_SMALL)
-                .color(theme::text_muted()),
-            );
-            ui.add_space(theme::space_1());
-            endpoint_row(ui, app, idx, "A", "Start (A)", TracePick::PickA);
-            endpoint_row(ui, app, idx, "B", "End (B)", TracePick::PickB);
+            if ui.available_width() >= 620. {
+                ui.columns(2, |cols| {
+                    endpoint_row(&mut cols[0], app, idx, "A", "Start (A)", TracePick::PickA);
+                    endpoint_row(&mut cols[1], app, idx, "B", "End (B)", TracePick::PickB);
+                });
+            } else {
+                endpoint_row(ui, app, idx, "A", "Start (A)", TracePick::PickA);
+                endpoint_row(ui, app, idx, "B", "End (B)", TracePick::PickB);
+            }
             if !matches!(app.flow.pick, TracePick::None) {
                 ui.add_space(theme::space_1());
                 let slot = if app.flow.pick == TracePick::PickA {
@@ -391,15 +387,6 @@ fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                     slot,
                     format!("search functions for the {what} ({slot})…"),
                     assign_endpoint,
-                );
-            }
-            if both {
-                ui.label(
-                    egui::RichText::new(
-                        "Shortest path ready — Space plays it; the left/right arrow keys step through it.",
-                    )
-                    .size(theme::FONT_SMALL)
-                    .color(theme::text_muted()),
                 );
             }
         });
@@ -421,47 +408,53 @@ fn endpoint_row(
     } else {
         app.flow.trace_b.clone()
     };
-    ui.horizontal(|ui| {
-        ui.add_sized(
-            [74.0, 20.0],
-            egui::Label::new(
-                egui::RichText::new(label)
-                    .size(theme::FONT_SMALL)
-                    .color(if armed {
-                        theme::accent()
-                    } else {
-                        theme::text_muted()
-                    }),
-            ),
-        );
-        if value.is_empty() {
-            ui.label(
-                egui::RichText::new("not set")
-                    .size(theme::FONT_SMALL)
-                    .color(theme::text_muted()),
-            );
-        } else {
-            ui.label(egui::RichText::new(render::display_name(idx, &value)).strong());
-            ui.label(
-                egui::RichText::new(render::file_of(&value))
-                    .size(theme::FONT_SMALL)
-                    .color(theme::text_muted()),
-            );
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let text = if armed {
-                "cancel"
-            } else if value.is_empty() {
-                "choose…"
+    egui::Frame::new()
+        .fill(theme::surface_e0())
+        .corner_radius(theme::CORNER_MD)
+        .stroke(egui::Stroke::new(
+            1.,
+            if armed {
+                theme::accent()
             } else {
-                "change"
-            };
-            if ui.small_button(text).clicked() {
-                app.flow.pick = if armed { TracePick::None } else { pick };
-                app.flow.pick_query.clear();
-            }
+                theme::border_strong()
+            },
+        ))
+        .inner_margin(theme::space_2())
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.colored_label(
+                    if slot == "A" {
+                        theme::info()
+                    } else {
+                        theme::success()
+                    },
+                    label,
+                );
+                let name = if value.is_empty() {
+                    "Select a function".into()
+                } else {
+                    render::display_name(idx, &value)
+                };
+                ui.add_sized(
+                    [(ui.available_width() - 94.).max(0.), theme::row_height()],
+                    egui::Label::new(name).truncate(),
+                )
+                .on_hover_text(&value);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let text = if armed {
+                        "cancel"
+                    } else if value.is_empty() {
+                        "choose…"
+                    } else {
+                        "change"
+                    };
+                    if ui.button(text).clicked() {
+                        app.flow.pick = if armed { TracePick::None } else { pick };
+                        app.flow.pick_query.clear();
+                    }
+                });
+            });
         });
-    });
 }
 
 /// The Waves tab's entrypoint chooser. Selecting here keeps the reader in
@@ -471,7 +464,7 @@ fn waves_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
     let show_search = app.flow.wave_pick || value.is_empty();
     egui::Frame::new()
         .fill(theme::surface_e1())
-        .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
+        .stroke(egui::Stroke::new(1.0, theme::border_strong()))
         .corner_radius(theme::CORNER_MD)
         .inner_margin(egui::Margin::symmetric(
             theme::space_3() as i8,
@@ -522,7 +515,7 @@ fn waves_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                     } else {
                         "change"
                     };
-                    if ui.small_button(text).clicked() {
+                    if ui.button(text).clicked() {
                         app.flow.wave_pick = !app.flow.wave_pick;
                         app.flow.pick_query.clear();
                     }

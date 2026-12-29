@@ -190,7 +190,6 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
         return;
     };
 
-    let mut reset_requested = false;
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(theme::space_3() as i8, 0))
         .show(ui, |ui| {
@@ -201,19 +200,6 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
                     count_dirs(&explorer::build(&idx.files)),
                     idx.files.len(),
                 ));
-                if ui
-                    .button(
-                        egui::RichText::new("Reset")
-                            .size(theme::FONT_SMALL)
-                            .color(theme::text_secondary()),
-                    )
-                    .on_hover_text(
-                        "Restore the canonical layout (double-click empty canvas also works)",
-                    )
-                    .clicked()
-                {
-                    reset_requested = true;
-                }
             });
         });
     ui.add_space(theme::space_2());
@@ -247,12 +233,12 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
 
     // No ScrollArea (B5-02): pan — dragging empty canvas — replaced scrolling
     // inside the canvas, so the plain wheel is free to zoom about the cursor.
-    let (resp, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
     let state_id = interact::canvas_key(STATE_ID, app.index.as_deref());
     let mut state = interact::CanvasState::load(ui.ctx(), state_id);
-    if reset_requested {
-        state.reset();
-    }
+
+    let camera = interact::toolbar(ui, &state);
+    let (resp, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
+
     let origin = resp.rect.min.to_vec2();
     painter.rect_filled(
         resp.rect,
@@ -262,7 +248,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
 
     let items: Vec<(String, egui::Rect)> =
         lay.boxes.iter().map(|b| (b.id.clone(), b.rect)).collect();
-    let (hovered_id, actions) = interact::frame(&resp, &mut state, &items);
+    let (hovered_id, actions) = interact::frame(&resp, &mut state, &items, camera);
     if actions.double_clicked_empty {
         state.reset();
     }

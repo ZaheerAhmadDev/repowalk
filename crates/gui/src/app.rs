@@ -1034,8 +1034,6 @@ impl App {
 
     fn toolbar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::space_3();
-
             let width = ui.available_width();
             let compact = width < 1020.;
             ui.spacing_mut().item_spacing.x = if compact { 2. } else { theme::space_1() };
@@ -1647,6 +1645,7 @@ impl eframe::App for App {
         // Top toolbar strip (the VS Code title/menu row).
         egui::Frame::new()
             .fill(theme::surface_e0())
+            .stroke(egui::Stroke::new(1., theme::border_strong()))
             .inner_margin(egui::Margin::symmetric(
                 theme::space_3() as i8,
                 theme::space_2() as i8,
@@ -1707,6 +1706,12 @@ impl eframe::App for App {
                     (screen_w * 0.55).clamp(theme::SIDEBAR_MIN + 40.0, theme::SIDEBAR_MAX);
                 egui::Panel::left("sidebar")
                     .resizable(true)
+                    .frame(
+                        egui::Frame::new()
+                            .fill(theme::surface_e0())
+                            .stroke(egui::Stroke::new(1., theme::border_strong()))
+                            .inner_margin(theme::space_2()),
+                    )
                     .default_size(theme::SIDEBAR_DEFAULT)
                     .min_size(theme::SIDEBAR_MIN)
                     .max_size(max_side)
@@ -1748,16 +1753,17 @@ impl eframe::App for App {
                 }
             }
             tabs::tab_strip(ui, self);
-            ui.allocate_ui_with_layout(
-                egui::vec2(ui.available_width(), theme::BREADCRUMB_HEIGHT),
-                egui::Layout::left_to_right(egui::Align::Center),
-                |ui| {
-                    ui.add_space(theme::space_3());
-                    tabs::breadcrumbs(ui, self);
-                },
-            );
-            theme::separator(ui);
-            ui.add_space(theme::space_1());
+            if matches!(mode, Mode::Read | Mode::Text) {
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width(), theme::BREADCRUMB_HEIGHT),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        ui.add_space(theme::space_3());
+                        tabs::breadcrumbs(ui, self);
+                    },
+                );
+                theme::separator(ui);
+            }
             match mode {
                 Mode::Atlas => unreachable!(),
                 Mode::Text => text::ui(ui, self),

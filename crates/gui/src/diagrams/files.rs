@@ -358,8 +358,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let mut deep = ui
         .ctx()
         .data_mut(|d| *d.get_temp_mut_or_default::<bool>(deep_id));
-    let mut reset_requested = false;
-    header(ui, &lay, &link_list, &mut reset_requested, &mut deep);
+
+    header(ui, &lay, &link_list, &mut deep);
     ui.ctx()
         .data_mut(|d| *d.get_temp_mut_or_default::<bool>(deep_id) = deep);
 
@@ -376,16 +376,14 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         .fill(theme::bg_base())
         .stroke(Stroke::new(1.0, theme::border_subtle()))
         .show(ui, |ui| {
+            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
+            let mut state = interact::CanvasState::load(ui.ctx(), key);
+
+            let camera = interact::toolbar(ui, &state);
             let (rect, resp) =
                 ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
             let painter = ui.painter_at(rect);
             let origin = rect.min;
-            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
-            let mut state = interact::CanvasState::load(ui.ctx(), key);
-            if reset_requested {
-                state.reset();
-            }
-            let s = state.layer.scale;
 
             // Interact items: module headers then cards, every id a member of
             // its module group (one drag = the whole module column).
@@ -410,10 +408,12 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 .map(|(group, _)| (header_id(group), group_id(group)))
                 .chain(lay.cards.iter().map(|c| (c.id.clone(), group_id(&c.group))))
                 .collect();
-            let (hovered, actions) = interact::frame_with(&resp, &mut state, &items, &member_of);
+            let (hovered, actions) =
+                interact::frame_with(&resp, &mut state, &items, camera, &member_of);
             if actions.double_clicked_empty {
                 state.reset();
             }
+            let s = state.layer.scale;
 
             let placed: BTreeMap<&str, Rect> = lay
                 .cards
@@ -706,13 +706,7 @@ fn card_in_count(id: &str, links: &[FileLink]) -> usize {
 }
 
 /// The header strip: counts, cap honesty, the Deep toggle, Reset, hints.
-fn header(
-    ui: &mut egui::Ui,
-    lay: &FilesLayout,
-    links: &[FileLink],
-    reset: &mut bool,
-    deep: &mut bool,
-) {
+fn header(ui: &mut egui::Ui, lay: &FilesLayout, links: &[FileLink], deep: &mut bool) {
     ui.horizontal(|ui| {
         ui.label(
             egui::RichText::new(format!(
@@ -734,16 +728,6 @@ fn header(
             );
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .button("Reset")
-                .on_hover_text(
-                    "put every card back on the deterministic layout \
-                     (double-click on empty canvas does the same)",
-                )
-                .clicked()
-            {
-                *reset = true;
-            }
             ui.checkbox(deep, "deep").on_hover_text(
                 "hover a card and light its WHOLE import chain both ways \
                      (transitive affected set), not just direct neighbours",

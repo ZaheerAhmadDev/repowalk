@@ -319,13 +319,7 @@ fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
     });
 }
 
-fn header(
-    ui: &mut egui::Ui,
-    lay: &ModuleLayout,
-    edge_count: usize,
-    cycles: &[Vec<String>],
-    reset: &mut bool,
-) {
+fn header(ui: &mut egui::Ui, lay: &ModuleLayout, edge_count: usize, cycles: &[Vec<String>]) {
     ui.horizontal(|ui| {
         ui.label(
             egui::RichText::new(format!(
@@ -360,16 +354,6 @@ fn header(
             label.on_hover_text(detail);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .button("Reset")
-                .on_hover_text(
-                    "put every node back on the deterministic layout \
-                     (double-click on empty canvas does the same)",
-                )
-                .clicked()
-            {
-                *reset = true;
-            }
             if ui.available_width() > 560.0 {
                 ui.label(
                     egui::RichText::new(
@@ -471,7 +455,6 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         Some(Selection::File(path)) => Some(path.clone()),
         _ => None,
     };
-    let mut reset_requested = false;
 
     header(
         ui,
@@ -484,7 +467,6 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             .filter(|e| e.kind == ModuleEdgeKind::Import)
             .count(),
         &cycles,
-        &mut reset_requested,
     );
 
     // box id → position in `lay.boxes` / the placed screen-rect list below.
@@ -503,16 +485,14 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             // scrolling inside the canvas, so the plain wheel is free to zoom
             // about the cursor (nodes here sit in fixed depth columns, so a
             // scroll bar said nothing that a pan drag does not say better).
+            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
+            let mut state = interact::CanvasState::load(ui.ctx(), key);
+
+            let camera = interact::toolbar(ui, &state);
             let (rect, resp) =
                 ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
             let painter = ui.painter_at(rect);
             let origin = rect.min;
-            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
-            let mut state = interact::CanvasState::load(ui.ctx(), key);
-            if reset_requested {
-                state.reset();
-            }
-            let s = state.layer.scale;
 
             // Base depth-layer items for the interact layer; user drags/pan/
             // zoom apply strictly on top of the deterministic `layout`.
@@ -521,10 +501,11 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 .iter()
                 .map(|b| (b.id.clone(), Rect::from_min_size(b.pos, b.size)))
                 .collect();
-            let (hovered, actions) = interact::frame(&resp, &mut state, &items);
+            let (hovered, actions) = interact::frame(&resp, &mut state, &items, camera);
             if actions.double_clicked_empty {
                 state.reset();
             }
+            let s = state.layer.scale;
             let placed: Vec<Rect> = lay
                 .boxes
                 .iter()
