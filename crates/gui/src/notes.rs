@@ -403,7 +403,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     theme::section_header(ui, "NOTES");
     count_line(ui, &state, app.index.as_deref());
     if let Some(err) = &state.error {
-        ui.colored_label(theme::danger(), format!("✕ {err}"));
+        ui.colored_label(theme::danger(), format!("Error: {err}"));
     } else if let Some(note) = &state.notice {
         ui.colored_label(theme::success(), note);
     }

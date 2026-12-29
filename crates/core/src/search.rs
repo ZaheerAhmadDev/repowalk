@@ -14,9 +14,9 @@ pub struct Hit {
 
 /// Score `query` against one name: returns None if query is not a subsequence
 /// of name (case-insensitive). Scoring per plan §7.5.
-fn score_name(name: &str, query: &str) -> Option<f64> {
+fn score_name(name: &str, query: &str, query_lower: &str) -> Option<f64> {
     let mut score = 0.0;
-    if name.to_lowercase().contains(&query.to_lowercase()) {
+    if name.to_lowercase().contains(query_lower) {
         score += 4.0;
     }
     let name_chars: Vec<char> = name.chars().collect();
@@ -24,7 +24,15 @@ fn score_name(name: &str, query: &str) -> Option<f64> {
     let mut positions = Vec::with_capacity(query_chars.len());
     let mut qi = 0;
     for (i, c) in name_chars.iter().enumerate() {
-        if qi < query_chars.len() && c.eq_ignore_ascii_case(&query_chars[qi]) {
+        let Some(&next) = query_chars.get(qi) else {
+            break;
+        };
+        let matches = if c.is_ascii() && next.is_ascii() {
+            c.eq_ignore_ascii_case(&next)
+        } else {
+            c.to_lowercase().eq(next.to_lowercase())
+        };
+        if matches {
             positions.push(i);
             qi += 1;
         }
@@ -54,8 +62,8 @@ fn score_name(name: &str, query: &str) -> Option<f64> {
     Some(score)
 }
 
-fn symbol_hit(sym: &Symbol, query_lower: &str) -> Option<Hit> {
-    let mut score = score_name(&sym.name, query_lower)?;
+fn symbol_hit(sym: &Symbol, query: &str, query_lower: &str) -> Option<Hit> {
+    let mut score = score_name(&sym.name, query, query_lower)?;
     if !sym.doc.is_empty() && sym.doc.to_lowercase().contains(query_lower) {
         score += 0.5;
     }
@@ -79,12 +87,12 @@ pub fn search(idx: &Index, query: &str, limit: usize) -> Vec<Hit> {
     let query_lower = query.to_lowercase();
     let mut hits: Vec<Hit> = Vec::new();
     for sym in &idx.symbols {
-        if let Some(hit) = symbol_hit(sym, &query_lower) {
+        if let Some(hit) = symbol_hit(sym, query, &query_lower) {
             hits.push(hit);
         }
     }
     for file in &idx.files {
-        if let Some(score) = score_name(&file.path, &query_lower) {
+        if let Some(score) = score_name(&file.path, query, &query_lower) {
             hits.push(Hit {
                 target: file.path.clone(),
                 path: file.path.clone(),
@@ -107,6 +115,17 @@ pub fn search(idx: &Index, query: &str, limit: usize) -> Vec<Hit> {
 mod tests {
     use super::*;
     use crate::model::{FileEntry, Symbol, SymbolKind};
+
+    #[test]
+    fn matches_non_ascii_case_in_symbols_and_paths() {
+        let mut idx = fixture();
+        idx.symbols[0].name = "Éclair".into();
+        idx.files[0].path = "src/Éclair.rs".into();
+        for query in ["écl", "ÉCL", "éa"] {
+            let hits = search(&idx, query, 20);
+            assert_eq!(hits.len(), 2, "{query}: {hits:?}");
+        }
+    }
 
     fn fixture() -> Index {
         let mut idx = Index::new("/repo");

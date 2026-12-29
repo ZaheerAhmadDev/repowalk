@@ -102,24 +102,20 @@ pub fn tour(idx: &Index, limit: usize) -> Vec<TourItem> {
         indeg[cb] += 1;
     }
     let mut depth = vec![0usize; ncomp];
-    let mut placed = vec![false; ncomp];
-    let mut layer_idx = 0usize;
-    loop {
-        let wave: Vec<usize> = (0..ncomp)
-            .filter(|&c| !placed[c] && indeg[c] == 0)
-            .collect();
-        if wave.is_empty() {
-            break;
-        }
-        for &c in &wave {
-            placed[c] = true;
+    let mut wave: Vec<_> = (0..ncomp).filter(|&i| indeg[i] == 0).collect();
+    let mut layer_idx = 0;
+    while !wave.is_empty() {
+        let mut next = Vec::new();
+        for c in wave {
             depth[c] = layer_idx;
-        }
-        for &c in &wave {
-            for &s in &succ[c] {
-                indeg[s] -= 1;
+            for &target in &succ[c] {
+                indeg[target] -= 1;
+                if indeg[target] == 0 {
+                    next.push(target);
+                }
             }
         }
+        wave = next;
         layer_idx += 1;
     }
 
@@ -151,6 +147,7 @@ pub fn tour(idx: &Index, limit: usize) -> Vec<TourItem> {
         waves[*d].push(c);
     }
 
+    let reasons = Reasons::new(idx);
     let mut out: Vec<TourItem> = Vec::new();
     'emit: for wave in waves.iter() {
         let mut comps = wave.clone();
@@ -181,7 +178,7 @@ pub fn tour(idx: &Index, limit: usize) -> Vec<TourItem> {
                 }
                 out.push(TourItem {
                     path: paths[m].clone(),
-                    why: why_line(idx, &paths[m], fan_in[m], fan_out[m]),
+                    why: reasons.why_line(&paths[m], fan_in[m], fan_out[m]),
                 });
             }
         }
@@ -202,45 +199,50 @@ fn tour_paths(idx: &Index, exclude_auxiliary: bool) -> Vec<String> {
         .collect()
 }
 
-fn why_line(idx: &Index, path: &str, fan_in: usize, fan_out: usize) -> String {
-    let mut syms: Vec<&Symbol> = idx.symbols.iter().filter(|s| s.file == path).collect();
-    syms.sort_by(|a, b| {
-        a.start_line
-            .cmp(&b.start_line)
-            .then_with(|| a.id.cmp(&b.id))
-    });
-    if let Some(s) = syms.iter().find(|s| !s.doc.trim().is_empty()) {
-        return first_sentence(&s.doc);
+/// Prepare evidence once, including for the full-length tour used by Read.
+/// The first documented symbol wins, then the first declaration in source order.
+#[derive(Default)]
+struct Reasons<'a> {
+    first: BTreeMap<&'a str, &'a Symbol>,
+    callers: BTreeMap<&'a str, BTreeSet<&'a str>>,
+    calls: BTreeMap<&'a str, BTreeSet<&'a str>>,
+}
+impl<'a> Reasons<'a> {
+    fn new(idx: &'a Index) -> Self {
+        let mut r = Self::default();
+        let rank = |s: &'a Symbol| (s.doc.trim().is_empty(), s.start_line, s.id.as_str());
+        for s in &idx.symbols {
+            let first = r.first.entry(&s.file).or_insert(s);
+            if rank(s) < rank(first) {
+                *first = s;
+            }
+        }
+        let lookup = crate::flow::CallerLookup::new(idx);
+        for e in &idx.edges {
+            if e.kind != EdgeKind::Call || e.confidence == Confidence::Unresolved {
+                continue;
+            }
+            r.callers.entry(&e.callee).or_default().insert(&e.caller);
+            if let Some(owner) = lookup.owner(&e.caller, e.line) {
+                r.calls.entry(&owner.id).or_default().insert(&e.callee);
+            }
+        }
+        r
     }
-    if let Some(s) = syms.first() {
-        let callers = idx
-            .edges
-            .iter()
-            .filter(|e| {
-                e.kind == EdgeKind::Call
-                    && e.confidence != Confidence::Unresolved
-                    && e.callee == s.id
-            })
-            .map(|e| e.caller.as_str())
-            .collect::<BTreeSet<_>>()
-            .len();
-        let calls = idx
-            .edges
-            .iter()
-            .filter(|e| {
-                e.kind == EdgeKind::Call
-                    && e.confidence != Confidence::Unresolved
-                    && crate::flow::caller_symbol(idx, &e.caller, e.line)
-                        .is_some_and(|owner| owner.id == s.id)
-            })
-            .map(|e| e.callee.as_str())
-            .collect::<BTreeSet<_>>()
-            .len();
-        return format!("fn {} — called by {}, calls {}", s.name, callers, calls);
+
+    fn why_line(&self, path: &str, fan_in: usize, fan_out: usize) -> String {
+        if let Some(s) = self.first.get(path) {
+            if !s.doc.trim().is_empty() {
+                return first_sentence(&s.doc);
+            }
+            let callers = self.callers.get(s.id.as_str()).map_or(0, BTreeSet::len);
+            let calls = self.calls.get(s.id.as_str()).map_or(0, BTreeSet::len);
+            return format!("fn {} — called by {}, calls {}", s.name, callers, calls);
+        }
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let stem = name.rsplit_once('.').map(|(a, _)| a).unwrap_or(name);
+        format!("fn {} — called by {}, calls {}", stem, fan_in, fan_out)
     }
-    let name = path.rsplit('/').next().unwrap_or(path);
-    let stem = name.rsplit_once('.').map(|(a, _)| a).unwrap_or(name);
-    format!("fn {} — called by {}, calls {}", stem, fan_in, fan_out)
 }
 
 fn first_sentence(doc: &str) -> String {

@@ -5,52 +5,30 @@ use repowalk_core::pipeline;
 use repowalk_core::search;
 use std::path::Path;
 
-use crate::json;
+pub(crate) const DEFAULT_LIMIT: usize = 20;
 
-pub fn run(query: &str, json_out: bool, path: &Path) -> anyhow::Result<()> {
+pub fn run(query: &str, path: &Path, json: bool, limit: usize) -> anyhow::Result<()> {
     let idx = pipeline::build_index(path, &|_done| {})?;
-    if json_out {
-        print!("{}", render_find_json(&idx, query));
+    let hits = if query.trim().is_empty() {
+        Vec::new()
     } else {
-        print!("{}", render_find(&idx, query));
+        search::search(&idx, query, limit)
+    };
+    if json {
+        println!("{}", serde_json::to_string(&hits)?);
+    } else if limit == 0 && !query.trim().is_empty() {
+        println!("No results requested (--limit 0).");
+    } else {
+        print!("{}", render_find(&idx, query, &hits));
     }
     Ok(())
 }
 
-/// Structured form of [`render_find`], for scripts: `{query, hits:[…]}`.
-pub fn render_find_json(idx: &Index, query: &str) -> String {
-    let hits = search::search(idx, query, 20);
-    let items: Vec<String> = hits
-        .iter()
-        .map(|h| {
-            let name = idx
-                .symbols
-                .iter()
-                .find(|s| s.id == h.target)
-                .map(|s| s.name.clone())
-                .unwrap_or_else(|| h.target.clone());
-            format!(
-                "{{\"path\":{},\"line\":{},\"name\":{},\"score\":{}}}",
-                json::string(&h.path),
-                h.line,
-                json::string(&name),
-                h.score
-            )
-        })
-        .collect();
-    format!(
-        "{{\"query\":{},\"hits\":{}}}\n",
-        json::string(query),
-        json::array(&items)
-    )
-}
-
-/// Ranked hits, one per line: `path:line  name  score`. Empty query → hint.
-pub fn render_find(idx: &Index, query: &str) -> String {
+/// Ranked hits, one per line: path:line, name, and score.
+fn render_find(idx: &Index, query: &str, hits: &[search::Hit]) -> String {
     if query.trim().is_empty() {
         return "usage: repowalk find <query> <path>\n".to_string();
     }
-    let hits = search::search(idx, query, 20);
     if hits.is_empty() {
         return format!("No matches for {query:?}\n");
     }
@@ -96,7 +74,7 @@ mod tests {
     fn find_lists_ranked_hits_path_line_name_score() {
         let root = temp_root("content");
         let idx = sample_index(&root);
-        let out = render_find(&idx, "index");
+        let out = render_find(&idx, "index", &search::search(&idx, "index", DEFAULT_LIMIT));
 
         assert!(out.contains("src/store.rs:"), "path:line: {out}");
         assert!(
@@ -113,7 +91,7 @@ mod tests {
     fn find_ranking_is_score_descending() {
         let root = temp_root("rank");
         let idx = sample_index(&root);
-        let out = render_find(&idx, "index");
+        let out = render_find(&idx, "index", &search::search(&idx, "index", DEFAULT_LIMIT));
         let scores: Vec<f64> = out
             .lines()
             .filter(|l| l.contains("src/store.rs:"))
@@ -127,33 +105,8 @@ mod tests {
     fn find_no_hits_is_honest() {
         let root = temp_root("none");
         let idx = sample_index(&root);
-        let out = render_find(&idx, "zzz_no_match");
+        let out = render_find(&idx, "zzz_no_match", &[]);
         assert!(out.contains("No matches"), "{out}");
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn find_json_has_the_same_hits_and_fields() {
-        let root = temp_root("json");
-        let idx = sample_index(&root);
-        let json = render_find_json(&idx, "index");
-
-        assert!(json.contains("\"query\":\"index\""), "{json}");
-        assert!(json.contains("\"path\":\"src/store.rs\""), "{json}");
-        assert!(json.contains("\"name\":\"save_index\""), "{json}");
-        assert!(json.contains("\"name\":\"load_index\""), "{json}");
-        assert!(json.contains("\"line\":"), "{json}");
-        assert!(json.contains("\"score\":"), "{json}");
-        assert!(json.trim_end().ends_with('}'), "{json}");
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn find_json_is_empty_but_well_formed_for_no_hits() {
-        let root = temp_root("json-none");
-        let idx = sample_index(&root);
-        let json = render_find_json(&idx, "zzz_no_match");
-        assert!(json.contains("\"hits\":[]"), "{json}");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

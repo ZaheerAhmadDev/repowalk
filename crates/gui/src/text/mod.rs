@@ -21,18 +21,11 @@ pub enum FilesDock {
     Float,
 }
 
-/// Empty-state card metrics — the content is fixed, so a pre-measured height is
-/// enough to center it without a second layout pass.
-const CARD_WIDTH: f32 = 440.0;
-const CARD_HEIGHT: f32 = 152.0;
-
 pub fn ui(ui: &mut egui::Ui, app: &mut App) {
-    if app.index.is_none() {
-        open_repository(ui, app);
-        return;
-    }
-
     // FILES tree: docked side panel or floating window, per the drag handle.
+    // Explorer already shows the file tree. Keep floating tools in place.
+    let duplicate = app.show_sidebar
+        && (app.sidebar_tab == crate::sidebar::Tab::Explorer || ui.available_width() < 620.);
     match app.files_dock {
         FilesDock::Float => {
             let mut float = egui::Window::new("FILES")
@@ -64,6 +57,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 tree::ui(ui, app);
             });
         }
+        _ if duplicate => {}
         dock => {
             let panel = match dock {
                 FilesDock::Left => eframe::egui::Panel::left("text-files"),
@@ -97,78 +91,83 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     editor::ui(ui, app);
 }
 
-/// Centered "open a repository" card — the only place a repo path can be typed
-/// before an index exists (once indexed, Open lives in the toolbar).
-fn open_repository(ui: &mut egui::Ui, app: &mut App) {
-    ui.centered_and_justified(|ui| {
-        // Dynamic: the card never claims more than ~90% of a small window.
-        let card_w = CARD_WIDTH.min((ui.available_width() * 0.9).max(320.0));
-        ui.add_space(((ui.available_height() - CARD_HEIGHT) * 0.5).max(theme::space_6()));
+/// First run uses the same folder picker and index worker as the toolbar.
+pub(crate) fn open_repository(ui: &mut egui::Ui, app: &mut App) {
+    let width = (ui.available_width() - theme::space_6()).clamp(240., 520.);
+    let top = ((ui.available_height() - 380.) * 0.40).max(0.);
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        ui.add_space(top);
         ui.vertical_centered(|ui| {
-            ui.allocate_ui(egui::vec2(card_w, 0.0), |ui| {
-                egui::Frame::new()
-                    .fill(theme::surface_e2())
-                    .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
-                    .corner_radius(egui::CornerRadius::same(theme::CORNER_MD))
-                    .inner_margin(egui::Margin::symmetric(
-                        theme::space_6() as i8,
-                        theme::space_6() as i8,
-                    ))
-                    .show(ui, |ui| {
-                        ui.set_min_width(card_w * 0.7 - 2.0 * theme::space_6());
-                        ui.label(
-                            egui::RichText::new("Open a repository")
-                                .size(theme::FONT_HEADING)
-                                .strong()
-                                .color(theme::text_primary()),
-                        );
-                        ui.add_space(theme::space_2());
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(
-                                    "Point repowalk at a local checkout — it will index files, \
-                                     symbols, and call edges.",
-                                )
-                                .size(theme::FONT_SMALL)
-                                .color(theme::text_muted()),
+            ui.set_max_width(width);
+            crate::atlas::motif(ui);
+            ui.add_space(theme::space_3());
+            ui.label(
+                egui::RichText::new("Open a repository")
+                    .strong()
+                    .size(theme::WELCOME_TITLE),
+            );
+            ui.label(
+                egui::RichText::new("Explore dependencies, follow calls and jump to source.")
+                    .color(theme::text_secondary()),
+            );
+            ui.add_space(theme::space_4());
+            egui::Frame::new()
+                .fill(theme::surface_e0())
+                .corner_radius(12)
+                .inner_margin(20)
+                .stroke((1., theme::border_strong()))
+                .show(ui, |ui| {
+                    ui.set_width(width - 42.);
+                    let input = ui.add(
+                        egui::TextEdit::singleline(&mut app.repo_input)
+                            .hint_text("Local folder path")
+                            .desired_width(f32::INFINITY)
+                            .margin(10.),
+                    );
+                    let submit =
+                        input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    ui.columns(2, |cols| {
+                        if cols[0]
+                            .add_sized(
+                                [cols[0].available_width(), 36.],
+                                egui::Button::new("Browse…"),
                             )
-                            .wrap(),
-                        );
-                        ui.add_space(theme::space_4());
-                        // Wrapped row: at the minimum window size the card is
-                        // narrow, and a fixed 300px field + button used to
-                        // overflow the right edge. The field shrinks to leave
-                        // room for the button; the button wraps if it must.
-                        ui.horizontal_wrapped(|ui| {
-                            let input_w = (ui.available_width() - 128.0).max(120.0);
-                            let resp = egui::TextEdit::singleline(&mut app.repo_input)
-                                .hint_text("/path/to/repo")
-                                .desired_width(input_w)
-                                .show(ui);
-                            let submitted = resp.response.lost_focus()
-                                && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                            let ready = !app.repo_input.trim().is_empty();
-                            if ui
-                                .add_enabled(ready, egui::Button::new("Open repository"))
-                                .clicked()
-                                || (submitted && ready)
-                            {
-                                let path = PathBuf::from(app.repo_input.trim());
-                                app.start_indexing(path);
-                            }
-                        });
-                        ui.add_space(theme::space_1());
-                        // No path typing required: one click, pick a folder
-                        // in the OS dialog, the index builds itself.
-                        if ui
-                            .button("Browse… — pick a folder")
-                            .on_hover_text("open the OS directory picker instead of typing a path")
                             .clicked()
                         {
                             app.browse_folder();
                         }
+                        if cols[1]
+                            .add_sized(
+                                [cols[1].available_width(), 36.],
+                                egui::Button::new(
+                                    egui::RichText::new("Open repository")
+                                        .color(egui::Color32::WHITE),
+                                )
+                                .fill(theme::accent_pressed()),
+                            )
+                            .clicked()
+                            || submit
+                        {
+                            if app.repo_input.trim().is_empty() {
+                                app.browse_folder();
+                            } else {
+                                app.start_indexing(PathBuf::from(app.repo_input.trim()));
+                            }
+                        }
                     });
-            });
+                });
+            ui.add_space(theme::space_2());
+            ui.weak("Local analysis   ·   Rust, Python, TypeScript, JavaScript and Go");
+            if !app.recent_repos.is_empty() {
+                ui.add_space(theme::space_4());
+                ui.strong("Recent repositories");
+                for path in app.recent_repos.clone() {
+                    if ui.link(&path).clicked() {
+                        app.repo_input = path.clone();
+                        app.start_indexing(PathBuf::from(path));
+                    }
+                }
+            }
         });
     });
 }

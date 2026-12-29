@@ -924,7 +924,7 @@ fn node_style(kind: CfgKind) -> NodeStyle {
 
 fn kind_tag(kind: CfgKind) -> &'static str {
     match kind {
-        CfgKind::Entry => "▶ ENTRY",
+        CfgKind::Entry => "ENTRY",
         CfgKind::Exit => "■ EXIT",
         CfgKind::Block => "BLOCK",
         CfgKind::Branch => "BRANCH",

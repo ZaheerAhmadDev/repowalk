@@ -59,6 +59,29 @@ repo ──walk(ignore, skip .git/.repowalk/target/node_modules/.venv)──►
 is what every v2 CLI query command calls. Indexing runs on a background thread in
 the GUI with a progress overlay; the CLI reports to stdout.
 
+## Cache publisher coordination
+
+Index builds and learn runs take an exclusive OS file lock on
+`.repowalk/cache.lock` before walking the repository. Both GUI and CLI use
+the same core entry points. The lock covers reads used for cache reuse
+and writes of the index, analysis, and their stamp sidecars. Learn passes
+the lock into the nested index build. Separate repositories open separate
+lock files and can run concurrently.
+
+Cancellation in the GUI detaches the result. The worker may still write
+its cache, and a later worker for the same repository waits for it. The
+lock is released when the owning descriptor closes, including on process
+exit. Leave the lock file in place during cache cleanup so all running
+processes coordinate through the same file. Cache writers remove the previous
+sidecar before replacing its payload and publish the new sidecar last. An
+interrupted publication with a missing sidecar triggers a rebuild on the next
+run.
+
+Progress callbacks run while the lock is held. Callbacks may display progress
+or record telemetry, and must avoid starting another synchronous build for
+the same repository. A legacy read-only cache needs a writable first run
+to create its lock file.
+
 ## Learn pipeline (v2, F1)
 
 > Status: **☑ landed (CORE-7; module wiring CORE-9)**. `crates/core/src/learn.rs`
@@ -88,10 +111,10 @@ counts so the GUI progress view can show per-phase progress.
   tree-sitter parser per grammar, and each query is compiled once.
 - Progress type: `LearnProgress { phase, done, total, variables, cfgs, types,
   uses }` is emitted by `learn::learn` at every phase boundary and once per file.
-  The GUI additionally drives the v1 window through
-  `IndexProgress { done, total, finished, error, index }`
-  (`crates/gui/src/app.rs`).
-- Callers: the GUI worker in `App::start_indexing` calls `learn::learn`.
+  The GUI snapshots progress in the [repository open module](../crates/gui/src/repository_open.rs)
+  and receives the terminal result separately. See [ADR 0001](adr/0001-gui-repository-open.md)
+  for cancellation, adoption, and unsaved-edit confirmation.
+- The GUI delegates repository opens to that module, whose worker calls learn.
   If that cannot write its cache (a read-only tree, a full disk) it falls
   back to `pipeline::build_index` and shows the index only. Every v2 CLI
   query command (`report` / `graph` / `variables` / `complexity` / `refs`)
@@ -412,12 +435,12 @@ VER; a batch closes only when all five are green on the committed tree):
 | format | `cargo fmt --all -- --check` |
 | lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | tests | `cargo test --workspace --locked` (incl. goldens/contract) |
-| no network | `cargo tree --workspace \| grep -cE 'reqwest\|tokio\|hyper\|ureq\|native-tls'` = 0 |
+| Rust network dependency check | `cargo tree --workspace \| grep -cE 'reqwest\|tokio\|hyper\|ureq\|native-tls'` = 0 |
 | board | `python3 -m unittest discover -s board/tests` |
 
 ## Invariants
 
-- Zero network code in all crates (pinned stack forbids it).
+- Rust indexing, CLI and GUI navigation stay offline. Only an explicit Ask AI send starts the embedded scripts/ask.py helper as a separate process. See SECURITY.md.
 - Deterministic: the same repo at the same mtimes produces the same index,
   tour, metrics, and exports.
 - Contract changes are coordinated: `model.rs` and `analysis.rs` are frozen —
@@ -453,3 +476,22 @@ integrator from the analyzer handoffs, not inferred:
   (`UnsupportedLanguage`, e.g. `1 files not analyzed (go)`) instead of silently
   contributing zero symbols. `build_index`'s signature is unchanged;
   `build_index_with_report` is the additive variant that carries the report.
+
+### Search sidebar row ordering
+
+The [Search sidebar](../crates/gui/src/sidebar/search.rs) produces one ordered row list for rendering and keyboard navigation. A nonblank query uses the core fuzzy ranking. A blank query uses the active symbol sort and cached metrics. Each row determines the selection used by both mouse clicks and Enter.
+
+The shell uses the Search row list only while the Search sidebar is active. Headless probes cover each symbol sort, a hit beyond the first ten results, and Enter with a hidden query.
+
+
+## Atlas
+
+The repository worker prepares metrics, the full reading order and a catalog of folder, file and symbol IDs. Each node stores incident edge positions into the same index. Adoption replaces the complete catalog and clears navigation history and pending answer receivers. Atlas caches one filtered neighborhood and computes reverse file impact on demand. The canvas draws up to five neighbors per side. Virtualized lists retain the full results. Read and the sidebar share the tour.
+
+Call resolution excludes Rust module declarations. Ties within the strongest matching tier are ambiguous. The first sorted candidate remains in serialized edges for compatibility. Atlas omits ambiguous destinations from navigation and impact. The private index stamp revision invalidates older caches without changing the public schema.
+
+### Cost and verification
+
+Atlas trades memory for navigation speed. It stores node metadata, numeric edge positions on ancestors and one shared reading order. The reverse traversal is computed on first request for each focus and filter combination. No new Cargo dependencies were added. Secret-free test stubs cover local HTTP and a simulated hosted HTTPS response. Python is needed only for optional model access and those adapter tests.
+
+The synthetic regression test uses 10,000 files and 9,999 incoming neighbors. In one Linux debug comparison, the same 178 GUI tests including this case took 44.15 s before the tour optimization and 2.53 s after it. These are test suite times, not launch times or a latency guarantee.

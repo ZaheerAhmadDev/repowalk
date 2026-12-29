@@ -6,8 +6,13 @@ use repowalk_core::analysis::Analysis;
 use repowalk_core::export::Diagram;
 use repowalk_core::model::Index;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
+#[path = "repository_open.rs"]
+mod repository_open;
+use repository_open::{LearnedRepository, OpenEvent, RepositoryOpen};
+
+use crate::atlas::workspace::{self, Page};
 use crate::theme;
 use crate::{diagrams, flow, graph, icons, quick_open, read, sidebar, tabs, text, usage};
 
@@ -18,6 +23,7 @@ pub type GraphState = ((usize, usize, bool, bool), crate::graph::render::WalkGra
 pub enum Mode {
     #[default]
     Text,
+    Atlas,
     Graph,
     Flow,
     /// v2: CFG / type / module diagrams (F2, F3).
@@ -48,28 +54,9 @@ pub enum TracePick {
     PickB,
 }
 
-/// Background indexing progress shared with the worker thread.
-#[derive(Default)]
-pub struct IndexProgress {
-    pub done: usize,
-    pub total: usize,
-    pub finished: bool,
-    pub error: Option<String>,
-    /// Current learn phase (`walk` / `parse` / `resolve` / `analyze` / `cache`).
-    pub phase: String,
-    /// Non-fatal degradation note, e.g. analysis unavailable on a read-only repo.
-    pub warning: Option<String>,
-    /// Running extraction counts while learning (zero until the analyze phase).
-    pub variables: usize,
-    pub cfgs: usize,
-    pub types: usize,
-    pub uses: usize,
-    pub index: Option<Arc<Index>>,
-    /// The v2 analysis artifact, produced by the same `learn` pass as the index.
-    pub analysis: Option<Arc<Analysis>>,
-}
-
 pub struct App {
+    pub workspace: workspace::Workspace,
+    pub atlas: crate::atlas::Atlas,
     pub repo: Option<PathBuf>,
     pub repo_input: String,
     pub index: Option<Arc<Index>>,
@@ -88,9 +75,7 @@ pub struct App {
     /// Audit fix: which row the palette keyboard cursor is on (↑↓ + ↵).
     pub palette_cursor: usize,
     /// Audit fix: a tab close that needs a "discard unsaved edits?" answer.
-    pub pending_close: Option<usize>,
-    /// Native folder-picker thread result (Browse…; polled every frame).
-    pub folder_pick: Option<std::sync::mpsc::Receiver<Option<std::path::PathBuf>>>,
+    pub pending_close: Option<String>,
     /// Metrics computed once per adopted index (poll_progress), shared by
     /// the toolbar strip / Map panel / Search symbol list / Repo 101.
     pub cached_metrics: Option<Arc<repowalk_core::metrics::Metrics>>,
@@ -103,9 +88,9 @@ pub struct App {
     pub dirty_edits: std::collections::HashSet<String>,
     pub editor_buffers: std::collections::HashMap<String, String>,
     pub error: Option<String>,
-    pub progress: Arc<Mutex<IndexProgress>>,
     screenshot_tx: std::sync::mpsc::Sender<(PathBuf, Arc<egui::ColorImage>)>,
     screenshot_rx: std::sync::mpsc::Receiver<(PathBuf, Arc<egui::ColorImage>)>,
+    repository_open: RepositoryOpen,
     pub status: String,
     /// B5-04: open documents for the VS Code tab strip, and which is active.
     pub tabs: Vec<crate::tabs::TabView>,
@@ -164,6 +149,8 @@ pub struct Session {
     /// U1: comfortable (default) or compact spacing.
     #[serde(default)]
     pub density: theme::Density,
+    #[serde(default)]
+    pub reduce_motion: bool,
 }
 
 /// How many recent repositories the Open dialog remembers.
@@ -182,6 +169,7 @@ impl Default for Session {
             sidebar_tab: sidebar::Tab::default(),
             graph_layout: crate::graph::filter::GraphLayout::default(),
             density: theme::Density::default(),
+            reduce_motion: false,
         }
     }
 }
@@ -205,19 +193,15 @@ impl Session {
 /// eframe storage key for the persisted [`Session`].
 const SESSION_KEY: &str = "repowalk_session";
 
-/// The egui context handle used by the indexing thread to request repaints.
-static APP_CTX: std::sync::OnceLock<egui::Context> = std::sync::OnceLock::new();
-
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let _ = APP_CTX.set(cc.egui_ctx.clone());
-
         // U1: restore the durable session (theme, last repo, tabs, sidebar).
         let session = cc
             .storage
             .and_then(|s| eframe::get_value::<Session>(s, SESSION_KEY))
             .unwrap_or_default();
         theme::set_density(session.density);
+        theme::set_reduced_motion(session.reduce_motion);
         theme::apply_theme(&cc.egui_ctx, session.theme);
         // Seed the graph view's remembered state so the first Graph visit uses
         // the layout the reader left behind (render::load_state reads this).
@@ -252,6 +236,8 @@ impl App {
 
         let (screenshot_tx, screenshot_rx) = std::sync::mpsc::channel();
         let mut app = App {
+            workspace: workspace::Workspace::restore(cc),
+            atlas: Default::default(),
             repo: None,
             repo_input: repo
                 .as_ref()
@@ -272,7 +258,6 @@ impl App {
             palette_query: String::new(),
             palette_cursor: 0,
             pending_close: None,
-            folder_pick: None,
             cached_metrics: None,
             show_open_popup: false,
             search_focus: false,
@@ -283,9 +268,9 @@ impl App {
             dirty_edits: Default::default(),
             editor_buffers: Default::default(),
             error: None,
-            progress: Arc::new(Mutex::new(IndexProgress::default())),
             screenshot_tx,
             screenshot_rx,
+            repository_open: RepositoryOpen::new(cc.egui_ctx.clone()),
             status: String::new(),
             tabs: vec![crate::tabs::TabView::default()],
             active_tab: 0,
@@ -323,11 +308,53 @@ impl App {
 
     /// Kick off a background indexing run (plan §3.1: progress overlay).
     pub fn start_indexing(&mut self, repo: PathBuf) {
-        let progress = Arc::new(Mutex::new(IndexProgress::default()));
-        let shared = Arc::clone(&progress);
-        let ctx = APP_CTX.get().cloned();
-        self.repo = Some(repo.clone());
+        self.repository_open.start(repo);
+        self.error = None;
+        self.status = "learning…".to_string();
+    }
+
+    pub fn browse_folder(&mut self) {
+        self.repository_open.browse();
+    }
+
+    fn adopt_folder_pick(&mut self) {
+        if let Some(path) = self.repository_open.poll_folder_pick() {
+            self.repo_input = path.to_string_lossy().into_owned();
+            self.start_indexing(path);
+        }
+    }
+
+    pub(crate) fn indexing_progress(&self) -> Option<repowalk_core::learn::LearnProgress> {
+        self.repository_open.progress()
+    }
+
+    /// Keep the active workspace intact until the destination is ready to adopt.
+    pub fn poll_progress(&mut self) {
+        match self.repository_open.poll(!self.dirty_edits.is_empty()) {
+            Some(OpenEvent::Adopt(repo, learned)) => self.finish_open(repo, *learned),
+            Some(OpenEvent::ConfirmDiscard) => self.status.clear(),
+            Some(OpenEvent::Failed(error)) => {
+                self.error = Some(error);
+                self.status.clear();
+            }
+            None => {}
+        }
+    }
+
+    fn finish_open(&mut self, repo: PathBuf, learned: LearnedRepository) {
+        let resume = self.restore.is_some();
+        self.adopt_repository(repo, learned);
+        if !resume {
+            self.workspace.page = Page::Overview;
+        }
+    }
+
+    fn adopt_repository(&mut self, repo: PathBuf, learned: LearnedRepository) {
+        self.workspace.remember(&self.atlas);
+        self.workspace.switch(&repo);
+        let idx = Arc::new(learned.index);
         self.remember_recent(&repo);
+        self.repo = Some(repo);
         self.error = None;
         self.selection = None;
         self.trace = None;
@@ -347,145 +374,23 @@ impl App {
         self.graph_state = None;
         self.pending_graph_focus = None;
         self.flow = Default::default();
-        self.analysis = None;
-        self.status = "learning…".to_string();
-        std::thread::spawn(move || {
-            // F1: `learn` walks, parses, resolves and analyzes in one pass, then
-            // caches both artifacts. The phases are surfaced so "open a codebase"
-            // also says what the app is doing, and how far it has got.
-            let notify = |p: repowalk_core::learn::LearnProgress| {
-                if let Ok(mut s) = shared.lock() {
-                    s.phase = p.phase.to_string();
-                    s.done = p.done;
-                    s.total = p.total;
-                    s.variables = p.variables;
-                    s.cfgs = p.cfgs;
-                    s.types = p.types;
-                    s.uses = p.uses;
-                }
-                if let Some(ctx) = &ctx {
-                    ctx.request_repaint();
-                }
-            };
-            let mut warning = None;
-            let result = match repowalk_core::learn::learn(&repo, &notify) {
-                Ok(pair) => Ok(pair),
-                Err(e) => {
-                    // `learn` persists its caches, so a read-only repo (or a full
-                    // disk) would otherwise fail to open at all. Fall back to the
-                    // index-only path and say what degraded instead of refusing.
-                    match repowalk_core::pipeline::build_index(&repo, &|_: usize| {}) {
-                        Ok(idx) => {
-                            warning = Some(format!(
-                                "analysis unavailable ({e:#}) — showing the index only"
-                            ));
-                            Ok((idx, Analysis::new()))
-                        }
-                        Err(_) => Err(e),
-                    }
-                }
-            };
-            let mut p = shared.lock().unwrap();
-            p.finished = true;
-            p.warning = warning;
-            match result {
-                Ok((idx, analysis)) => {
-                    p.total = idx.files.len();
-                    p.index = Some(Arc::new(idx));
-                    p.analysis = Some(Arc::new(analysis));
-                }
-                Err(e) => p.error = Some(format!("{e:#}")),
-            }
-            if let Some(ctx) = &ctx {
-                ctx.request_repaint();
-            }
+        let files = idx.files.len();
+        self.cached_metrics = Some(Arc::new(learned.metrics));
+        self.atlas = crate::atlas::Atlas::new(learned.catalog);
+        self.set_mode(Mode::Atlas);
+        self.index = Some(idx);
+        self.sidebar_tab = sidebar::Tab::Onboard;
+        let analysis = learned.analysis;
+        self.status = learned.warning.unwrap_or_else(|| {
+            format!(
+                "Indexed {files} files   ·   {} variables   ·   {} control flows   ·   {} types",
+                analysis.variables.len(),
+                analysis.cfgs.len(),
+                analysis.types.len(),
+            )
         });
-        self.progress = progress;
-    }
-
-    /// Poll the background worker; adopt the index when it lands.
-    /// Open the OS directory picker on a worker thread; the result lands in
-    /// `folder_pick` and is adopted next update. The dialog must not block
-    /// the UI thread (egui repaints while it is open — the window stays
-    /// interactive), and rfd's sync dialog is a blocking call.
-    pub fn browse_folder(&mut self) {
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            // rfd's sync pick_folder blocks — that's why it lives on its own
-            // thread and reports back over a channel.
-            let picked = rfd::FileDialog::new()
-                .set_title("Open a codebase folder")
-                .pick_folder()
-                .map(|p| p.to_path_buf());
-            let _ = tx.send(picked);
-        });
-        self.folder_pick = Some(rx);
-    }
-
-    /// Adopt a finished folder-pick: start learning the chosen directory.
-    fn adopt_folder_pick(&mut self) {
-        if let Some(rx) = &self.folder_pick {
-            if let Ok(Some(dir)) = rx.try_recv() {
-                self.folder_pick = None;
-                if dir.as_os_str().is_empty() {
-                    // Cancelled.
-                } else {
-                    self.repo_input = dir.to_string_lossy().to_string();
-                    self.start_indexing(dir);
-                }
-            }
-        }
-    }
-
-    pub fn poll_progress(&mut self) {
-        // U1: a restored session is applied after the progress lock is released
-        // (applying it borrows all of `self`, which the guard would forbid).
-        let mut pending_restore: Option<Session> = None;
-        {
-            let mut p = self.progress.lock().unwrap();
-            if p.finished {
-                let mut learned: Option<usize> = None;
-                if let Some(idx) = p.index.take() {
-                    learned = Some(idx.files.len());
-                    // Compute the repo metrics ONCE per index (Tarjan SCC + p99
-                    // sorts over the whole graph is not a per-frame cost): the
-                    // toolbar strip, Map panel and Search symbol list used to
-                    // each recompute it every repaint of the sidebar.
-                    self.cached_metrics = Some(Arc::new(repowalk_core::metrics::compute(&idx)));
-                    self.index = Some(idx);
-                    // Land on Repo 101 once a fresh learn completes: its "where to
-                    // start" census is the answer to the first question a new user
-                    // has, and the empty editor is not.
-                    self.sidebar_tab = sidebar::Tab::Onboard;
-                    // U1: re-open the tabs that were live when the app last
-                    // exited (the index is now ready to resolve them).
-                    pending_restore = self.restore.take();
-                }
-                if let Some(a) = p.analysis.take() {
-                    self.status = match learned {
-                        Some(files) => format!(
-                            "learned {files} files · {} variables · {} cfgs · {} types",
-                            a.variables.len(),
-                            a.cfgs.len(),
-                            a.types.len()
-                        ),
-                        None => format!("analysis ready: {} variables", a.variables.len()),
-                    };
-                    self.analysis = Some(a);
-                } else if let Some(files) = learned {
-                    self.status = format!("learned {files} files");
-                }
-                if let Some(w) = p.warning.take() {
-                    self.status = w;
-                }
-                if let Some(e) = p.error.take() {
-                    self.error = Some(e);
-                    self.status.clear();
-                }
-                p.finished = false;
-            }
-        }
-        if let Some(session) = pending_restore {
+        self.analysis = Some(Arc::new(analysis));
+        if let Some(session) = self.restore.take() {
             let same_repo = self
                 .repo
                 .as_ref()
@@ -493,6 +398,8 @@ impl App {
                 .unwrap_or(false);
             if same_repo {
                 session.restore_tabs_into(self);
+                self.show_sidebar = session.show_sidebar;
+                self.workspace.resume(&mut self.atlas);
             }
         }
     }
@@ -500,6 +407,7 @@ impl App {
     /// One selection drives every pane (plan §4.2). File selections also open
     /// or activate a document tab (the VS Code-shell behaviour).
     pub fn select(&mut self, sel: Selection) {
+        self.workspace.page = Page::Explore;
         match &sel {
             Selection::File(path) => {
                 self.open_in_tabs(path.clone());
@@ -562,9 +470,18 @@ impl App {
     /// owns the resolved / name-only split (the CLI `refs` contract), so the
     /// search verb routes there instead of duplicating it.
     pub fn show_call_sites(&mut self, id: &str) {
+        self.show_call_sites_mode(id, usage::CallSitesMode::All);
+    }
+
+    /// The search row's stricter verb: only call sites the index resolved.
+    pub fn show_resolved_call_sites(&mut self, id: &str) {
+        self.show_call_sites_mode(id, usage::CallSitesMode::Resolved);
+    }
+
+    fn show_call_sites_mode(&mut self, id: &str, mode: usage::CallSitesMode) {
         self.select(Selection::Symbol(id.to_string()));
         self.usage.tab = usage::UsageTab::Refs;
-        self.usage.show_calls = true;
+        self.usage.show_calls = Some(mode);
         self.sidebar_tab = sidebar::Tab::Usage;
         self.show_sidebar = true;
     }
@@ -596,7 +513,7 @@ impl App {
             .as_deref()
             .is_some_and(|f| self.dirty_edits.contains(f));
         if dirty {
-            self.pending_close = Some(idx);
+            self.pending_close = self.tabs[idx].file.clone();
         } else {
             self.close_tab(idx);
         }
@@ -606,6 +523,23 @@ impl App {
     /// toolbar segments, the Tab/g keys, the palette) goes through here so the
     /// tab strip and the mode stay one truth.
     pub fn set_mode(&mut self, mode: Mode) {
+        self.workspace.page = Page::Explore;
+        self.atlas.expanded = false;
+        if mode == Mode::Atlas {
+            self.sidebar_tab = sidebar::Tab::Onboard;
+            self.show_sidebar = true;
+            self.atlas.follow(self.selection.as_ref());
+        }
+        let mut jump = None;
+        if self.mode == Mode::Atlas && matches!(mode, Mode::Text | Mode::Read) {
+            if let Some(sel) = self.selection.clone() {
+                self.select(sel);
+                jump = self.jump_line;
+                if self.sidebar_tab == sidebar::Tab::Onboard {
+                    self.show_sidebar = false;
+                }
+            }
+        }
         self.mode = mode;
         if let Some(tab) = self.tabs.get_mut(self.active_tab) {
             tab.mode = mode;
@@ -613,7 +547,7 @@ impl App {
                 tab.diagrams = self.diagrams.tab;
             }
         }
-        self.jump_line = None;
+        self.jump_line = jump;
     }
 
     pub fn open_file_with(&mut self, path: String, line: Option<usize>) {
@@ -673,49 +607,34 @@ impl App {
     }
 
     fn handle_keyboard(&mut self, ctx: &egui::Context) {
-        let (
-            tab,
-            slash,
-            esc,
-            question,
-            g,
-            enter,
-            j,
-            k,
-            ctrl_s,
-            ctrl_k,
-            ctrl_t,
-            ctrl_p,
-            ctrl_b,
-            ctrl_w,
-            ctrl_tab,
-            ctrl_e,
-        ) = ctx.input(|i| {
-            (
-                i.key_pressed(egui::Key::Tab) && i.modifiers.is_none(),
-                i.key_pressed(egui::Key::Slash) && i.modifiers.is_none(),
-                i.key_pressed(egui::Key::Escape),
-                i.key_pressed(egui::Key::Questionmark)
-                    && !(i.modifiers.ctrl || i.modifiers.alt || i.modifiers.command),
-                i.key_pressed(egui::Key::G) && i.modifiers.is_none(),
-                i.key_pressed(egui::Key::Enter),
-                i.key_pressed(egui::Key::J) && i.modifiers.is_none(),
-                i.key_pressed(egui::Key::K) && i.modifiers.is_none(),
-                i.key_pressed(egui::Key::S) && i.modifiers.ctrl && !i.modifiers.shift,
-                i.key_pressed(egui::Key::K) && i.modifiers.ctrl,
-                i.key_pressed(egui::Key::T) && i.modifiers.ctrl,
-                i.key_pressed(egui::Key::P) && i.modifiers.ctrl && !i.modifiers.shift,
-                i.key_pressed(egui::Key::B) && i.modifiers.ctrl && !i.modifiers.shift,
-                i.key_pressed(egui::Key::W) && i.modifiers.ctrl && !i.modifiers.shift,
-                i.key_pressed(egui::Key::Tab) && i.modifiers.ctrl,
-                i.key_pressed(egui::Key::E) && i.modifiers.ctrl && !i.modifiers.shift,
-            )
-        });
+        if self.repository_open.pending_discard_path().is_some() {
+            return;
+        }
+        use egui::Key;
+        let mods = ctx.input(|i| i.modifiers);
+        let pressed = |key| ctx.input(|i| i.key_pressed(key));
+        let plain = |key| mods.is_none() && pressed(key);
+        let ctrl = |key| mods.ctrl && !mods.shift && pressed(key);
+        let esc = pressed(Key::Escape);
+        let ctrl_k = mods.ctrl && pressed(Key::K);
+        let ctrl_p = ctrl(Key::P);
         // When a text field holds focus, the vim-ish bare keys (`g`, Tab,
         // Enter, j/k, /, ?) belong to the character the user is typing —
         // without this gate every `g` in the editor flipped the pane to
         // Graph. Ctrl-combos keep working while editing.
         let editing = ctx.egui_wants_keyboard_input();
+        if self.atlas.finder.open {
+            if esc {
+                self.atlas.finder.open = false;
+            }
+            return;
+        }
+        if self.atlas.assistant.visible() {
+            if esc {
+                self.atlas.assistant.close();
+            }
+            return;
+        }
         if self.show_command_palette {
             // While the palette is open, only Esc / Ctrl+K apply globally.
             if esc || ctrl_k {
@@ -730,7 +649,7 @@ impl App {
             self.palette_query.clear();
             return;
         }
-        if ctrl_t {
+        if mods.ctrl && pressed(Key::T) {
             self.theme_mode = match self.theme_mode {
                 theme::ThemeMode::Dark => theme::ThemeMode::Light,
                 theme::ThemeMode::Light => theme::ThemeMode::Dark,
@@ -751,26 +670,32 @@ impl App {
             self.quick_open_query.clear();
             return;
         }
-        if ctrl_b {
+        if ctrl(Key::B) {
             self.show_sidebar = !self.show_sidebar;
         }
-        if ctrl_w {
+        if ctrl(Key::W) {
             self.request_close_tab(self.active_tab);
         }
-        if ctrl_tab && self.tabs.len() > 1 {
+        if mods.ctrl && pressed(Key::Tab) && self.tabs.len() > 1 {
             let next = (self.active_tab + 1) % self.tabs.len();
             self.activate_tab(next);
         }
-        if tab && !editing {
+        if plain(Key::Tab) && !editing {
             self.set_mode(match self.mode {
                 Mode::Text => Mode::Graph,
                 Mode::Graph => Mode::Flow,
                 Mode::Flow => Mode::Diagrams,
                 Mode::Diagrams => Mode::Read,
-                Mode::Read => Mode::Text,
+                Mode::Read | Mode::Atlas => Mode::Text,
             });
         }
-        if slash && !editing {
+        if esc && self.atlas.expanded {
+            self.atlas.expanded = false;
+            return;
+        }
+        if plain(Key::Slash) && !editing {
+            self.atlas.expanded = false;
+            self.workspace.page = Page::Explore;
             // Raise the Search panel like the palette's sibling action does:
             // the focus flag was otherwise consumed only when the panel
             // happened to be rendered later, i.e. `/` did nothing visible.
@@ -784,31 +709,46 @@ impl App {
             self.show_shortcuts = false;
             self.show_open_popup = false;
         }
-        if question && !editing {
+        if pressed(Key::Questionmark) && !(mods.ctrl || mods.alt || mods.command || editing) {
             self.show_shortcuts = !self.show_shortcuts;
         }
-        if g && !editing {
+        if plain(Key::G) && !editing {
             self.set_mode(Mode::Graph);
         }
-        if ctrl_s {
+        if ctrl(Key::S) {
             self.save_open_file();
         }
-        if ctrl_e && !editing {
+        if ctrl(Key::E) && !editing {
             // U2: open the reading view for the current document. It falls back
             // to the selection when no file buffer is open yet.
             self.set_mode(Mode::Read);
         }
-        if j && !editing {
-            self.list_cursor = self.list_cursor.saturating_add(1);
+        if !editing {
+            self.navigate_sidebar(plain(Key::J), plain(Key::K), pressed(Key::Enter));
         }
-        if k && !editing {
-            self.list_cursor = self.list_cursor.saturating_sub(1);
+    }
+
+    fn navigate_sidebar(&mut self, j: bool, k: bool, enter: bool) {
+        if (j || k)
+            && self.show_sidebar
+            && self.mode == Mode::Atlas
+            && self.sidebar_tab == sidebar::Tab::Onboard
+            && self.atlas.step_tour(j)
+        {
+            return;
         }
-        if enter && !editing {
-            let cursor = self.list_cursor;
-            if self.mode == Mode::Text {
-                let items = self.sidebar_list_entries();
-                if let Some(sel) = items.get(cursor) {
+        let navigate = self.mode == Mode::Text || self.sidebar_tab == sidebar::Tab::Search;
+        if j || k || (enter && navigate) {
+            let items = self.sidebar_list_entries();
+            if j {
+                self.list_cursor = self.list_cursor.saturating_add(1);
+            }
+            if k {
+                self.list_cursor = self.list_cursor.saturating_sub(1);
+            }
+            self.list_cursor = self.list_cursor.min(items.len().saturating_sub(1));
+            if enter && navigate {
+                if let Some(sel) = items.get(self.list_cursor) {
                     self.select(sel.clone());
                 }
             }
@@ -820,26 +760,18 @@ impl App {
         let Some(idx) = &self.index else {
             return Vec::new();
         };
-        // While a search query is live, the j/k/Enter cursor walks THE
-        // RESULT LIST — the one the panel draws — not "tour files, then
-        // hits"; cursor 0 used to select tour[0] no matter what you typed,
-        // and file-path hits were pushed as symbol ids that never opened.
-        if !self.query.trim().is_empty() {
-            return sidebar::search::find(idx, &self.query, self.search_regex)
-                .0
-                .into_iter()
-                .map(|h| {
-                    if h.line == 0 {
-                        Selection::File(h.path)
-                    } else {
-                        Selection::Symbol(h.target)
-                    }
-                })
+        if self.sidebar_tab == sidebar::Tab::Search {
+            return sidebar::search::rows(self, idx)
+                .iter()
+                .map(sidebar::search::Row::selection)
                 .collect();
         }
-        let mut entries: Vec<Selection> = repowalk_core::tour::tour(idx, 20)
-            .into_iter()
-            .map(|t| Selection::File(t.path))
+        let mut entries: Vec<Selection> = self
+            .atlas
+            .tour(idx)
+            .iter()
+            .take(20)
+            .map(|t| Selection::File(t.path.clone()))
             .collect();
         entries.extend(
             idx.symbols
@@ -880,6 +812,7 @@ impl App {
             }
             if let Ok(mode) = std::env::var("REPOWALK_AUTOSHOT_MODE") {
                 let mode = match mode.as_str() {
+                    "atlas" => Some(Mode::Atlas),
                     "graph" => Some(Mode::Graph),
                     "flow" => Some(Mode::Flow),
                     "diagrams" => Some(Mode::Diagrams),
@@ -953,7 +886,7 @@ impl App {
         });
     }
 
-    /// Drain completed screenshot callbacks and write their PNGs (RSK-23).
+    /// Drain completed screenshot callbacks and write image files (RSK-23).
     fn consume_screenshot_event(&mut self) {
         for (path, image) in self.screenshot_rx.try_iter() {
             match crate::export::png::save_png(&image, &path) {
@@ -1016,7 +949,7 @@ impl App {
         let Some((idx, analysis, repo)) = self.export_inputs() else {
             return;
         };
-        let md = repowalk_core::export::markdown_report(&idx, &analysis);
+        let md = repowalk_core::export::checkout_report(&repo, &idx, &analysis);
         let path = repo.join("repowalk-architecture.md");
         match std::fs::write(&path, md) {
             Ok(()) => self.status = format!("saved {}", path.display()),
@@ -1067,225 +1000,176 @@ impl App {
 
     /// Top toolbar: segmented mode control, open-repo button, export menu,
     /// metrics strip. Recognition-over-recall: shortcuts shown in tooltips.
+    fn lenses(&mut self, ui: &mut egui::Ui) {
+        for (mode, label, hint) in [
+            (Mode::Atlas, "Atlas", "Explore dependencies"),
+            (Mode::Text, "Text", "Tab"),
+            (Mode::Read, "Read", "Ctrl+E"),
+            (Mode::Graph, "Graph", "g"),
+            (Mode::Flow, "Flow", "Trace a path"),
+            (
+                Mode::Diagrams,
+                "Diagrams",
+                "Control flow, types and modules",
+            ),
+        ] {
+            if mode_segment(ui, label, hint, self.mode == mode).clicked() {
+                self.set_mode(mode);
+            }
+        }
+    }
+
     fn toolbar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::space_3();
 
-            // Segmented mode control (Fitts: adjacent large targets).
-            let text_active = self.mode == Mode::Text;
-            let graph_active = self.mode == Mode::Graph;
-            let flow_active = self.mode == Mode::Flow;
-            let diagrams_active = self.mode == Mode::Diagrams;
-            let read_active = self.mode == Mode::Read;
-            if mode_segment(ui, "Text", "Tab", text_active).clicked() {
-                self.set_mode(Mode::Text);
+            let width = ui.available_width();
+            let compact = width < 1020.;
+            ui.spacing_mut().item_spacing.x = if compact { 2. } else { theme::space_1() };
+            ui.spacing_mut().button_padding.x = if width < 700. {
+                2.
+            } else if compact {
+                6.
+            } else {
+                theme::space_3()
+            };
+            if !compact {
+                crate::atlas::brand(ui);
+                ui.separator();
             }
-            if mode_segment(ui, "Graph", "Tab", graph_active).clicked() {
-                self.set_mode(Mode::Graph);
+            if self.index.is_some() {
+                workspace::navigation(ui, self);
+            } else {
+                self.lenses(ui);
             }
-            if mode_segment(ui, "Flow", "Tab", flow_active).clicked() {
-                self.set_mode(Mode::Flow);
-            }
-            if mode_segment(ui, "Diagrams", "Tab", diagrams_active).clicked() {
-                self.set_mode(Mode::Diagrams);
-            }
-            if mode_segment(ui, "Read", "Ctrl+E", read_active).clicked() {
-                self.set_mode(Mode::Read);
-            }
-
             ui.separator();
-
-            // Icon buttons, VS Code style: an icon + a tooltip that names the
-            // action and its shortcut (recognition over recall).
-            if ui
-                .add(egui::Button::new(
-                    crate::icons::glyph(crate::icons::OPEN, 15.0).color(theme::text_secondary()),
-                ))
-                .on_hover_text("Open repository — pick a folder, or paste a path in the dialog")
-                .clicked()
-            {
-                // Unify with the palette: both open the same "Open repository"
-                // dialog (typed path + OS browse), so the verb and the flow
-                // never diverge between surfaces.
-                self.show_open_popup = true;
-            }
-            if ui
-                .add(egui::Button::new(
-                    crate::icons::glyph(crate::icons::SEARCH, 15.0).color(theme::text_secondary()),
-                ))
-                .on_hover_text("Quick open a file (Ctrl+P)")
-                .clicked()
-            {
-                self.show_quick_open = true;
-                self.quick_open_query.clear();
-            }
-            if ui
-                .add(egui::Button::new(
-                    crate::icons::glyph(crate::icons::EXPORT_ICON, 15.0)
-                        .color(theme::text_secondary()),
-                ))
-                .on_hover_text("Command palette (Ctrl+K)")
-                .clicked()
-            {
-                self.show_command_palette = true;
-                self.palette_query.clear();
-            }
-
-            ui.separator();
-
-            // Menus get icon labels with tooltips (one font per text widget,
-            // so the chevron lives in the tooltip, not the glyph run).
-            let export = ui.menu_button(
-                crate::icons::glyph(crate::icons::EXPORT_ICON, 15.0).color(theme::text_secondary()),
-                |ui| {
-                    if ui.button("Window to PNG").clicked() {
-                        self.export_png(ui.ctx());
-                        ui.close();
-                    }
-                    if ui.button("Tour + health to Markdown").clicked() {
-                        self.export_markdown();
-                        ui.close();
-                    }
-                    if ui.button("Architecture report to Markdown").clicked() {
-                        self.export_architecture_report();
-                        ui.close();
-                    }
-                    ui.separator();
-                    // v2 diagrams: the same core emitters `repowalk graph` uses, so
-                    // the file the GUI writes and the file the CLI prints are equal.
-                    ui.menu_button("Diagrams to Mermaid (.mmd)", |ui| {
-                        if ui.button("Call graph").clicked() {
-                            self.export_diagram(Diagram::CallGraph, "mermaid", "mmd");
-                            ui.close();
-                        }
-                        if ui.button("Types").clicked() {
-                            self.export_diagram(Diagram::Types, "mermaid", "mmd");
-                            ui.close();
-                        }
-                        if ui.button("Modules").clicked() {
-                            self.export_diagram(Diagram::Modules, "mermaid", "mmd");
-                            ui.close();
-                        }
-                        if ui.button("Directory tree").clicked() {
-                            self.export_diagram(
-                                Diagram::Directory { imports: false },
-                                "mermaid",
-                                "mmd",
-                            );
-                            ui.close();
-                        }
-                    });
-                    ui.menu_button("Diagrams to Graphviz DOT (.dot)", |ui| {
-                        if ui.button("Call graph").clicked() {
-                            self.export_diagram(Diagram::CallGraph, "dot", "dot");
-                            ui.close();
-                        }
-                        if ui.button("Types").clicked() {
-                            self.export_diagram(Diagram::Types, "dot", "dot");
-                            ui.close();
-                        }
-                        if ui.button("Modules").clicked() {
-                            self.export_diagram(Diagram::Modules, "dot", "dot");
-                            ui.close();
-                        }
-                        if ui.button("Directory tree").clicked() {
-                            self.export_diagram(
-                                Diagram::Directory { imports: false },
-                                "dot",
-                                "dot",
-                            );
-                            ui.close();
-                        }
-                    });
-                    ui.menu_button("Diagrams to PNG (.png)", |ui| {
-                        if ui.button("Call graph").clicked() {
-                            self.export_diagram(Diagram::CallGraph, "png", "png");
-                            ui.close();
-                        }
-                        if ui.button("Modules").clicked() {
-                            self.export_diagram(Diagram::Modules, "png", "png");
-                            ui.close();
-                        }
-                    });
-                    ui.menu_button("Diagrams to SVG (.svg)", |ui| {
-                        if ui.button("Call graph").clicked() {
-                            self.export_diagram(Diagram::CallGraph, "svg", "svg");
-                            ui.close();
-                        }
-                        if ui.button("Types").clicked() {
-                            self.export_diagram(Diagram::Types, "svg", "svg");
-                            ui.close();
-                        }
-                        if ui.button("Modules").clicked() {
-                            self.export_diagram(Diagram::Modules, "svg", "svg");
-                            ui.close();
-                        }
-                        if ui.button("Directory tree").clicked() {
-                            self.export_diagram(
-                                Diagram::Directory { imports: false },
-                                "svg",
-                                "svg",
-                            );
-                            ui.close();
-                        }
-                    });
-                },
-            );
-            export
-                .response
-                .on_hover_text("Export — PNG, Markdown reports, diagrams");
-
-            // F13: the palette is switchable at runtime; the choice applies
-            // immediately and the dark values stay the source of truth.
-            let view = ui.menu_button(
-                crate::icons::glyph(crate::icons::GEAR, 15.0).color(theme::text_secondary()),
-                |ui| {
-                    let dark = self.theme_mode == theme::ThemeMode::Dark;
-                    if ui.selectable_label(dark, "Dark theme").clicked() {
-                        self.theme_mode = theme::ThemeMode::Dark;
-                        theme::apply_theme(ui.ctx(), self.theme_mode);
-                        ui.close();
-                    }
-                    if ui.selectable_label(!dark, "Light theme").clicked() {
-                        self.theme_mode = theme::ThemeMode::Light;
-                        theme::apply_theme(ui.ctx(), self.theme_mode);
-                        ui.close();
-                    }
-                    ui.separator();
-                    // U1 display polish: density is a theme token, so switching
-                    // it re-applies the whole style immediately.
-                    let compact = theme::active_density() == theme::Density::Compact;
-                    if ui
-                        .selectable_label(!compact, "Comfortable spacing")
-                        .clicked()
-                    {
-                        theme::set_density(theme::Density::Comfortable);
-                        theme::apply_theme(ui.ctx(), self.theme_mode);
-                        ui.close();
-                    }
-                    if ui.selectable_label(compact, "Compact spacing").clicked() {
-                        theme::set_density(theme::Density::Compact);
-                        theme::apply_theme(ui.ctx(), self.theme_mode);
-                        ui.close();
-                    }
-                },
-            );
-            view.response.on_hover_text("View (theme, density, Ctrl+T)");
-
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.weak(repowalk_core::VERSION);
-                if let (Some(idx), Some(m)) = (&self.index, &self.cached_metrics) {
-                    // Cached once per index (poll_progress): this strip used
-                    // to recompute SCC + p99 sorts every single frame.
-                    ui.weak(format!(
-                        "{} files · {} LOC · {} cycles",
-                        idx.files.len(),
-                        m.total_loc,
-                        m.cycles.len()
-                    ));
+                if ui
+                    .button(icons::glyph(icons::OPEN, 16.))
+                    .on_hover_text("Open repository")
+                    .clicked()
+                {
+                    self.show_open_popup = true;
+                }
+                // F13: the palette is switchable at runtime; the choice applies
+                // immediately and the dark values stay the source of truth.
+                let view = ui.menu_button(
+                    crate::icons::glyph(crate::icons::GEAR, 15.0).color(theme::text_secondary()),
+                    |ui| {
+                        let dark = self.theme_mode == theme::ThemeMode::Dark;
+                        if ui.selectable_label(dark, "Dark theme").clicked() {
+                            self.theme_mode = theme::ThemeMode::Dark;
+                            theme::apply_theme(ui.ctx(), self.theme_mode);
+                            ui.close();
+                        }
+                        if ui.selectable_label(!dark, "Light theme").clicked() {
+                            self.theme_mode = theme::ThemeMode::Light;
+                            theme::apply_theme(ui.ctx(), self.theme_mode);
+                            ui.close();
+                        }
+                        ui.separator();
+                        // U1 display polish: density is a theme token, so switching
+                        // it re-applies the whole style immediately.
+                        let compact = theme::active_density() == theme::Density::Compact;
+                        if ui
+                            .selectable_label(!compact, "Comfortable spacing")
+                            .clicked()
+                        {
+                            theme::set_density(theme::Density::Comfortable);
+                            theme::apply_theme(ui.ctx(), self.theme_mode);
+                            ui.close();
+                        }
+                        if ui.selectable_label(compact, "Compact spacing").clicked() {
+                            theme::set_density(theme::Density::Compact);
+                            theme::apply_theme(ui.ctx(), self.theme_mode);
+                            ui.close();
+                        }
+                        ui.separator();
+                        ui.weak(format!(
+                            "Interface scale  {:.0}%",
+                            ui.ctx().zoom_factor() * 100.
+                        ));
+                        egui::gui_zoom::zoom_menu_buttons(ui);
+                        ui.separator();
+                        let mut reduce = theme::reduced_motion();
+                        if ui
+                            .checkbox(&mut reduce, "Reduce motion")
+                            .on_hover_text("Skip interface transitions and the graph focus pulse")
+                            .changed()
+                        {
+                            theme::set_reduced_motion(reduce);
+                            theme::apply_theme(ui.ctx(), self.theme_mode);
+                        }
+                    },
+                );
+                view.response
+                    .on_hover_text("View (theme, spacing, zoom, motion)");
+
+                self.export_menu(ui);
+                if ui
+                    .button(if compact { "Keys" } else { "Commands" })
+                    .on_hover_text("Command palette (Ctrl+K)")
+                    .clicked()
+                {
+                    self.show_command_palette = true;
+                    self.palette_query.clear();
+                }
+                if ui
+                    .button(icons::glyph(icons::SEARCH, 16.))
+                    .on_hover_text("Quick open a file (Ctrl+P)")
+                    .clicked()
+                {
+                    self.show_quick_open = true;
+                    self.quick_open_query.clear();
                 }
             });
         });
+    }
+
+    fn export_menu(&mut self, ui: &mut egui::Ui) {
+        ui.menu_button(icons::glyph(icons::EXPORT_ICON, 16.), |ui| {
+            ui.strong("Export");
+            if ui.button("Window to PNG").clicked() {
+                self.export_png(ui.ctx());
+                ui.close();
+            }
+            if ui.button("Tour + health to Markdown").clicked() {
+                self.export_markdown();
+                ui.close();
+            }
+            if ui.button("Architecture report to Markdown").clicked() {
+                self.export_architecture_report();
+                ui.close();
+            }
+            ui.separator();
+            for (title, format, ext) in [
+                ("Mermaid", "mermaid", "mmd"),
+                ("Graphviz DOT", "dot", "dot"),
+                ("PNG", "png", "png"),
+                ("SVG", "svg", "svg"),
+            ] {
+                ui.menu_button(format!("Diagrams to {title} (.{ext})"), |ui| {
+                    for (name, diagram) in [
+                        ("Call graph", Diagram::CallGraph),
+                        ("Modules", Diagram::Modules),
+                        ("Types", Diagram::Types),
+                        ("Directory tree", Diagram::Directory { imports: false }),
+                    ] {
+                        if format == "png"
+                            && !matches!(diagram, Diagram::CallGraph | Diagram::Modules)
+                        {
+                            continue;
+                        }
+                        if ui.button(name).clicked() {
+                            self.export_diagram(diagram, format, ext);
+                            ui.close();
+                        }
+                    }
+                });
+            }
+        })
+        .response
+        .on_hover_text("Export diagrams and reports");
     }
 
     /// Bottom status bar: transient status / errors, always-visible feedback.
@@ -1293,7 +1177,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::space_3();
             if let Some(err) = &self.error {
-                ui.colored_label(theme::danger(), format!("✕ {err}"));
+                ui.colored_label(theme::danger(), format!("Error: {err}"));
                 if ui.small_button("dismiss").clicked() {
                     self.error = None;
                 }
@@ -1326,14 +1210,20 @@ impl App {
     /// "Discard unsaved edits?" modal: closing a dirty tab (the × on the
     /// dot, or Ctrl+W) used to silently drop the edits with no warning.
     fn discard_edits_confirm(&mut self, ctx: &egui::Context) {
-        let Some(idx) = self.pending_close else {
+        // Tabs may move while confirmation is open. Never discard by
+        // position, or retain an abandoned buffer for the next open.
+        let Some(file) = self.pending_close.clone() else {
             return;
         };
-        let file = self
+        let Some(idx) = self
             .tabs
-            .get(idx)
-            .and_then(|t| t.file.clone())
-            .unwrap_or_default();
+            .iter()
+            .position(|t| t.file.as_ref() == Some(&file))
+            .filter(|_| self.dirty_edits.contains(&file))
+        else {
+            self.pending_close = None;
+            return;
+        };
         let mut open = true;
         egui::Window::new("Discard unsaved edits?")
             .open(&mut open)
@@ -1348,6 +1238,9 @@ impl App {
                 ui.horizontal(|ui| {
                     if ui.button(egui::RichText::new("Discard").strong()).clicked() {
                         self.pending_close = None;
+                        self.editor_buffers.remove(&file);
+                        self.dirty_edits.remove(&file);
+                        self.workspace.preview_reset();
                         self.close_tab(idx);
                     }
                     if ui.button("Keep editing").clicked() {
@@ -1523,6 +1416,7 @@ impl App {
             self.palette_query.clear();
             self.palette_cursor = 0;
             match action.kind {
+                PaletteKind::ModeAtlas => self.set_mode(Mode::Atlas),
                 PaletteKind::ModeText => self.set_mode(Mode::Text),
                 PaletteKind::ModeGraph => self.set_mode(Mode::Graph),
                 PaletteKind::ModeFlow => self.set_mode(Mode::Flow),
@@ -1630,17 +1524,49 @@ impl App {
         self.show_shortcuts = open;
     }
 
+    fn confirm_repository_switch(&mut self, ctx: &egui::Context) {
+        let Some(repo) = self.repository_open.pending_discard_path() else {
+            return;
+        };
+        let modal = egui::Modal::new(egui::Id::unique("switch-repository")).show(ctx, |ui| {
+            ui.heading("Switch repositories?");
+            ui.label(format!(
+                "Opening {} will discard unsaved edits in {} files.",
+                repo.display(),
+                self.dirty_edits.len()
+            ));
+            ui.horizontal(|ui| {
+                let keep = ui.button("Keep editing").clicked();
+                let discard = ui.button("Discard edits and switch").clicked();
+                (keep, discard)
+            })
+            .inner
+        });
+        let (keep, discard) = modal.inner;
+        if discard {
+            if let Some((repo, result)) = self.repository_open.confirm_discard() {
+                self.finish_open(repo, *result);
+            }
+        } else if keep || modal.should_close() {
+            self.repository_open.cancel();
+        }
+    }
+
     /// Centered progress overlay while indexing (feedback principle).
     fn progress_overlay(&mut self, ui: &egui::Ui) {
         // No repository has been opened yet: there is no indexing run to report,
         // so don't float a ghost "learning…" spinner over the open-repo card.
-        if self.repo.is_none() || self.index.is_some() || self.error.is_some() {
+        let Some(progress) = self.indexing_progress() else {
             return;
-        }
-        let (done, total, phase, variables, cfgs) = {
-            let p = self.progress.lock().unwrap();
-            (p.done, p.total, p.phase.clone(), p.variables, p.cfgs)
         };
+        let repowalk_core::learn::LearnProgress {
+            done,
+            total,
+            phase,
+            variables,
+            cfgs,
+            ..
+        } = progress;
         egui::Area::new(egui::Id::unique("progress-overlay"))
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ui.ctx(), |ui| {
@@ -1656,6 +1582,10 @@ impl App {
                             format!("{phase}…")
                         });
                     });
+                    if ui.button("Cancel opening").clicked() {
+                        self.repository_open.cancel();
+                        self.status.clear();
+                    }
                     // Live extraction counts (DSN-4 flagged these as missing).
                     if variables > 0 || cfgs > 0 {
                         ui.add_space(theme::space_1());
@@ -1711,42 +1641,92 @@ impl eframe::App for App {
             .show(ui, |ui| {
                 ui.set_min_height(theme::TOOLBAR_HEIGHT - theme::space_4());
                 self.toolbar(ui);
+                if self.index.is_some() && self.workspace.page == Page::Explore {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = theme::space_1();
+                        ui.spacing_mut().button_padding.x = theme::space_2();
+                        self.lenses(ui);
+                        ui.separator();
+                        workspace::explore_tools(ui, self);
+                    });
+                }
             });
-        ui.separator();
 
-        // The activity bar: the icon strip that selects the side panel.
-        egui::Panel::left("activity_bar")
+        egui::Panel::bottom("status")
             .resizable(false)
-            .exact_size(theme::ACTIVITY_BAR_WIDTH)
+            .exact_size(theme::STATUS_BAR_HEIGHT)
             .frame(
                 egui::Frame::new()
-                    .fill(theme::surface_e1())
-                    .inner_margin(egui::Margin::symmetric(0, theme::space_2() as i8)),
+                    .fill(theme::surface_e0())
+                    .inner_margin(egui::Margin::symmetric(12, 3)),
             )
-            .show(ui, |ui| {
-                activity_bar(self, ui);
-            });
-
-        // The side panel itself (Ctrl+B hides it). Its cap is dynamic: the
-        // panel may never claim more than ~55% of the screen, so on a small
-        // window the central pane keeps a working majority.
-        if self.show_sidebar {
-            let screen_w = ctx.viewport_rect().width();
-            let max_side = (screen_w * 0.55).clamp(theme::SIDEBAR_MIN + 40.0, theme::SIDEBAR_MAX);
-            egui::Panel::left("sidebar")
-                .resizable(true)
-                .default_size(theme::SIDEBAR_DEFAULT)
-                .min_size(theme::SIDEBAR_MIN)
-                .max_size(max_side)
+            .show(ui, |ui| self.status_bar(ui));
+        if self.index.is_some()
+            && self.workspace.page == Page::Explore
+            && !(self.mode == Mode::Atlas && self.atlas.expanded)
+        {
+            // The activity bar: the icon strip that selects the side panel.
+            egui::Panel::left("activity_bar")
+                .resizable(false)
+                .exact_size(theme::ACTIVITY_BAR_WIDTH)
+                .frame(
+                    egui::Frame::new()
+                        .fill(theme::surface_e1())
+                        .inner_margin(egui::Margin::symmetric(0, theme::space_2() as i8)),
+                )
                 .show(ui, |ui| {
-                    ui.add_space(theme::space_1());
-                    sidebar::ui(ui, self);
+                    activity_bar(self, ui);
                 });
-        }
 
+            // The side panel itself (Ctrl+B hides it). Its cap is dynamic: the
+            // panel may never claim more than ~55% of the screen, so on a small
+            // window the central pane keeps a working majority.
+            if self.mode != Mode::Atlas {
+                self.workspace.preview_reset();
+            }
+            if self.show_sidebar
+                && !(self.mode == Mode::Atlas
+                    && self.workspace.inspector
+                    && ctx.viewport_rect().width() < 1050.)
+            {
+                let screen_w = ctx.viewport_rect().width();
+                let max_side =
+                    (screen_w * 0.55).clamp(theme::SIDEBAR_MIN + 40.0, theme::SIDEBAR_MAX);
+                egui::Panel::left("sidebar")
+                    .resizable(true)
+                    .default_size(theme::SIDEBAR_DEFAULT)
+                    .min_size(theme::SIDEBAR_MIN)
+                    .max_size(max_side)
+                    .show(ui, |ui| {
+                        ui.add_space(theme::space_1());
+                        sidebar::ui(ui, self);
+                    });
+            }
+            crate::atlas::inspector::panel(ui, self);
+        }
         // Central pane: tab strip → breadcrumbs → the active document view.
         let mode = self.mode;
         egui::CentralPanel::default().show(ui, |ui| {
+            if self.index.is_none() {
+                if self.repository_open.progress().is_none() {
+                    text::open_repository(ui, self);
+                }
+                return;
+            }
+            if self.workspace.page != Page::Explore {
+                workspace::body(ui, self);
+                return;
+            }
+            if mode == Mode::Atlas {
+                egui::Frame::new()
+                    .inner_margin(if ui.available_width() > 680. {
+                        theme::space_3() as i8
+                    } else {
+                        0
+                    })
+                    .show(ui, |ui| crate::atlas::ui(ui, self));
+                return;
+            }
             // While reading diagrams, the active tab keeps the sub-tab truthful.
             if mode == Mode::Diagrams {
                 let diagrams_tab = self.diagrams.tab;
@@ -1766,6 +1746,7 @@ impl eframe::App for App {
             theme::separator(ui);
             ui.add_space(theme::space_1());
             match mode {
+                Mode::Atlas => unreachable!(),
                 Mode::Text => text::ui(ui, self),
                 Mode::Graph => graph::ui(ui, self),
                 Mode::Flow => flow::ui(&ctx, ui, self),
@@ -1774,26 +1755,20 @@ impl eframe::App for App {
             }
         });
 
-        // Bottom status bar.
-        ui.separator();
-        egui::Frame::new()
-            .fill(theme::surface_e0())
-            .inner_margin(egui::Margin::symmetric(
-                theme::space_3() as i8,
-                theme::space_1() as i8,
-            ))
-            .show(ui, |ui| {
-                ui.set_min_height(theme::STATUS_BAR_HEIGHT - theme::space_2());
-                self.status_bar(ui);
-            });
-
         // Overlays.
+        crate::atlas::evidence::window(&ctx, self);
+        if let Some((file, line)) = self.atlas.assistant.window(&ctx) {
+            self.select(Selection::File(file));
+            self.set_mode(Mode::Text);
+            self.jump_line = Some(line);
+        }
         self.open_popup(&ctx);
         self.command_palette(&ctx);
         self.shortcuts_window(&ctx);
         self.discard_edits_confirm(&ctx);
         quick_open::ui(ui, self);
         self.progress_overlay(ui);
+        self.confirm_repository_switch(&ctx);
     }
 
     /// U1: persist the durable session on exit. eframe calls this on shutdown
@@ -1810,8 +1785,11 @@ impl eframe::App for App {
             sidebar_tab: self.sidebar_tab,
             graph_layout: self.graph_layout,
             density: theme::active_density(),
+            reduce_motion: theme::reduced_motion(),
         };
         eframe::set_value(storage, SESSION_KEY, &session);
+        self.workspace.remember(&self.atlas);
+        self.workspace.save(storage);
     }
 }
 
@@ -1822,22 +1800,19 @@ impl eframe::App for App {
 /// VS Code highlights the icon column.
 fn activity_bar(app: &mut App, ui: &mut egui::Ui) {
     let items = [
+        (sidebar::Tab::Onboard, icons::GRAPH, "Overview and Repo 101"),
         (sidebar::Tab::Explorer, icons::FILES, "Explorer"),
         (sidebar::Tab::Search, icons::SEARCH, "Search"),
         (sidebar::Tab::Map, icons::MAP, "Map"),
         (sidebar::Tab::Usage, icons::USAGE, "Usage"),
         (sidebar::Tab::Health, icons::HEALTH, "Health"),
         (sidebar::Tab::Notes, icons::NOTES, "Notes"),
-        (sidebar::Tab::Onboard, icons::OWNER_GUIDE, "Repo 101"),
     ];
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = theme::space_2();
         for (tab, icon, name) in items {
-            let active = app.sidebar_tab == tab;
-            let size = egui::vec2(
-                theme::ACTIVITY_BAR_WIDTH - 2.0 * theme::space_2(),
-                theme::space_6(),
-            );
+            let active = app.show_sidebar && app.sidebar_tab == tab;
+            let size = egui::Vec2::splat(theme::ACTIVITY_BAR_WIDTH - theme::space_2());
             let (_, resp) = ui.allocate_exact_size(size, egui::Sense::click());
             let resp = resp.on_hover_text(format!(
                 "{name} panel{}",
@@ -1847,6 +1822,17 @@ fn activity_bar(app: &mut App, ui: &mut egui::Ui) {
                     ""
                 }
             ));
+            if active || resp.hovered() {
+                ui.painter().rect_filled(
+                    resp.rect,
+                    6,
+                    if active {
+                        theme::surface_selected()
+                    } else {
+                        theme::surface_hover()
+                    },
+                );
+            }
             if active {
                 let edge = egui::Rect::from_min_max(
                     resp.rect.min,
@@ -1902,7 +1888,11 @@ fn mode_segment(ui: &mut egui::Ui, label: &str, shortcut: &str, active: bool) ->
     } else {
         egui::RichText::new(label).color(theme::text_secondary())
     };
-    let resp = ui.add(egui::Button::new(text).frame(false));
+    let resp = ui.add(
+        egui::Button::new(text)
+            .frame_when_inactive(active)
+            .selected(active),
+    );
     let resp = resp.on_hover_text(format!("{label} mode ({shortcut})"));
     if active {
         let rect = resp.rect;
@@ -1919,6 +1909,7 @@ fn mode_segment(ui: &mut egui::Ui, label: &str, shortcut: &str, active: bool) ->
 
 #[derive(Clone)]
 enum PaletteKind {
+    ModeAtlas,
     ModeText,
     ModeGraph,
     ModeFlow,
@@ -1957,6 +1948,11 @@ struct PaletteAction {
 
 fn palette_actions(app: &App) -> Vec<PaletteAction> {
     let mut actions = vec![
+        PaletteAction {
+            label: "Explore dependencies in Atlas".into(),
+            hint: "",
+            kind: PaletteKind::ModeAtlas,
+        },
         PaletteAction {
             label: "Switch to Text mode".to_string(),
             hint: "Tab",

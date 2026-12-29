@@ -22,7 +22,6 @@ use repowalk_core::complexity;
 use repowalk_core::metrics;
 use repowalk_core::model::Index;
 use repowalk_core::modules;
-use repowalk_core::tour;
 
 use crate::app::{App, Selection};
 use crate::sidebar::{data_row, Meta};
@@ -61,7 +60,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             theme::separator(ui);
             where_risk(ui, app, &idx, analysis.as_deref());
             theme::separator(ui);
-            where_start(ui, app, &idx, &cen);
+            where_start(ui, app, &cen);
             theme::separator(ui);
             live_state(ui, app, analysis.as_deref());
         });
@@ -370,7 +369,7 @@ fn where_risk(ui: &mut egui::Ui, app: &mut App, idx: &Index, analysis: Option<&A
 
 // ── 4. Where to start ───────────────────────────────────────────────────────
 
-fn where_start(ui: &mut egui::Ui, app: &mut App, idx: &Index, cen: &Census) {
+fn where_start(ui: &mut egui::Ui, app: &mut App, cen: &Census) {
     theme::section_header(ui, "Where to start");
 
     // Entry points first: the first thing to read in an unfamiliar repo.
@@ -393,14 +392,22 @@ fn where_start(ui: &mut egui::Ui, app: &mut App, idx: &Index, cen: &Census) {
             }
             resp.on_hover_text(path.as_str());
         }
+        if cen.entrypoints.len() > MAX_ENTRYPOINTS
+            && ui
+                .link(format!("Show all {} entry points", cen.entrypoints.len()))
+                .clicked()
+        {
+            app.sidebar_tab = crate::sidebar::Tab::Map;
+        }
     }
 
     // Then the tour's ranked order (fan-in + entrypoint + docs − depth, SCCs
     // collapsed); reuse core's ranking rather than re-deriving it here.
     muted(ui, "suggested reading order");
-    let items = tour::tour(idx, MAX_TOUR + cen.entrypoints.len());
+    let catalog = app.atlas.catalog.clone();
+    let items = &catalog.tour;
     let mut shown = 0usize;
-    for item in &items {
+    for item in items {
         if cen.entrypoints.contains(&item.path) {
             continue;
         }
@@ -451,15 +458,12 @@ fn live_only(ui: &mut egui::Ui, app: &App) {
     }
 }
 
-/// The learn phase (driven by `app.progress`) plus the analysis counts once they
+/// The active learn phase plus the analysis counts once they
 /// land. When there is no analysis yet, say so instead of showing empty numbers.
 fn live_state(ui: &mut egui::Ui, app: &App, analysis: Option<&Analysis>) {
     theme::section_header(ui, "Status");
-    let (phase, done, total, finished) = {
-        let p = app.progress.lock().unwrap();
-        (p.phase.clone(), p.done, p.total, p.finished)
-    };
-    if !finished && !phase.is_empty() && done < total {
+    let (phase, done, total) = progress(app);
+    if !phase.is_empty() && done < total {
         muted(ui, &format!("learning · {phase} · {done}/{total} files"));
     } else if let Some(a) = analysis {
         muted(
@@ -476,9 +480,10 @@ fn live_state(ui: &mut egui::Ui, app: &App, analysis: Option<&Analysis>) {
     }
 }
 
-fn progress(app: &App) -> (String, usize, usize) {
-    let p = app.progress.lock().unwrap();
-    (p.phase.clone(), p.done, p.total)
+fn progress(app: &App) -> (&'static str, usize, usize) {
+    app.indexing_progress()
+        .map(|p| (p.phase, p.done, p.total))
+        .unwrap_or_default()
 }
 
 // ── Pure census / risk reads (unit-testable, no egui) ───────────────────────

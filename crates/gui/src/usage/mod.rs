@@ -18,11 +18,20 @@ pub enum UsageTab {
     Refs,
 }
 
+/// A request to jump the References panel into call-only mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallSitesMode {
+    /// Every call site, with the resolved / name-only split visible.
+    All,
+    /// Resolved call sites only (the search row's "Show resolved" verb).
+    Resolved,
+}
+
 /// Per-panel view state.
 #[derive(Default)]
 pub struct UsageState {
     pub tab: UsageTab,
-    pub show_calls: bool,
+    pub show_calls: Option<CallSitesMode>,
 }
 
 pub fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {

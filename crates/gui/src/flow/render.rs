@@ -74,9 +74,9 @@ pub fn wrap_positions(widths: &[f32], max_w: f32) -> Vec<egui::Pos2> {
 pub fn transport(ui: &mut egui::Ui, flow: &mut FlowState, steps: usize) {
     ui.horizontal(|ui| {
         let play = if flow.playback.playing {
-            "⏸ pause"
+            "Pause"
         } else {
-            "▶ play"
+            "Play"
         };
         if ui
             .add_enabled(steps > 0, egui::Button::new(play))
@@ -87,7 +87,7 @@ pub fn transport(ui: &mut egui::Ui, flow: &mut FlowState, steps: usize) {
             flow.playback.toggle_play(steps);
         }
         if ui
-            .add_enabled(steps > 0, egui::Button::new("⏮"))
+            .add_enabled(steps > 0, egui::Button::new("Prev"))
             .on_hover_text("Step back")
             .on_disabled_hover_text("No steps yet — pick the endpoints in the card above")
             .clicked()
@@ -95,7 +95,7 @@ pub fn transport(ui: &mut egui::Ui, flow: &mut FlowState, steps: usize) {
             flow.playback.step_back(steps);
         }
         if ui
-            .add_enabled(steps > 0, egui::Button::new("⏭"))
+            .add_enabled(steps > 0, egui::Button::new("Next"))
             .on_hover_text("Step forward")
             .on_disabled_hover_text("No steps yet — pick the endpoints in the card above")
             .clicked()

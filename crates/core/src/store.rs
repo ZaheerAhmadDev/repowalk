@@ -17,13 +17,16 @@
 //! `index.json` (not inside it) so the frozen `Index` / `index.json` schema is
 //! untouched; it can be rewritten or discarded without touching the artifact
 //! that GUI/CLI consumers read. `walk::mtime_secs` is *not* used here.
+use crate::cache_lock::{invalidate_sidecar, CacheLock};
 use crate::model::{FileEntry, Index, SCHEMA_VERSION};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Schema of the stamp sidecar. Independent of `SCHEMA_VERSION`: it is
 /// pipeline-internal bookkeeping, not part of the frozen `index.json` contract.
-const CACHE_HEADER_VERSION: u32 = 1;
+/// Version 3 also retires indexes with ambiguous same-module ties marked exact.
+/// Version 2 retires indexes that treated module declarations as callable.
+const CACHE_HEADER_VERSION: u32 = 3;
 
 /// `<root>/.repowalk/index.json`
 pub fn cache_path(root: &Path) -> PathBuf {
@@ -75,12 +78,16 @@ pub fn load(root: &Path) -> Option<Index> {
 /// Writes the frozen `index.json` **and** the per-file stamp sidecar derived
 /// from the index's file list, so the two always describe the same snapshot.
 pub fn save(root: &Path, idx: &Index) -> anyhow::Result<()> {
-    let dir = root.join(".repowalk");
-    std::fs::create_dir_all(&dir)?;
+    let lock = CacheLock::acquire(root)?;
+    save_locked(&lock, root, idx)
+}
 
+pub(crate) fn save_locked(_lock: &CacheLock, root: &Path, idx: &Index) -> anyhow::Result<()> {
+    let dir = root.join(".repowalk");
     let dest = dir.join("index.json");
     let tmp = dir.join("index.json.tmp");
     std::fs::write(&tmp, serde_json::to_vec(idx)?)?;
+    invalidate_sidecar(&header_path(root))?;
     std::fs::rename(&tmp, &dest)?;
 
     let header = CacheHeader {
@@ -106,26 +113,44 @@ fn load_header(root: &Path) -> Option<CacheHeader> {
 /// Any addition, removal, or per-file mtime(ns)/size change is a miss. There
 /// is deliberately no global-max or whole-second comparison (R-14).
 pub fn cache_valid(root: &Path, files: &[FileEntry]) -> bool {
-    let Some(idx) = load(root) else {
-        return false;
-    };
-    if idx.version != SCHEMA_VERSION {
-        return false;
-    }
-    let Some(header) = load_header(root) else {
-        return false;
-    };
+    load_valid(root, files).is_some()
+}
 
-    // The current file set must have exactly the recorded cardinality, and every
-    // path must match by stamp — compared as a set so ordering cannot matter.
-    if files.len() != header.files.len() {
-        return false;
+/// Load and validate one snapshot so the caller can reuse that exact value.
+pub(crate) fn load_valid(root: &Path, files: &[FileEntry]) -> Option<Index> {
+    let (idx, unchanged) = reusable(root, files)?;
+    (unchanged.len() == files.len() && files.len() == idx.files.len()).then_some(idx)
+}
+
+/// Validate the old snapshot before borrowing any file-local parse results.
+/// Never reuse resolved edges across a changed set of files.
+pub(crate) fn reusable(
+    root: &Path,
+    files: &[FileEntry],
+) -> Option<(Index, std::collections::BTreeSet<String>)> {
+    let idx = load(root)?;
+    let header = load_header(root)?;
+    if idx.version != SCHEMA_VERSION
+        || idx.files.len() != header.files.len()
+        || idx
+            .files
+            .iter()
+            .zip(&header.files)
+            .any(|(file, stamp)| file.path != stamp.path)
+    {
+        return None;
     }
-    let mut current: Vec<FileStamp> = files.iter().map(|f| stamp_of(root, &f.path)).collect();
-    current.sort_by(|a, b| a.path.cmp(&b.path));
-    let mut recorded = header.files;
-    recorded.sort_by(|a, b| a.path.cmp(&b.path));
-    current == recorded
+    let old: std::collections::BTreeMap<_, _> =
+        header.files.iter().map(|s| (s.path.as_str(), s)).collect();
+    let unchanged = files
+        .iter()
+        .filter(|file| {
+            old.get(file.path.as_str())
+                .is_some_and(|s| **s == stamp_of(root, &file.path))
+        })
+        .map(|file| file.path.clone())
+        .collect();
+    Some((idx, unchanged))
 }
 
 #[cfg(test)]
