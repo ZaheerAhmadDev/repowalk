@@ -20,6 +20,21 @@ pub const FONT_NAME: &str = "codicons";
 /// next to the rest of the typography). `Context::add_font` is idempotent by
 /// font name, so theme toggling never stacks copies.
 pub fn register(ctx: &egui::Context) {
+    // Small DejaVu Sans subset for arrows, operators and symbols missing from
+    // the default text fonts. Never substitute codicons into source strings.
+    use egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
+    ctx.add_font(FontInsert::new(
+        "ui-symbols",
+        egui::FontData::from_static(include_bytes!("../assets/ui-symbols.ttf")),
+        [egui::FontFamily::Proportional, egui::FontFamily::Monospace]
+            .into_iter()
+            .map(|family| InsertFontFamily {
+                family,
+                priority: FontPriority::Lowest,
+            })
+            .collect(),
+    ));
+
     ctx.add_font(egui::epaint::text::FontInsert::new(
         FONT_NAME,
         egui::FontData::from_static(include_bytes!("../assets/codicon.ttf")),

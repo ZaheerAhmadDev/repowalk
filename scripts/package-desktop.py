@@ -5,6 +5,7 @@ import platform
 import plistlib
 import shutil
 import subprocess
+import struct
 import tempfile
 from pathlib import Path
 
@@ -27,14 +28,28 @@ with tempfile.TemporaryDirectory() as tmp:
     package = work / name
     package.mkdir()
     shutil.copy2(root / "LICENSE", package)
+    assets = root / "crates/gui/assets"
+    for notice in ("codicons-LICENSE.txt", "ui-symbols-LICENSE.txt"):
+        shutil.copy2(assets / notice, package)
+    icon = assets / "repowalk.png"
+    if system == "linux":
+        shutil.copy2(icon, package)
+
     shutil.copytree(root / "fixtures/sample", package / "sample", ignore=shutil.ignore_patterns(".repowalk*", ".git"))
     cli = "repowalk" + ext
     gui = "RepoWalk Desktop" + ext
     if system == "macos":
         gui = "RepoWalk.app/Contents/MacOS/repowalk-gui"
         (package / gui).parent.mkdir(parents=True)
+        # ic09 stores a 512px PNG. Create it before signing the entire bundle.
+        resource = package / "RepoWalk.app/Contents/Resources/RepoWalk.icns"
+        resource.parent.mkdir()
+        png = icon.read_bytes()
+        assert struct.unpack_from(">II", png, 16) == (512, 512)
+        resource.write_bytes(struct.pack(">4sI4sI", b"icns", len(png)+16, b"ic09", len(png)+8) + png)
         (package / "RepoWalk.app/Contents/Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleName="RepoWalk", CFBundleExecutable="repowalk-gui",
+            CFBundleIconFile="RepoWalk.icns",
             CFBundleIdentifier="dev.repowalk.desktop", CFBundlePackageType="APPL",
             NSHighResolutionCapable=True,
         )))
