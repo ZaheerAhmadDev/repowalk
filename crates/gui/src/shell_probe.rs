@@ -1689,3 +1689,36 @@ fn unrelated_file_selection_does_not_dim_the_entire_graph() {
     assert_eq!(g.node_count(), 2);
     assert!(g.g().node_weights().all(|node| !node.display().dimmed));
 }
+
+#[test]
+fn bare_import_paths_open_the_indexed_file() {
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+    let mut index = sample_index();
+    let mut target = index.files[0].clone();
+    target.path = "src/module.rs".into();
+    index.files.push(target);
+    index.edges.push(Edge {
+        caller: "src/main.rs".into(),
+        callee: "src/module.rs".into(),
+        line: 0,
+        kind: EdgeKind::Import,
+        confidence: Confidence::Exact,
+    });
+    let mut h = harness();
+    h.state_mut().index = Some(Arc::new(index));
+    h.state_mut()
+        .focus_in_graph(Selection::File("src/main.rs".into()));
+    h.run_steps(3);
+    h.get_by_role_and_label(accesskit::Role::Button, "src/module.rs")
+        .click();
+    h.run_steps(4);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::File("src/module.rs".into()))
+    );
+    h.get_by_role_and_label(accesskit::Role::Button, "src/module.rs")
+        .click();
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/module.rs"));
+}

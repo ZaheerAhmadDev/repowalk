@@ -5,49 +5,14 @@ on:
     branches: ['packages/**']
     tags: ["desktop-v*"]
 permissions:
-  contents: read
+  contents: write
+  actions: read
 jobs:
   package:
     strategy:
       fail-fast: false
       matrix:
         runner: [ubuntu-22.04, windows-2025, macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
-      - run: cargo build --locked --release -p repowalk-gui -p repowalk-cli
-        env:
-          CARGO_PROFILE_RELEASE_STRIP: debuginfo
-      - run: python scripts/package-desktop.py
-      - uses: actions/upload-artifact@v6
-        with:
-          name: desktop-${{ matrix.runner }}
-          path: dist/*
-          if-no-files-found: error
-
-  attach:
-    # Maintainers create the draft first. Build jobs have no release permissions.
-    needs: package
-    if: startsWith(github.ref, 'refs/tags/desktop-v') && !cancelled()
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/download-artifact@v6
-        with:
-          pattern: desktop-*
-          merge-multiple: true
-          path: packages
-      - name: Verify checksums and attach to an existing draft
-        working-directory: packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha256sum --check ./*.sha256
-          test "$(gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
-          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" ./RepoWalk-*
+    uses: ./.github/workflows/desktop-platform.yml
+    with:
+      runner: ${{ matrix.runner }}

@@ -1,0 +1,48 @@
+name: Build one desktop package
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+jobs:
+  package:
+    permissions:
+      contents: read
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: cargo build --locked --release -p repowalk-gui -p repowalk-cli
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: debuginfo
+      - run: python scripts/package-desktop.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-${{ inputs.runner }}
+          path: dist/*
+          if-no-files-found: error
+
+  attach:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: desktop-${{ inputs.runner }}
+          path: packages
+      - name: Verify checksums and attach to an existing draft
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check ./*.sha256
+          test "$(gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" ./RepoWalk-*

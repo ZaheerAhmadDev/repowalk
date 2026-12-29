@@ -26,16 +26,24 @@ pub fn shortest_call_path(idx: &Index, a: &str, b: &str) -> Option<Vec<String>> 
 pub fn neighborhood(idx: &Index, focus: &str) -> BTreeSet<String> {
     let mut keep: BTreeSet<String> = BTreeSet::from([focus.to_string()]);
     let lookup = repowalk_core::flow::CallerLookup::new(idx);
+    let paths: BTreeSet<_> = idx.files.iter().map(|f| f.path.as_str()).collect();
+    let canonical = |raw: &str| {
+        if paths.contains(raw) {
+            format!("file:{raw}")
+        } else {
+            raw.to_owned()
+        }
+    };
+    let bare = focus.strip_prefix("file:").unwrap_or(focus);
     for e in &idx.edges {
         let caller = lookup
             .owner(&e.caller, e.line)
-            .map(|s| s.id.as_str())
-            .unwrap_or(e.caller.as_str());
-        if caller == focus {
-            keep.insert(e.callee.clone());
+            .map_or(e.caller.as_str(), |s| s.id.as_str());
+        if caller == focus || caller == bare {
+            keep.insert(canonical(&e.callee));
         }
-        if e.callee == focus {
-            keep.insert(caller.to_string());
+        if e.callee == focus || e.callee == bare {
+            keep.insert(canonical(caller));
         }
     }
     keep

@@ -1020,13 +1020,23 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
         let caller = lookup
             .owner(&e.caller, e.line)
             .map_or(e.caller.as_str(), |s| s.id.as_str());
+        // Imports use bare paths in the core index. Only resolve a raw
+        // endpoint to a file when that exact path exists in this checkout.
+        let file_key = |raw: &str| {
+            (languages.contains_key(raw) && !sym_of.contains_key(raw))
+                .then(|| format!("file:{raw}"))
+        };
+        let caller_key = file_key(caller);
+        let callee_key = file_key(&e.callee);
+        let caller = caller_key.as_deref().unwrap_or(caller);
+        let callee = callee_key.as_deref().unwrap_or(&e.callee);
         if !endpoint_kept_base(caller, sym_of, &languages, p)
-            || !endpoint_kept_base(&e.callee, sym_of, &languages, p)
+            || !endpoint_kept_base(callee, sym_of, &languages, p)
         {
             continue;
         }
         let a_info = raw_info(caller, sym_of, &entry_files, p.god_files);
-        let b_info = raw_info(&e.callee, sym_of, &entry_files, p.god_files);
+        let b_info = raw_info(callee, sym_of, &entry_files, p.god_files);
         if let Some(m) = p.module {
             if a_info.module != m || b_info.module != m {
                 continue;
@@ -1036,12 +1046,12 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
         // scope, but a crossing edge still contributes its in-scope endpoint
         // as a node (closing a folder must not blank the canvas).
         let a_in = filter::path_kept(endpoint_path(caller, sym_of), p.directory);
-        let b_in = filter::path_kept(endpoint_path(&e.callee, sym_of), p.directory);
+        let b_in = filter::path_kept(endpoint_path(callee, sym_of), p.directory);
         if !a_in && !b_in {
             continue;
         }
         let a = a_in.then(|| ensure_node(caller, &a_info, p, &mut meta, &mut members));
-        let b = b_in.then(|| ensure_node(&e.callee, &b_info, p, &mut meta, &mut members));
+        let b = b_in.then(|| ensure_node(callee, &b_info, p, &mut meta, &mut members));
         if let (Some(a), Some(b)) = (a, b) {
             if a != b {
                 edges.entry((a, b)).or_insert((e.kind, e.confidence));

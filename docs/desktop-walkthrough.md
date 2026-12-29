@@ -1,0 +1,55 @@
+# Explore a repository in RepoWalk
+
+The screenshots in this guide use Flask 3.1.2. To try the same controls on a smaller project, choose the **sample** folder included in the desktop download.
+
+## Start at the overview
+
+Open a checkout. Look at the suggested starting file, the number of entry points, and the components with the most source lines. For Flask, choose **Explore dependencies** on `src/flask/app.py`.
+
+![Flask overview with file counts, a suggested starting file, component sizes and cross-component references](assets/graph-workspace/overview.webp)
+
+## Check a dependency in Atlas
+
+Read from left to right. The middle card is the file you are inspecting. The left side shows files that use it. The right side shows what it uses. Select a linked file or inspect the evidence table to see the source location and how the analyzer identified the link.
+
+![Atlas with app.py in focus and call sites below](assets/graph-workspace/atlas.webp)
+
+## Follow one call at a time
+
+Open **Explore → Graph → Connections**. Type `register_blueprint` and choose a definition. File paths distinguish names that appear more than once. Click a card on either side to move the focus. **Back** retraces your steps. Click the center to open the source when a location is known.
+
+A dashed link and question mark indicate an uncertain match. **Exact only** filters these out. **Filters** narrows the graph by module, path, language or kind. **Browse folders** changes the scope. In this checkout the unrestricted graph has 1,020 nodes. Connections searches that entire filtered set. The Force and Layered overviews show at most 400 nodes at once.
+
+![Connections centered on register_blueprint with paged possible callers on the left and a possible callee on the right](assets/graph-workspace/connections.webp)
+
+## Switch perspective
+
+Choose **Force** to look for hubs. Choose **Layered** to inspect the direction of dependencies. Hover a node for a name, click to focus, or press Escape to clear a selection. Drag the canvas to pan, use Ctrl and the wheel to zoom, or select **relayout** to start over. Open **Key** for module colors.
+
+| Force | Layered |
+| --- | --- |
+| ![Force layout with hub captions](assets/graph-workspace/force.webp) | ![Layered layout wrapping the widest levels into rows](assets/graph-workspace/layered.webp) |
+
+## Trace a sequence
+
+Choose **Flow → A to B trace**. Select a start and an end with the two function pickers. If a path exists, play it, pause, or step through it. Use **Entrypoint waves** for all reachable calls at each depth.
+
+![Flow with separate start and end pickers](assets/graph-workspace/flow.webp)
+
+## Recover a diagram
+
+In **Diagrams**, select a function, type, module, folder or file view. Drag a node to reposition it. **Fit all** brings the entire layout into view while retaining your edits. Click the percentage for 100% zoom. **Reset layout** also restores the original positions. The same controls are available on Flow canvases.
+
+| Directory | File links |
+| --- | --- |
+| ![Folder hierarchy with containment lines](assets/graph-workspace/directory.webp) | ![Grouped file cards with file name and size](assets/graph-workspace/files.webp) |
+
+| Modules | Types |
+| --- | --- |
+| ![Module boxes with size, kind and import links](assets/graph-workspace/modules.webp) | ![Types with separate names, kinds and members](assets/graph-workspace/types.webp) |
+
+## Adjust the display
+
+The gear menu includes light and dark themes, compact and comfortable spacing, interface scaling and reduced motion. This is the same Flask neighborhood in compact mode with the light theme.
+
+![Compact Connections view in the light theme](assets/graph-workspace/light.webp)

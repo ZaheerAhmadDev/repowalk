@@ -2,7 +2,7 @@
 
 **Follow the code. See the impact.** Open a repository on your desktop, trace a call to its source and check what a change touches. The map works offline without an account or API key.
 
-[Interactive site](https://hassanraza-ai.github.io/repowalk/) · [Quick start](#quick-start) · [Checkout lab](docs/checkout-lab.md) · [Gallery](#repowalk-in-pictures) · [Walkthrough](#a-first-walkthrough) · [Architecture](docs/architecture.md) · [Upstream](https://github.com/ZaheerAhmadDev/repowalk)
+[Interactive site](https://hassanraza-ai.github.io/repowalk/) · [Quick start](#quick-start) · [Graph guide](docs/desktop-walkthrough.md) · [Checkout lab](docs/checkout-lab.md) · [Gallery](#repowalk-in-pictures) · [Walkthrough](#a-first-walkthrough) · [Architecture](docs/architecture.md) · [Upstream](https://github.com/ZaheerAhmadDev/repowalk)
 
 [![A field guide to Flask with RepoWalk](site/media/flask.png)](https://hassanraza-ai.github.io/repowalk/tutorial.html)
 
@@ -29,7 +29,7 @@ At **06:56**, [check the second run](site/media/after.webp). The new assertion v
 Build this fork from source with [Rust 1.95 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
 
 ```sh
-git clone --branch main https://github.com/hassanraza-ai/repowalk.git
+git clone --branch revamp/graph-workspace https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
 cargo run --release -p repowalk-gui -- ./fixtures/sample
 ```
@@ -37,6 +37,10 @@ cargo run --release -p repowalk-gui -- ./fixtures/sample
 Use `.` to explore RepoWalk itself, pass a different directory, or open one from the app. The first build downloads Rust dependencies; the analysis itself runs locally.
 
 ## RepoWalk in pictures
+
+**Follow a call in Flask.** Open **Explore → Graph → Connections** to see callers, callees and each link’s confidence. Search across the filtered graph, including nodes outside the 400-node overview. [See the illustrated walkthrough](docs/desktop-walkthrough.md).
+
+[![Flask connections centered on register_blueprint](docs/assets/graph-workspace/connections.webp)](docs/desktop-walkthrough.md)
 
 These desktop screenshots follow an example checkout feature. Select an image to see the source lines and labels at full size.
 
