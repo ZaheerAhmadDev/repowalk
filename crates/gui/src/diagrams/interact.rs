@@ -182,6 +182,7 @@ pub fn wheel_factor(scroll_delta_y: f32) -> f32 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CanvasState {
     pub layer: Layer,
+    transition: Option<super::motion::Transition>,
     /// node id → drag offset in canvas coordinates.
     offsets: BTreeMap<String, Vec2>,
     /// group key → shared offset in canvas coordinates. Members of a group are
@@ -240,6 +241,7 @@ impl CanvasState {
     /// Back to the canonical layout: layer identity and every offset.
     pub fn reset(&mut self) {
         self.layer = Layer::default();
+        self.transition = None;
         self.offsets.clear();
         self.group_offsets.clear();
         self.dragging = None;
@@ -276,7 +278,7 @@ pub fn toolbar(ui: &mut egui::Ui, state: &CanvasState) -> Option<Camera> {
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = theme::space_1();
-                if ui.button("−").on_hover_text("Zoom out").clicked() {
+                if ui.button("-").on_hover_text("Zoom out").clicked() {
                     action = Some(Camera::Zoom(0.8));
                 }
                 if ui
@@ -306,7 +308,7 @@ pub fn toolbar(ui: &mut egui::Ui, state: &CanvasState) -> Option<Camera> {
                 }
                 if ui.available_width() > 260. {
                     ui.label(
-                        egui::RichText::new("Drag to pan   ·   Scroll to zoom")
+                        egui::RichText::new("Drag a card to move it   ·   Scroll to zoom")
                             .size(theme::FONT_SMALL)
                             .color(theme::text_secondary()),
                     );
@@ -396,10 +398,29 @@ pub fn frame_with(
         .map(|(id, base)| base.translate(total(state, id)))
         .collect();
 
+    let now = resp.ctx.input(|i| i.time);
     if let Some(action) = camera {
-        state.layer = camera_layer(state.layer, action, resp.rect.size(), &placed);
-        resp.ctx.request_repaint();
+        let target = camera_layer(state.layer, action, resp.rect.size(), &placed);
+        state.transition = Some(super::motion::Transition::new(state.layer, target, now));
     }
+    if resp.dragged() {
+        state.transition = None;
+    }
+    if let Some(tween) = state.transition {
+        let (layer, done) = tween.sample(now);
+        state.layer = layer;
+        if done {
+            state.transition = None;
+        } else {
+            resp.ctx.request_repaint();
+        }
+    }
+    let background = resp
+        .ctx
+        .layer_painter(resp.layer_id)
+        .with_clip_rect(resp.rect);
+    super::motion::grid(&background, resp.rect, state.layer);
+
     resp.ctx
         .layer_painter(resp.layer_id)
         .with_clip_rect(resp.rect)
@@ -428,6 +449,7 @@ pub fn frame_with(
         };
         if factor != 1.0 {
             if let Some(anchor) = resp.hover_pos().map(|p| p - resp.rect.min.to_vec2()) {
+                state.transition = None;
                 state.layer = state.layer.zoom_at(anchor.to_vec2(), factor);
             }
         }
@@ -770,6 +792,7 @@ mod tests {
             offsets: state.clone(),
             group_offsets: BTreeMap::from([("grp".to_owned(), vec2(4.0, 5.0))]),
             dragging: None,
+            transition: None,
         };
         canvas.store(&ctx, id);
         let loaded = CanvasState::load(&ctx, id);
@@ -793,6 +816,7 @@ mod tests {
                 offsets: BTreeMap::new(),
                 group_offsets: BTreeMap::new(),
                 dragging: None,
+                transition: None,
             },
             CanvasState::load(&ctx, egui::Id::new("diagrams-interact-test-other"))
         );
@@ -808,6 +832,7 @@ mod tests {
             offsets: BTreeMap::new(),
             group_offsets: BTreeMap::new(),
             dragging: None,
+            transition: None,
         };
         state.offsets.insert("n1".into(), vec2(12.0, 6.0));
         state.group_offsets.insert("g1".into(), vec2(3.0, 3.0));

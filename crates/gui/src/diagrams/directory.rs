@@ -286,10 +286,11 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
         } else {
             egui::Stroke::new(1., theme::border_strong())
         };
-        painter.add(egui::Shape::line(
-            vec![from, egui::pos2(mid, from.y), egui::pos2(mid, to.y), to],
-            stroke,
-        ));
+        let path = [from, egui::pos2(mid, from.y), egui::pos2(mid, to.y), to];
+        painter.add(egui::Shape::line(path.to_vec(), stroke));
+        if selected && !state.is_dragging() {
+            super::motion::signal(&painter, &path, theme::accent());
+        }
     }
 
     // Nodes on top.

@@ -33,9 +33,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let (step, _) = playback::step_pos(app.flow.playback.playhead, steps);
     ui.horizontal(|ui| {
         let glyph = if app.flow.playback.playing {
-            "⏸"
+            "Pause"
         } else {
-            "▶"
+            "Play"
         };
         let play = ui
             .add_enabled(steps > 0, egui::Button::new(glyph).frame(false).small())

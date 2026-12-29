@@ -505,11 +505,17 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     (theme::accent(), 1.4)
                 };
                 let stroke = Stroke::new(width_f.max(s.min(1.0)), color);
-                let a = Pos2::new(ra.max.x, ra.center().y);
-                let b = Pos2::new(rb.min.x, rb.center().y);
+                let Some((a, b)) = super::motion::ports(*ra, *rb) else {
+                    continue;
+                };
                 painter.line_segment([a, b], stroke);
                 arrow_head(&painter, a, b, stroke);
-                if l.count > 1 {
+                if !state.is_dragging()
+                    && (hovered.as_ref() == Some(&l.from) || hovered.as_ref() == Some(&l.to))
+                {
+                    super::motion::signal(&painter, &[a, b], color);
+                }
+                if l.count > 1 && !dim && s >= 0.65 {
                     let mid = Pos2::new((a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
                     painter.text(
                         mid - Vec2::new(0.0, 3.0),

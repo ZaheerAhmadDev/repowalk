@@ -304,16 +304,31 @@ fn canvas(ui: &mut egui::Ui, cfg: &FunctionCfg, index: Option<&Index>) {
         })
         .collect();
 
-    paint_edges(&painter, &view, &layout, &placed, state.layer.scale);
-    paint_nodes(&painter, &view, &placed, state.layer.scale);
-
-    // Node labels are truncated to fit; reveal the real text on hover (unless
-    // that pointer is busy dragging the node).
     let hovered = hovered_id.as_deref().and_then(|id| {
         id.strip_prefix('n')
             .and_then(|n| n.parse::<u32>().ok())
             .and_then(|nid| view.by_id.get(&nid).copied())
     });
+    paint_edges(
+        &painter,
+        &view,
+        &layout,
+        &placed,
+        state.layer.scale,
+        hovered,
+    );
+    paint_nodes(&painter, &view, &placed, state.layer.scale);
+
+    if let Some(i) = hovered {
+        painter.rect_stroke(
+            placed[i].expand(theme::space_1()),
+            theme::CORNER_MD,
+            (2., theme::accent()),
+            egui::StrokeKind::Outside,
+        );
+    }
+    // Node labels are truncated to fit; reveal the real text on hover (unless
+    // that pointer is busy dragging the node).
     if let Some(i) = hovered.filter(|_| !state.is_dragging()) {
         let nd = view.nodes[i];
         let label = if nd.label.is_empty() {
@@ -752,6 +767,7 @@ fn paint_edges(
     layout: &Layout,
     placed: &[egui::Rect],
     scale: f32,
+    focus: Option<usize>,
 ) {
     let font = egui::FontId::new(theme::FONT_SMALL * scale, egui::FontFamily::Monospace);
     let mut lane = 0usize;
@@ -767,7 +783,18 @@ fn paint_edges(
             CfgEdgeKind::False => (theme::with_alpha(theme::text_secondary(), 170), false),
             _ => (theme::with_alpha(theme::text_secondary(), 195), false),
         };
-        let stroke = egui::Stroke::new(if back { 1.6 } else { 1.3 }, color);
+        let active = focus == Some(a) || focus == Some(b);
+        let color = if active { theme::accent() } else { color };
+        let stroke = egui::Stroke::new(
+            if active {
+                2.
+            } else if back {
+                1.6
+            } else {
+                1.3
+            },
+            color,
+        );
 
         let pts: Vec<egui::Pos2>;
         let label_at: egui::Pos2;
@@ -806,11 +833,14 @@ fn paint_edges(
         } else {
             painter.add(egui::Shape::line(pts.clone(), stroke));
         }
+        if active {
+            super::motion::signal(painter, &pts, color);
+        }
         if pts.len() >= 2 {
             arrow_head(painter, pts[pts.len() - 1], pts[pts.len() - 2], color);
         }
 
-        if let Some(text) = edge_label(e.kind) {
+        if let Some(text) = edge_label(e.kind).filter(|_| scale >= 0.6) {
             let galley = painter.layout_no_wrap(text.to_string(), font.clone(), color);
             let pos = label_at - egui::vec2(galley.size().x * 0.5, galley.size().y + 1.0);
             let bg = egui::Rect::from_min_size(
@@ -909,8 +939,8 @@ fn node_style(kind: CfgKind) -> NodeStyle {
 
 fn kind_tag(kind: CfgKind) -> &'static str {
     match kind {
-        CfgKind::Entry => "▶ ENTRY",
-        CfgKind::Exit => "■ EXIT",
+        CfgKind::Entry => "ENTRY",
+        CfgKind::Exit => "EXIT",
         CfgKind::Block => "BLOCK",
         CfgKind::Branch => "BRANCH",
         CfgKind::Loop => "LOOP",

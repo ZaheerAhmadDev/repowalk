@@ -449,6 +449,11 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     );
     let cycles = repowalk_core::modules::cycles(&nodes, &edges);
     let cycle_ids = cycle_ids(&cycles);
+    let groups: BTreeMap<_, _> = cycles
+        .iter()
+        .enumerate()
+        .flat_map(|(i, group)| group.iter().map(move |id| (id, i)))
+        .collect();
     let lay = layout(&nodes, &edges);
     let parent = parent_map(&edges);
     let selected_file = match &app.selection {
@@ -546,17 +551,31 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 else {
                     continue;
                 };
-                let in_cycle = cycle_ids.contains(&e.from) && cycle_ids.contains(&e.to);
-                let color = if in_cycle {
+                let in_cycle = groups
+                    .get(&e.from)
+                    .is_some_and(|g| Some(g) == groups.get(&e.to));
+                let active = hovered.as_ref() == Some(&e.from) || hovered.as_ref() == Some(&e.to);
+                let color = if hovered.is_some() && !active {
+                    theme::dim_alpha(44)
+                } else if active {
+                    theme::accent()
+                } else if in_cycle {
                     theme::danger()
                 } else {
                     theme::with_alpha(theme::info(), 170)
                 };
                 let stroke = Stroke::new(if in_cycle { 1.8 } else { 1.2 }, color);
-                let pa = placed[a].center();
-                let pb = placed[b].center();
+                let Some((pa, pb)) = super::motion::ports(placed[a], placed[b]) else {
+                    continue;
+                };
                 painter.line_segment([pa, pb], stroke);
                 arrow_head(&painter, pa, pb, stroke);
+                if active && !state.is_dragging() {
+                    super::motion::signal(&painter, &[pa, pb], color);
+                }
+                if !active && (s < 0.65 || e.count < 2 || hovered.is_some()) {
+                    continue;
+                }
                 let mid = pa + (pb - pa) * 0.5;
                 painter.text(
                     mid,

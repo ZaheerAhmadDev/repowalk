@@ -77,9 +77,9 @@ pub fn transport(ui: &mut egui::Ui, flow: &mut FlowState, steps: usize) {
     }
     ui.horizontal_wrapped(|ui| {
         let play = if flow.playback.playing {
-            "⏸ pause"
+            "Pause"
         } else {
-            "▶ play"
+            "Play"
         };
         if ui
             .add_enabled(steps > 0, egui::Button::new(play))
@@ -90,7 +90,7 @@ pub fn transport(ui: &mut egui::Ui, flow: &mut FlowState, steps: usize) {
             flow.playback.toggle_play(steps);
         }
         if ui
-            .add_enabled(steps > 0, egui::Button::new("⏮"))
+            .add_enabled(steps > 0, egui::Button::new("Previous"))
             .on_hover_text("Step back")
             .on_disabled_hover_text("No steps yet — pick the endpoints in the card above")
             .clicked()
@@ -98,7 +98,7 @@ pub fn transport(ui: &mut egui::Ui, flow: &mut FlowState, steps: usize) {
             flow.playback.step_back(steps);
         }
         if ui
-            .add_enabled(steps > 0, egui::Button::new("⏭"))
+            .add_enabled(steps > 0, egui::Button::new("Next"))
             .on_hover_text("Step forward")
             .on_disabled_hover_text("No steps yet — pick the endpoints in the card above")
             .clicked()
@@ -196,7 +196,7 @@ fn canvas_input(
     let mut state = interact::CanvasState::load(&ctx, id);
     let camera = interact::toolbar(ui, &state);
 
-    let height = (ui.available_height() * 0.6).clamp(160.0, 340.0);
+    let height = (ui.available_height() * 0.55).clamp(96.0, 340.0);
     let size = egui::vec2(ui.available_width().max(120.0), height);
     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
 
@@ -669,12 +669,16 @@ pub fn step_detail(
                     4.0,
                     color,
                 );
-                ui.label(egui::RichText::new(name).size(theme::FONT_HEADING).strong());
+                ui.add_space(theme::space_3());
+                ui.add(
+                    egui::Label::new(egui::RichText::new(name).size(theme::FONT_HEADING).strong())
+                        .truncate(),
+                );
                 if let Some(k) = sym.map(|s| s.kind) {
                     ui.weak(kind_label(k));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("Open source").clicked() {
+                    if sym.is_some() && ui.small_button("Open source").clicked() {
                         open = Some(id.to_string());
                     }
                 });

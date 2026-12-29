@@ -455,45 +455,6 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 );
             }
 
-            // Plain-language answers to "what am I looking at": hover a box or
-            // a module header (suppressed while the pointer is dragging).
-            if !state.is_dragging() {
-                if let Some(pos) = resp.hover_pos() {
-                    let tag = match hovered.as_deref() {
-                        Some(h) if h.starts_with("hdr:") => {
-                            let group = h.trim_start_matches("hdr:");
-                            Some((
-                                format!("module {group}"),
-                                vec![
-                                    "drag it — or any of its type boxes —".to_string(),
-                                    "to move the module together, name included".to_string(),
-                                ],
-                            ))
-                        }
-                        Some(h) => analysis.types.iter().find(|t| t.id == *h).map(|node| {
-                            (
-                                format!("{} {}", kind_label(node.kind), node.name),
-                                vec![
-                                    format!(
-                                        "{} fields · {} methods · defined at {}:{}",
-                                        node.fields.len(),
-                                        node.methods.len(),
-                                        node.file,
-                                        node.line
-                                    ),
-                                    "arrows = how it relates to other types".to_string(),
-                                    "(solid inherits · dashed impl · field, variant)".to_string(),
-                                ],
-                            )
-                        }),
-                        None => None,
-                    };
-                    if let Some((title, lines)) = tag {
-                        interact::hover_tag(&painter, pos, &title, &lines);
-                    }
-                }
-            }
-
             // Edges first, so boxes sit on top. Endpoints follow dragged boxes.
             for e in &analysis.type_edges {
                 let (Some(&from), Some(&to)) =
@@ -510,8 +471,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     color = theme::accent();
                 }
                 let stroke = Stroke::new(if touches { width + 0.6 } else { width }, color);
-                let a = placed[from].center();
-                let b = placed[to].center();
+                let Some((a, b)) = super::motion::ports(placed[from], placed[to]) else {
+                    continue;
+                };
                 if dashed {
                     for seg in egui::Shape::dashed_line(&[a, b], stroke, 7.0, 5.0) {
                         painter.add(seg);
@@ -520,7 +482,12 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     painter.line_segment([a, b], stroke);
                 }
                 arrow_head(&painter, a, b, stroke);
-                if !dim {
+                if !state.is_dragging()
+                    && (hovered.as_ref() == Some(&e.from) || hovered.as_ref() == Some(&e.to))
+                {
+                    super::motion::signal(&painter, &[a, b], color);
+                }
+                if !dim && s >= 0.65 && (touches || analysis.type_edges.len() <= 24) {
                     let mid = a + (b - a) * 0.5;
                     painter.text(
                         mid - Vec2::new(0.0, 3.0),
@@ -641,6 +608,45 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         font(theme::FONT_SMALL * s, false),
                         theme::text_muted(),
                     );
+                }
+            }
+
+            // Plain-language answers to "what am I looking at": hover a box or
+            // a module header (suppressed while the pointer is dragging).
+            if !state.is_dragging() {
+                if let Some(pos) = resp.hover_pos() {
+                    let tag = match hovered.as_deref() {
+                        Some(h) if h.starts_with("hdr:") => {
+                            let group = h.trim_start_matches("hdr:");
+                            Some((
+                                format!("module {group}"),
+                                vec![
+                                    "drag it — or any of its type boxes —".to_string(),
+                                    "to move the module together, name included".to_string(),
+                                ],
+                            ))
+                        }
+                        Some(h) => analysis.types.iter().find(|t| t.id == *h).map(|node| {
+                            (
+                                format!("{} {}", kind_label(node.kind), node.name),
+                                vec![
+                                    format!(
+                                        "{} fields · {} methods · defined at {}:{}",
+                                        node.fields.len(),
+                                        node.methods.len(),
+                                        node.file,
+                                        node.line
+                                    ),
+                                    "arrows = how it relates to other types".to_string(),
+                                    "(solid inherits · dashed impl · field, variant)".to_string(),
+                                ],
+                            )
+                        }),
+                        None => None,
+                    };
+                    if let Some((title, lines)) = tag {
+                        interact::hover_tag(&painter, pos, &title, &lines);
+                    }
                 }
             }
 
