@@ -1,14 +1,24 @@
 {
   "id": "RW-RELEASE4",
   "title": "Publish desktop preview 4, CLI container, gallery and downloads",
-  "status": "in_progress",
+  "status": "done",
   "phase": "release",
   "assignee": "Codex",
   "artifacts": [
-    "docs/desktop-preview-4.md"
+    "docs/desktop-preview-4.md",
+    "docs/cli-container.md",
+    "docs/desktop-walkthrough.md",
+    "README.md",
+    "site/index.html",
+    "site/media/preview4",
+    ".github/workflows/cli-container.yml",
+    ".github/workflows/universal-mac.yml",
+    "scripts/package-desktop.py",
+    "packaging/cli/build.sh",
+    "skills/repowalk/repowalk-desktop-distribution/SKILL.md"
   ],
   "skill": "skills/repowalk/repowalk-release-and-demo/SKILL.md",
   "created": "2026-12-29T15:48:33Z",
-  "updated": "2026-12-29T15:48:33Z",
+  "updated": "2026-12-29T18:47:30+00:00",
   "description": "Publish desktop preview 4, CLI container, gallery and downloads"
 }
