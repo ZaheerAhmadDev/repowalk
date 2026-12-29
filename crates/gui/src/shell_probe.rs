@@ -858,8 +858,10 @@ fn graph_toolbar_controls_stay_on_screen_at_1280() {
         r.left() >= 0.0 && r.right() <= 1280.0,
         "trace button clips at 1280: {r:?}"
     );
-    // The layout toggle is the last control in the filter row; if it is
-    // on-screen, the row has not overflowed.
+    harness.get_by_label("Connections");
+    harness.get_by_label("Layered");
+    harness.get_by_label("Force").click();
+    harness.run_steps(3);
     assert!(
         harness.query_by_label("relayout").is_some() || harness.query_by_label("re-tree").is_some(),
         "layout/relayout control missing from graph legend:\n{tree}"

@@ -75,6 +75,8 @@ pub fn cluster_radius(size: usize) -> f32 {
 /// same kind of object; module color moves to the border.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WalkNodeShape {
+    #[serde(default)]
+    hide_caption: bool,
     pub pos: egui::Pos2,
     pub radius: f32,
     pub color: egui::Color32,
@@ -93,6 +95,7 @@ impl From<NodeProps<NodeInfo>> for WalkNodeShape {
     fn from(p: NodeProps<NodeInfo>) -> Self {
         let is_cluster = p.payload.is_cluster;
         WalkNodeShape {
+            hide_caption: false,
             pos: p.location(),
             radius: if is_cluster {
                 cluster_radius(p.payload.cluster_size)
@@ -144,7 +147,9 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
         // Zoom-aware level of detail. Full name on hover/selection or when
         // zoomed in; short name at low zoom; hidden when unreadable. Clusters
         // keep their "module (n)" caption longer because they carry meaning.
-        let caption: Option<String> = if self.is_cluster {
+        let caption: Option<String> = if !lit && (self.hide_caption || self.dimmed) {
+            None
+        } else if self.is_cluster {
             if lit || zoom >= 0.45 {
                 let name = if lit || zoom >= 0.8 {
                     self.label.as_str()
@@ -256,11 +261,13 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
                 label_color,
             );
             let half = galley.size() * 0.5;
-            let shape = egui::epaint::TextShape::new(
-                center + egui::vec2(-half.x, radius + theme::space_1()),
-                galley,
-                label_color,
-            );
+            let origin = center + egui::vec2(-half.x, radius + theme::space_1());
+            res.push(egui::Shape::rect_filled(
+                egui::Rect::from_min_size(origin, galley.size()).expand(2.),
+                theme::CORNER_SM,
+                theme::with_alpha(theme::bg_base(), 238),
+            ));
+            let shape = egui::epaint::TextShape::new(origin, galley, label_color);
             res.push(shape.into());
         }
         res
@@ -280,7 +287,7 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
 /// Below this zoom only short labels are drawn.
 const ZOOM_FULL: f32 = 1.15;
 /// Below this zoom no labels are drawn (glyphs would be unreadable).
-const ZOOM_SHORT: f32 = 0.55;
+const ZOOM_SHORT: f32 = 0.32;
 
 /// egui_graphs custom id: keys the persisted layout state and (pan/zoom)
 /// metadata for the one graph view in the app. Keep in sync with `with_id`.
@@ -454,10 +461,10 @@ fn node_extents(g: &WalkGraph) -> Option<(egui::Rect, egui::Vec2, egui::Vec2)> {
         } else {
             (d.radius, d.radius)
         };
-        pos.min.x = pos.min.x.min(d.pos.x);
-        pos.min.y = pos.min.y.min(d.pos.y);
-        pos.max.x = pos.max.x.max(d.pos.x);
-        pos.max.y = pos.max.y.max(d.pos.y);
+        pos.min.x = pos.min.x.min(n.location().x);
+        pos.min.y = pos.min.y.min(n.location().y);
+        pos.max.x = pos.max.x.max(n.location().x);
+        pos.max.y = pos.max.y.max(n.location().y);
         extra_min.x = extra_min.x.max(hx);
         extra_min.y = extra_min.y.max(hy);
         extra_max.x = extra_max.x.max(hx);
@@ -502,18 +509,81 @@ fn frame_positions(
     Some((scale, offset))
 }
 
-/// Once a layout settles, pull the settled positions into the canvas so the
-/// view can stay at zoom 1.
-///
-/// egui_graphs' force layout works at its own scale (hundreds of units even
-/// for a dozen nodes). Fitting that literally zooms to ~0.4, which shrinks
-/// nodes to two-pixel dots and drops every label under the legibility
-/// threshold. Rescaling the *positions* instead keeps nodes at their designed
-/// size, with readable labels, inside the viewport. Manual pan/zoom wins: the
-/// caller only normalizes when the user has not taken over.
-///
-/// The fit accounts for the non-scaling node/label allowances exactly, so the
-/// outermost labels stay inside the canvas instead of peeking off the edge.
+// The library lays out a forest on one very wide row. Keep its level order
+// and family order, wrapping each level to fit the canvas aspect ratio.
+fn wrap_levels(g: &mut WalkGraph, size: egui::Vec2) {
+    let mut nodes: Vec<_> = g
+        .g()
+        .node_indices()
+        .map(|id| (id, g.g()[id].location()))
+        .collect();
+    nodes.sort_by(|a, b| a.1.y.total_cmp(&b.1.y).then(a.1.x.total_cmp(&b.1.x)));
+    let columns = ((nodes.len() as f32 * size.x / size.y.max(1.) * 0.72)
+        .sqrt()
+        .ceil() as usize)
+        .max(2);
+    let mut row = 0.;
+    for level in nodes.chunk_by(|a, b| (a.1.y - b.1.y).abs() < 0.1) {
+        for line in level.chunks(columns) {
+            for (col, (id, _)) in line.iter().enumerate() {
+                let x = col as f32 - (line.len() as f32 - 1.) / 2.;
+                g.node_mut(*id)
+                    .unwrap()
+                    .set_location(egui::pos2(x * 110., row * 76.));
+            }
+            row += 1.;
+        }
+        row += 0.35;
+    }
+}
+
+// Resolve collisions in screen points. Selection, hover and hubs take
+// precedence. Retest after every pan, zoom or drag, bounded by NODE_CAP.
+fn place_captions(ui: &egui::Ui, g: &mut WalkGraph, id: &str) {
+    let meta = egui_graphs::MetadataFrame::new(Some(id.to_owned())).load(ui);
+    let mut order: Vec<_> = g.g().node_indices().collect();
+    order.sort_by_key(|&i| {
+        let n = &g.g()[i];
+        let d = n.display();
+        (
+            d.dimmed,
+            !d.hovered,
+            !d.selected,
+            !d.is_cluster,
+            std::cmp::Reverse(n.payload().fan_in),
+        )
+    });
+    let mut used = Vec::new();
+    for i in order {
+        let node = g.node_mut(i).unwrap();
+        let center = meta.canvas_to_screen_pos(node.location());
+        let d = node.display_mut();
+        let label = if meta.zoom >= ZOOM_FULL || d.selected || d.hovered || d.is_cluster {
+            &d.label
+        } else {
+            &d.short
+        };
+        let width = label.chars().count() as f32 * 7. + if d.is_cluster { 52. } else { 10. };
+        let r = egui::Rect::from_center_size(
+            center
+                + egui::vec2(
+                    0.,
+                    if d.is_cluster {
+                        0.
+                    } else {
+                        d.radius * meta.zoom + 10.
+                    },
+                ),
+            egui::vec2(width, 20.),
+        );
+        d.hide_caption = d.dimmed || used.iter().any(|&other| r.intersects(other));
+        if !d.hide_caption {
+            used.push(r);
+        }
+    }
+}
+
+/// Fit positions and shrink node geometry only on crowded canvases.
 fn normalize_positions(ui: &mut egui::Ui, g: &mut WalkGraph, canvas: egui::Vec2, id: &str) {
     let Some((pos, extra_min, extra_max)) = node_extents(g) else {
         return;
@@ -522,20 +592,22 @@ fn normalize_positions(ui: &mut egui::Ui, g: &mut WalkGraph, canvas: egui::Vec2,
         return;
     };
     let center = pos.center();
+    let zoom = (canvas.x * canvas.y / (g.node_count().max(1) as f32 * 4400.))
+        .sqrt()
+        .clamp(0.35, 1.);
     let indices: Vec<_> = g.g().node_indices().collect();
     for idx in indices {
         if let Some(node) = g.node_mut(idx) {
             let p = node.location();
             node.set_location(egui::pos2(
-                offset.x + (p.x - center.x) * scale,
-                offset.y + (p.y - center.y) * scale,
+                (offset.x + (p.x - center.x) * scale) / zoom,
+                (offset.y + (p.y - center.y) * scale) / zoom,
             ));
         }
     }
-    // Positions are now canvas-space; reset the camera so the next frame draws
-    // them at 1:1 instead of re-fitting the old scale.
+
     let mut meta = egui_graphs::MetadataFrame::new(Some(id.to_string())).load(ui);
-    meta.zoom = 1.0;
+    meta.zoom = zoom;
     meta.pan = egui::Vec2::ZERO;
     meta.save(ui);
 }
@@ -596,6 +668,7 @@ pub fn arm_layered(ui: &mut egui::Ui) {
 /// Arm whichever layout the reader picked.
 pub fn arm_layout_for(ui: &mut egui::Ui, layout: GraphLayout) {
     match layout {
+        GraphLayout::Connections => {}
         GraphLayout::Force => arm_layout(ui),
         GraphLayout::Layered => arm_layered(ui),
     }
@@ -646,13 +719,13 @@ impl DisplayEdge<NodeInfo, EdgeInfo, Directed, DefaultIx, WalkNodeShape> for Wal
 
         // Kind → color: calls stay neutral, imports get the INFO tint; both at
         // ~55% alpha so edges recede behind nodes (figure/ground).
-        const EDGE_ALPHA: u8 = 140;
+        let alpha = if ctx.meta.zoom < 0.7 { 66 } else { 140 };
         let (base, badge) = match self.kind {
             EdgeKind::Call => (
-                theme::with_alpha(theme::text_secondary(), EDGE_ALPHA),
+                theme::with_alpha(theme::text_secondary(), alpha),
                 theme::text_secondary(),
             ),
-            EdgeKind::Import => (theme::with_alpha(theme::info(), EDGE_ALPHA), theme::info()),
+            EdgeKind::Import => (theme::with_alpha(theme::info(), alpha), theme::info()),
         };
         let (color, width) = if self.dimmed {
             (theme::dim_alpha(55), 1.0)
@@ -665,7 +738,7 @@ impl DisplayEdge<NodeInfo, EdgeInfo, Directed, DefaultIx, WalkNodeShape> for Wal
         let mut res = Vec::new();
         if self.dashed {
             res.extend(egui::Shape::dashed_line(&[a, b], stroke, 6.0, 5.0));
-            if !self.dimmed {
+            if !self.dimmed && (ctx.meta.zoom > 0.75 || self.selected) {
                 let galley = ctx.painter.layout_no_wrap(
                     "?".to_string(),
                     egui::FontId::new(theme::FONT_SMALL, egui::FontFamily::Monospace),
@@ -681,6 +754,16 @@ impl DisplayEdge<NodeInfo, EdgeInfo, Directed, DefaultIx, WalkNodeShape> for Wal
             }
         } else {
             res.push(egui::Shape::line_segment([a, b], stroke));
+        }
+        if !self.dimmed && a.distance(b) > 34. {
+            let dir = (b - a).normalized();
+            let tip = b - dir * (end.display().radius * ctx.meta.zoom + 1.);
+            let wing = dir.rot90() * 3.;
+            res.push(egui::Shape::convex_polygon(
+                vec![tip, tip - dir * 7. + wing, tip - dir * 7. - wing],
+                color,
+                egui::Stroke::NONE,
+            ));
         }
         res
     }
@@ -731,6 +814,7 @@ pub struct BuildParams<'a> {
 
 /// The built graph plus honest counts for the caps banner.
 pub struct BuiltGraph {
+    network: std::sync::Arc<super::connections::Network>,
     pub graph: WalkGraph,
     pub total_nodes: usize,
     pub shown_nodes: usize,
@@ -1027,6 +1111,16 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
     let shown_nodes = keep.len();
     BuiltGraph {
         graph: Graph::from(&pet),
+        network: std::sync::Arc::new(super::connections::Network::new(
+            meta.into_iter().map(|(id, n)| {
+                let source = sym_of.contains_key(id.as_str())
+                    || id
+                        .strip_prefix("file:")
+                        .is_some_and(|p| languages.contains_key(p));
+                (id, n.label, source)
+            }),
+            edges,
+        )),
         total_nodes,
         shown_nodes,
         truncated,
@@ -1112,6 +1206,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             },
         );
         state.last_sig = Some(sig);
+        state.explorer.network = built.network;
         state.total_nodes = built.total_nodes;
         state.shown_nodes = built.shown_nodes;
         state.truncated = built.truncated;
@@ -1135,6 +1230,14 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         save_state(ui.ctx(), state.clone());
     }
 
+    if state.total_nodes == 0 {
+        app.pending_graph_focus = None;
+    }
+    if state.layout == GraphLayout::Connections && state.total_nodes > 0 {
+        super::connections::ui(ui, app, &mut state);
+        save_state(ui.ctx(), state);
+        return;
+    }
     egui::Frame::new()
         .fill(theme::bg_base())
         .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
@@ -1155,6 +1258,15 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             let mut toggle_cluster: Option<String> = None;
             let mut relayed_click: Option<String> = None;
             if let Some((_, g)) = app.graph_state.as_mut() {
+                place_captions(
+                    ui,
+                    g,
+                    if state.layout == GraphLayout::Layered {
+                        GRAPH_ID_LAYERED
+                    } else {
+                        GRAPH_ID
+                    },
+                );
                 let mut interacted = false;
                 let interactions = egui_graphs::SettingsInteraction::new()
                     .with_dragging_enabled(true)
@@ -1202,6 +1314,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                                 || (!load_nav_flags(ui).user_adjusted
                                     && framed_size(ui, GRAPH_ID_LAYERED) != Some(size))
                             {
+                                if tree_was_pending {
+                                    wrap_levels(g, size);
+                                }
                                 normalize_positions(ui, g, size, GRAPH_ID_LAYERED);
                                 set_framed_size(ui, GRAPH_ID_LAYERED, size);
                             }
@@ -1308,7 +1423,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 let canvas = viewport.intersect(ui.clip_rect());
                 let origin = viewport.min.to_vec2();
                 let graph_id = match state.layout {
-                    GraphLayout::Force => GRAPH_ID,
+                    GraphLayout::Connections | GraphLayout::Force => GRAPH_ID,
                     GraphLayout::Layered => GRAPH_ID_LAYERED,
                 };
                 if let Some(target) = app.pending_graph_focus.clone() {
@@ -1505,7 +1620,7 @@ fn hint(text: &str) -> egui::RichText {
 }
 
 fn directory_navigation(ui: &mut egui::Ui, idx: &Index, state: &mut GraphUiState) {
-    ui.horizontal_wrapped(|ui| {
+    {
         let mut picked = None;
         ui.menu_button("Browse folders", |ui| {
             let children: BTreeSet<_> = idx
@@ -1544,7 +1659,7 @@ fn directory_navigation(ui: &mut egui::Ui, idx: &Index, state: &mut GraphUiState
             state.directory = directory;
             state.focus_target = None;
         }
-    });
+    }
 }
 
 /// Legend / filter strip (plan §3.2 pick 3): module swatches, encoding hints,
@@ -1570,66 +1685,65 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
             theme::space_2() as i8,
         ))
         .show(ui, |ui| {
-            // Row 1 — module swatches, encoding hints, edge-kind toggles.
-            ui.horizontal(|ui| {
-                if let Some(idx) = app.index.clone() {
-                    let mut modules: Vec<String> =
-                        idx.files.iter().map(|f| App::module_of(&f.path)).collect();
-                    modules.sort();
-                    modules.dedup();
-                    modules.truncate(8);
-                    ui.spacing_mut().item_spacing.x = theme::space_1();
-                    for m in &modules {
-                        let (rect, resp) =
-                            ui.allocate_exact_size(egui::vec2(9.0, 9.0), egui::Sense::hover());
-                        ui.painter()
-                            .circle_filled(rect.center(), 3.5, theme::module_color(m));
-                        resp.on_hover_text(m.clone());
+            ui.set_min_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .selectable_label(state.layout == GraphLayout::Connections, "Connections")
+                    .clicked()
+                    && state.layout != GraphLayout::Connections
+                {
+                    state.layout = GraphLayout::Connections;
+                    if let Some(id) = app.selection.as_ref().map(|s| match s {
+                        crate::app::Selection::File(p) => format!("file:{p}"),
+                        crate::app::Selection::Symbol(s) => s.clone(),
+                    }) {
+                        app.pending_graph_focus = Some(id);
                     }
-                    ui.spacing_mut().item_spacing.x = theme::space_2();
-                    ui.add_space(theme::space_1());
                 }
-
-                // Encoding/gesture hints live in their own wrapped row below
-                // (Row 3) so they can't squeeze the edge-kind toggles off the
-                // right edge at 1280px.
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .add(
-                            egui::Button::new(
-                                egui::RichText::new("trace A to B")
-                                    .size(theme::FONT_SMALL)
-                                    .color(theme::accent()),
-                            )
-                            .fill(egui::Color32::TRANSPARENT)
-                            .stroke(egui::Stroke::new(1.0, theme::accent_subtle(90)))
-                            .corner_radius(egui::CornerRadius::same(theme::CORNER_SM)),
-                        )
-                        .clicked()
-                    {
-                        // Toggle, not unconditional restart: pressing the
-                        // button mid-pick used to wipe the pending endpoint
-                        // with no feedback.
-                        if !matches!(app.trace_pick, TracePick::None) {
-                            app.trace_pick = TracePick::None;
-                            app.pending_trace_a = None;
-                        } else {
-                            app.trace_pick = TracePick::PickA;
-                            app.pending_trace_a = None;
+                let mut force = state.layout == GraphLayout::Force;
+                let mut layered = state.layout == GraphLayout::Layered;
+                ui.toggle_value(&mut force, "Force");
+                ui.toggle_value(&mut layered, "Layered");
+                if let Some(layout) = filter::resolve_layout_pick(state.layout, force, layered) {
+                    if state.layout == GraphLayout::Connections {
+                        if let Some(id) = state.explorer.focus() {
+                            app.pending_graph_focus = Some(id);
                         }
                     }
-                    legend_toggle(ui, &mut app.edge_imports, "imports");
-                    legend_toggle(ui, &mut app.edge_calls, "calls");
-                });
+                    state.layout = layout;
+                    arm_layout_for(ui, layout);
+                }
+                if state.layout != GraphLayout::Connections
+                    && ui
+                        .button("relayout")
+                        .on_hover_text("Restart the layout and fit the view")
+                        .clicked()
+                {
+                    arm_layout_for(ui, state.layout);
+                }
+                ui.separator();
+                ui.add(
+                    egui::TextEdit::singleline(&mut state.search)
+                        .hint_text("Find a node…")
+                        .desired_width(142.),
+                );
+                if !state.search.is_empty()
+                    && ui.button("×").on_hover_text("Clear search").clicked()
+                {
+                    state.search.clear();
+                }
+                if ui.button("trace A to B").clicked() {
+                    if matches!(app.trace_pick, TracePick::None) {
+                        app.trace_pick = TracePick::PickA;
+                    } else {
+                        app.trace_pick = TracePick::None;
+                    }
+                    app.pending_trace_a = None;
+                }
             });
-
-            // Capture the pane width before the wrapped rows: used to decide
-            // whether the legend hints have room.
-            let wide = ui.available_width() > 640.0;
-
-            // Row 2 — filters: confidence, module, search, cluster reset.
             ui.horizontal_wrapped(|ui| {
+                legend_toggle(ui, &mut app.edge_calls, "Calls");
+                legend_toggle(ui, &mut app.edge_imports, "Imports");
                 let mut exact_only = state.confidence == ConfidenceFilter::ExactOnly;
                 legend_toggle(ui, &mut exact_only, "exact only");
                 if exact_only != (state.confidence == ConfidenceFilter::ExactOnly) {
@@ -1640,178 +1754,187 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                     };
                 }
 
-                ui.add_space(theme::space_1());
-                ui.label(hint("module"));
-                egui::ComboBox::from_id_salt("graph-module-filter")
-                    .selected_text(state.module.clone().unwrap_or_else(|| "all".to_string()))
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut state.module, None, "all modules");
-                        if let Some(idx) = app.index.clone() {
-                            let mut mods: Vec<String> =
-                                idx.files.iter().map(|f| App::module_of(&f.path)).collect();
-                            mods.sort();
-                            mods.dedup();
-                            for m in mods {
-                                ui.selectable_value(&mut state.module, Some(m.clone()), &m);
-                            }
-                        }
-                    });
-
-                ui.add_space(theme::space_1());
-                ui.label(hint("path"));
-                ui.add(
-                    egui::TextEdit::singleline(&mut state.path)
-                        .hint_text("src/core")
-                        .desired_width(110.0)
-                        .font(egui::TextStyle::Small),
-                );
-                ui.label(hint("kind"));
-                egui::ComboBox::from_id_salt("graph-kind-filter")
-                    .selected_text(match state.symbol_kind {
-                        None => "all".to_string(),
-                        Some(k) => format!("{k:?}"),
-                    })
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut state.symbol_kind, None, "all kinds");
-                        for kind in [
-                            repowalk_core::model::SymbolKind::Function,
-                            repowalk_core::model::SymbolKind::Method,
-                            repowalk_core::model::SymbolKind::Struct,
-                            repowalk_core::model::SymbolKind::Enum,
-                            repowalk_core::model::SymbolKind::Trait,
-                            repowalk_core::model::SymbolKind::Class,
-                            repowalk_core::model::SymbolKind::Mod,
-                        ] {
-                            ui.selectable_value(
-                                &mut state.symbol_kind,
-                                Some(kind),
-                                format!("{kind:?}"),
-                            );
-                        }
-                    });
-                ui.label(hint("language"));
-                egui::ComboBox::from_id_salt("graph-language-filter")
-                    .selected_text(state.language.as_deref().unwrap_or("all"))
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut state.language, None, "all languages");
-                        if let Some(idx) = &app.index {
-                            let languages: BTreeSet<_> =
-                                idx.files.iter().map(|f| f.lang.as_str()).collect();
-                            for lang in languages {
-                                ui.selectable_value(
-                                    &mut state.language,
-                                    Some(lang.to_owned()),
-                                    lang,
-                                );
-                            }
-                        }
-                    });
-                ui.label(hint("find"));
-                ui.add(
-                    egui::TextEdit::singleline(&mut state.search)
-                        .hint_text("symbol / module…")
-                        .desired_width(140.0)
-                        .font(egui::TextStyle::Small),
-                );
-
-                ui.add_space(theme::space_1());
-                // Collapse/expand a module into a single super-node. Clicking an
-                // on-canvas cluster expands it in Force or opens it in Layered.
+                ui.separator();
+                let active = [
+                    state.module.is_some(),
+                    !state.path.is_empty(),
+                    state.symbol_kind.is_some(),
+                    state.language.is_some(),
+                    !state.collapsed.is_empty(),
+                ]
+                .into_iter()
+                .filter(|x| *x)
+                .count();
                 ui.menu_button(
-                    egui::RichText::new("cluster…").size(theme::FONT_SMALL),
+                    if active > 0 {
+                        format!("Filters ({active})")
+                    } else {
+                        "Filters".into()
+                    },
                     |ui| {
-                        if let Some(idx) = app.index.clone() {
-                            let mut mods: Vec<String> =
-                                idx.files.iter().map(|f| App::module_of(&f.path)).collect();
-                            mods.sort();
-                            mods.dedup();
-                            if mods.is_empty() {
-                                ui.label(hint("no modules"));
-                            }
-                            for m in mods {
-                                let mut on = state.collapsed.contains(&m);
-                                if ui.checkbox(&mut on, &m).changed() {
-                                    if on {
-                                        state.collapsed.insert(m.clone());
-                                    } else {
-                                        state.collapsed.remove(&m);
+                        ui.set_width(230.);
+                        ui.vertical(|ui| {
+                            ui.add_space(theme::space_1());
+                            ui.label(hint("module"));
+                            egui::ComboBox::from_id_salt("graph-module-filter")
+                                .selected_text(
+                                    state.module.clone().unwrap_or_else(|| "all".to_string()),
+                                )
+                                .show_ui(ui, |ui| {
+                                    ui.selectable_value(&mut state.module, None, "all modules");
+                                    if let Some(idx) = app.index.clone() {
+                                        let mut mods: Vec<String> = idx
+                                            .files
+                                            .iter()
+                                            .map(|f| App::module_of(&f.path))
+                                            .collect();
+                                        mods.sort();
+                                        mods.dedup();
+                                        for m in mods {
+                                            ui.selectable_value(
+                                                &mut state.module,
+                                                Some(m.clone()),
+                                                &m,
+                                            );
+                                        }
                                     }
+                                });
+
+                            ui.add_space(theme::space_1());
+                            ui.label(hint("path"));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut state.path)
+                                    .hint_text("src/core")
+                                    .desired_width(110.0)
+                                    .font(egui::TextStyle::Small),
+                            );
+                            ui.label(hint("kind"));
+                            egui::ComboBox::from_id_salt("graph-kind-filter")
+                                .selected_text(match state.symbol_kind {
+                                    None => "all".to_string(),
+                                    Some(k) => format!("{k:?}"),
+                                })
+                                .show_ui(ui, |ui| {
+                                    ui.selectable_value(&mut state.symbol_kind, None, "all kinds");
+                                    for kind in [
+                                        repowalk_core::model::SymbolKind::Function,
+                                        repowalk_core::model::SymbolKind::Method,
+                                        repowalk_core::model::SymbolKind::Struct,
+                                        repowalk_core::model::SymbolKind::Enum,
+                                        repowalk_core::model::SymbolKind::Trait,
+                                        repowalk_core::model::SymbolKind::Class,
+                                        repowalk_core::model::SymbolKind::Mod,
+                                    ] {
+                                        ui.selectable_value(
+                                            &mut state.symbol_kind,
+                                            Some(kind),
+                                            format!("{kind:?}"),
+                                        );
+                                    }
+                                });
+                            ui.label(hint("language"));
+                            egui::ComboBox::from_id_salt("graph-language-filter")
+                                .selected_text(state.language.as_deref().unwrap_or("all"))
+                                .show_ui(ui, |ui| {
+                                    ui.selectable_value(&mut state.language, None, "all languages");
+                                    if let Some(idx) = &app.index {
+                                        let languages: BTreeSet<_> =
+                                            idx.files.iter().map(|f| f.lang.as_str()).collect();
+                                        for lang in languages {
+                                            ui.selectable_value(
+                                                &mut state.language,
+                                                Some(lang.to_owned()),
+                                                lang,
+                                            );
+                                        }
+                                    }
+                                });
+                            // Collapse/expand a module into a single super-node. Clicking an
+                            // on-canvas cluster expands it in Force or opens it in Layered.
+                            ui.menu_button(
+                                egui::RichText::new("cluster…").size(theme::FONT_SMALL),
+                                |ui| {
+                                    if let Some(idx) = app.index.clone() {
+                                        let mut mods: Vec<String> = idx
+                                            .files
+                                            .iter()
+                                            .map(|f| App::module_of(&f.path))
+                                            .collect();
+                                        mods.sort();
+                                        mods.dedup();
+                                        if mods.is_empty() {
+                                            ui.label(hint("no modules"));
+                                        }
+                                        for m in mods {
+                                            let mut on = state.collapsed.contains(&m);
+                                            if ui.checkbox(&mut on, &m).changed() {
+                                                if on {
+                                                    state.collapsed.insert(m.clone());
+                                                } else {
+                                                    state.collapsed.remove(&m);
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                            );
+
+                            if !state.collapsed.is_empty() {
+                                ui.add_space(theme::space_1());
+                                if ui
+                                    .button(
+                                        egui::RichText::new(format!(
+                                            "expand {} clusters",
+                                            state.collapsed.len()
+                                        ))
+                                        .size(theme::FONT_SMALL),
+                                    )
+                                    .clicked()
+                                {
+                                    state.collapsed.clear();
                                 }
                             }
-                        }
+
+                            if ui.button("Clear filters").clicked() {
+                                state.module = None;
+                                state.path.clear();
+                                state.language = None;
+                                state.symbol_kind = None;
+                                state.collapsed.clear();
+                                state.confidence = ConfidenceFilter::All;
+                                ui.close();
+                            }
+                        });
                     },
                 );
-
-                if !state.collapsed.is_empty() {
-                    ui.add_space(theme::space_1());
-                    if ui
-                        .button(
-                            egui::RichText::new(format!(
-                                "expand {} clusters",
-                                state.collapsed.len()
-                            ))
-                            .size(theme::FONT_SMALL),
-                        )
-                        .clicked()
-                    {
-                        state.collapsed.clear();
+                if let Some(idx) = &app.index {
+                    directory_navigation(ui, idx, &mut state);
+                }
+                if state.layout != GraphLayout::Connections {
+                    ui.menu_button("Key", |ui| {
+                        ui.label("Size shows fan-in. Rings mark entry points.");
+                        ui.label("Boxes group modules. Dashed links are uncertain.");
+                        ui.label("Drag to pan or move a node. Ctrl + scroll to zoom.");
+                        if let Some(idx) = &app.index {
+                            for m in idx
+                                .files
+                                .iter()
+                                .map(|f| App::module_of(&f.path))
+                                .collect::<BTreeSet<_>>()
+                            {
+                                ui.colored_label(theme::module_color(&m), m);
+                            }
+                        }
+                    });
+                    if let Some((_, g)) = &app.graph_state {
+                        ui.label(hint(&format!(
+                            "{} nodes · {} links",
+                            g.node_count(),
+                            g.edge_count()
+                        )));
                     }
                 }
-
-                if let Some((_, g)) = &app.graph_state {
-                    ui.add_space(theme::space_2());
-                    let counts = format!("{} nodes · {} edges", g.node_count(), g.edge_count());
-                    ui.label(hint(&counts));
-                }
-                ui.add_space(theme::space_2());
-                // Layout picker: force for hubs/cycles, layered for direction.
-                ui.label(hint("layout"));
-                let mut force_on = state.layout == GraphLayout::Force;
-                let mut layered_on = state.layout == GraphLayout::Layered;
-                legend_toggle(ui, &mut force_on, "force");
-                legend_toggle(ui, &mut layered_on, "layered");
-                let layout_changed =
-                    filter::resolve_layout_pick(state.layout, force_on, layered_on);
-                if let Some(layout) = layout_changed {
-                    state.layout = layout;
-                }
-
-                // Re-run the active layout from scratch.
-                let relayout_label = match state.layout {
-                    GraphLayout::Force => "relayout",
-                    GraphLayout::Layered => "re-tree",
-                };
-                if ui
-                    .button(egui::RichText::new(relayout_label).size(theme::FONT_SMALL))
-                    .on_hover_text("Restart the layout and re-fit the view")
-                    .clicked()
-                {
-                    arm_layout_for(ui, state.layout);
-                }
-                if let Some(layout) = layout_changed {
-                    arm_layout_for(ui, layout);
-                }
             });
-
-            if let Some(idx) = &app.index {
-                directory_navigation(ui, idx, &mut state);
-            }
-
-            // Row 3 — encoding/gesture legend. Its own wrapped row so the long
-            // hints never squeeze the filter/layout controls off the right edge.
-            if wide {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(hint(
-                        "dots = code (symbols · files · modules) · arrows = \u{201c}uses\u{201d}",
-                    ));
-                    ui.label(hint("size = fan-in"));
-                    ui.label(hint("dashed ? = low confidence"));
-                    ui.label(hint("boxes = clusters · big dots = god files"));
-                    ui.label(hint(
-                        "drag nodes · drag empty space to pan · ctrl+scroll to zoom",
-                    ));
-                });
-            }
         });
     // Hairline that separates the fixed strip from the canvas below.
     ui.painter().hline(
@@ -2185,6 +2308,8 @@ mod tests {
         assert!(a.truncated && b.truncated, "cap must be reported");
         assert_eq!(a.total_nodes, 3);
         assert_eq!(a.shown_nodes, 1);
+        assert!(a.network.find("src/a.rs:1").is_some());
+        assert!(a.network.find("src/b.rs:1").is_some());
         let id_a: Vec<String> = a
             .graph
             .g()
@@ -2200,6 +2325,23 @@ mod tests {
         assert_eq!(id_a, id_b, "cap keeps a deterministic top-fan-in slice");
         // alpha has fan-in 0; beta and gamma each 1 → kept node is a callee.
         assert_eq!(id_a.len(), 1);
+    }
+
+    #[test]
+    fn layered_forest_wraps_and_keeps_each_node_distinct() {
+        let idx = idx_two_modules();
+        let mut graph = build_graph(&idx, &params(&BTreeSet::new())).graph;
+        for n in graph.g_mut().node_weights_mut() {
+            n.set_location(egui::Pos2::ZERO);
+        }
+        wrap_levels(&mut graph, egui::vec2(640., 480.));
+        let positions = graph
+            .g()
+            .node_weights()
+            .map(|n| (n.location().x as i32, n.location().y as i32))
+            .collect::<BTreeSet<_>>();
+        assert_eq!(positions.len(), 3);
+        assert!(positions.iter().any(|(_, y)| *y > 0));
     }
 
     #[test]
