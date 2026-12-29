@@ -60,6 +60,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     if text != saved {
         app.editor_buffers.insert(path.clone(), text);
         app.dirty_edits.insert(path);
+        app.workspace.preview_reset();
     }
 }
 

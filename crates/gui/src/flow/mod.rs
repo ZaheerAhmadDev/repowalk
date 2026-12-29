@@ -30,6 +30,7 @@ pub enum FlowTab {
 }
 
 /// Flow-mode state owned by `App`.
+#[derive(Clone)]
 pub struct FlowState {
     pub tab: FlowTab,
     /// Trace endpoints — seeded from `app.trace` (the graph trace picker).

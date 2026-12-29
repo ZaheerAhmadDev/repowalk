@@ -1722,3 +1722,47 @@ fn bare_import_paths_open_the_indexed_file() {
     assert_eq!(h.state().mode, Mode::Text);
     assert_eq!(h.state().open_file.as_deref(), Some("src/module.rs"));
 }
+
+#[test]
+fn workspace_history_restores_inspector_health_and_branching() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut().adopt_repository(
+        root.clone(),
+        LearnedRepository::new(idx.clone(), analysis.clone(), None),
+    );
+    h.state_mut()
+        .atlas
+        .follow(Some(&Selection::File("main.rs".into())));
+    h.state_mut().workspace.inspector = true;
+    h.run_steps(3);
+    h.get_by_label("Summary").click_accesskit();
+    h.run_steps(2);
+    h.state_mut()
+        .atlas
+        .follow(Some(&Selection::File("util.rs".into())));
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("Trail · 2").is_some());
+    h.get_by_label("Health").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label("Repository health").is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::File("util.rs".into())));
+    assert!(h.query_by_label("Static evidence").is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::File("main.rs".into())));
+    h.get_by_label("Overview").click_accesskit();
+    h.run_steps(3);
+    h.get_by_label("Forward").click();
+    h.run_steps(2);
+    assert_eq!(h.state().workspace.page, Page::Overview);
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    h.get_by_label("Back").click();
+    h.run_steps(2);
+    assert_eq!(h.state().workspace.page, Page::Explore);
+}

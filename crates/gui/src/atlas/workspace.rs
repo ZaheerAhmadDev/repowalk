@@ -8,6 +8,7 @@ use std::{
     path::Path,
 };
 
+pub mod history;
 const STORAGE: &str = "workspace-v1";
 #[derive(Default, Clone, Copy, PartialEq, Debug, Eq, Serialize, Deserialize)]
 pub enum Page {
@@ -115,6 +116,7 @@ impl Bookmark {
 
 #[derive(Default)]
 pub struct Workspace {
+    pub(super) history: history::History,
     pub page: Page,
     pub(super) review: super::review::Review,
     projects: BTreeMap<String, Journal>,
@@ -135,8 +137,11 @@ impl Workspace {
             ..Default::default()
         }
     }
+
     pub fn preview_reset(&mut self) {
+        let tab = self.preview.tab;
         self.preview = Default::default();
+        self.preview.tab = tab;
     }
     pub fn save(&self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, STORAGE, &self.projects);
@@ -170,7 +175,7 @@ impl Workspace {
         self.inspector = state.inspector;
         if let Some(id) = state.map.resolve(&atlas.catalog) {
             state.map.apply(atlas, id);
-            atlas.previous.clear();
+            self.history = Default::default();
         } else {
             self.inspector = false;
             self.unavailable = true;
@@ -178,6 +183,7 @@ impl Workspace {
     }
 
     pub fn switch(&mut self, root: &Path) {
+        self.history = Default::default();
         self.unavailable = false;
         self.review = Default::default();
         self.root = root
@@ -196,6 +202,8 @@ impl Workspace {
 }
 
 pub fn navigation(ui: &mut Ui, app: &mut App) {
+    history::controls(ui, app);
+    ui.separator();
     for (page, label) in [
         (Page::Overview, "Overview"),
         (Page::Explore, "Explore"),
@@ -710,7 +718,7 @@ mod tests {
         assert_eq!(moved.current, moved.catalog.ids["a.py:5"]);
         assert_eq!(moved.section, 5);
         assert_eq!(moved.panel, 1);
-        assert!(moved.filter.exact && w.inspector && moved.previous.is_empty());
+        assert!(moved.filter.exact && w.inspector && w.history.is_empty());
         assert_eq!(w.page, Page::Saved);
         assert_eq!(moved.camera.scale, 1.45);
         for lines in [vec![5, 30], vec![]] {

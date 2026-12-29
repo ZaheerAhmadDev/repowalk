@@ -48,7 +48,7 @@ pub fn pulse_phase(now: f64) -> f32 {
 
 /// Transport state. The playhead is wall-clock driven (frame time × speed),
 /// never frame-count driven, so playback speed stays honest on slow machines.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Playback {
     pub playing: bool,
     pub looping: bool,

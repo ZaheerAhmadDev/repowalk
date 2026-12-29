@@ -11,7 +11,7 @@ pub(super) struct Preview {
     offsets: Vec<usize>,
     selected: Option<usize>,
     error: Option<String>,
-    tab: usize,
+    pub(super) tab: usize,
     tests_only: bool,
     markers: std::collections::HashMap<usize, usize>,
     markers_for: Option<super::Filter>,
@@ -46,10 +46,12 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
     let v = app.atlas.view(&idx);
     let mut jump = None;
     let p = &mut app.workspace.preview;
+    let mut revisit = None;
     if p.path != *path {
         *p = Preview {
             path: path.clone(),
             tab: p.tab,
+            tests_only: p.tests_only,
             ..Default::default()
         };
         if let Some(text) = app.editor_buffers.get(path) {
@@ -113,7 +115,7 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
-                ui.heading("Details");
+                ui.heading("Inspector");
                 if ui.button("Edit file").clicked() {
                     open = true;
                 }
@@ -121,7 +123,9 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
                     close = true;
                 }
             });
-            ui.add(egui::Label::new(path).truncate());
+            ui.add(egui::Label::new(path).truncate())
+                .on_hover_text(path);
+            revisit = super::workspace::history::trail(ui, &app.workspace.history, &c);
             if app.dirty_edits.contains(path) {
                 ui.colored_label(t::warning(), "Unsaved buffer · symbols reflect the index");
             }
@@ -226,6 +230,10 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
                 }
             });
         });
+    if let Some(index) = revisit {
+        super::workspace::history::visit(app, index);
+        return;
+    }
     if close {
         app.workspace.inspector = false;
     }

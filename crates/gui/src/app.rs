@@ -103,6 +103,7 @@ pub struct App {
     pub show_sidebar: bool,
     pub graph_state: Option<GraphState>,
     pub flow: crate::flow::FlowState,
+    pub health: crate::health::Review,
     /// v2 analysis artifact; `None` until the first `learn` completes.
     pub analysis: Option<Arc<Analysis>>,
     pub sidebar_tab: sidebar::Tab,
@@ -276,6 +277,7 @@ impl App {
             quick_open_regex: false,
             show_sidebar: session.show_sidebar,
             graph_state: None,
+            health: Default::default(),
             flow: Default::default(),
             analysis: None,
             sidebar_tab: sidebar::Tab::default(),
@@ -311,11 +313,25 @@ impl App {
     }
 
     pub fn browse_folder(&mut self) {
-        self.repository_open.browse();
+        self.repository_open.browse(false);
     }
 
+    pub fn browse_git_tree(&mut self) {
+        self.repository_open.browse(true);
+    }
     fn adopt_folder_pick(&mut self) {
         if let Some(path) = self.repository_open.poll_folder_pick() {
+            let path = if self.repository_open.git_tree {
+                let Some(root) = repository_open::git_root(&path) else {
+                    self.repo_input = path.to_string_lossy().into_owned();
+                    self.error=Some("No Git working tree found. Open the selected folder directly or choose a different checkout.".into());
+                    self.show_open_popup = true;
+                    return;
+                };
+                root
+            } else {
+                path
+            };
             self.repo_input = path.to_string_lossy().into_owned();
             self.start_indexing(path);
         }
@@ -371,6 +387,7 @@ impl App {
         self.graph_state = None;
         self.pending_graph_focus = None;
         self.flow = Default::default();
+        self.health = Default::default();
         let files = idx.files.len();
         self.cached_metrics = Some(Arc::new(learned.metrics));
         self.atlas = crate::atlas::Atlas::new(learned.catalog);
@@ -1278,28 +1295,28 @@ impl App {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label(egui::RichText::new("Path to a codebase:").color(theme::text_secondary()));
+                ui.set_width(400.);
+                ui.horizontal(|ui|{
+                    if ui.button("Open Git worktree").on_hover_text("Pick any folder inside a local Git checkout. Opens its closest working tree.").clicked(){
+                        self.browse_git_tree();
+                        self.show_open_popup=false;
+                    }
+                    if ui.button("Open folder").clicked(){
+                        self.browse_folder();
+                        self.show_open_popup=false;
+                    }
+                });
+                ui.weak("Choose a local checkout or enter a folder path below.");
+                if let Some(reason)=&self.error{ui.colored_label(theme::warning(),reason);}
+
                 ui.add_space(theme::space_2());
                 let resp = ui.text_edit_singleline(&mut self.repo_input);
                 // The advertised keyboard flow (type a path, hit ↵) needs the
                 // field focused: without this, ↵ dead-ended (lost_focus never
                 // became true because focus was never given).
-                resp.request_focus();
+                if !resp.lost_focus() && !ui.ctx().egui_wants_keyboard_input(){resp.request_focus();}
                 let go = (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
                     || ui.button("Open repository").clicked();
-                ui.horizontal(|ui| {
-                    // The other way in — no pasting local paths by hand:
-                    // the native OS folder dialog.
-                    if ui
-                        .button("Browse…")
-                        .on_hover_text("pick a folder with the OS dialog")
-                        .clicked()
-                    {
-                        self.browse_folder();
-                        self.show_open_popup = false;
-                    }
-                    ui.weak("or paste a local path and hit ↵");
-                });
                 if go {
                     let path = PathBuf::from(self.repo_input.trim());
                     if !path.as_os_str().is_empty() {
@@ -1514,6 +1531,10 @@ impl App {
                             ("Ctrl+E", "Reading view for the open file"),
                             ("Ctrl+K", "Command palette"),
                             ("Ctrl+P", "Quick open a file"),
+                            (
+                                "Alt+Left / Right",
+                                "Back or forward through this repository",
+                            ),
                             ("/", "Raise the Search panel and focus it"),
                             ("j / k", "Move through sidebar lists"),
                             ("Enter", "Jump to / select"),
@@ -1625,9 +1646,9 @@ impl eframe::App for App {
                     .file_name()
                     .map(|n| n.to_string_lossy().to_string())
                     .unwrap_or_else(|| p.to_string_lossy().to_string());
-                format!("{name} — repowalk")
+                format!("{name} — RepoWalk")
             }
-            None => "repowalk".to_string(),
+            None => "RepoWalk".to_string(),
         };
         let current_title = ctx.input(|i| i.viewport().title.clone());
         if current_title.as_deref() != Some(want_title.as_str()) {
@@ -1693,9 +1714,7 @@ impl eframe::App for App {
             // The side panel itself (Ctrl+B hides it). Its cap is dynamic: the
             // panel may never claim more than ~55% of the screen, so on a small
             // window the central pane keeps a working majority.
-            if self.mode != Mode::Atlas {
-                self.workspace.preview_reset();
-            }
+
             if self.show_sidebar
                 && !(self.mode == Mode::Atlas
                     && self.workspace.inspector
@@ -1788,6 +1807,7 @@ impl eframe::App for App {
         quick_open::ui(ui, self);
         self.progress_overlay(ui);
         self.confirm_repository_switch(&ctx);
+        workspace::history::record(self, &ctx);
     }
 
     /// U1: persist the durable session on exit. eframe calls this on shutdown

@@ -126,11 +126,21 @@ pub(crate) fn open_repository(ui: &mut egui::Ui, app: &mut App) {
                     );
                     let submit =
                         input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if ui
+                        .add_sized(
+                            [ui.available_width(), theme::TOOLBAR_HEIGHT],
+                            egui::Button::new("Open Git worktree"),
+                        )
+                        .on_hover_text("Choose any folder inside a checkout to open its Git root")
+                        .clicked()
+                    {
+                        app.browse_git_tree();
+                    }
                     ui.columns(2, |cols| {
                         if cols[0]
                             .add_sized(
                                 [cols[0].available_width(), 36.],
-                                egui::Button::new("Browse…"),
+                                egui::Button::new("Open folder"),
                             )
                             .clicked()
                         {

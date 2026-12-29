@@ -31,14 +31,13 @@ struct Location {
     camera: canvas::Camera,
     drill: bool,
     section: usize,
+    panel: usize,
     filter: Filter,
 }
 #[derive(Default)]
 pub struct Atlas {
     pub catalog: Arc<Catalog>,
     current: usize,
-    previous: Vec<Location>,
-    forward: Vec<Location>,
     camera: canvas::Camera,
     drill: bool,
     pub expanded: bool,
@@ -67,32 +66,21 @@ impl Atlas {
             camera: self.camera,
             drill: self.drill,
             section: self.section,
+            panel: self.panel,
             filter: self.filter,
         }
     }
-    fn history(&mut self, forward: bool) {
-        let saved = self.location();
-        let (from, to) = if forward {
-            (&mut self.forward, &mut self.previous)
-        } else {
-            (&mut self.previous, &mut self.forward)
-        };
-        if let Some(loc) = from.pop() {
-            to.push(saved);
-            self.current = loc.id;
-            self.camera = loc.camera;
-            self.drill = loc.drill;
-            self.section = loc.section;
-            self.filter = loc.filter;
-        }
+    fn restore_location(&mut self, loc: Location) {
+        self.current = loc.id;
+        self.camera = loc.camera;
+        self.drill = loc.drill;
+        self.section = loc.section;
+        self.panel = loc.panel;
+        self.filter = loc.filter;
+        self.impact = None;
     }
     fn go(&mut self, id: usize) {
         if id != self.current {
-            if self.previous.len() == 100 {
-                self.previous.remove(0);
-            }
-            self.forward.clear();
-            self.previous.push(self.location());
             self.camera = Default::default();
             self.drill = false;
             self.current = id;
@@ -360,16 +348,6 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         .id_salt("atlas-path")
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(!a.previous.is_empty(), egui::Button::new("Back"))
-                    .on_hover_text("Back")
-                    .clicked()
-                {
-                    a.history(false);
-                }
-                if !a.forward.is_empty() && ui.button("Forward").clicked() {
-                    a.history(true);
-                }
                 for &part in path.iter().rev() {
                     if part != 0 {
                         ui.weak("/");
@@ -738,15 +716,17 @@ mod history_tests {
         a.drill = true;
         a.filter.exact = true;
         a.section = 4;
+        let back = a.location();
         a.go(1);
         a.filter.exact = false;
         assert_eq!(a.camera.scale, 1.);
         assert!(!a.drill);
-        a.history(false);
+        let forward = a.location();
+        a.restore_location(back);
         assert!(a.filter.exact);
         assert!(a.drill);
         assert_eq!((a.current, a.section, a.camera.scale), (0, 4, 1.8));
-        a.history(true);
+        a.restore_location(forward);
         assert!(!a.filter.exact);
         assert_eq!((a.current, a.section, a.camera.scale), (1, 0, 1.));
     }
