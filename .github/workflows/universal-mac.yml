@@ -6,10 +6,18 @@ on:
 permissions:
   contents: read
 jobs:
-  universal:
+  compile:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
     runs-on: macos-26-intel
     env:
       CARGO_PROFILE_RELEASE_STRIP: debuginfo
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: '1'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '64'
       MACOSX_DEPLOYMENT_TARGET: '12.0'
     steps:
       - name: Resolve the source revision
@@ -25,30 +33,41 @@ jobs:
           ref: ${{ steps.source.outputs.revision }}
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: ${{ matrix.arch }}-apple-darwin
+      - name: Build desktop and CLI
+        run: cargo build --locked --release -j 3 -p repowalk-gui -p repowalk-cli --target ${{ matrix.arch }}-apple-darwin
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mac-${{ matrix.arch }}
+          path: |
+            target/${{ matrix.arch }}-apple-darwin/release/repowalk
+            target/${{ matrix.arch }}-apple-darwin/release/repowalk-gui
+          if-no-files-found: error
+          retention-days: 1
+  universal:
+    needs: compile
+    runs-on: macos-26-intel
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.compile.outputs.revision }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - name: Build both architectures from the tagged source
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: mac-*
+          path: slices
+      - name: Combine, verify and sign both universal executables
         run: |
-          cargo build --locked --release -p repowalk-gui -p repowalk-cli \
-            --target x86_64-apple-darwin --target aarch64-apple-darwin
           out=target/universal-apple-darwin/release
           mkdir -p "$out"
           for exe in repowalk repowalk-gui; do
-            lipo -create "target/x86_64-apple-darwin/release/$exe" "target/aarch64-apple-darwin/release/$exe" -output "$out/$exe"
-          done
-      - name: Preserve compiled executables for packaging
-        uses: actions/upload-artifact@v6
-        with:
-          name: mac-executables
-          path: target/universal-apple-darwin/release/repowalk*
-          if-no-files-found: error
-          retention-days: 1
-      - name: Verify and sign both universal executables
-        run: |
-          out=target/universal-apple-darwin/release
-          for exe in repowalk repowalk-gui; do
+            lipo -create "slices/mac-x86_64/$exe" "slices/mac-aarch64/$exe" -output "$out/$exe"
+            chmod +x "$out/$exe"
             lipo "$out/$exe" -verify_arch arm64 x86_64
             codesign --force --sign - "$out/$exe"
           done
