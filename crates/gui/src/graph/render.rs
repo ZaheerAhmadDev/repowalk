@@ -483,7 +483,7 @@ fn frame_positions(
     let room = canvas / (1.0 + PADDING) - extra_min - extra_max;
     // A column (or row) of stacked nodes has no span on one axis; keep design
     // scale for that axis instead of dividing by zero.
-    let fits = |room: f32, span: f32| (room > 0.0 && span > 0.0).then(|| room / span);
+    let fits = |room: f32, span: f32| (room > 0.0 && span > 0.0).then_some(room / span);
     let scale = match (fits(room.x, span.x), fits(room.y, span.y)) {
         (Some(x), Some(y)) => x.min(y),
         (Some(x), None) => x,
