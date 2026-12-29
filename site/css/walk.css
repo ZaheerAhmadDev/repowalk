@@ -812,6 +812,15 @@ footer {
   color: var(--mint);
 }
 
+#container p {
+  max-width: none;
+}
+
+#container pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .source-build summary {
   cursor: pointer;
   padding: 12px 0;

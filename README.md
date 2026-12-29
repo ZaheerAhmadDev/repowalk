@@ -2,7 +2,49 @@
 
 **Follow the code. See the impact.** Open a repository on your desktop, trace a call to its source and check what a change touches. The map works offline without an account or API key.
 
-[Interactive site](https://hassanraza-ai.github.io/repowalk/) · [Download](#quick-start) · [Graph guide](docs/desktop-walkthrough.md) · [Checkout lab](docs/checkout-lab.md) · [Gallery](#repowalk-in-pictures) · [Walkthrough](#a-first-walkthrough) · [Architecture](docs/architecture.md) · [Upstream](https://github.com/ZaheerAhmadDev/repowalk)
+[Interactive site](https://hassanraza-ai.github.io/repowalk/) · [Download](#quick-start) · [Docker](#cli-for-docker) · [Graph guide](docs/desktop-walkthrough.md) · [Checkout lab](docs/checkout-lab.md) · [Gallery](#repowalk-in-pictures) · [Walkthrough](#a-first-walkthrough) · [Architecture](docs/architecture.md) · [Upstream](https://github.com/ZaheerAhmadDev/repowalk)
+
+## Quick start
+
+**[RepoWalk 2.1 Preview 4](https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.4)** includes the desktop app, command line and a small example project. Extract the entire archive, launch the app and choose the included `sample` folder. No Rust installation is required.
+
+| Download | Open after extraction | Verify |
+| --- | --- | --- |
+| [Linux · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz) | `RepoWalk Desktop` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz.sha256) |
+| [Windows · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip) | `RepoWalk Desktop.exe` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip.sha256) |
+| [macOS 12+ · Apple silicon and Intel](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz) | `RepoWalk.app` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz.sha256) |
+
+Windows may show an unknown publisher warning. The Mac app is ad hoc signed and has no Apple notarization. Run `repowalk --version` to check for `2.1.0-preview.4`.
+
+**Try it** in **Explore → Graph → Connections**. Search for `a.rs`, follow the import to `b.rs`, then open the source. [Follow the same steps with screenshots](docs/desktop-walkthrough.md).
+
+**New in Preview 4** · Follow callers in Inspector without losing earlier branches. Back and Forward change the selection on the same map. Zoom into Graph to read indexed names.
+
+[![Flask showing ten connected functions after two callers are expanded](docs/assets/spatial/hop2.webp)](docs/spatial-map.md)
+
+[Follow two callers in Flask](docs/spatial-map.md) · [Explore Health, Flow and diagrams](docs/continuity-guide.md) · [Browse the gallery](https://hassanraza-ai.github.io/repowalk/#workspace)
+
+### CLI for Docker
+
+The [GitHub Packages image](https://github.com/users/hassanraza-ai/packages/container/package/repowalk-cli) contains the Linux x86-64 CLI from the same release. [Map a local project with a read-only mount](docs/cli-container.md).
+
+```sh
+docker run --rm --network none ghcr.io/hassanraza-ai/repowalk-cli:2.1.0-preview.4 --help
+```
+
+### Build from source
+
+Build this fork from source with [Rust 1.95 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
+
+```sh
+git clone https://github.com/hassanraza-ai/repowalk.git
+cd repowalk
+cargo run --locked --release -p repowalk-gui -- ./fixtures/sample
+```
+
+Use `.` to explore RepoWalk itself, pass a different directory, or open one from the app. The first build downloads Rust dependencies; the analysis itself runs locally.
+
+## Video tutorials
 
 [![A field guide to Flask with RepoWalk](site/media/flask.png)](https://hassanraza-ai.github.io/repowalk/tutorial.html)
 
@@ -24,35 +66,19 @@ A Python checkout test passes, yet it skips the new shipping fee. Follow the pat
 
 At **06:56**, [check the second run](site/media/after.webp). The new assertion verifies 865 cents and raises coverage of the shipping calculation from 9 to 11 of 12 statements. Can you cover the remaining [zero-weight case](site/media/source.webp)?
 
-## Quick start
-
-**[RepoWalk 2.1 preview 3](https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.3)** includes the desktop app, command line and a small example project. Extract the entire archive, launch the app and choose the included `sample` folder. No Rust installation is required.
-
-| Download | Open after extraction | Verify |
-| --- | --- | --- |
-| [Linux · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-linux-x86_64.tar.gz) | `RepoWalk Desktop` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-linux-x86_64.tar.gz.sha256) |
-| [Windows · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-windows-x86_64.zip) | `RepoWalk Desktop.exe` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-windows-x86_64.zip.sha256) |
-| [macOS 12+ · Apple silicon and Intel](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-macos-universal.tar.gz) | `RepoWalk.app` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-macos-universal.tar.gz.sha256) |
-
-Windows may show an unknown publisher warning. The Mac app is ad hoc signed and has no Apple notarization. The CLI still reports workspace version 2.0.0.
-
-**Try it** in **Explore → Graph → Connections**. Search for `a.rs`, follow the import to `b.rs`, then open the source. [Follow the same steps with screenshots](docs/desktop-walkthrough.md).
-
-### Build from source
-
-Build this fork from source with [Rust 1.95 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
-
-```sh
-git clone https://github.com/hassanraza-ai/repowalk.git
-cd repowalk
-cargo run --release -p repowalk-gui -- ./fixtures/sample
-```
-
-Use `.` to explore RepoWalk itself, pass a different directory, or open one from the app. The first build downloads Rust dependencies; the analysis itself runs locally.
-
 ## RepoWalk in pictures
 
-[Browse the 13 desktop screenshots](https://hassanraza-ai.github.io/repowalk/#workspace)
+[Browse the 24 desktop screenshots](https://hassanraza-ai.github.io/repowalk/#workspace)
+
+| Where does this call come from? | What changes when I go back? |
+| --- | --- |
+| [![Three callers of ensure_sync and one outgoing link](docs/assets/spatial/base.webp)](docs/assets/spatial/base.webp) | [![Back selects process_response without removing the new callers](docs/assets/spatial/back.webp)](docs/assets/spatial/back.webp) |
+| **Inspector** places callers on the left and callees on the right. | **Back** keeps all ten nodes and the source links available. |
+
+| Which symbols are connected? | Where should I investigate? |
+| --- | --- |
+| [![Zoomed Flask graph with indexed symbol names](docs/assets/spatial/zoom.webp)](docs/assets/spatial/zoom.webp) | [![Health ranks complex functions and shows uncertainty](docs/assets/continuity/health.webp)](docs/assets/continuity/health.webp) |
+| **Graph** shows names at full zoom in Force and Layered. | **Health** links complexity, cycles and uncertain calls to source. |
 
 **Follow a call in Flask.** Open **Explore → Graph → Connections** to see callers, callees and each link’s confidence. Search across the filtered graph, including nodes outside the 400-node overview. [See the illustrated walkthrough](docs/desktop-walkthrough.md).
 
@@ -84,7 +110,7 @@ These desktop screenshots follow an example checkout feature. Select an image to
 
 ## Explore in Atlas
 
-Fresh repositories open in **Overview**. Choose **Explore dependencies** to start at a likely production entry point. Atlas favors files with more mapped links and breaks ties by path. A restored session keeps its previous mode. Select **Explore** and **Atlas** in the toolbar to return.
+Choose **Open Git worktree** and select a checkout or a folder inside it. Fresh repositories open in **Overview**. Choose **Explore dependencies** to start at a likely production entry point. Atlas favors files with more mapped links and breaks ties by path. A restored session keeps its previous mode. Select **Explore** and **Atlas** in the toolbar to return.
 
 1. Click the repository name above the map for a size overview and full contents. Browse folders, files and symbols. **Tour** suggests a reading order and **Repo 101** explains structure and health.
 2. Follow **Used by** to callers and importers, or **Uses** to dependencies. File views show internal calls by target symbol. Folder views show links across the folder boundary. Select a neighbor to refocus, or use **Back** and breadcrumbs. The lists below the map include every mapped neighbor.
@@ -94,11 +120,13 @@ Fresh repositories open in **Overview**. Choose **Explore dependencies** to star
 
 **Inspector** keeps source and map side by side. Select a line to focus the enclosing symbol. The × marker counts indexed incoming call sites under the current filters. Source highlighting is line-based and previews clip individual lines at 2 KiB. Choose **Summary** for facts, **Used by** or **Uses** for neighbors and supporting lines, **Impact → Tests only** for likely tests, or **Run** for sites in an imported trace. **Ask** prepares an editable prompt locally.
 
+In Inspector, drag empty space to pan and scroll to zoom. **Fit all** shows every branch. **Restart here** starts a fresh map at the selection. The map holds up to 300 nodes. Changing filters or opening a different repository starts a new map.
+
 The gear menu changes theme, spacing and interface scale. **Reduce motion** skips widget transitions and the graph search pulse. Use **Reset Zoom** for the default interface size. The percentage on the map controls its camera separately.
 
 ### Explore inside a map node
 
-Choose **Drill down** or zoom in past 160% to reveal folders, files, definitions, methods and indexed variables where available. Pick **Control flow** to follow the selected function or **Trace** beside a binding to follow its value. **Back** restores the previous position and filters. **Group by component** bundles external neighbors by package or top folder. Check the individual source sites in Evidence. [See the basket example](docs/workspace-gallery.md#go-from-a-class-to-a-stored-value).
+Choose **Drill down** to reveal folders, files, definitions, methods and indexed variables where available. Outside Inspector, zooming past 160% also opens this view. Pick **Control flow** to follow the selected function or **Trace** beside a binding to follow its value. **Back** restores the previous position and filters. **Group by component** bundles external neighbors by package or top folder. Check the individual source sites in Evidence. [See the basket example](docs/workspace-gallery.md#go-from-a-class-to-a-stored-value).
 
 ## Investigate a feature
 

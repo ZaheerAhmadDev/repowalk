@@ -10,8 +10,8 @@
     <meta name="color-scheme" content="dark" />
     <title>RepoWalk — Explore your codebase</title>
     <link rel="icon" href="media/mark.svg" />
-    <link rel="stylesheet" href="css/walk.css?v=graph3" />
-    <script defer src="js/walk.js?v=graph3"></script>
+    <link rel="stylesheet" href="css/walk.css?v=preview4" />
+    <script defer src="js/walk.js?v=preview4"></script>
   </head>
   <body>
     <a href="#main" class="skip">Skip to content</a>
@@ -36,7 +36,7 @@
     <main id="main" class="wrap">
       <section class="hero" id="about">
         <div class="lead">
-          <div class="eyebrow"><i></i> Local code explorer</div>
+          <div class="eyebrow"><i></i> RepoWalk 2.1 · Preview 4</div>
           <h1>Follow the code.<br /><em>See the impact.</em></h1>
           <p>
             Open a repository, follow a call to its source, and see what a
@@ -138,42 +138,82 @@
         </div>
       </section>
       <section class="block" id="workspace" aria-labelledby="gallery-title">
-        <div class="eyebrow">Desktop gallery &nbsp; / &nbsp; Preview 3</div>
+        <div class="eyebrow">Desktop gallery &nbsp; / &nbsp; Preview 4</div>
         <div class="gallery-heading">
-          <h2 id="gallery-title">Explore the workspace.</h2>
+          <h2 id="gallery-title">Follow a call through Flask.</h2>
           <div class="gallery-controls" hidden>
             <button type="button" aria-label="Previous screenshot">←</button>
-            <span>01 / 13</span>
+            <span>01 / 24</span>
             <button type="button" aria-label="Next screenshot">→</button>
           </div>
         </div>
         <figure class="showcase">
-          <a class="screen" href="media/graph/connections.webp">
-            <img width="1600" height="1000" loading="lazy"
-              src="media/graph/connections.webp"
-              alt="Flask callers and possible callees of register_blueprint" />
+          <a class="screen" href="media/preview4/base.webp">
+            <img width="1280" height="800" loading="lazy"
+              src="media/preview4/base.webp"
+              alt="Flask Inspector showing three callers of ensure_sync and a link to async_to_sync" />
             <span>Open full size →</span>
           </a>
           <figcaption aria-live="polite" aria-atomic="true">
-            <strong>Connections</strong>
-            <span>Follow callers into Flask’s register_blueprint and see how each link was resolved.</span>
+            <strong>Inspector</strong>
+            <span>Start at ensure_sync in Flask. Its callers appear on the left and async_to_sync on the right.</span>
           </figcaption>
         </figure>
         <div class="thumbnails" role="group" aria-label="Choose a screenshot">
-          <a href="media/graph/connections.webp" aria-current="true"
-            data-caption="Follow callers into Flask’s register_blueprint and see how each link was resolved.">
-            <img src="media/graph/connections.webp" width="144" height="90" loading="lazy" alt="" />
-            Connections
+          <a href="media/preview4/base.webp" aria-current="true"
+            data-caption="Start at ensure_sync in Flask. Its callers appear on the left and async_to_sync on the right.">
+            <img src="media/preview4/base.webp" width="144" height="90" loading="lazy" alt="" />
+            Inspector
           </a>
-          <a href="media/graph/overview.webp"
-            data-caption="Start with Flask’s entry points and see which components contain the most code.">
-            <img src="media/graph/overview.webp" width="144" height="90" loading="lazy" alt="" />
+          <a href="media/preview4/hop1.webp"
+            data-caption="Choose process_response. Its caller appears one column farther left, with the original branches still connected.">
+            <img src="media/preview4/hop1.webp" width="144" height="90" loading="lazy" alt="" />
+            Follow a caller
+          </a>
+          <a href="media/preview4/hop2.webp"
+            data-caption="Select finalize_request under Used by. Follow the new links to the two Flask functions that call it.">
+            <img src="media/preview4/hop2.webp" width="144" height="90" loading="lazy" alt="" />
+            Expand again
+          </a>
+          <a href="media/preview4/back.webp"
+            data-caption="Back selects process_response again. All ten nodes stay on the map, and each dot opens a call site.">
+            <img src="media/preview4/back.webp" width="144" height="90" loading="lazy" alt="" />
+            Go back
+          </a>
+          <a href="media/preview4/zoom.webp"
+            data-caption="Zoom into the Layered graph to read names such as CustomFlask and create_app. Hover for the source location.">
+            <img src="media/preview4/zoom.webp" width="144" height="90" loading="lazy" alt="" />
+            Graph labels
+          </a>
+          <a href="media/preview4/health.webp"
+            data-caption="Sort complex functions, inspect cycles and check uncertain links against the source.">
+            <img src="media/preview4/health.webp" width="144" height="90" loading="lazy" alt="" />
+            Health
+          </a>
+          <a href="media/preview4/open.webp"
+            data-caption="Choose a folder or open a local Git worktree from any directory inside it.">
+            <img src="media/preview4/open.webp" width="144" height="90" loading="lazy" alt="" />
+            Open a project
+          </a>
+          <a href="media/preview4/overview.webp"
+            data-caption="Find the Flask entry points and see how much code each component contains.">
+            <img src="media/preview4/overview.webp" width="144" height="90" loading="lazy" alt="" />
             Overview
           </a>
-          <a href="media/graph/atlas.webp"
+          <a href="media/preview4/map.webp"
             data-caption="Inspect the files that use app.py and the dependencies it uses in turn.">
-            <img src="media/graph/atlas.webp" width="144" height="90" loading="lazy" alt="" />
+            <img src="media/preview4/map.webp" width="144" height="90" loading="lazy" alt="" />
             Atlas
+          </a>
+          <a href="media/preview4/inspector.webp"
+            data-caption="Use the line number beside async_to_sync to open the call in app.py.">
+            <img src="media/preview4/inspector.webp" width="144" height="90" loading="lazy" alt="" />
+            Call sites
+          </a>
+          <a href="media/graph/connections.webp"
+            data-caption="Check how each link to register_blueprint was resolved.">
+            <img src="media/graph/connections.webp" width="144" height="90" loading="lazy" alt="" />
+            Connections
           </a>
           <a href="media/graph/force.webp"
             data-caption="Look for clusters around well-connected files and functions.">
@@ -185,35 +225,50 @@
             <img src="media/graph/layered.webp" width="144" height="90" loading="lazy" alt="" />
             Layered
           </a>
-          <a href="media/graph/flow.webp"
-            data-caption="Pick a start and an end to trace a sequence of calls.">
-            <img src="media/graph/flow.webp" width="144" height="90" loading="lazy" alt="" />
-            Flow
+          <a href="media/preview4/flow-start.webp"
+            data-caption="Pick two functions in Flow or try a suggested path through the index.">
+            <img src="media/preview4/flow-start.webp" width="144" height="90" loading="lazy" alt="" />
+            Choose a path
           </a>
-          <a href="media/graph/directory.webp"
-            data-caption="Follow folder boundaries through the Flask source tree.">
-            <img src="media/graph/directory.webp" width="144" height="90" loading="lazy" alt="" />
-            Directory
+          <a href="media/preview4/flow.webp"
+            data-caption="Step through a call path and inspect the source behind each step.">
+            <img src="media/preview4/flow.webp" width="144" height="90" loading="lazy" alt="" />
+            Follow a path
           </a>
-          <a href="media/graph/files.webp"
-            data-caption="Inspect connections between individual files, grouped by folder.">
-            <img src="media/graph/files.webp" width="144" height="90" loading="lazy" alt="" />
-            File links
+          <a href="media/preview4/control.webp"
+            data-caption="Follow the branches, loops and returns within one function.">
+            <img src="media/preview4/control.webp" width="144" height="90" loading="lazy" alt="" />
+            Control flow
           </a>
-          <a href="media/graph/modules.webp"
-            data-caption="See the imports that connect modules across the project.">
-            <img src="media/graph/modules.webp" width="144" height="90" loading="lazy" alt="" />
+          <a href="media/preview4/types.webp"
+            data-caption="Inspect class members and follow relationships between types grouped by module.">
+            <img src="media/preview4/types.webp" width="144" height="90" loading="lazy" alt="" />
+            Types
+          </a>
+          <a href="media/preview4/modules.webp"
+            data-caption="Filter modules by path or kind, then follow the import arrows.">
+            <img src="media/preview4/modules.webp" width="144" height="90" loading="lazy" alt="" />
             Modules
           </a>
-          <a href="media/graph/types.webp"
-            data-caption="Look inside each type to find its members and related types.">
-            <img src="media/graph/types.webp" width="144" height="90" loading="lazy" alt="" />
-            Types
+          <a href="media/preview4/directory.webp"
+            data-caption="Follow the folder hierarchy through the Flask source tree.">
+            <img src="media/preview4/directory.webp" width="144" height="90" loading="lazy" alt="" />
+            Directory
+          </a>
+          <a href="media/preview4/files.webp"
+            data-caption="Browse files by folder and check which imports the index could resolve.">
+            <img src="media/preview4/files.webp" width="144" height="90" loading="lazy" alt="" />
+            File links
           </a>
           <a href="media/graph/light.webp"
             data-caption="Compare the Flask connections view in compact mode with a light background.">
             <img src="media/graph/light.webp" width="144" height="90" loading="lazy" alt="" />
             Light theme
+          </a>
+          <a href="media/preview4/sample.webp"
+            data-caption="Open the bundled sample in Preview 4. Six files contain 14 symbols and two entry points.">
+            <img src="media/preview4/sample.webp" width="144" height="90" loading="lazy" alt="" />
+            Sample project
           </a>
           <a href="media/graph/sample-graph.webp"
             data-caption="Find the circular import between a.rs and b.rs in the bundled sample.">
@@ -226,7 +281,10 @@
             Source
           </a>
         </div>
-        <p><a href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/desktop-walkthrough.md">Follow the Flask and sample walkthrough →</a></p>
+        <p>
+          <a href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/spatial-map.md">Try this caller trace →</a>
+          &nbsp; · &nbsp; <a href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/continuity-guide.md">Explore Health, Flow and diagrams →</a>
+        </p>
       </section>
       <section class="block release" id="launch">
         <div>
@@ -346,49 +404,62 @@
         </div>
       </section>
       <section class="block" id="install">
-        <div class="eyebrow">RepoWalk 2.1 &nbsp; / &nbsp; Preview 3</div>
+        <div class="eyebrow">RepoWalk 2.1 &nbsp; / &nbsp; Preview 4</div>
         <h2>Download RepoWalk.</h2>
         <p>Each download includes the desktop app, command line and a sample project. Extract the archive, open the app and choose the <code>sample</code> folder.</p>
         <div class="downloads">
           <div>
-            <a class="package" href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-linux-x86_64.tar.gz">
+            <a class="package" href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz">
               <strong>Linux</strong>
               <span>x86-64</span>
               <span class="download-label">Download <span aria-hidden="true">↓</span></span>
             </a>
             <div class="package-meta">
-              TAR.GZ · 16.6 MB
-              <a href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-linux-x86_64.tar.gz.sha256" aria-label="Linux SHA-256 checksum">SHA-256</a>
+              TAR.GZ · 16.7 MB
+              <a href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz.sha256" aria-label="Linux SHA-256 checksum">SHA-256</a>
             </div>
           </div>
           <div>
-            <a class="package" href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-windows-x86_64.zip">
+            <a class="package" href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip">
               <strong>Windows</strong>
               <span>x86-64</span>
               <span class="download-label">Download <span aria-hidden="true">↓</span></span>
             </a>
             <div class="package-meta">
-              ZIP · 12.6 MB
-              <a href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-windows-x86_64.zip.sha256" aria-label="Windows SHA-256 checksum">SHA-256</a>
+              ZIP · 12.7 MB
+              <a href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip.sha256" aria-label="Windows SHA-256 checksum">SHA-256</a>
             </div>
           </div>
           <div>
-            <a class="package" href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-macos-universal.tar.gz">
+            <a class="package" href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz">
               <strong>macOS</strong>
               <span>12+ · Apple silicon and Intel</span>
               <span class="download-label">Download <span aria-hidden="true">↓</span></span>
             </a>
             <div class="package-meta">
               TAR.GZ · 27.3 MB
-              <a href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-macos-universal.tar.gz.sha256" aria-label="macOS SHA-256 checksum">SHA-256</a>
+              <a href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz.sha256" aria-label="macOS SHA-256 checksum">SHA-256</a>
             </div>
           </div>
         </div>
         <p class="preview-note">
           These builds have no verified publisher signature or Apple notarization.
           Windows and macOS may show a warning.
-          <a href="https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.3">Release notes →</a>
+          <a href="https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.4">Release notes →</a>
         </p>
+        <div id="container">
+          <h3>CLI for Docker</h3>
+          <p>
+            Run the same command line on Linux x86-64.
+            <a href="https://github.com/users/hassanraza-ai/packages/container/package/repowalk-cli">GitHub Packages</a>
+            &nbsp; · &nbsp; <a href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/cli-container.md">Map a local repository →</a>
+          </p>
+          <div class="snippet">
+            <pre><code>docker run --rm --network none \
+  ghcr.io/hassanraza-ai/repowalk-cli:2.1.0-preview.4 --help</code></pre>
+            <button type="button" class="copy">Copy</button>
+          </div>
+        </div>
         <details class="source-build">
           <summary>Build from source</summary>
           <p>
@@ -399,7 +470,7 @@
           <div class="snippet">
             <pre><code>git clone https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
-cargo run --release -p repowalk-gui -- ./fixtures/sample</code></pre>
+cargo run --locked --release -p repowalk-gui -- ./fixtures/sample</code></pre>
             <button type="button" class="copy">Copy</button>
           </div>
           <p>
@@ -415,7 +486,7 @@ cargo run --release -p repowalk-gui -- ./fixtures/sample</code></pre>
       <a class="logo" href="index.html"
         ><img src="media/mark.svg" width="23" height="23" alt="" />RepoWalk</a
       >
-      <a href="reference.html">Original guide</a><a href="v2.html">v2 tour</a
+      <a href="reference.html">Reference</a><a href="v2.html">v2 tour</a
       ><a href="https://github.com/hassanraza-ai/repowalk/issues">Issues →</a
       ><a href="https://github.com/hassanraza-ai/repowalk">Source →</a>
     </footer>

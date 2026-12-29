@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="repowalk — open a folder, see the architecture, know where to start reading. Offline static analysis: no AI, no network, no API keys.">
+  <meta name="description" content="repowalk — open a folder, see the architecture, know where to start reading. Offline static analysis with optional model explanations.">
 <meta name="color-scheme" content="light dark">
 <title>repowalk — understand any codebase</title>
 <link rel="stylesheet" href="css/style.css">
@@ -35,7 +35,7 @@
       <a class="nav-link" href="#docs">How-to guides</a>
 
       <p class="nav-group">Release notes</p>
-      <a class="nav-link" href="#releases">v2.0.0</a>
+      <a class="nav-link" href="#releases">2.1 Preview 4</a>
       <a class="nav-link" href="#v1">v0.1.0</a>
       <a class="nav-link" href="#limits">Known limits</a>
 
@@ -43,11 +43,11 @@
       <a class="nav-link" href="v2.html">v2 tour</a>
       <a class="nav-link" href="static-guide.html">Static site guide</a>
       <a class="nav-link" href="https://github.com/hassanraza-ai/repowalk">GitHub</a>
-      <a class="nav-link" href="https://github.com/ZaheerAhmadDev/repowalk/releases">Releases</a>
+      <a class="nav-link" href="https://github.com/hassanraza-ai/repowalk/releases">Releases</a>
       <a class="nav-link" href="#feedback">Report a bug</a>
     </nav>
 
-    <p class="sidebar-note">Pure static analysis. No AI, no network, no API keys — ground truth you can verify yourself.</p>
+    <p class="sidebar-note">Static analysis runs locally without an API key. You can optionally ask a local or hosted model to explain a selection.</p>
   </aside>
 
   <main class="content" id="main">
@@ -57,10 +57,10 @@
       <h1>See architecture. Know where to start.</h1>
       <p class="lede">repowalk is a GUI-first desktop app with a small CLI. Point it at any repository and it walks the tree, builds the graphs, and hands you a guided reading order — in about a second.</p>
       <ul class="badges">
-        <li class="badge badge-accent">No AI · no network · no keys</li>
+        <li class="badge badge-accent">Offline analysis · optional AI</li>
         <li class="badge">Rust / Python / TypeScript / JavaScript</li>
         <li class="badge">Apache-2.0</li>
-        <li class="badge">v2.0.0</li>
+        <li class="badge">2.1 Preview 4</li>
       </ul>
       <div class="actions">
         <a class="btn btn-primary" href="#install">Get started</a>
@@ -174,14 +174,14 @@
 
     <section class="section prose" id="install">
       <h2>Install &amp; run</h2>
-      <p class="section-intro">You need a recent stable <a href="https://rustup.rs/">Rust toolchain</a>.</p>
+      <p class="section-intro"><a href="index.html#install">Download the desktop app</a> for Linux, Windows or macOS, or <a href="index.html#container">run the CLI with Docker</a>. To compile from source, use a recent stable <a href="https://rustup.rs/">Rust toolchain</a>.</p>
       <ol class="steps">
         <li>Clone and build:
-          <pre><code>git clone https://github.com/ZaheerAhmadDev/repowalk.git
+          <pre><code>git clone https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
-cargo build --release</code></pre>
+cargo build --locked --release</code></pre>
         </li>
-        <li>The binaries land at <code>target/release/repowalk-gui</code> and <code>target/release/repowalk-cli</code>.</li>
+        <li>The binaries land at <code>target/release/repowalk-gui</code> and <code>target/release/repowalk</code>.</li>
         <li>Install the CLI onto your <code>PATH</code>:
           <pre><code>cargo install --path crates/cli</code></pre>
         </li>
@@ -190,7 +190,7 @@ cargo build --release</code></pre>
 ./target/release/repowalk-gui /path/to/repo
 
 # CLI — orientation in one screen
-./target/release/repowalk-cli map /path/to/repo</code></pre>
+./target/release/repowalk map /path/to/repo</code></pre>
         </li>
       </ol>
       <div class="callout"><strong>Cache:</strong> opening a repo writes <code>.repowalk/</code> next to it (gitignored). Delete it to force a cold learn.</div>
@@ -254,27 +254,27 @@ cargo build --release</code></pre>
       <h2>How-to guides</h2>
       <p class="section-intro">Short, task-oriented walkthroughs. The full set lives in the repository under <code>docs/</code>.</p>
       <div class="doc-grid">
-        <a class="doc-card" href="https://github.com/ZaheerAhmadDev/repowalk/tree/main/docs">
+        <a class="doc-card" href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/howto-learn.md">
           <h3>Learn a codebase</h3>
           <p>Walk → parse → resolve → analyze → cache, and the Repo 101 panel.</p>
         </a>
-        <a class="doc-card" href="https://github.com/ZaheerAhmadDev/repowalk/tree/main/docs">
+        <a class="doc-card" href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/howto-control-flow.md">
           <h3>Control-flow graphs</h3>
           <p>A CFG per function: branches, loops, match arms, cyclomatic badge.</p>
         </a>
-        <a class="doc-card" href="https://github.com/ZaheerAhmadDev/repowalk/tree/main/docs">
+        <a class="doc-card" href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/desktop-walkthrough.md">
           <h3>The connection graph</h3>
           <p>Real names, clusters, filters, and honest dashed <code>?</code> edges.</p>
         </a>
-        <a class="doc-card" href="https://github.com/ZaheerAhmadDev/repowalk/tree/main/docs">
+        <a class="doc-card" href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/continuity-guide.md">
           <h3>Structure diagrams</h3>
           <p>Type diagrams and the module DAG with import edges and cycles.</p>
         </a>
-        <a class="doc-card" href="https://github.com/ZaheerAhmadDev/repowalk/tree/main/docs">
+        <a class="doc-card" href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/howto-variables.md">
           <h3>Variables &amp; references</h3>
           <p>Read/write counts, highlight-all-uses, and find-all-references.</p>
         </a>
-        <a class="doc-card" href="https://github.com/ZaheerAhmadDev/repowalk/tree/main/docs">
+        <a class="doc-card" href="https://github.com/hassanraza-ai/repowalk/blob/main/docs/howto-export.md">
           <h3>Export &amp; guardrails</h3>
           <p>Mermaid / DOT / SVG / Markdown output and the <code>rules.json</code> checks.</p>
         </a>
@@ -284,6 +284,16 @@ cargo build --release</code></pre>
     <section class="section" id="releases">
       <h2>Release notes</h2>
       <p class="section-intro">Honest, code-traceable changes. Nothing is advertised that you cannot point at in the source.</p>
+
+      <article class="release" id="preview4">
+        <div class="release-head">
+          <p class="release-version">2.1 Preview 4</p>
+          <span class="tag">preview</span>
+          <span class="release-date">2026-12-29</span>
+        </div>
+        <p>Follow callers without losing earlier branches, zoom into named graph nodes and open a Git worktree from the desktop. Explore Health, Flow and the five refreshed diagram views.</p>
+        <p><a href="index.html#install">Downloads and checksums</a> · <a href="index.html#workspace">Screenshots</a> · <a href="https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.4">Release notes</a></p>
+      </article>
 
       <article class="release" id="v2">
         <div class="release-head">

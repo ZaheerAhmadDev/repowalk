@@ -117,6 +117,10 @@
             >line 604 of the upstream test</a
           >. Two writes and a single read leave that question open.
         </p>
+        <p>
+          <a href="index.html#install">Download RepoWalk for your desktop</a> to follow the video.
+          The commands below build from source and use the resulting executable paths.
+        </p>
         <h3>1. Open the release</h3>
         <p>
           Use a new workspace with Bash, Git, Rust 1.95+, Python 3.12, pip and
@@ -126,7 +130,7 @@
         <div class="snippet">
           <pre><code>git clone https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
-cargo build --release -p repowalk-cli -p repowalk-gui
+cargo build --locked --release -p repowalk-cli -p repowalk-gui
 export PATH=&quot;$PWD/target/release:$PATH&quot;
 cd ..
 git clone --depth 12 -b 3.1.2 https://github.com/pallets/flask.git
