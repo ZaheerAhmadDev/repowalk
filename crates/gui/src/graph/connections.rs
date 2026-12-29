@@ -13,7 +13,6 @@ use std::{collections::BTreeMap, sync::Arc};
 pub struct Explorer {
     pub network: Arc<Network>,
     current: Option<String>,
-    history: Vec<String>,
     pages: [usize; 2],
 }
 
@@ -93,12 +92,7 @@ impl Explorer {
     }
     fn visit(&mut self, id: &str) {
         if self.current.as_deref() != Some(id) {
-            if let Some(old) = self.current.replace(id.to_owned()) {
-                if self.history.len() >= 64 {
-                    self.history.remove(0);
-                }
-                self.history.push(old);
-            }
+            self.current = Some(id.to_owned());
             self.pages = [0; 2];
         }
     }
@@ -342,7 +336,6 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App, state: &mut GraphUiState) {
         .unwrap_or(net.hub);
     let n = &net.nodes[focus];
     explorer.current = Some(n.id.clone());
-    explorer.history.retain(|id| net.find(id).is_some());
     let mut picked = None;
     let searching = !state.search.trim().is_empty();
     egui::Frame::new()
@@ -353,15 +346,6 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App, state: &mut GraphUiState) {
         .show(ui, |ui| {
             ui.set_min_size(ui.available_size());
             ui.horizontal_wrapped(|ui| {
-                if ui
-                    .add_enabled(!explorer.history.is_empty(), egui::Button::new("‹ Back"))
-                    .clicked()
-                {
-                    if let Some(id) = explorer.history.pop() {
-                        picked = net.find(&id);
-                        explorer.current = None;
-                    }
-                }
                 ui.strong(format!("{} nodes", net.nodes.len()));
                 ui.label(
                     egui::RichText::new("Follow a link or open the center node in source.")

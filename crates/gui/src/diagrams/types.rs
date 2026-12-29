@@ -102,42 +102,49 @@ pub fn layout(types: &[TypeNode], columns: usize) -> TypeLayout {
 
     let mut boxes = Vec::with_capacity(order.len());
     let mut headers = Vec::new();
-    let mut y = 0.0f32;
-    let mut width = 0.0f32;
-    let mut i = 0usize;
+    // Pack small modules side by side. A larger module occupies consecutive
+    // columns and begins below their tallest previous group.
+    let mut heights = vec![0.0_f32; columns.min(order.len())];
+    let mut width = 0.0_f32;
+    let mut i = 0;
     while i < order.len() {
         let group = group_key(&types[order[i]]);
-        headers.push((group.clone(), Pos2::new(0.0, y)));
-        y += GROUP_HEAD_H;
-        let mut col = 0usize;
-        let mut row_h = 0.0f32;
-        while i < order.len() && group_key(&types[order[i]]) == group {
-            let node = &types[order[i]];
-            let size = Vec2::new(BOX_W, box_height(node));
-            let x = col as f32 * (BOX_W + GAP_X);
-            boxes.push(TypeBox {
-                id: node.id.clone(),
-                group: group.clone(),
-                pos: Pos2::new(x, y),
-                size,
-                fields: node.fields.len(),
-                methods: node.methods.len(),
-            });
-            width = width.max(x + BOX_W);
-            row_h = row_h.max(size.y);
-            col += 1;
-            i += 1;
-            if col >= columns {
-                col = 0;
-                y += row_h + GAP_Y;
-                row_h = 0.0;
+        let count = order[i..]
+            .iter()
+            .take_while(|&&id| group_key(&types[id]) == group)
+            .count();
+        let span = count.min(columns);
+        let (column, y) = heights
+            .windows(span)
+            .enumerate()
+            .map(|(at, h)| (at, h.iter().copied().fold(0.0_f32, f32::max)))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .unwrap();
+        headers.push((group.clone(), Pos2::new(column as f32 * (BOX_W + GAP_X), y)));
+        let mut row_y = y + GROUP_HEAD_H;
+        for row in order[i..i + count].chunks(span) {
+            let mut row_h = 0.0_f32;
+            for (offset, &id) in row.iter().enumerate() {
+                let node = &types[id];
+                let size = Vec2::new(BOX_W, box_height(node));
+                let x = (column + offset) as f32 * (BOX_W + GAP_X);
+                boxes.push(TypeBox {
+                    id: node.id.clone(),
+                    group: group.clone(),
+                    pos: Pos2::new(x, row_y),
+                    size,
+                    fields: node.fields.len(),
+                    methods: node.methods.len(),
+                });
+                row_h = row_h.max(size.y);
+                width = width.max(x + BOX_W);
             }
+            row_y += row_h + GAP_Y;
         }
-        if col != 0 {
-            y += row_h + GAP_Y;
-        }
-        y += GAP_Y;
+        heights[column..column + span].fill(row_y);
+        i += count;
     }
+    let y = heights.into_iter().fold(0.0_f32, f32::max);
 
     TypeLayout {
         boxes,
@@ -272,45 +279,20 @@ fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
 }
 
 fn header(ui: &mut egui::Ui, lay: &TypeLayout, edge_count: usize) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(
-            egui::RichText::new(format!("{} type(s) · {} edge(s)", lay.total, edge_count))
+            egui::RichText::new(format!("{} types · {} relationships", lay.total, edge_count))
                 .size(theme::FONT_SMALL)
                 .color(theme::text_secondary()),
         );
         if lay.shown < lay.total {
             ui.label(
-                egui::RichText::new(format!("showing first {} (cap {NODE_CAP})", lay.shown))
+                egui::RichText::new(format!("Showing {} types", lay.shown))
                     .size(theme::FONT_SMALL)
                     .color(theme::warning()),
             );
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.vertical(|ui| {
-                // Dynamic: the explanatory captions are desktop furniture —
-                // on a narrow pane they get out of the way (the hover tags
-                // carry the same words).
-                if ui.available_width() > 560.0 {
-                    ui.label(
-                        egui::RichText::new(
-                            "what you see: a box = a type learned from the code · \
-                             arrows = how types relate (solid inherits · dashed impl · \
-                             field, variant labelled)",
-                        )
-                        .size(theme::FONT_SMALL)
-                        .color(theme::text_muted()),
-                    );
-                    ui.label(
-                        egui::RichText::new(
-                            "gestures: wheel zoom · drag empty space pans · \
-                             drag a box or its module name to move that module together",
-                        )
-                        .size(theme::FONT_SMALL)
-                        .color(theme::text_muted()),
-                    );
-                }
-            });
-        });
+        ui.weak("Hover a type to see its relationships").on_hover_text("Solid arrows show inheritance. Dashed arrows show implementations. Drag a type to move its module.");
     });
     theme::separator(ui);
 }
@@ -396,7 +378,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 .map(|(group, pos)| {
                     (
                         header_id(group),
-                        Rect::from_min_size(*pos, Vec2::new(lay.width, GROUP_HEAD_H)),
+                        Rect::from_min_size(*pos, Vec2::new(BOX_W, GROUP_HEAD_H)),
                     )
                 })
                 .chain(
@@ -430,7 +412,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 })
                 .collect();
 
-            let focus = selected.as_deref();
+            let focus = hovered
+                .as_deref()
+                .filter(|id| drawn.contains(id))
+                .or_else(|| selected.as_deref().filter(|id| drawn.contains(id)));
             let is_focus = |id: &str| focus == Some(id) || hovered.as_deref() == Some(id);
             let is_nb =
                 |id: &str| focus.is_some_and(|f| adjacency.get(f).is_some_and(|v| v.contains(&id)));
@@ -449,7 +434,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                             + state.group_offset(&group_id(group)),
                     ) + origin.to_vec2(),
                     Align2::LEFT_TOP,
-                    elide(group, 44),
+                    elide(group, TEXT_CHARS),
                     font(theme::FONT_SMALL * s, false),
                     theme::module_color(group),
                 );
@@ -707,6 +692,29 @@ mod tests {
         assert_eq!(first.boxes[0].id, "src/a.rs:A");
         assert_eq!(first.boxes[1].id, "src/a.rs:C");
         assert_eq!(first.boxes[2].id, "src/b.rs:B");
+    }
+
+    #[test]
+    fn small_modules_share_rows_without_overlapping() {
+        let types: Vec<_> = (0..6)
+            .map(|i| {
+                ty(
+                    "a.rs",
+                    &format!("T{i}"),
+                    TypeKind::Struct,
+                    &format!("mod{i}"),
+                )
+            })
+            .collect();
+        let grid = layout(&types, 3);
+        assert_eq!(grid.headers[0].1.y, grid.headers[2].1.y);
+        assert!(grid.height < layout(&types, 1).height);
+        for (i, b) in grid.boxes.iter().enumerate() {
+            for other in &grid.boxes[..i] {
+                assert!(!Rect::from_min_size(b.pos, b.size)
+                    .intersects(Rect::from_min_size(other.pos, other.size)));
+            }
+        }
     }
 
     #[test]

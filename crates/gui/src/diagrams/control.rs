@@ -459,7 +459,7 @@ fn missing_cfg(
         None => (
             "no function selected".to_string(),
             format!(
-                "pick one of the {} function CFG(s) on the left to render its control flow",
+                "Choose one of the {} functions on the left to trace its branches and loops.",
                 analysis.cfgs.len()
             ),
         ),

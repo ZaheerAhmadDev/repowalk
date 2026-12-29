@@ -1072,10 +1072,11 @@ impl App {
             }
             ui.separator();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .button(icons::glyph(icons::OPEN, 16.))
-                    .on_hover_text("Open repository")
-                    .clicked()
+                if (self.repo.is_none() || width < 1150.)
+                    && ui
+                        .button(icons::glyph(icons::OPEN, 16.))
+                        .on_hover_text("Open repository")
+                        .clicked()
                 {
                     self.show_open_popup = true;
                 }
@@ -1344,7 +1345,7 @@ impl App {
                     }
                 }
             });
-        self.show_open_popup = open;
+        self.show_open_popup &= open;
         if let Some(path) = chosen {
             self.repo_input = path.to_string_lossy().to_string();
             self.start_indexing(path);
@@ -1771,7 +1772,9 @@ impl eframe::App for App {
                     tab.diagrams = diagrams_tab;
                 }
             }
-            tabs::tab_strip(ui, self);
+            if self.tabs.len() > 1 || self.tabs.first().is_some_and(|t| t.file.is_some()) {
+                tabs::tab_strip(ui, self);
+            }
             if matches!(mode, Mode::Read | Mode::Text) {
                 ui.allocate_ui_with_layout(
                     egui::vec2(ui.available_width(), theme::BREADCRUMB_HEIGHT),

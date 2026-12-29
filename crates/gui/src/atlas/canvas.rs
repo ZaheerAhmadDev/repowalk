@@ -393,9 +393,9 @@ pub fn overview(ui: &mut Ui, c: &Catalog) -> Option<usize> {
         );
         let width = r.width() * n.lines as f32 / root.lines.max(1) as f32;
         p.rect_filled(
-            Rect::from_min_size(r.min, vec2(width.max(3.), r.height())),
-            4,
-            t::with_alpha(color, 48),
+            Rect::from_min_size(r.left_bottom() - vec2(0., 2.), vec2(width.max(2.), 2.)),
+            1,
+            color,
         );
         p.with_clip_rect(r.shrink2(vec2(6., 0.)).with_max_x(r.right() - 90.))
             .text(

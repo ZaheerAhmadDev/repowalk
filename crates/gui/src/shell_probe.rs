@@ -1654,7 +1654,7 @@ fn narrow_connections_follow_both_directions_and_back() {
         Some(Selection::Symbol("src/main.rs:21".into()))
     );
     assert_eq!(h.state().mode, Mode::Graph);
-    h.get_by_label("‹ Back").click();
+    h.get_by_label("Back").click();
     h.run_steps(4);
     assert_eq!(
         h.state().selection,
@@ -1765,4 +1765,64 @@ fn workspace_history_restores_inspector_health_and_branching() {
     h.get_by_label("Back").click();
     h.run_steps(2);
     assert_eq!(h.state().workspace.page, Page::Explore);
+}
+
+#[test]
+fn health_review_opens_real_source_then_returns_to_the_report() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    h.get_by_label("Health").click_accesskit();
+    h.run_steps(3);
+    h.get_by_role_and_label(accesskit::Role::Button, "main")
+        .click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().open_file.as_deref(), Some("main.rs"));
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label("Repository health").is_some());
+    h.get_by_label("Forward").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().open_file.as_deref(), Some("main.rs"));
+}
+
+#[test]
+fn inspector_follows_two_calls_and_reopens_the_previous_caller() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let id = |name: &str| {
+        idx.symbols
+            .iter()
+            .find(|s| s.name == name && s.file.ends_with(".rs"))
+            .unwrap()
+            .id
+            .clone()
+    };
+    let (main, helper, greet) = (id("main"), id("helper"), id("greet"));
+    let app = h.state_mut();
+    app.adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    app.atlas.follow(Some(&Selection::Symbol(main)));
+    app.workspace.inspector = true;
+    h.run_steps(3);
+    h.get_by_label("Uses").click_accesskit();
+    h.run_steps(2);
+    for (name, target) in [("helper", &helper), ("greet", &greet)] {
+        h.get_by_label_contains(&format!("{name}  ·  1  ·  {target}"))
+            .click_accesskit();
+        h.run_steps(3);
+        assert_eq!(h.state().selection, Some(Selection::Symbol(target.clone())));
+    }
+    assert!(h.query_by_label("Trail · 3").is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::Symbol(helper)));
+    assert!(h
+        .query_by_label_contains(&format!("greet  ·  1  ·  {greet}"))
+        .is_some());
 }

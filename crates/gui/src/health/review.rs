@@ -60,7 +60,7 @@ impl Report {
                 report.rows[0].push(Row::new(
                     title(&h.symbol),
                     format!(
-                        "{} paths  ·  {} cognitive  ·  {} nesting",
+                        "complexity {}  ·  {} cognitive  ·  {} nesting",
                         h.cyclomatic, h.cognitive, h.max_nesting
                     ),
                     Some((h.file, h.line)),
@@ -76,17 +76,14 @@ impl Report {
                 ));
             }
         }
+        let files: std::collections::HashSet<_> =
+            idx.files.iter().map(|file| file.path.as_str()).collect();
         for (group, members) in metrics.cycles.iter().enumerate() {
             for member in members {
                 let location = symbols
                     .get(member.as_str())
                     .map(|s| (s.file.clone(), s.start_line))
-                    .or_else(|| {
-                        idx.files
-                            .iter()
-                            .find(|f| f.path == *member)
-                            .map(|f| (f.path.clone(), 0))
-                    });
+                    .or_else(|| files.contains(member.as_str()).then(|| (member.clone(), 0)));
                 report.rows[1].push(Row::new(
                     title(member),
                     format!("Group {}  ·  {} members", group + 1, members.len()),
@@ -175,18 +172,22 @@ pub(super) fn show(ui: &mut Ui, app: &mut App, cache: &Cache, idx: &Index) -> bo
                     counts[i].to_string()
                 };
                 let active = state.section == i;
-                let button = egui::Button::selectable(
-                    active,
-                    RichText::new(format!("{}\n{}", labels[i], count)).strong(),
-                )
-                .stroke((
-                    1.,
-                    if active {
-                        t::accent()
-                    } else {
-                        t::border_strong()
-                    },
-                ));
+                let button =
+                    egui::Button::new(RichText::new(format!("{}\n{}", labels[i], count)).strong())
+                        .selected(active)
+                        .fill(if active {
+                            t::surface_selected()
+                        } else {
+                            t::surface_e0()
+                        })
+                        .stroke((
+                            1.,
+                            if active {
+                                t::accent()
+                            } else {
+                                t::border_strong()
+                            },
+                        ));
                 if ui
                     .add_sized(
                         [ui.available_width(), t::row_height() * 2. + t::space_2()],

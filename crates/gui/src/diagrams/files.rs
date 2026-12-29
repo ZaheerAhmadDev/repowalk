@@ -720,10 +720,10 @@ fn card_in_count(id: &str, links: &[FileLink]) -> usize {
 
 /// The header strip: counts, cap honesty, the Deep toggle, Reset, hints.
 fn header(ui: &mut egui::Ui, lay: &FilesLayout, links: &[FileLink], deep: &mut bool) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(
             egui::RichText::new(format!(
-                "{} file(s) · {} import link(s) — one per file pair",
+                "{} files · {} import links",
                 lay.total,
                 links.len()
             ))
@@ -732,43 +732,19 @@ fn header(ui: &mut egui::Ui, lay: &FilesLayout, links: &[FileLink], deep: &mut b
         );
         if lay.shown < lay.total {
             ui.label(
-                egui::RichText::new(format!(
-                    "showing first {} (cap {CARD_CAP} cards)",
-                    lay.shown
-                ))
-                .size(theme::FONT_SMALL)
-                .color(theme::warning()),
+                egui::RichText::new(format!("Showing {} files", lay.shown))
+                    .size(theme::FONT_SMALL)
+                    .color(theme::warning()),
             );
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.checkbox(deep, "deep").on_hover_text(
-                "hover a card and light its WHOLE import chain both ways \
-                     (transitive affected set), not just direct neighbours",
+        if links.is_empty() {
+            ui.weak("No imports resolved between indexed files.");
+        } else {
+            ui.checkbox(deep, "Indirect links").on_hover_text(
+                "Highlight the full import chain in both directions when hovering a file.",
             );
-            ui.vertical(|ui| {
-                // Dynamic: on a narrow pane the two caption rows step aside
-                // (the hover tags carry the same words).
-                if ui.available_width() > 560.0 {
-                    ui.label(
-                        egui::RichText::new(
-                            "what you see: one card per real file — the name in its head, \
-                             its actual symbols below, its line count; arrows = A imports B",
-                        )
-                        .size(theme::FONT_SMALL)
-                        .color(theme::text_muted()),
-                    );
-                    ui.label(
-                        egui::RichText::new(
-                            "gestures: hover to light the link set · wheel zoom · drag empty \
-                             space pans · drag a card or its module name to move the module \
-                             · click opens the file",
-                        )
-                        .size(theme::FONT_SMALL)
-                        .color(theme::text_muted()),
-                    );
-                }
-            });
-        });
+        }
+        ui.weak("Click a file to open it");
     });
     theme::separator(ui);
 }

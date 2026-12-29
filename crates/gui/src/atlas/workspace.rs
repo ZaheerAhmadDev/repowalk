@@ -310,7 +310,7 @@ fn section(ui: &mut Ui, title: &str) {
 
 fn card(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
     egui::Frame::new()
-        .fill(t::surface_e2())
+        .fill(t::surface_e0())
         .stroke((1., t::border_strong()))
         .corner_radius(t::CORNER_MD)
         .inner_margin(t::space_4())
@@ -333,17 +333,9 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
             ("Lines", m.total_loc),
             ("Entry points", m.entrypoints.len()),
         ] {
-            egui::Frame::new()
-                .fill(t::surface_e0())
-                .stroke((1., t::border_strong()))
-                .corner_radius(t::CORNER_MD)
-                .inner_margin(t::space_2())
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.colored_label(t::text_secondary(), label);
-                        ui.strong(count.to_string());
-                    });
-                });
+            ui.strong(count.to_string());
+            ui.colored_label(t::text_secondary(), label);
+            ui.add_space(t::space_3());
         }
     });
     if idx.files.is_empty() || c.nodes.len() < 2 {
@@ -371,11 +363,10 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
             .children
             .iter()
             .filter_map(|&id| match c.nodes[id].kind {
-                Kind::Symbol(i) => idx.symbols[i]
-                    .doc
-                    .lines()
-                    .next()
-                    .filter(|s| !s.trim().is_empty()),
+                Kind::Symbol(i) => {
+                    let doc = idx.symbols[i].doc.trim();
+                    (!doc.is_empty()).then_some(doc)
+                }
                 _ => None,
             })
             .next();
@@ -388,12 +379,19 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
                 source = Some((path.as_str(), Some(*line)));
             }
         } else if let Some(sentence) = purpose {
-            ui.label(format!(
-                "Source note     {}",
-                sentence.chars().take(180).collect::<String>()
-            ));
-        } else {
-            ui.weak("Project purpose unknown. Start with the indexed relationships below.");
+            let note = sentence
+                .split_whitespace()
+                .take(50)
+                .collect::<Vec<_>>()
+                .join(" ");
+            let end = note.find(". ").map_or(note.len(), |i| i + 1);
+            let snippet: String = note[..end].chars().take(180).collect();
+            let suffix = if snippet.ends_with(['.', '?', '!']) {
+                ""
+            } else {
+                "…"
+            };
+            ui.label(format!("{snippet}{suffix}"));
         }
         ui.weak(if m.entrypoints.is_empty() {
             "No declared entry point found. This file was selected by connectivity."
@@ -523,12 +521,12 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
     };
     if ui.available_width() > 860. {
         ui.columns(2, |cols| {
-            components(&mut cols[0]);
-            links(&mut cols[1]);
+            card(&mut cols[0], &mut components);
+            card(&mut cols[1], &mut links);
         });
     } else {
-        components(ui);
-        links(ui);
+        card(ui, &mut components);
+        card(ui, &mut links);
     }
     section(ui, "Suggested first read");
     for (i, item) in c.tour.iter().take(4).enumerate() {

@@ -99,12 +99,19 @@ fn what_this_is(ui: &mut egui::Ui, cen: &Census) {
     } else {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = theme::space_2();
-            for (lang, n) in &cen.langs {
+            for (lang, n) in cen.langs.iter().take(3) {
                 ui.label(
                     egui::RichText::new(format!("{lang}: {n}"))
                         .size(theme::FONT_SMALL)
                         .color(theme::text_secondary()),
                 );
+            }
+            if cen.langs.len() > 3 {
+                ui.menu_button(format!("+{} more", cen.langs.len() - 3), |ui| {
+                    for (lang, n) in cen.langs.iter().skip(3) {
+                        ui.label(format!("{lang}  {n}"));
+                    }
+                });
             }
         });
     }
@@ -216,19 +223,25 @@ fn module_row(ui: &mut egui::Ui, node: &ModuleNode, depth: usize) {
     ui.horizontal(|ui| {
         ui.add_space(depth as f32 * theme::TREE_INDENT);
         let (glyph, color) = match node.kind {
-            ModuleKind::Crate => ("▣", theme::info()),
-            ModuleKind::Module => ("◆", theme::module_color(&node.id)),
-            ModuleKind::Dir => ("▸", theme::text_secondary()),
-            ModuleKind::File => ("·", theme::text_muted()),
+            ModuleKind::Crate => (crate::icons::GRAPH, theme::info()),
+            ModuleKind::Module => (crate::icons::MAP, theme::module_color(&node.id)),
+            ModuleKind::Dir => (crate::icons::FOLDER, theme::text_secondary()),
+            ModuleKind::File => (crate::icons::FILE, theme::text_muted()),
         };
+        ui.spacing_mut().item_spacing.x = theme::space_2();
+        ui.label(crate::icons::glyph(glyph, theme::FONT_BODY).color(color));
+        ui.add(
+            egui::Label::new(
+                egui::RichText::new(tail(&node.id))
+                    .size(theme::FONT_SMALL)
+                    .color(color)
+                    .strong(),
+            )
+            .truncate(),
+        )
+        .on_hover_text(&node.id);
         ui.label(
-            egui::RichText::new(format!("{glyph} {}", tail(&node.id)))
-                .size(theme::FONT_SMALL)
-                .color(color)
-                .strong(),
-        );
-        ui.label(
-            egui::RichText::new(format!("{} loc · {} sym", node.loc, node.symbols))
+            egui::RichText::new(format!("{} lines · {} symbols", node.loc, node.symbols))
                 .size(theme::FONT_SMALL)
                 .color(theme::text_muted()),
         );

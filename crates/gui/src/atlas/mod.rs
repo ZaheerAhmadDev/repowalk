@@ -188,12 +188,19 @@ pub fn sidebar(ui: &mut Ui, app: &mut App) {
             x += w;
         }
         ui.horizontal_wrapped(|ui| {
-            for (lang, count) in &m.langs {
+            for (lang, count) in m.langs.iter().take(3) {
                 ui.label(
                     RichText::new(format!("{lang}  {count}"))
                         .small()
                         .color(t::module_color(lang)),
                 );
+            }
+            if m.langs.len() > 3 {
+                ui.menu_button(format!("+{} more", m.langs.len() - 3), |ui| {
+                    for (lang, n) in m.langs.iter().skip(3) {
+                        ui.label(format!("{lang}  {n}"));
+                    }
+                });
             }
         });
     }
@@ -387,12 +394,15 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             if ui.button("Open source").clicked() {
                 action = Some(Mode::Text);
             }
-            if ui.button("Read file").clicked() {
-                action = Some(Mode::Read);
-            }
-            if ui.button("Focus in graph").clicked() {
-                action = Some(Mode::Graph);
-            }
+            let mut links = |ui: &mut Ui| {
+                if ui.button("Read file").clicked() {
+                    action = Some(Mode::Read);
+                }
+                if ui.button("Focus in graph").clicked() {
+                    action = Some(Mode::Graph);
+                }
+            };
+            if narrow { ui.menu_button("More", &mut links); } else {links(ui);}
         }
         if ui
             .add(
@@ -411,12 +421,13 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         ui.set_min_width(ui.available_width());
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x=t::space_1();
+            if narrow {ui.spacing_mut().button_padding.x=t::space_1();}
             ui.selectable_value(&mut a.filter.kind, None, "All links");
             ui.selectable_value(&mut a.filter.kind, Some(EdgeKind::Call), "Calls");
             ui.selectable_value(&mut a.filter.kind, Some(EdgeKind::Import), "Imports");
             ui.separator();
             ui.checkbox(&mut a.filter.exact, "Exact only");
-            ui.checkbox(&mut a.filter.grouped, "Group by component")
+            ui.checkbox(&mut a.filter.grouped, if narrow {"Group"}else{"Group by component"})
                 .on_hover_text("Bundle external links by package manifest or top folder. This is a directory heuristic. Evidence retains individual sites.");
             ui.separator();
             a.camera.controls(ui);

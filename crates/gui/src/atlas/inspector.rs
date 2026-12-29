@@ -130,6 +130,7 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
                 ui.colored_label(t::warning(), "Unsaved buffer · symbols reflect the index");
             }
             ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().button_padding.x = t::space_1();
                 for (i, label) in ["Source", "Summary", "Used by", "Uses", "Impact", "Run"]
                     .iter()
                     .enumerate()
@@ -231,7 +232,7 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
             });
         });
     if let Some(index) = revisit {
-        super::workspace::history::visit(app, index);
+        super::workspace::history::visit(app, index, ui.ctx());
         return;
     }
     if close {

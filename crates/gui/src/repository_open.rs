@@ -12,7 +12,11 @@ pub(super) fn git_root(path: &Path) -> Option<PathBuf> {
             let marker = root.join(".git");
             marker.is_dir()
                 || (marker.is_file()
-                    && std::fs::read_to_string(marker).is_ok_and(|s| s.starts_with("gitdir: ")))
+                    && std::fs::File::open(marker).is_ok_and(|mut file| {
+                        let mut header = [0; 8];
+                        std::io::Read::read_exact(&mut file, &mut header).is_ok()
+                            && &header == b"gitdir: "
+                    }))
         })
         .map(Path::to_owned)
 }

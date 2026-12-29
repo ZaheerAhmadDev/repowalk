@@ -136,3 +136,36 @@ pub(super) fn summary(
         }
     });
 }
+
+#[test]
+fn example_follows_a_real_path_and_each_tab_resumes_its_step() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, _) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let (a, b) = example(&idx).expect("sample contains indexed calls");
+    let mut flow = FlowState {
+        trace_a: a.clone(),
+        trace_b: b.clone(),
+        ..Default::default()
+    };
+    let Sequence::Path(path) = super::sequence(&idx, &flow) else {
+        panic!("suggestion must resolve")
+    };
+    assert_eq!(path.first(), Some(&a));
+    assert_eq!(path.last(), Some(&b));
+    assert!(path.len() > 1);
+    flow.detail = Some(b.clone());
+    flow.playback.playhead = 1.;
+    flow.playback.playing = true;
+    flow.switch_tab(FlowTab::Waves);
+    assert!(!flow.playback.playing);
+    assert_eq!(flow.playback.playhead, 0.);
+    assert_eq!(flow.detail, None);
+    flow.switch_tab(FlowTab::Feature);
+    flow.detail = Some(a.clone());
+    flow.switch_tab(FlowTab::Trace);
+    assert_eq!(flow.playback.playhead, 1.);
+    assert_eq!(flow.detail, Some(b));
+    flow.switch_tab(FlowTab::Feature);
+    assert_eq!(flow.detail, Some(a));
+    assert_eq!(example(&Index::new("")), None);
+}

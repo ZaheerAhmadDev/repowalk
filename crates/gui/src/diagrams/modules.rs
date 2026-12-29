@@ -320,10 +320,10 @@ fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
 }
 
 fn header(ui: &mut egui::Ui, lay: &ModuleLayout, edge_count: usize, cycles: &[Vec<String>]) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(
             egui::RichText::new(format!(
-                "{} node(s) · {} edge(s) · {} layer(s)",
+                "{} nodes · {} links · {} layers",
                 lay.total, edge_count, lay.layers
             ))
             .size(theme::FONT_SMALL)
@@ -341,7 +341,7 @@ fn header(ui: &mut egui::Ui, lay: &ModuleLayout, edge_count: usize, cycles: &[Ve
         }
         if !cycles.is_empty() {
             let label = ui.label(
-                egui::RichText::new(format!("⟳ {} cycle(s)", cycles.len()))
+                egui::RichText::new(format!("Cycles  {}", cycles.len()))
                     .size(theme::FONT_SMALL)
                     .color(theme::danger()),
             );
@@ -353,19 +353,9 @@ fn header(ui: &mut egui::Ui, lay: &ModuleLayout, edge_count: usize, cycles: &[Ve
                 .join("\n");
             label.on_hover_text(detail);
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.available_width() > 560.0 {
-                ui.label(
-                    egui::RichText::new(
-                        "box = one module (a folder of the repo) · \
-                         arrows crossing boxes = imports between modules (labelled ×N) · \
-                         tree faint · ⟳ = cycle · wheel zoom · drag pan · drag box move",
-                    )
-                    .size(theme::FONT_SMALL)
-                    .color(theme::text_muted()),
-                );
-            }
-        });
+        ui.weak("Arrows show imports").on_hover_text(
+            "Faint lines connect parents and children. Hover a module to follow its imports.",
+        );
     });
     theme::separator(ui);
 }

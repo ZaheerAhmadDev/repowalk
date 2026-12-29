@@ -1,6 +1,10 @@
 //! Repository-local history. Store navigation state only, never source buffers or an index.
 use super::super::{Kind, Location};
 use super::{egui, t, App, Mode, Page, Ui};
+use crate::graph::{
+    filter::{GraphLayout, GraphUiState},
+    render,
+};
 use crate::{app::Selection, diagrams::DiagramsTab, flow::FlowState, sidebar};
 
 #[derive(Default)]
@@ -24,7 +28,9 @@ struct Visit {
     diagram: DiagramsTab,
     flow: Option<Box<FlowState>>,
     trace: Option<(String, String)>,
-    graph: Option<String>,
+    graph: Option<Box<GraphUiState>>,
+    graph_target: Option<String>,
+    edges: (bool, bool),
 }
 
 impl Visit {
@@ -61,13 +67,15 @@ impl Visit {
             diagram: app.diagrams.tab,
             flow: (page == Page::Explore && mode == Mode::Flow).then(|| Box::new(app.flow.clone())),
             trace: app.trace.clone(),
-            graph: if page == Page::Explore && mode == Mode::Graph {
-                app.pending_graph_focus
-                    .clone()
-                    .or_else(|| crate::graph::render::load_state(ctx).explorer.focus())
-            } else {
-                None
-            },
+            graph: (page == Page::Explore && mode == Mode::Graph).then(|| {
+                let mut state = render::load_state(ctx);
+                // Keep filters, paging and layout. A visit must never retain the built network.
+                state.explorer.network = Default::default();
+                state.last_sig = None;
+                Box::new(state)
+            }),
+            graph_target: app.pending_graph_focus.clone(),
+            edges: (app.edge_calls, app.edge_imports),
         }
     }
 
@@ -88,8 +96,21 @@ impl Visit {
             Mode::Atlas => self.location.id == next.location.id,
             Mode::Flow => self.flow.as_ref().map(|f| f.tab) == next.flow.as_ref().map(|f| f.tab),
             Mode::Graph => {
-                self.graph == next.graph
-                    && (self.graph.is_some() || self.selection == next.selection)
+                let identity = |visit: &Self| {
+                    visit.graph.as_ref().map(|g| {
+                        let focus = visit.graph_target.clone().or_else(|| match g.layout {
+                            GraphLayout::Connections => g.explorer.focus(),
+                            _ => g.focus_target.clone(),
+                        });
+                        (g.layout, focus)
+                    })
+                };
+                // Connection clicks update the center first. The graph interaction
+                // pass relays the shared selection on the following frame.
+                let graph = identity(self);
+                graph == identity(next)
+                    && (matches!(graph, Some((GraphLayout::Connections, Some(_))))
+                        || self.selection == next.selection)
             }
             Mode::Diagrams => self.diagram == next.diagram && self.selection == next.selection,
             Mode::Text | Mode::Read => {
@@ -100,7 +121,7 @@ impl Visit {
         }
     }
 
-    fn restore(&self, app: &mut App) {
+    fn restore(&self, app: &mut App, ctx: &egui::Context) {
         if self.page == Page::Explore && matches!(self.mode, Mode::Text | Mode::Read) {
             if let Some(file) = &self.file {
                 app.goto_file(file.clone(), self.line, None);
@@ -122,7 +143,16 @@ impl Visit {
             app.flow.playback.playing = false;
             app.trace = self.trace.clone();
         }
-        app.pending_graph_focus = self.graph.clone();
+        app.pending_graph_focus = self.graph_target.clone();
+        if let Some(graph) = &self.graph {
+            let current = render::load_state(ctx);
+            let mut target = (**graph).clone();
+            // Reuse the current cache only when its build signature still matches.
+            target.explorer.network = current.explorer.network;
+            target.last_sig = current.last_sig;
+            (app.edge_calls, app.edge_imports) = self.edges;
+            render::save_state(ctx, target);
+        }
         if let Some(tab) = app.tabs.get_mut(app.active_tab) {
             tab.mode = self.mode;
             tab.diagrams = self.diagram;
@@ -159,10 +189,10 @@ pub fn record(app: &mut App, ctx: &egui::Context) {
     }
 }
 
-pub(in crate::atlas) fn visit(app: &mut App, index: usize) {
+pub(in crate::atlas) fn visit(app: &mut App, index: usize, ctx: &egui::Context) {
     let mut history = std::mem::take(&mut app.workspace.history);
     if let Some(v) = history.visits.get(index) {
-        v.restore(app);
+        v.restore(app, ctx);
         history.cursor = index;
     }
     app.workspace.history = history;
@@ -190,10 +220,10 @@ pub(super) fn controls(ui: &mut Ui, app: &mut App) {
         )
         .on_hover_text("Forward (Alt+Right)");
     if back && (left || b.clicked()) {
-        visit(app, cursor - 1)
+        visit(app, cursor - 1, ui.ctx())
     }
     if forward && (right || f.clicked()) {
-        visit(app, cursor + 1)
+        visit(app, cursor + 1, ui.ctx())
     }
 }
 
