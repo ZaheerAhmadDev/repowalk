@@ -1,10 +1,28 @@
 # RepoWalk
 
-**A local-first desktop explorer for unfamiliar codebases.** Start at an entry point, explore one dependency neighborhood at a time and open the source behind each link. No AI service, account, or API key is required.
+**Follow the code. See the impact.** Open a repository on your desktop, trace a call to its source and check what a change touches. The map works offline without an account or API key.
 
-[![Atlas shows three callers of checkout, two outgoing links and the highlighted Python function](docs/assets/review/callers.png)](docs/assets/review/callers.png)
+[Interactive site](https://hassanraza-ai.github.io/repowalk/) · [Quick start](#quick-start) · [Checkout lab](docs/checkout-lab.md) · [Gallery](#repowalk-in-pictures) · [Walkthrough](#a-first-walkthrough) · [Architecture](docs/architecture.md) · [Upstream](https://github.com/ZaheerAhmadDev/repowalk)
 
-[See more screenshots](#repowalk-in-pictures) · [Try the bundled example](#quick-start) · [Explore the workflow](#a-first-walkthrough) · [Architecture and internals](docs/architecture.md) · [Upstream project](https://github.com/ZaheerAhmadDev/repowalk)
+[![A field guide to Flask with RepoWalk](site/media/flask.png)](https://hassanraza-ai.github.io/repowalk/tutorial.html)
+
+**[Watch the English field guide · 15:08](https://hassanraza-ai.github.io/repowalk/tutorial.html)** · [MP4](https://hassanraza-ai.github.io/repowalk/media/RepoWalk-Flask.mp4) · [Captions](site/media/flask.vtt) · [Run the lab](https://hassanraza-ai.github.io/repowalk/tutorial.html#lab)
+
+Why can Flask return a message twice after removing it from the session? Explore [Flask 3.1.2](https://github.com/pallets/flask/tree/3.1.2), follow six possible callers, run two real tests and compare their coverage. The 19 chapters also cover Git history, diagrams, CLI reports, optional models and saving a review.
+
+[Watch the 60-second launch film](https://hassanraza-ai.github.io/repowalk/#launch) · [Landscape 16:9](https://hassanraza-ai.github.io/repowalk/media/launch-landscape.mp4) · [Portrait 9:16](https://hassanraza-ai.github.io/repowalk/media/launch-portrait.mp4)
+
+## Earlier checkout lab
+
+**[Watch with chapters](https://hassanraza-ai.github.io/repowalk/checkout.html)** · [Download MP4](https://hassanraza-ai.github.io/repowalk/media/RepoWalk-Tutorial.mp4) · [English captions](site/media/en.vtt) · [اردو سب ٹائٹل](site/media/ur.vtt) · [Commands and exercise](docs/checkout-lab.md)
+
+A Python checkout test passes, yet it skips the new shipping fee. Follow the patch through the dependency map, import the test results and check the price of an international order. The video alternates spoken Urdu and English, with complete subtitles in both languages.
+
+| 01:36 · Read the patch | 02:38 · Trace calls | 05:02 · Inspect coverage |
+| --- | --- | --- |
+| [![Two new callers in the architecture comparison](site/media/compare.webp)](site/media/compare.webp) | [![Checkout and its three dependencies](site/media/atlas.webp)](site/media/atlas.webp) | [![Line 13 missed by the first test](site/media/before.webp)](site/media/before.webp) |
+
+At **06:56**, [check the second run](site/media/after.webp). The new assertion verifies 865 cents and raises coverage of the shipping calculation from 9 to 11 of 12 statements. Can you cover the remaining [zero-weight case](site/media/source.webp)?
 
 ## Quick start
 
