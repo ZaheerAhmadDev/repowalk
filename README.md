@@ -2,7 +2,7 @@
 
 **Follow the code. See the impact.** Open a repository on your desktop, trace a call to its source and check what a change touches. The map works offline without an account or API key.
 
-[Interactive site](https://hassanraza-ai.github.io/repowalk/) · [Quick start](#quick-start) · [Graph guide](docs/desktop-walkthrough.md) · [Checkout lab](docs/checkout-lab.md) · [Gallery](#repowalk-in-pictures) · [Walkthrough](#a-first-walkthrough) · [Architecture](docs/architecture.md) · [Upstream](https://github.com/ZaheerAhmadDev/repowalk)
+[Interactive site](https://hassanraza-ai.github.io/repowalk/) · [Download](#quick-start) · [Graph guide](docs/desktop-walkthrough.md) · [Checkout lab](docs/checkout-lab.md) · [Gallery](#repowalk-in-pictures) · [Walkthrough](#a-first-walkthrough) · [Architecture](docs/architecture.md) · [Upstream](https://github.com/ZaheerAhmadDev/repowalk)
 
 [![A field guide to Flask with RepoWalk](site/media/flask.png)](https://hassanraza-ai.github.io/repowalk/tutorial.html)
 
@@ -25,6 +25,20 @@ A Python checkout test passes, yet it skips the new shipping fee. Follow the pat
 At **06:56**, [check the second run](site/media/after.webp). The new assertion verifies 865 cents and raises coverage of the shipping calculation from 9 to 11 of 12 statements. Can you cover the remaining [zero-weight case](site/media/source.webp)?
 
 ## Quick start
+
+**[RepoWalk 2.1 preview 3](https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.3)** includes the desktop app, command line and a small example project. Extract the entire archive, launch the app and choose the included `sample` folder. No Rust installation is required.
+
+| Download | Open after extraction | Verify |
+| --- | --- | --- |
+| [Linux · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-linux-x86_64.tar.gz) | `RepoWalk Desktop` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-linux-x86_64.tar.gz.sha256) |
+| [Windows · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-windows-x86_64.zip) | `RepoWalk Desktop.exe` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-windows-x86_64.zip.sha256) |
+| [macOS 12+ · Apple silicon and Intel · release assets](https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.3) | `RepoWalk.app` | [Build status](https://github.com/hassanraza-ai/repowalk/actions/runs/52493396322) |
+
+Windows may show an unknown publisher warning. The Mac app is ad hoc signed and has no Apple notarization. The CLI still reports workspace version 2.0.0.
+
+**Try it** in **Explore → Graph → Connections**. Search for `a.rs`, follow the import to `b.rs`, then open the source. [Follow the same steps with screenshots](docs/desktop-walkthrough.md).
+
+### Build from source
 
 Build this fork from source with [Rust 1.95 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
 

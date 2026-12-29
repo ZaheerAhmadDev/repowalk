@@ -1,1 +1,17 @@
-{"id":"RW-GRAPH-UX","title":"Graph usability and desktop interaction overhaul","status":"in_progress","assignee":"Codex","phase":"integration","artifacts":["docs/graph-workspace-roadmap.md"],"skill":"skills/repowalk/repowalk-gui-hci/SKILL.md"}
+{
+  "id": "RW-GRAPH-UX",
+  "title": "Graph usability and desktop interaction overhaul",
+  "status": "done",
+  "assignee": "Codex",
+  "phase": "integration",
+  "artifacts": [
+    "docs/graph-workspace-roadmap.md",
+    "docs/desktop-walkthrough.md",
+    "scripts/package-desktop.py",
+    ".github/workflows/desktop-packages.yml",
+    "skills/repowalk/repowalk-desktop-bundles/SKILL.md",
+    "https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.3"
+  ],
+  "skill": "skills/repowalk/repowalk-gui-hci/SKILL.md",
+  "verification": "cargo test --workspace --locked passed 545, ignored 4. Format and Clippy passed. Linux and Windows packages verified. Mac release checks continue independently on GitHub."
+}

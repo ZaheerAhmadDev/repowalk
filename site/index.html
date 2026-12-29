@@ -258,12 +258,20 @@
         <div class="eyebrow">Quick start</div>
         <h2>Open your first map.</h2>
         <p>
-          Use Git, <a href="https://rustup.rs/">Rust 1.95+</a> and a desktop
+          Download the desktop preview for
+          <a href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-linux-x86_64.tar.gz">Linux x86-64</a>,
+          <a href="https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.3/RepoWalk-windows-x86_64.zip">Windows x86-64</a> or
+          <a href="https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.3">macOS 12+ (see release assets for Intel and Apple silicon)</a>.
+          Extract the archive, open RepoWalk and select the included <code>sample</code> folder.
+          <a href="https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.3">Checksums and signing details ↗</a>
+        </p>
+        <p>
+          To build from source, use Git, <a href="https://rustup.rs/">Rust 1.95+</a> and a desktop
           session. Swap <code>./fixtures/sample</code> for a path to your own
           project.
         </p>
         <div class="snippet">
-          <pre><code>git clone https://github.com/hassanraza-ai/repowalk.git
+          <pre><code>git clone --branch revamp/graph-workspace https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
 cargo run --release -p repowalk-gui -- ./fixtures/sample</code></pre>
           <button type="button" class="copy">Copy</button>
