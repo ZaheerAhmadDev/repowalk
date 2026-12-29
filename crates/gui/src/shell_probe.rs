@@ -13,6 +13,7 @@ use egui_kittest::{kittest::Queryable, Harness};
 fn harness() -> Harness<'static, App> {
     Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
+        .allow_missing_glyphs()
         .build_eframe(|cc| App::new(cc))
 }
 
@@ -442,6 +443,7 @@ fn shell_survives_small_windows() {
     ] {
         let mut harness = Harness::builder()
             .with_size(egui::vec2(w, h))
+            .allow_missing_glyphs()
             .build_eframe(|cc| App::new(cc));
         harness.run_steps(3);
         let tree = dump_tree(&harness);
@@ -1211,7 +1213,7 @@ fn search_focus_centers_and_pulses_in_both_graph_layouts() {
             h.state().selection,
             Some(Selection::Symbol("src/main.rs:10".into()))
         );
-        let pulse_id = egui::Id::new("graph-focus-pulse");
+        let pulse_id = egui::Id::unique("graph-focus-pulse");
         let pulse = || ctx.data(|data| data.get_temp::<(String, GraphLayout, f64)>(pulse_id));
         let started = pulse().unwrap_or_else(|| {
             panic!(
@@ -1479,7 +1481,7 @@ fn project_overview_to_inspector_and_saved_filter() {
     h.run_steps(2);
     h.get_by_label("Saved").click();
     h.run_steps(3);
-    h.get_by_label(&path).click();
+    h.get_by_label(&path).click_accesskit();
     h.run_steps(3);
     assert!(h.query_by_label("Unpin").is_some());
     h.get_by_label("Health").click();
@@ -1509,7 +1511,7 @@ fn atlas_source_focus_and_history_preserve_a_dirty_buffer() {
     app.set_mode(Mode::Atlas);
     h.run_steps(3);
     assert!(h.query_by_label_contains("Unsaved buffer").is_some());
-    h.get_by_label_contains("def step_one").click_accesskit();
+    h.get_by_label_contains("def step_one():").click_accesskit();
     h.run_steps(3);
     assert_eq!(
         h.state().selection,

@@ -137,7 +137,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         app.search_focus = true;
     }
     let box_resp = egui::TextEdit::singleline(&mut app.query)
-        .id(egui::Id::new("search-box"))
+        .id(egui::Id::unique("search-box"))
         .hint_text(if app.search_regex {
             "symbol or path pattern"
         } else {
@@ -197,7 +197,7 @@ fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                     .on_hover_text("Click to open source. Double-click to focus in Graph.");
                 resp.widget_info(|| {
                     egui::WidgetInfo::labeled(
-                        egui::WidgetType::Button,
+                        egui::Role::Button,
                         true,
                         format!("Open {}", hit.target),
                     )

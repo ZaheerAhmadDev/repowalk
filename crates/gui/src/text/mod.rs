@@ -29,7 +29,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     match app.files_dock {
         FilesDock::Float => {
             let mut float = egui::Window::new("FILES")
-                .id(egui::Id::new("text-files-float"))
+                .id(egui::Id::unique("text-files-float"))
                 .resizable(true)
                 .collapsible(false)
                 .default_width(280.0)
@@ -176,8 +176,8 @@ pub(crate) fn open_repository(ui: &mut egui::Ui, app: &mut App) {
 /// a symbol is selected and stays put once the user drags it shut.
 fn explain_strip(ui: &mut egui::Ui, app: &mut App) {
     let ctx = ui.ctx().clone();
-    let open_id = egui::Id::new("text-explain-open");
-    let closed_for_id = egui::Id::new("text-explain-closed-for");
+    let open_id = egui::Id::unique("text-explain-open");
+    let closed_for_id = egui::Id::unique("text-explain-closed-for");
 
     // Default open so the "select a symbol" hint is discoverable on first run.
     let mut open = ctx

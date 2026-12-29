@@ -405,7 +405,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         return;
     }
 
-    let filter_id = egui::Id::new("diagrams-modules-filter");
+    let filter_id = egui::Id::unique("diagrams-modules-filter");
     let mut dep = ui
         .ctx()
         .data(|d| d.get_temp::<DepFilter>(filter_id))

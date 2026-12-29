@@ -673,7 +673,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                     if location.is_some() {
                         response.widget_info(|| {
                             egui::WidgetInfo::labeled(
-                                egui::WidgetType::Button,
+                                egui::Role::Button,
                                 true,
                                 format!("Inspect {place}"),
                             )

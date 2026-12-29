@@ -454,7 +454,7 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     v.window_fill = p.surface_e3;
     v.extreme_bg_color = p.surface_e2;
     v.faint_bg_color = p.surface_e0;
-    v.code_bg_color = p.surface_e2;
+    v.code.bg_color = p.surface_e2;
 
     v.override_text_color = Some(p.text);
     v.weak_text_color = Some(p.text_muted);
@@ -499,7 +499,8 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     v.selection.bg_fill = p.surface_selected;
     v.selection.stroke = Stroke::new(1.0, p.accent);
     v.slider_trailing_fill = true;
-    v.striped = true;
+    v.grid.striped = true;
+    v.table.striped = true;
     v.hyperlink_color = p.accent;
 
     v.window_corner_radius = CornerRadius::same(CORNER_MD);
@@ -508,7 +509,7 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     v.popup_shadow = egui::epaint::Shadow::NONE;
     v.window_highlight_topmost = false;
 
-    // Scroll bars: solid, thin, derived from widget visuals (egui 0.36 ScrollStyle).
+    // Scroll bars: solid, thin, derived from widget visuals (egui 0.38 ScrollStyle).
     style.spacing.scroll.floating = false;
     style.spacing.scroll.foreground_color = true;
 

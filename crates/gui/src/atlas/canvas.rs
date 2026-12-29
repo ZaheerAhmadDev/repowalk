@@ -134,12 +134,12 @@ pub(super) fn draw(
         let response = ui
             .interact(
                 clipped(rect),
-                ui.id().with(("atlas-node", col, key)),
+                ui.scope_id().with(("atlas-node", col, key)),
                 Sense::click(),
             )
             .on_hover_text(&n.key)
             .on_hover_cursor(CursorIcon::PointingHand);
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &n.label));
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &n.label));
         let hot = response.hovered() || response.has_focus();
         if col == 1 || hot {
             p.rect_filled(rect.expand(4.), 11, t::with_alpha(color, 26));
@@ -256,14 +256,14 @@ pub(super) fn draw(
             let button = ui
                 .interact(
                     clipped(Rect::from_center_size(mid, Vec2::splat(18.))),
-                    ui.id().with(("edge", col, key)),
+                    ui.scope_id().with(("edge", col, key)),
                     Sense::click(),
                 )
                 .on_hover_text("Open supporting source")
                 .on_hover_cursor(CursorIcon::PointingHand);
             button.widget_info(|| {
                 WidgetInfo::labeled(
-                    WidgetType::Button,
+                    Role::Button,
                     true,
                     format!(
                         "Open evidence {} {}",
@@ -412,7 +412,7 @@ pub fn overview(ui: &mut Ui, c: &Catalog) -> Option<usize> {
             FontId::monospace(t::FONT_SMALL),
             t::text_secondary(),
         );
-        resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &n.label));
+        resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, &n.label));
         if resp.clicked() {
             next = Some(key);
         }

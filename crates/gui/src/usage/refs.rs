@@ -193,7 +193,7 @@ fn no_refs_hint(target: &str) -> String {
 }
 
 fn state_id() -> egui::Id {
-    egui::Id::new("usage-refs-state")
+    egui::Id::unique("usage-refs-state")
 }
 
 pub fn ui(ui: &mut egui::Ui, app: &mut App) {
@@ -433,7 +433,7 @@ fn site_row(ui: &mut egui::Ui, app: &mut App, file: &str, index: usize, row: &Re
     );
     resp.widget_info(|| {
         egui::WidgetInfo::labeled(
-            egui::WidgetType::Button,
+            egui::Role::Button,
             true,
             format!("Open {file}:{}:{}", site.line, site.col),
         )

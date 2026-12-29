@@ -252,7 +252,7 @@ impl CanvasState {
 /// each other's node offsets; a re-learn renumbering ids misplaced
 /// previously-dragged nodes).
 pub fn canvas_key(base: &'static str, idx: Option<&repowalk_core::model::Index>) -> egui::Id {
-    let mut id = egui::Id::new(base);
+    let mut id = egui::Id::unique(base);
     if let Some(idx) = idx {
         id = id.with(&idx.repo_root).with(&idx.indexed_at);
     }
@@ -641,7 +641,7 @@ mod tests {
     fn state_round_trips_through_egui_memory() {
         // The pattern used by every wired panel: load → mutate → store → load.
         // It is exercised here against the real `egui::IdTypeMap` (no window needed).
-        let id = egui::Id::new("diagrams-interact-test");
+        let id = egui::Id::unique("diagrams-interact-test");
         let ctx = egui::Context::default();
         let state = (0..3)
             .map(|i| (format!("node{i}"), vec2(1.0 + i as f32, 2.0)))
@@ -678,7 +678,7 @@ mod tests {
                 group_offsets: BTreeMap::new(),
                 dragging: None,
             },
-            CanvasState::load(&ctx, egui::Id::new("diagrams-interact-test-other"))
+            CanvasState::load(&ctx, egui::Id::unique("diagrams-interact-test-other"))
         );
     }
 

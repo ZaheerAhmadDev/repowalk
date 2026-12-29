@@ -72,7 +72,7 @@ pub(crate) fn steps<'a>(
         .id_salt("tour-steps")
         .max_height(height);
     // Recenter only when the selected file changes. Manual scrolling stays free.
-    let key = ui.id().with("tour-focus");
+    let key = ui.scope_id().with("tour-focus");
     let previous = ui.data_mut(|data| {
         let old = data.get_temp::<Option<usize>>(key);
         data.insert_temp(key, current);
@@ -88,8 +88,7 @@ pub(crate) fn steps<'a>(
             let item = &items[i];
             let name = format!("{}. {}", i + 1, item.path);
             let response = data_row(ui, Some(i) == current, ("tour", i), &name, None);
-            response
-                .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
             if response.on_hover_text(&item.why).clicked() {
                 chosen = Some(i);
             }

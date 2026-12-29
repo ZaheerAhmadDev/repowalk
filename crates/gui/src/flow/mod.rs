@@ -574,7 +574,7 @@ fn picker_search(
 ) {
     ui.add(
         egui::TextEdit::singleline(&mut app.flow.pick_query)
-            .id(egui::Id::new(("flow-picker-query", salt)))
+            .id(egui::Id::unique(("flow-picker-query", salt)))
             .hint_text(hint)
             .desired_width(f32::INFINITY),
     );

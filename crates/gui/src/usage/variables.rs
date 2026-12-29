@@ -66,7 +66,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         return;
     };
 
-    let state_id = egui::Id::new("usage-variables-state");
+    let state_id = egui::Id::unique("usage-variables-state");
     let mut state = ui
         .ctx()
         .data_mut(|d| d.get_temp::<ViewState>(state_id))

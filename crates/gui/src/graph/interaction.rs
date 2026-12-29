@@ -235,10 +235,10 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
     if let Some((id, info)) = hovered {
         let (title, lines) = node_tag(&idx, &id, &info);
         egui::Popup::new(
-            egui::Id::new("graph-hover-card"),
+            egui::Id::unique("graph-hover-card"),
             ui.ctx().clone(),
             egui::PopupAnchor::Pointer,
-            egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("graph-hover-card")),
+            egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("graph-hover-card")),
         )
         .kind(egui::PopupKind::Tooltip)
         .sense(egui::Sense::hover())
@@ -270,7 +270,7 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
     // "A (0 hops)".
     let clicked_id: Option<String> = ui
         .ctx()
-        .data_mut(|d| d.remove_temp::<String>(egui::Id::new("graph-node-clicked")));
+        .data_mut(|d| d.remove_temp::<String>(egui::Id::unique("graph-node-clicked")));
     if let Some(id) = clicked_id {
         if !id.starts_with("cluster:") {
             match app.trace_pick {

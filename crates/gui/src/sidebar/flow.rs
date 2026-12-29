@@ -33,9 +33,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let (step, _) = playback::step_pos(app.flow.playback.playhead, steps);
     ui.horizontal(|ui| {
         let glyph = if app.flow.playback.playing {
-            "⏸"
+            "Pause"
         } else {
-            "▶"
+            "Play"
         };
         let play = ui
             .add_enabled(steps > 0, egui::Button::new(glyph).frame(false).small())
@@ -96,7 +96,7 @@ fn pick_hits(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         TracePick::None => return,
     };
     egui::TextEdit::singleline(&mut app.flow.pick_query)
-        .id(egui::Id::new(("flow-pick-box", slot)))
+        .id(egui::Id::unique(("flow-pick-box", slot)))
         .hint_text(format!("fuzzy search symbols for {slot}…"))
         .desired_width(ui.available_width())
         .show(ui);

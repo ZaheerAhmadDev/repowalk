@@ -58,7 +58,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
     // Filter text lives in egui temp memory: this panel owns no field on
     // `DiagramsState` (integrator-owned) and never touches `mod.rs`.
-    let filter_id = egui::Id::new("diagrams-cfg-filter");
+    let filter_id = egui::Id::unique("diagrams-cfg-filter");
     let mut filter: String = ui
         .ctx()
         .data_mut(|d| d.get_temp_mut_or_default::<String>(filter_id).clone());
@@ -924,7 +924,7 @@ fn node_style(kind: CfgKind) -> NodeStyle {
 
 fn kind_tag(kind: CfgKind) -> &'static str {
     match kind {
-        CfgKind::Entry => "▶ ENTRY",
+        CfgKind::Entry => "ENTRY",
         CfgKind::Exit => "■ EXIT",
         CfgKind::Block => "BLOCK",
         CfgKind::Branch => "BRANCH",
