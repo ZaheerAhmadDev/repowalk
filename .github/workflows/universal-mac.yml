@@ -31,7 +31,19 @@ jobs:
           mkdir -p "$out"
           for exe in repowalk repowalk-gui; do
             lipo -create "target/x86_64-apple-darwin/release/$exe" "target/aarch64-apple-darwin/release/$exe" -output "$out/$exe"
-            lipo -verify_arch arm64 x86_64 "$out/$exe"
+          done
+      - name: Preserve compiled executables for packaging
+        uses: actions/upload-artifact@v6
+        with:
+          name: mac-executables
+          path: target/universal-apple-darwin/release/repowalk*
+          if-no-files-found: error
+          retention-days: 1
+      - name: Verify and sign both universal executables
+        run: |
+          out=target/universal-apple-darwin/release
+          for exe in repowalk repowalk-gui; do
+            lipo "$out/$exe" -verify_arch arm64 x86_64
             codesign --force --sign - "$out/$exe"
           done
           python scripts/package-desktop.py --target universal-apple-darwin
@@ -40,7 +52,7 @@ jobs:
           tar -xzf dist/RepoWalk-macos-universal.tar.gz
           cd RepoWalk-macos-universal
           codesign --verify --deep --strict RepoWalk.app
-          lipo -verify_arch arm64 x86_64 RepoWalk.app/Contents/MacOS/repowalk-gui
+          lipo RepoWalk.app/Contents/MacOS/repowalk-gui -verify_arch arm64 x86_64
           ./repowalk map sample
       - uses: actions/upload-artifact@v6
         with:
