@@ -19,3 +19,11 @@ Baseline `422126c`. Work on `revamp/graph-workspace`. This is the implementation
 - Compare Graph on the same checkout with the same filters. A selected symbol and its direct callers must be reachable even when an overview is capped. Check sparse and empty results. Never promote a name match to an exact call.
 - Verify with `cargo fmt --all -- --check`, `cargo test --workspace --locked` and `cargo clippy --workspace --all-targets --locked -- -D warnings`.
 - Package from committed sources. Publish only on the fork. Keep the existing Pages videos and upstream history intact.
+
+## Checkpoints
+
+- The audit landed in `e014381`, followed by the platform expansion in `f018f27`. The packager landed in `0b167cf`.
+- `e2439bb` added Connections, directional edges, wrapped layers and caption placement. `794fb80` added shared camera actions, playback following, density-aware controls and tab changes.
+- `d87dfaf` refined Atlas, Directory and search. The first release candidate stayed unpublished after the visual checks below.
+- `ad92af8` fixes stale Atlas focus, narrow outgoing cards and overlapping diagram labels. The release target is `desktop-v2.1.0-preview.2` on the fork. Check [the tagged desktop build](https://github.com/hassanraza-ai/repowalk/actions/runs/52476048045) and its asset list before publishing. The workspace crate metadata remains 2.0.0 for this preview.
+- Flask 3.1.2 in the test checkout has 229 files. With calls and imports enabled, the graph includes 1,020 filtered nodes before overview sampling. The two overview renderers label their 400-node limit. Manual test sequence is Overview → Explore dependencies → Graph → Layered → Force → Connections, then Diagrams. Repeat at narrow width and with a small project.
