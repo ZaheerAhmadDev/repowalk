@@ -3,7 +3,7 @@
   "title": "Publish the site through the configured GitHub Pages branch",
   "status": "done",
   "assignee": "Codex",
-  "phase": "integration",
+  "phase": "implementation",
   "artifacts": [
     ".github/workflows/deploy-pages.yml",
     "site/css/walk.css",
@@ -11,5 +11,8 @@
     "skills/meta/lessons-learned/entries/2026-12-29-pages-source.md"
   ],
   "skill": "skills/repowalk/repowalk-ci-gates/SKILL.md",
-  "verification": "Publisher 52552256323 and deployment 52552303233 succeeded. All 46 files in gh-pages at 016be75 match site/ at 226903d. Compared live HTML, CSS, JavaScript and SVG bytes. CSS Lint, YAML Lint and Actionlint passed."
+  "verification": "Publisher 52552256323 and deployment 52552303233 succeeded. All 46 files in gh-pages at 016be75 match site/ at 226903d. Compared live HTML, CSS, JavaScript and SVG bytes. CSS Lint, YAML Lint and Actionlint passed.",
+  "created": "2026-12-29T15:26:13Z",
+  "updated": "2026-12-29T15:27:51Z",
+  "description": "Publish the site through the configured GitHub Pages branch"
 }

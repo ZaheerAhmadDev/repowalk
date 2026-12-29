@@ -3,7 +3,7 @@
   "title": "Keep inspection context and refine workspace views",
   "status": "done",
   "assignee": "Codex",
-  "phase": "integration",
+  "phase": "implementation",
   "artifacts": [
     "docs/continuity-roadmap.md",
     "docs/continuity-guide.md",
@@ -15,5 +15,8 @@
     "skills/repowalk/repowalk-navigation-history/SKILL.md",
     "skills/meta/lessons-learned/entries/2026-12-29-ui-continuity.md"
   ],
-  "skill": "skills/repowalk/repowalk-gui-hci/SKILL.md"
+  "skill": "skills/repowalk/repowalk-gui-hci/SKILL.md",
+  "created": "2026-12-29T13:43:10Z",
+  "updated": "2026-12-29T14:04:29Z",
+  "description": "Keep inspection context and refine workspace views"
 }

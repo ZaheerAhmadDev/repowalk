@@ -1,1 +1,14 @@
-{"id":"RW-RELEASE4","title":"Publish desktop preview 4, CLI container, gallery and downloads","status":"in_progress","phase":"release","assignee":"Codex","artifacts":["docs/desktop-preview-4.md"],"skill":"skills/repowalk/repowalk-release-and-demo/SKILL.md"}
+{
+  "id": "RW-RELEASE4",
+  "title": "Publish desktop preview 4, CLI container, gallery and downloads",
+  "status": "in_progress",
+  "phase": "release",
+  "assignee": "Codex",
+  "artifacts": [
+    "docs/desktop-preview-4.md"
+  ],
+  "skill": "skills/repowalk/repowalk-release-and-demo/SKILL.md",
+  "created": "2026-12-29T15:48:33Z",
+  "updated": "2026-12-29T15:48:33Z",
+  "description": "Publish desktop preview 4, CLI container, gallery and downloads"
+}

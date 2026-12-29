@@ -3,7 +3,7 @@
   "title": "Graph usability and desktop interaction overhaul",
   "status": "done",
   "assignee": "Codex",
-  "phase": "integration",
+  "phase": "implementation",
   "artifacts": [
     "docs/graph-workspace-roadmap.md",
     "docs/desktop-walkthrough.md",
@@ -16,5 +16,8 @@
     "https://hassanraza-ai.github.io/repowalk/"
   ],
   "skill": "skills/repowalk/repowalk-gui-hci/SKILL.md",
-  "verification": "cargo test --workspace --locked passed 545, ignored 4. Format and Clippy passed. All six release assets verified by SHA-256. Chromium gallery, keyboard, download and layout checks passed at 320, 390, 960 and 1440 px."
+  "verification": "cargo test --workspace --locked passed 545, ignored 4. Format and Clippy passed. All six release assets verified by SHA-256. Chromium gallery, keyboard, download and layout checks passed at 320, 390, 960 and 1440 px.",
+  "created": "2026-12-29T07:32:52Z",
+  "updated": "2026-12-29T09:55:37Z",
+  "description": "Graph usability and desktop interaction overhaul"
 }
