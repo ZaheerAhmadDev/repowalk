@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 //! repowalk GUI entry — eframe shell. OWNER: RSK-14.
 use eframe::egui;
 

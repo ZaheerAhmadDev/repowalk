@@ -1,0 +1,29 @@
+name: Desktop packages
+on:
+  workflow_dispatch:
+  push:
+    branches: ['packages/**']
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, windows-2025, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: cargo build --locked --release -p repowalk-gui -p repowalk-cli
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: debuginfo
+      - run: python scripts/package-desktop.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-${{ matrix.runner }}
+          path: dist/*
+          if-no-files-found: error
