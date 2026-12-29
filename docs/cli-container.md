@@ -11,6 +11,8 @@ docker run --rm --network none "$image" --version
 docker run --rm --network none "$image" --help
 ```
 
+The [publishing run](https://github.com/hassanraza-ai/repowalk/actions/runs/52557843232) tested the packaged CLI on the sample project with networking disabled. To pin the exact image, use `ghcr.io/hassanraza-ai/repowalk-cli@sha256:c6d1a48ef15370c8d579ce8cdfb4224c0c7ea82937e55e04b913f3d1274b4c42`.
+
 From your project directory in a POSIX shell, mount the project read-only. RepoWalk needs an index directory, so this command creates the mount point and keeps the index in memory until the container exits.
 
 ```sh
