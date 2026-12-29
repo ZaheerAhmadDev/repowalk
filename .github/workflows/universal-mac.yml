@@ -1,5 +1,6 @@
 name: Universal Mac download
 on:
+  workflow_call:
   push:
     branches: ['universal/desktop-v*']
 permissions:
@@ -11,12 +12,17 @@ jobs:
       CARGO_PROFILE_RELEASE_STRIP: debuginfo
       MACOSX_DEPLOYMENT_TARGET: '12.0'
     steps:
-      - name: Resolve the existing desktop tag
+      - name: Resolve the source revision
         id: source
-        run: echo "tag=${GITHUB_REF_NAME#universal/}" >> "$GITHUB_OUTPUT"
+        run: |
+          ref=$GITHUB_SHA
+          if [[ $GITHUB_REF == refs/heads/universal/desktop-v* ]]; then
+            ref="refs/tags/${GITHUB_REF_NAME#universal/}"
+          fi
+          echo "revision=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
         with:
-          ref: refs/tags/${{ steps.source.outputs.tag }}
+          ref: ${{ steps.source.outputs.revision }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
@@ -61,6 +67,7 @@ jobs:
           if-no-files-found: error
   attach:
     needs: universal
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || startsWith(github.ref, 'refs/heads/universal/desktop-v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
