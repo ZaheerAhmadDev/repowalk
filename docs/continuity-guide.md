@@ -20,6 +20,8 @@ Choose **Explore dependencies**. The center card is the current file. The left c
 
 ## Follow a call and come back
 
+See [how the map grows as you follow two callers](spatial-map.md#follow-two-callers-in-flask). The first node keeps its place while the blue highlight follows your selection.
+
 Open **Inspector**, choose **Uses**, and select `ensure_sync`. The panel stays on Uses. The next row shows the call to `async_to_sync`. Choose the name to follow it or **L976** to read the call site.
 
 ![Inspector showing app.py, ensure_sync and the call at line 976](assets/continuity/inspector.webp)
