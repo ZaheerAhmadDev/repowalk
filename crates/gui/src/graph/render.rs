@@ -1710,10 +1710,15 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                     && state.layout != GraphLayout::Connections
                 {
                     state.layout = GraphLayout::Connections;
-                    if let Some(id) = app.selection.as_ref().map(|s| match s {
-                        crate::app::Selection::File(p) => format!("file:{p}"),
-                        crate::app::Selection::Symbol(s) => s.clone(),
-                    }) {
+                    if let Some(id) = app
+                        .selection
+                        .as_ref()
+                        .map(|s| match s {
+                            crate::app::Selection::File(p) => format!("file:{p}"),
+                            crate::app::Selection::Symbol(s) => s.clone(),
+                        })
+                        .filter(|id| state.explorer.network.find(id).is_some())
+                    {
                         app.pending_graph_focus = Some(id);
                     }
                 }
@@ -1723,7 +1728,13 @@ pub fn legend(ui: &mut egui::Ui, app: &mut App) {
                 ui.toggle_value(&mut layered, "Layered");
                 if let Some(layout) = filter::resolve_layout_pick(state.layout, force, layered) {
                     if state.layout == GraphLayout::Connections {
-                        if let Some(id) = state.explorer.focus() {
+                        if let Some(id) = state.explorer.focus().filter(|id| match &app.selection {
+                            Some(crate::app::Selection::Symbol(s)) => s == id,
+                            Some(crate::app::Selection::File(path)) => {
+                                id.strip_prefix("file:") == Some(path.as_str())
+                            }
+                            None => false,
+                        }) {
                             app.pending_graph_focus = Some(id);
                         }
                     }

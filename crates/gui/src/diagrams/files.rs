@@ -27,19 +27,19 @@ use repowalk_core::model::{FileEntry, Index};
 // ── Tuning knobs ────────────────────────────────────────────────────────────
 
 /// Card canvas width; body rows scale inside it.
-const CARD_W: f32 = 150.0;
+const CARD_W: f32 = 214.0;
 /// Card header height (the file name strip).
-const HEAD_H: f32 = 16.0;
+const HEAD_H: f32 = 24.0;
 /// One symbol row height.
-const ROW_H: f32 = 11.0;
+const ROW_H: f32 = 17.0;
 /// The LOC footer strip height.
-const FOOT_H: f32 = 11.0;
+const FOOT_H: f32 = 22.0;
 /// Vertical gap between stacked cards.
-const GAP_Y: f32 = 8.0;
+const GAP_Y: f32 = 12.0;
 /// Horizontal gap between module columns.
 const COL_GAP: f32 = 30.0;
 /// Module header strip height.
-const GROUP_HEAD_H: f32 = 20.0;
+const GROUP_HEAD_H: f32 = 28.0;
 /// Cards drawn cap (honesty banner when the repo is bigger).
 const CARD_CAP: usize = 400;
 /// Rows of the file's real symbols shown on the mini-view.
@@ -469,6 +469,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             // Module headers ride their group; dim when no card of the module
             // is lit. (A path's directory IS the module name.)
             for (group, pos) in &lay.headers {
+                if s < 0.55 {
+                    break;
+                }
                 let any_lit = focus.lit.iter().any(|l| module_of(l) == *group);
                 painter.text(
                     state.layer.to_screen(
@@ -476,7 +479,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                             + state.group_offset(&group_id(group)),
                     ) + origin.to_vec2(),
                     Align2::LEFT_TOP,
-                    elide(&format!("{group}/"), 40),
+                    elide(&format!("{group}/"), 27),
                     font(theme::FONT_SMALL * s, true),
                     if focus_now.is_some() && !any_lit {
                         theme::dim_alpha(50)
@@ -565,6 +568,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     egui::StrokeKind::Middle,
                 );
 
+                if s < 0.55 || !crect.intersects(rect) {
+                    continue;
+                }
+                let painter = painter.with_clip_rect(painter.clip_rect().intersect(crect));
                 let pad = theme::space_2() * s;
                 let mut ty = crect.min.y + 3.0 * s;
                 // The head: the real file name (correct name, no ids), stars
@@ -574,7 +581,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     Align2::LEFT_TOP,
                     elide(
                         &format!("{}{}", c.file_name(), if c.entry { " ★" } else { "" }),
-                        24,
+                        22,
                     ),
                     font(theme::FONT_BODY * s, true),
                     if focus_now.is_some() && !lit {
@@ -583,7 +590,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         theme::text_primary()
                     },
                 );
-                ty += HEAD_H.max(15.0) * s.min(1.0) + 1.0 * s;
+                ty += HEAD_H * s;
 
                 // Body rows: the file's real symbols (functions/types).
                 let text_color = |c0: Color32| {
@@ -597,7 +604,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     painter.text(
                         Pos2::new(crect.min.x + pad, ty),
                         Align2::LEFT_TOP,
-                        elide(name, 18),
+                        elide(name, 25),
                         font(theme::FONT_SMALL * s, true),
                         text_color(theme::text_secondary()),
                     );
@@ -608,7 +615,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 }
                 // Filler rows: a stable fraction of the real line count.
                 for i in 0..filler_rows(c.lines) {
-                    let w = (CARD_W - 2.0 * pad) * (0.35 + 0.25 * (i % 3) as f32);
+                    let w = (crect.width() - 2.0 * pad) * (0.35 + 0.25 * (i % 3) as f32);
                     painter.rect_filled(
                         Rect::from_min_size(
                             Pos2::new(crect.min.x + pad, ty + 2.0 * s),

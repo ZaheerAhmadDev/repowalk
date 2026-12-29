@@ -24,9 +24,9 @@ use crate::theme;
 const STATE_ID: &str = "diagrams-types-interact";
 
 // ── Geometry: a fixed grid, so identical input always lays out identically ──
-const BOX_W: f32 = 200.0;
+const BOX_W: f32 = 238.0;
 const BOX_HEAD_H: f32 = 42.0;
-const LINE_H: f32 = 15.0;
+const LINE_H: f32 = 18.0;
 const GAP_X: f32 = 32.0;
 const GAP_Y: f32 = 22.0;
 const GROUP_HEAD_H: f32 = 26.0;
@@ -34,7 +34,7 @@ const GROUP_HEAD_H: f32 = 26.0;
 const FIELD_CAP: usize = 6;
 const METHOD_CAP: usize = 5;
 /// Max characters per rendered text line (painter has no clipping here).
-const TEXT_CHARS: usize = 30;
+const TEXT_CHARS: usize = 28;
 
 /// Legibility cap: draw at most this many type boxes; the header says so.
 pub const NODE_CAP: usize = 200;
@@ -440,6 +440,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             // drag) carries the name with it — own + group offsets then the
             // layer transform, exactly the box placement math.
             for (group, pos) in &lay.headers {
+                if s < 0.55 {
+                    break;
+                }
                 painter.text(
                     state.layer.to_screen(
                         *pos + state.node_offset(&header_id(group))
@@ -558,6 +561,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     egui::StrokeKind::Middle,
                 );
 
+                if s < 0.55 || !brect.intersects(rect) {
+                    continue;
+                }
+                let painter = painter.with_clip_rect(painter.clip_rect().intersect(brect));
                 let Some(node) = analysis.types.iter().find(|t| t.id == b.id) else {
                     continue;
                 };
@@ -575,9 +582,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     name_color,
                 );
                 painter.text(
-                    brect.right_top()
-                        + Vec2::new(-theme::space_2() * s, (theme::space_1() + 1.0) * s),
-                    Align2::RIGHT_TOP,
+                    brect.min + Vec2::new(theme::space_2() * s, 23. * s),
+                    Align2::LEFT_TOP,
                     kind_label(node.kind),
                     font(theme::FONT_SMALL * s, false),
                     if dim {
@@ -595,7 +601,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     }
                 };
                 let x = brect.min.x + theme::space_2() * s;
-                let mut ty = brect.min.y + 20.0 * s;
+                let mut ty = brect.min.y + BOX_HEAD_H * s;
                 let line_h = LINE_H * s;
                 for f in node.fields.iter().take(FIELD_CAP) {
                     painter.text(

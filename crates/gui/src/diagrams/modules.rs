@@ -33,8 +33,8 @@ struct DepFilter {
 }
 
 // ── Geometry: fixed node size, layered grid → deterministic layout ──────────
-const NODE_W: f32 = 184.0;
-const NODE_H: f32 = 48.0;
+const NODE_W: f32 = 220.0;
+const NODE_H: f32 = 56.0;
 const GAP_X: f32 = 64.0;
 const GAP_Y: f32 = 18.0;
 const TEXT_CHARS: usize = 26;
@@ -604,24 +604,27 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     egui::StrokeKind::Middle,
                 );
 
-                let pad = Vec2::new(theme::space_2() * s, (theme::space_1() + 1.0) * s);
+                if s < 0.55 || !brect.intersects(rect) {
+                    continue;
+                }
+                let painter = painter.with_clip_rect(painter.clip_rect().intersect(brect));
+                let pad = Vec2::new(theme::space_2() * s, theme::space_2() * s);
                 painter.text(
                     brect.min + pad,
                     Align2::LEFT_TOP,
-                    elide(&b.id, TEXT_CHARS),
+                    elide(&b.id, if in_cycle { TEXT_CHARS - 3 } else { TEXT_CHARS }),
                     font(theme::FONT_SMALL * s, true),
                     title_color,
                 );
                 painter.text(
-                    brect.right_top()
-                        + Vec2::new(-theme::space_2() * s, (theme::space_1() + 1.0) * s),
+                    brect.right_top() + Vec2::new(-theme::space_2() * s, 28. * s),
                     Align2::RIGHT_TOP,
                     kind_label(b.kind),
                     font(theme::FONT_SMALL * s, false),
                     group_color,
                 );
                 painter.text(
-                    brect.min + Vec2::new(theme::space_2() * s, 20.0 * s),
+                    brect.min + Vec2::new(theme::space_2() * s, 28.0 * s),
                     Align2::LEFT_TOP,
                     format!("{} loc · {} sym", b.loc, b.symbols),
                     font(theme::FONT_SMALL * s, false),
@@ -629,8 +632,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 );
                 if in_cycle {
                     painter.text(
-                        brect.right_bottom()
-                            + Vec2::new(-theme::space_2() * s, -(theme::space_1() + 1.0) * s),
+                        brect.right_top() + Vec2::new(-theme::space_2() * s, theme::space_1() * s),
                         Align2::RIGHT_BOTTOM,
                         "⟳",
                         font(theme::FONT_BODY * s, false),

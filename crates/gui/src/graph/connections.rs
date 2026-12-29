@@ -244,7 +244,11 @@ fn neighborhood(
         let color = colors[side];
         let links = &n.links[side];
         let title = ["Incoming", "Outgoing"][side];
-        let left = origin.x + (side * 2) as f32 * (width + gap);
+        let left = if wide {
+            origin.x + (side * 2) as f32 * (width + gap)
+        } else {
+            origin.x
+        };
         let top = if wide {
             origin.y
         } else {

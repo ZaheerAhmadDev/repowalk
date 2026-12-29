@@ -318,7 +318,16 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
         Selection::Symbol(id) => id,
         Selection::File(p) => format!("file:{p}"),
     });
-    let mut keep: Option<BTreeSet<String>> = focus.as_ref().map(|f| neighborhood(&idx, f));
+    // A file selected in Atlas or Read can be absent from a filtered or
+    // sampled overview. Dimming the entire canvas would hide all its labels.
+    let mut keep = focus
+        .as_ref()
+        .filter(|id| {
+            app.graph_state
+                .as_ref()
+                .is_some_and(|(_, g)| g.g().node_weights().any(|n| &n.payload().id == *id))
+        })
+        .map(|f| neighborhood(&idx, f));
 
     // A resolved trace highlights the PATH, not the neighbourhood: the
     // traversed edges go full-strength ACCENT (selected) and everything off

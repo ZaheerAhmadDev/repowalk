@@ -1620,3 +1620,72 @@ fn atlas_accessible_connection_opens_source() {
     assert_eq!(h.state().open_file.as_deref(), Some("tool.py"));
     assert_eq!(h.state().mode, Mode::Text);
 }
+
+#[test]
+fn narrow_connections_follow_both_directions_and_back() {
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+    let mut index = sample_index();
+    let mut callee = index.symbols[0].clone();
+    callee.id = "src/main.rs:21".into();
+    callee.name = "execute".into();
+    callee.start_line = 21;
+    callee.end_line = 24;
+    index.edges.push(Edge {
+        caller: index.symbols[0].id.clone(),
+        callee: callee.id.clone(),
+        line: 11,
+        kind: EdgeKind::Call,
+        confidence: Confidence::Exact,
+    });
+    index.symbols.push(callee);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(900., 900.))
+        .build_eframe(|cc| App::new(cc));
+    h.state_mut().index = Some(Arc::new(index));
+    h.state_mut()
+        .focus_in_graph(Selection::Symbol("src/main.rs:10".into()));
+    h.run_steps(4);
+    let next = h.get_by_role_and_label(accesskit::Role::Button, "execute");
+    assert!(next.rect().right() <= 900.);
+    next.click();
+    h.run_steps(4);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::Symbol("src/main.rs:21".into()))
+    );
+    assert_eq!(h.state().mode, Mode::Graph);
+    h.get_by_label("‹ Back").click();
+    h.run_steps(4);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::Symbol("src/main.rs:10".into()))
+    );
+    h.get_by_role_and_label(accesskit::Role::Button, "run")
+        .click();
+    h.run_steps(4);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/main.rs"));
+}
+
+#[test]
+fn unrelated_file_selection_does_not_dim_the_entire_graph() {
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+    let mut h = harness();
+    let mut idx = sample_index();
+    idx.edges.push(Edge {
+        caller: idx.symbols[0].id.clone(),
+        callee: "helper".into(),
+        line: 11,
+        kind: EdgeKind::Call,
+        confidence: Confidence::NameOnly,
+    });
+    h.state_mut().index = Some(Arc::new(idx));
+    h.state_mut().set_mode(Mode::Graph);
+    h.state_mut().selection = Some(Selection::File("other.rs".into()));
+    h.run_steps(3);
+    h.get_by_label("Layered").click();
+    h.run_steps(4);
+    let g = &h.state().graph_state.as_ref().unwrap().1;
+    assert_eq!(g.node_count(), 2);
+    assert!(g.g().node_weights().all(|node| !node.display().dimmed));
+}
