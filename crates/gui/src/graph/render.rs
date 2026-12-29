@@ -103,7 +103,7 @@ impl From<NodeProps<NodeInfo>> for WalkNodeShape {
                 node_radius(p.payload.fan_in)
             },
             color: theme::module_color(&p.payload.module),
-            label: p.label.clone(),
+            label: p.payload.label.clone(),
             short: p.payload.short.clone(),
             entrypoint: p.payload.entrypoint,
             dimmed: false,
@@ -278,7 +278,6 @@ impl DisplayNode<NodeInfo, EdgeInfo, Directed, DefaultIx> for WalkNodeShape {
         // is rebuilt whenever its signature changes, so only live geometry and
         // interaction state move here.
         self.pos = state.location();
-        self.label = state.label.clone();
         self.selected = state.selected;
         self.hovered = state.hovered;
     }
@@ -1146,7 +1145,13 @@ pub fn build_graph(idx: &Index, p: &BuildParams) -> BuiltGraph {
 
     let shown_nodes = keep.len();
     BuiltGraph {
-        graph: Graph::from(&pet),
+        // The default transform replaces names with "node <index>". Give the
+        // graph and the custom renderer the same label at every zoom level.
+        graph: egui_graphs::to_graph_custom(
+            &pet,
+            |node| node.set_label(node.payload().label.clone()),
+            egui_graphs::default_edge_transform,
+        ),
         network: std::sync::Arc::new(super::connections::Network::new(
             meta.into_iter().map(|(id, n)| {
                 let source = sym_of.contains_key(id.as_str())
@@ -2369,6 +2374,23 @@ mod tests {
         assert_eq!(id_a, id_b, "cap keeps a deterministic top-fan-in slice");
         // alpha has fan-in 0; beta and gamma each 1 → kept node is a callee.
         assert_eq!(id_a.len(), 1);
+    }
+
+    #[test]
+    fn full_zoom_keeps_indexed_names_after_renderer_updates() {
+        let idx = idx_two_modules();
+        for collapsed in [BTreeSet::new(), BTreeSet::from(["src".to_owned()])] {
+            let built = build_graph(&idx, &params(&collapsed));
+            assert!(built.shown_nodes > 0);
+            for n in built.graph.g().node_weights() {
+                let mut shape = n.display().clone();
+                assert_eq!(n.label(), n.payload().label);
+                assert_eq!(shape.label, n.payload().label);
+                shape.update(n.props());
+                assert_eq!(shape.label, n.payload().label);
+                assert!(!shape.label.starts_with("node "));
+            }
+        }
     }
 
     #[test]
