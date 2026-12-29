@@ -1,0 +1,67 @@
+name: Universal Mac download
+on:
+  push:
+    branches: ['universal/desktop-v*']
+permissions:
+  contents: read
+jobs:
+  universal:
+    runs-on: macos-26-intel
+    env:
+      CARGO_PROFILE_RELEASE_STRIP: debuginfo
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
+    steps:
+      - name: Resolve the existing desktop tag
+        id: source
+        run: echo "tag=${GITHUB_REF_NAME#universal/}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ steps.source.outputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Build both architectures from the tagged source
+        run: |
+          cargo build --locked --release -p repowalk-gui -p repowalk-cli \
+            --target x86_64-apple-darwin --target aarch64-apple-darwin
+          out=target/universal-apple-darwin/release
+          mkdir -p "$out"
+          for exe in repowalk repowalk-gui; do
+            lipo -create "target/x86_64-apple-darwin/release/$exe" "target/aarch64-apple-darwin/release/$exe" -output "$out/$exe"
+            lipo -verify_arch arm64 x86_64 "$out/$exe"
+            codesign --force --sign - "$out/$exe"
+          done
+          python scripts/package-desktop.py --target universal-apple-darwin
+      - name: Check the extracted application and command line
+        run: |
+          tar -xzf dist/RepoWalk-macos-universal.tar.gz
+          cd RepoWalk-macos-universal
+          codesign --verify --deep --strict RepoWalk.app
+          lipo -verify_arch arm64 x86_64 RepoWalk.app/Contents/MacOS/repowalk-gui
+          ./repowalk map sample
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mac-universal
+          path: dist/*
+          if-no-files-found: error
+  attach:
+    needs: universal
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: mac-universal
+      - name: Attach only to the matching draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=${GITHUB_REF_NAME#universal/}
+          sha256sum --check ./*.sha256
+          test "$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" ./RepoWalk-macos-universal.tar.gz*

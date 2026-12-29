@@ -2,6 +2,14 @@
 
 The screenshots in this guide use Flask 3.1.2. To try the same controls on a smaller project, choose the **sample** folder included in the desktop download.
 
+## Try the bundled sample
+
+Open the sample folder and choose **Explore → Graph**. Search for `a.rs` and select the file result. The two arrows show an import cycle between `a.rs` and `b.rs`. Click the center card to read the source, including the line that imports `b`.
+
+| Trace the cycle | Read the file |
+| --- | --- |
+| ![Both import directions between a.rs and b.rs](assets/graph-workspace/sample-graph.webp) | ![The sample a.rs source opened from its center card](assets/graph-workspace/sample-source.webp) |
+
 ## Start at the overview
 
 Open a checkout. Look at the suggested starting file, the number of entry points, and the components with the most source lines. For Flask, choose **Explore dependencies** on `src/flask/app.py`.
