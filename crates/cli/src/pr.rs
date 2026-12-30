@@ -73,6 +73,7 @@ pub fn run(
     metadata: &Path,
     tests: Option<&Path>,
     lcov: Option<(&Path, &str)>,
+    markdown: bool,
 ) -> Result<()> {
     let event = serde_json::from_slice(&read(metadata)?)?;
     let (base, head) = endpoints(&event)?;
@@ -117,6 +118,43 @@ pub fn run(
             json!({"path": change.path, "before": before, "after": after})
         })
         .collect();
+    if markdown {
+        println!("{}", review.markdown());
+        println!("## Evidence limits\n");
+        println!("Direct comparison of the two tips. No tests executed by RepoWalk.\n");
+        if let Some(run) = &tests {
+            println!(
+                "Reported at the head commit · {} passed · {} failed · {} skipped\n",
+                run["passed"], run["failed"], run["skipped"]
+            );
+        } else {
+            println!("No test totals supplied.\n");
+        }
+        if let Some(data) = &coverage {
+            println!("LCOV revision supplied by the importer. File summaries cover only aligned additions. Missing measurements are unknown.\n");
+            println!("{} records outside the reviewed paths.\n", data.unmatched);
+        } else {
+            println!("No LCOV supplied.\n");
+        }
+        if links
+            .iter()
+            .any(|l| l["before"].is_string() || l["after"].is_string())
+        {
+            println!("## Source links in file order\n");
+            for (i, entry) in links.iter().enumerate() {
+                let mut parts = Vec::new();
+                for side in ["before", "after"] {
+                    if let Some(url) = entry[side].as_str() {
+                        parts.push(format!("[{side}]({url})"));
+                    }
+                }
+                if !parts.is_empty() {
+                    println!("- File {} · {}", i + 1, parts.join(" · "));
+                }
+            }
+        }
+        return Ok(());
+    }
     let report = json!({
         "schema": 1,
         "pull_request": pr["number"].as_u64(),
