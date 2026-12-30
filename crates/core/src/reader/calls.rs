@@ -90,6 +90,9 @@ impl Document {
         let row = self.row(src, line);
         for (offset, _) in src.get(row.clone())?.match_indices(name) {
             let n = self.node(row.start + offset)?;
+            if raw(n, src) != name {
+                continue;
+            }
             let Some(fun) = parents(n).find(|f| function(*f) && field(*f, "name") == Some(n))
             else {
                 continue;
@@ -102,6 +105,12 @@ impl Document {
             for param in children(params) {
                 if param.kind() == "self_parameter" {
                     continue;
+                }
+                if matches!(
+                    param.kind(),
+                    "list_splat_pattern" | "dictionary_splat_pattern" | "rest_pattern"
+                ) {
+                    return None;
                 }
                 let ident = field(param, "pattern")
                     .or_else(|| field(param, "name"))
@@ -172,6 +181,16 @@ mod tests {
             "next"
         );
     }
+    #[test]
+    fn reject_stale_name_prefixes_and_rest_parameters() {
+        let renamed = "def payment(amount): return amount";
+        let d = Document::parse("shop.py", renamed);
+        assert!(d.parameters(renamed, 1, "pay").is_none());
+        let rest = "def pay(*amounts): return amounts";
+        let d = Document::parse("shop.py", rest);
+        assert!(d.parameters(rest, 1, "pay").is_none());
+    }
+
     #[test]
     fn no_invented_dynamic_mapping() {
         let dynamic = "def pay(send,amount):\n    send(amount)";

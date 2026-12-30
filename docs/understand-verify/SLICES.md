@@ -40,3 +40,9 @@ The list is in source order, including writes that may be skipped at runtime. In
 In the example above, select `discount` on line 2, choose **Values → Inputs** and **Keep as A for comparison**. The reader restores the full source so you can select `due` on line 5 and choose **Inputs** for B. Expand **A only**, **Shared** or **B only** to see the original lines and open any of them. The shared lines include the parameter and discount. Only B includes the guard and assignment on lines 4 and 5.
 
 **Return to A** reselects the first identifier. **Clear A** discards the comparison. A stays in memory only for this file and buffer version. Changing files or editing the buffer clears it. A shared line can contain different expressions. Partial slices retain their warning.
+
+## Follow a value into a function
+
+Select `total` in a call such as `pay(total)`. In **Values**, choose **Trace parameter uses**. If the unique matching definition is `pay(amount)`, the reader opens `amount` and filters the target to its local uses, assignments and guards. A label identifies the caller, line and parameter pairing. **Back** returns to the selected argument. Choose **Follow argument** instead to inspect the parameter in the full source.
+
+Each trace crosses one boundary. Repeat at the next call to continue. Only plain identifiers in direct positional arguments qualify. Expressions, uncertain receivers, multiple candidate definitions and unsupported parameter patterns cannot establish this mapping. If the target buffer changes between pairing and navigation, pair again. A static name match cannot prove which implementation ran.

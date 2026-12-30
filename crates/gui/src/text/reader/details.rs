@@ -277,7 +277,7 @@ impl Reader {
                 let can_pair = candidates.len() == 1
                     && call.positional
                     && (call.receiver.is_none() || call.owner.is_some());
-                if ui
+                let pair = ui
                     .add_enabled(
                         can_pair,
                         egui::Button::new(if inside {
@@ -289,8 +289,27 @@ impl Reader {
                     .on_disabled_hover_text(
                         "A unique target and direct positional arguments are required",
                     )
-                    .clicked()
-                {
+                    .clicked();
+                let direct = call
+                    .args
+                    .iter()
+                    .find(|arg| arg.contains(&byte))
+                    .filter(|arg| {
+                        self.position.level == 0
+                            && self.report.uses.iter().any(|site| site.range == **arg)
+                    });
+                let trace = self.position.pane == Pane::Values
+                    && inside
+                    && ui
+                        .add_enabled(
+                            can_pair && direct.is_some(),
+                            egui::Button::new("Trace parameter uses"),
+                        )
+                        .on_disabled_hover_text(
+                            "Select a plain identifier in a unique positional call",
+                        )
+                        .clicked();
+                if pair || trace {
                     let Some(text) = target_text(app, s) else {
                         self.message = "Unable to load the target".into();
                         return;
@@ -312,11 +331,30 @@ impl Reader {
                         self.peek = Some((s.id.clone(), pairs));
                         let byte = self.position.anchor.as_ref().unwrap().range.start;
                         if let Some(p) = call.paired(&params, byte) {
+                            let evidence = direct.filter(|_| trace).map(|arg| {
+                                let origin = format!(
+                                    "{} · L{} · {} → {}::{}",
+                                    self.position.anchor.as_ref().unwrap().path,
+                                    self.position.line,
+                                    &src[arg.clone()],
+                                    call.name,
+                                    p.name
+                                );
+                                let uses = other.local_slice(
+                                    &text,
+                                    p.span.start,
+                                    repowalk_core::reader::slice::Direction::Outputs,
+                                );
+                                (origin, uses)
+                            });
                             self.position.pane = Pane::Values;
                             *action = Action::Open(
                                 s.file.clone(),
                                 other.line(p.span.start),
-                                Some(p.span.start),
+                                Some(ArgumentJump {
+                                    parameter: other.anchor(p.span.clone()),
+                                    trace: evidence,
+                                }),
                             );
                         }
                     } else {

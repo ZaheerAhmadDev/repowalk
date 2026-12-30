@@ -62,7 +62,7 @@ pub struct Reader {
     top_line: usize,
     note: String,
     resume: Option<trail::Mark>,
-    pending: Option<usize>,
+    pending: Option<ArgumentJump>,
     reveal: bool,
     pub(crate) drag_start: Option<usize>,
     peek: Option<(String, String)>,
@@ -96,7 +96,10 @@ impl Reader {
         if self.baseline.as_ref().is_some_and(|a| !a.matches(doc)) {
             self.baseline = None;
         }
-        if self.last != self.position.anchor
+        if self
+            .slice
+            .as_ref()
+            .is_some_and(|view| !view.at(&self.position))
             || self.position.pane != Pane::Values
             || self.position.hidden
             || self.position.level != 0
@@ -260,16 +263,25 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         reader.restore = false;
         reader.line(&d, src, line);
     }
+    let mut trace = None;
     if let Some(stop) = reader.resume.take() {
+        reader.pending = None;
         stop.restore(&mut reader, &d, src);
         app.jump_line = None;
-    } else if let Some(b) = reader.pending.take() {
-        reader.select(&d, src.floor_char_boundary(b.min(src.len())), true);
+    } else if let Some(jump) = reader.pending.take() {
+        trace = reader.follow_argument(&d, jump);
         app.jump_line = None;
     } else if let Some(line) = app.jump_line.take() {
         reader.line(&d, src, line);
     }
     reader.prepare(&d, src);
+    if let Some((origin, evidence)) = trace {
+        reader.apply_slice(
+            repowalk_core::reader::slice::Direction::Outputs,
+            evidence,
+            Some(origin),
+        );
+    }
     let before = reader.position.anchor.clone();
     let mut action = Action::None;
     reader.header(ui, &d, src, &idx, &mut action);
@@ -326,15 +338,21 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 app.focus_in_graph(sel)
             }
         }
-        Action::Open(file, line, byte) => {
+        Action::Open(file, line, jump) => {
             app.goto_file(file.clone(), Some(line), Some(Selection::File(file)));
             app.set_mode(Mode::Text);
             app.jump_line = Some(line);
-            reader.pending = byte;
+            reader.pending = jump;
         }
     }
     app.reader = reader;
 }
+/// A target byte is meaningful only in the exact buffer used to pair the call.
+struct ArgumentJump {
+    parameter: Anchor,
+    trace: Option<(String, repowalk_core::reader::slice::Slice)>,
+}
+
 enum Action {
     Ask(bool),
     Mark(trail::Mark),
@@ -343,7 +361,7 @@ enum Action {
     Edit,
     Summary,
     Graph,
-    Open(String, usize, Option<usize>),
+    Open(String, usize, Option<ArgumentJump>),
 }
 
 impl Reader {

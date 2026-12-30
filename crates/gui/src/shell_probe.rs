@@ -2012,6 +2012,51 @@ fn deep_read_compares_slices_and_returns_to_the_original_identifier() {
 }
 
 #[test]
+fn deep_read_traces_parameter_uses_across_files_and_back() {
+    use repowalk_core::{model::FileEntry, parse_rust, reader::Document};
+    let mut h = harness();
+    let mut idx = Index::new(".");
+    let caller = "fn checkout(total: usize) { pay(total); }";
+    let target =
+        "fn pay(amount: usize) {\n    let tax = amount * 2;\n    audit();\n    send(tax);\n}";
+    let app = h.state_mut();
+    for (file, text) in [("shop.rs", caller), ("pay.rs", target)] {
+        let (symbols, calls, _) = parse_rust::extract(text, file);
+        idx.symbols.extend(symbols);
+        idx.call_sites.extend(calls);
+        idx.files.push(FileEntry {
+            path: file.into(),
+            lang: "rust".into(),
+            lines: text.lines().count(),
+            mtime: 0,
+            is_entrypoint: false,
+        });
+        app.editor_buffers.insert(file.into(), text.into());
+    }
+    app.index = Some(Arc::new(idx));
+    app.show_sidebar = false;
+    app.select(Selection::File("shop.rs".into()));
+    let at = caller.rfind("total").unwrap();
+    let origin = Document::parse("shop.rs", caller).anchor(at..at);
+    app.reader.position.anchor = Some(origin.clone());
+    app.reader.position.line = 1;
+    h.run_steps(3);
+    h.get_by_label("Values").click_accesskit();
+    h.run_steps(3);
+    h.get_by_label("Trace parameter uses").click_accesskit();
+    h.run_steps(4);
+    let anchor = h.state().reader.position.anchor.as_ref().unwrap();
+    assert_eq!(anchor.path, "pay.rs");
+    assert_eq!(anchor.range.start, target.find("amount").unwrap());
+    assert!(h.query_by_label("Local slice · 3 lines").is_some());
+    assert!(h.query_by_label_contains("total → pay::amount").is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(4);
+    assert_eq!(h.state().reader.position.anchor, Some(origin));
+    assert!(h.query_by_label("Local slice · 3 lines").is_none());
+}
+
+#[test]
 fn deep_read_maps_atlas_arguments_and_restores_the_call() {
     use repowalk_core::{model::FileEntry, parse_rust, reader::Document};
     let mut h = harness();

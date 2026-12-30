@@ -7,6 +7,7 @@ pub(super) struct View {
     direction: Direction,
     pub(super) evidence: Slice,
     comparison: Option<[Vec<usize>; 3]>,
+    origin: Option<String>,
 }
 
 fn label(direction: Direction) -> &'static str {
@@ -18,6 +19,10 @@ fn label(direction: Direction) -> &'static str {
 }
 
 impl View {
+    pub(super) fn at(&self, pos: &Position) -> bool {
+        pos.anchor.as_ref() == Some(&self.anchor)
+    }
+
     pub(super) fn matches(&self, doc: &Document) -> bool {
         self.anchor.version == doc.version && self.anchor.path == doc.path
     }
@@ -48,18 +53,46 @@ impl Reader {
         }
     }
 
+    pub(super) fn follow_argument(
+        &mut self,
+        doc: &Document,
+        jump: ArgumentJump,
+    ) -> Option<(String, Slice)> {
+        let target = jump.parameter;
+        if doc.path != target.path || doc.version != target.version {
+            self.message = "Target changed. Pair the call again before following it.".into();
+            return None;
+        }
+        self.select(doc, target.range.start, true);
+        jump.trace
+    }
+
     fn show_slice(&mut self, doc: &Document, src: &str, direction: Direction) {
         let Some(anchor) = &self.position.anchor else {
             return;
         };
         let slice = doc.local_slice(src, anchor.range.start, direction);
+        self.apply_slice(direction, slice, None);
+    }
+
+    pub(super) fn apply_slice(
+        &mut self,
+        direction: Direction,
+        slice: Slice,
+        origin: Option<String>,
+    ) {
+        let Some(anchor) = &self.position.anchor else {
+            return;
+        };
         if slice.lines.is_empty() {
+            self.message = "No local slice available for this selection.".into();
             return;
         }
         self.visible.clone_from(&slice.lines);
         self.slice = Some(View {
             anchor: anchor.clone(),
             direction,
+            origin,
             comparison: self.baseline.as_ref().map(|first| first.compare(&slice)),
             evidence: slice,
         });
@@ -125,6 +158,10 @@ impl Reader {
                 }
             });
             if let Some(slice) = &self.slice {
+                if let Some(origin) = &slice.origin {
+                    ui.label(origin);
+                    ui.weak("Static argument mapping. Use Back to return to the call.");
+                }
                 ui.weak("Possible local assignments in source order. ? marks a guard. Aliases, calls and loop iterations may hide other paths.");
                 if slice.evidence.partial {
                     ui.colored_label(t::warning(), "Partial slice · syntax or analysis limit");
@@ -141,6 +178,25 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn changed_callee_cannot_reuse_parameter_offsets_or_slices() {
+        let src = "fn pay(amount: usize) { send(amount); }";
+        let doc = Document::parse("pay.rs", src);
+        let at = src.find("amount").unwrap();
+        let jump = ArgumentJump {
+            parameter: doc.anchor(at..at + 6),
+            trace: Some((
+                "checkout".into(),
+                doc.local_slice(src, at, Direction::Outputs),
+            )),
+        };
+        let changed = Document::parse("pay.rs", "fn pay() {}");
+        let mut reader = Reader::default();
+        assert!(reader.follow_argument(&changed, jump).is_none());
+        assert!(reader.position.anchor.is_none());
+        assert!(reader.message.contains("Target changed"));
+    }
 
     #[test]
     fn slice_navigation_restores_rows_and_keeps_existing_folds() {
