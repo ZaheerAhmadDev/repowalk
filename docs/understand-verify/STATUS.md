@@ -42,7 +42,7 @@ See the [desktop and CLI review guide](REVIEW.md).
 | --- | --- |
 | Working-tree and branch comparisons | Working tree, index and Git revisions are selectable. Preserve snapshot identity for every new evidence source. |
 | Behavioral change detection | Changed guards and calls are surfaced. Expand regression cases for early returns and exception paths. |
-| Change impact | Impact identifies potential callers. Separate exact and tentative matches in exported findings. |
+| Change impact | CLI `impact --evidence` separates exact and inferred counts along a witness. Add confidence to other exports. |
 | New dependency identification | Direct package.json changes are covered. Add other manifests and keep ambiguous specifications explicit. |
 | Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Evaluate mixed instructions and link specific conflicting findings. |
 | Visual before-and-after comparisons | Before and after source and project maps are available. Test preservation of selected evidence across changed and moved code. |
@@ -88,7 +88,7 @@ See [Notebook](MEMORY.md), [local history](../../crates/gui/src/atlas/review.rs)
 | Git history intelligence | Review lists recent commits and can compare revisions. Add evidence-based evolution summaries for the current selection. |
 | VS Code extension | [Local extension](../../editors/vscode/README.md) opens indexed lines and local reports. Verify in a live host, then add range explanation and reverse navigation. |
 | Read-only MCP server | [Snapshot server](../../integrations/mcp/README.md) serves six bounded metadata tools. Verify client integration and extend offline analysis coverage. |
-| GitHub pull request import | Open. Start with user-supplied pull request metadata and local Git revisions to keep review offline. |
-| CI reports | Review can inspect selected LCOV records. Add reproducible CI review output with test, revision and uncertainty fields. |
+| GitHub pull request import | CLI `review-pr` reads endpoint metadata offline. Add a desktop entry point and exact source links. |
+| CI reports | Desktop reads selected LCOV records. CLI `review-pr` accepts revision-matched test totals. Connect per-line evidence and verify provider formats. |
 | Shareable guided investigations | Local stops exist. Export an ordered redacted trail and validate source anchors on import. |
 | Improved optional model integration | Model controls include prompt review and citation checks. Integrate only explicitly selected evidence and retain offline workflows. |
