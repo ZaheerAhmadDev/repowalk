@@ -108,7 +108,10 @@ impl Reader {
                 let input = &src[range.clone()];
                 let text = &input[..input.floor_char_boundary(8192)];
                 let active = line == self.position.line;
-                let guard = self.slice.as_ref().is_some_and(|s| s.guards.contains(&line))
+                let guard = self
+                    .slice
+                    .as_ref()
+                    .is_some_and(|s| s.guards.contains(&line))
                     || self
                         .report
                         .guards

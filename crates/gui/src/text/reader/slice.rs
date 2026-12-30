@@ -24,10 +24,7 @@ impl Reader {
     }
 
     pub(super) fn slice_controls(&mut self, ui: &mut Ui, doc: &Document, src: &str) {
-        if self.report.scope.is_none()
-            || self.report.uses.is_empty()
-            || self.position.level != 0
-        {
+        if self.report.scope.is_none() || self.report.uses.is_empty() || self.position.level != 0 {
             return;
         }
         t::section_header(ui, "Local slice");
