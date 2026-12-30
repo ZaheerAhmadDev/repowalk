@@ -679,6 +679,11 @@ mod tests {
         let disk = report(Target::Worktree);
         assert!(disk.requirements[0].leads.is_empty());
         assert!(disk.markdown().contains("+ Package basket"));
+        let composer = sub.join("composer.json");
+        fs::write(&composer, r#"{"require":{"vendor/cart":"^1"}}"#).unwrap();
+        run(&["add", "part/composer.json"]);
+        let staged = report(Target::Staged);
+        assert!(staged.markdown().contains("+ Package vendor/cart (require)"));
         fs::remove_dir_all(root).unwrap();
     }
 }
