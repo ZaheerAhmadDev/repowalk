@@ -156,9 +156,54 @@ pub(super) fn is_local(n: Node) -> bool {
         })
 }
 
+const MEMBER_WRITE: &str = "Field or index write";
+const MEMBER_UPDATE: &str = "Field or index read and write";
+
+impl Site {
+    pub fn writes_member(&self) -> bool {
+        matches!(self.label, MEMBER_WRITE | MEMBER_UPDATE)
+    }
+}
+
+// Follow only the base operand. In cart.items[key].price = value, neither
+// key nor value is the object being written through.
+fn member_access(n: Node) -> Option<&'static str> {
+    let mut access = n;
+    while let Some(parent) = access.parent() {
+        let base = match parent.kind() {
+            "member_expression" | "subscript_expression" | "attribute" => field(parent, "object"),
+            "field_expression" | "subscript" => field(parent, "value"),
+            "index_expression" => parent.named_child(0),
+            _ => break,
+        };
+        if base != Some(access) {
+            break;
+        }
+        access = parent;
+    }
+    if access == n {
+        return None;
+    }
+    let parent = access.parent()?;
+    let target = field(parent, "left") == Some(access);
+    Some(match parent.kind() {
+        "assignment" | "assignment_expression" if target => MEMBER_WRITE,
+        "compound_assignment_expr" | "augmented_assignment" if target => MEMBER_UPDATE,
+        "augmented_assignment_expression" if target => MEMBER_UPDATE,
+        "update_expression" => MEMBER_UPDATE,
+        "call" | "call_expression" if field(parent, "function") == Some(access) => {
+            "Method call · mutation unknown"
+        }
+        _ => "Field or index read",
+    })
+}
+
 fn classify(n: Node) -> &'static str {
     if declaration(n).is_some() {
         return "Binding";
+    }
+    if let Some(label) = member_access(n) {
+        return label;
     }
     for p in parents(n).skip(1) {
         match p.kind() {
@@ -360,6 +405,34 @@ mod tests {
         let d = Document::parse(path, text);
         d.report(text, text.find(needle).unwrap())
     }
+    #[test]
+    fn follows_only_the_base_of_nested_writes_and_keeps_calls_uncertain() {
+        for (path, src) in [
+            (
+                "a.rs",
+                "fn f(cart: Cart, k: usize){cart.items[k].cost = 1; cart.tax += 2; cart.save();}",
+            ),
+            (
+                "a.py",
+                "def f(cart, k):\n    cart.items[k].cost = 1\n    cart.tax += 2\n    cart.save()",
+            ),
+            (
+                "a.ts",
+                "function f(cart: Cart, k: number){cart.items[k].cost = 1; cart.tax++; cart.save();}",
+            ),
+        ] {
+            let r = at(path, src, "cart");
+            let writes = r.uses.iter().filter(|s| s.writes_member()).count();
+            assert_eq!(writes, 2, "{path}");
+            assert_eq!(r.uses[1].label, MEMBER_WRITE);
+            assert_eq!(r.uses[2].label, MEMBER_UPDATE);
+            assert_eq!(r.uses[3].label, "Method call · mutation unknown");
+            let key = at(path, src, "k]");
+            assert!(!key.uses.is_empty());
+            assert!(!key.uses.iter().any(Site::writes_member));
+        }
+    }
+
     #[test]
     fn shadow_and_early_return() {
         let src = "fn f(x:i32){ if x==0 {return;} { let x=42; emit(x); } use_it(x); }";

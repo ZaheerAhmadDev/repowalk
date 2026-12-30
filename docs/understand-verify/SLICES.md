@@ -28,3 +28,9 @@ repowalk trace-value due --at checkout.py:5 --direction uses --json
 The first lists lines 1, 2, 4 and 5. The second reports lines 4, 5, 6 and 7 with line 4 in `guards`. Omit `--direction` for both. The JSON `partial` flag signals a syntax or traversal limit. Even a complete traversal describes possible local dependencies only.
 
 Use a project-relative path and a one-based line number. If a name appears twice on one line, pass `--column` with its one-based starting character, counting Unicode code points. Matches inside strings and comments are ignored. The optional final argument sets the project root. The command reads a single UTF-8 file up to 2 MiB and prints locations without source excerpts.
+
+## Inspect local state
+
+Select `cart` in `cart.items[key].cost = price`. **Values** identifies the field write on `cart` and leaves `key` and `price` as inputs. Direct compound updates such as `cart.tax += 2` read and write the field. A method call such as `cart.save()` is marked as a call with unknown mutation.
+
+The list is in source order, including writes that may be skipped at runtime. Input slices include earlier direct writes through the selected binding. They do not establish the precise field value, track arbitrary aliases or infer changes made by the method body.

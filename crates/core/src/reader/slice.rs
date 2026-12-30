@@ -52,9 +52,9 @@ impl Document {
                 }
                 sites.retain(|s| {
                     if backwards {
-                        s.range.start == token.start_byte()
-                            || (s.range.start < token.start_byte()
-                                && matches!(s.label, "Binding" | "Write"))
+                        let write = s.writes_member() || matches!(s.label, "Binding" | "Write");
+                        let at = token.start_byte();
+                        s.range.start == at || (s.range.start < at && write)
                     } else {
                         s.range.start >= token.start_byte()
                     }

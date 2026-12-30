@@ -145,7 +145,13 @@ impl Reader {
                         ui.weak("Inputs can be transformed. Select a related value to continue.");
                         self.sites(ui,d,src,&self.report.transfers.clone());
                     }
-                    t::section_header(ui,"Local occurrences");
+                    let writes=self.report.uses.iter().filter(|s|s.writes_member()).count();
+                    if writes>0{
+                        t::section_header(ui,"Local state in source order");
+                        ui.weak(format!("{writes} direct field or index writes. Method calls and aliases may also change state."));
+                    }else{
+                        t::section_header(ui,"Local occurrences");
+                    }
                     if self.report.uses.is_empty(){ui.weak("Select an identifier to see local uses. Dynamic aliases are unverified.");}
                     self.sites(ui,d,src,&self.report.uses.clone());
                 }
