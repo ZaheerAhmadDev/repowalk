@@ -8,10 +8,10 @@ The checklist compares local words in paths and changed facts. It flags common E
 repowalk review --base main --prompt ../requirements.txt --format markdown
 repowalk review --base main --target HEAD --format json
 repowalk review --staged
-repowalk impact --base main --target HEAD
+repowalk impact --base main --target HEAD --evidence
 ```
 
-Redirect output outside the project when comparing the working tree. The file limit is 80, the prompt limit is 32 nonempty lines of 200 characters each and findings are capped at 60 per file. Large or binary files may have no preview. Test paths only establish changes to likely test files. Inspect a separately recorded run for actual hits. Neither command executes the project. The impact graph includes tentative name matches.
+Redirect output outside the project when comparing the working tree. The file limit is 80, the prompt limit is 32 nonempty lines of 200 characters each and findings are capped at 60 per file. Large or binary files may have no preview. Test paths only establish changes to likely test files. Inspect a separately recorded run for actual hits. Neither command executes the project. The impact graph includes tentative name matches. `--evidence` prints one shortest target-side path for each affected entry point. Counts describe all exact and inferred links between each pair of files. A mixed pair can contain both. A zero-hop entry point changed directly. File-level links alone do not establish a runtime chain.
 
 ## Direct package changes
 
