@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RepoWalk · Code reader concept</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0d121b;--p:#131b28;--edge:#293548;--muted:#a2b3c9;--blue:#88c4ff;--mint:#74e0c1;--amber:#ffca84;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+body{margin:0;background:#0a1018;color:#e7effa;font:14px/1.55 system-ui,sans-serif}
+button,select,a{color:inherit;font:inherit}button,select{background:#1a2637;border:1px solid #32435b;border-radius:7px;padding:7px 11px;cursor:pointer}button:hover:not(:disabled),select:hover{background:#253953;border-color:#587da6}button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #f8cc85;outline-offset:2px}button[aria-pressed=true]{color:var(--blue);background:#1a3550;border-color:#365d88}a{color:var(--blue);text-underline-offset:4px;text-decoration:none}a:hover{text-decoration:underline}
+header,.linebar,.rail,.brand,.horizontal,.top,.tabs,.nav{display:flex;align-items:center;gap:10px}header{background:var(--p);border-bottom:1px solid var(--edge);height:66px;justify-content:space-between;padding:0 3.5vw}.brand{font-size:20px;font-weight:650;letter-spacing:-.7px}.brand svg{width:28px}.brand span{margin-left:6px;border-left:1px solid #435169;padding-left:17px;color:#b2c4da;font-size:15px;font-weight:450;letter-spacing:0}
+small,.dim,.explain p{color:var(--muted)}.label,small{font:12px/1.55 var(--mono)}.label{font-size:11px;text-transform:uppercase;letter-spacing:1.25px;color:var(--mint);font-weight:bold}.mint{color:var(--mint)}.blue{color:var(--blue)}
+main{margin:0 auto;max-width:1730px;padding:22px 3.5vw 40px}.rail{margin:0 0 17px;flex-wrap:wrap}.rail button{height:32px;padding:3px 9px}.nav{gap:5px}.path{font:13px var(--mono);color:var(--muted);padding-left:5px}.path strong{color:#e1edff}.rail a{margin-left:auto;font-size:13px}
+.workspace{display:grid;grid-template-columns:185px minmax(0,1fr) minmax(312px,27%);background:var(--p);border:1px solid var(--edge);border-radius:13px;overflow:hidden}
+nav{padding:20px 12px;border-right:1px solid var(--edge)}nav .label{margin:0 6px 17px}.tree{padding:8px 7px;font:13px var(--mono);color:#d1def1}.tree button{display:block;margin-top:6px;padding:9px 6px;width:100%;text-align:left;background:none;border-color:transparent;font-size:13px;white-space:nowrap}.tree button:before{content:'ƒ';font-weight:bold;margin-right:10px;color:#8dc2ff}.tree button span{float:right;color:var(--muted);font-size:11px;margin-top:1px}.tip{margin:24px 5px 0;padding-top:18px;border-top:1px solid var(--edge);font-size:13px;color:var(--muted)}.tip strong{display:block;color:#d7e6fb;margin-bottom:7px}
+.center{background:var(--bg);min-width:0}.linebar{height:54px;padding:0 18px;border-bottom:1px solid var(--edge);justify-content:space-between}.linebar strong{font:600 15px var(--mono)}.linebar small{font-size:12px}.scroll{overflow:auto;padding:16px 0;max-height:502px;background:#0e1520;scrollbar-color:#344968 transparent}
+#source{min-width:max-content}.row{display:flex;position:relative;gap:0;line-height:26px;align-items:center;font:clamp(12px,1vw,15px)/27px var(--mono);padding-right:18px;border-left:3px solid transparent}.row .num{background:none;color:#788ca5;border:0;border-radius:0;width:48px;text-align:right;padding:0 12px 0 0;font:12px/27px var(--mono);margin-right:15px;border-right:1px solid #263449}.row:hover{background:#182538}.row.picked{background:#1c3854;border-left-color:#80beff}.row.picked .num{color:#b8dfff}.row.guard{background:#142b2e;border-left-color:#398c76}.row.guard .num{color:var(--mint)}.row code{white-space:pre;cursor:pointer;font:inherit}.kw{color:#c9adff}.func{color:#86c8ff}.lit{color:#ffc886}.typ{color:var(--mint)}.comment{color:#869eb3}.token{border:0;border-radius:4px;padding:0;font:inherit;background:none;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px;text-decoration-color:#80b4d5}.token.active{background:#265d8b;color:#fff;box-shadow:0 0 0 2px #4079a8;text-decoration:none}
+.peek{border-top:1px solid var(--edge);padding:16px 18px 18px;background:#101a27}.peek .top,.explain .top{justify-content:space-between}.peek pre{background:#0c121b;border:1px solid var(--edge);padding:12px 14px;color:#d0e6fa;font:13px/1.65 var(--mono);overflow:auto;border-radius:8px;margin:12px 0}.peek .dim{font-size:13px}.peek button{font-size:13px;margin-left:auto;border-color:#3b638e;color:#c2dfff}.arrow{color:var(--muted)}.trail{padding:13px 17px;border-top:1px solid var(--edge);font:12px var(--mono);display:flex;align-items:center;gap:8px;flex-wrap:wrap}.trail button{padding:5px 7px;color:var(--blue);background:none;border:1px solid #354a62}.trail span{color:var(--muted)}
+aside{min-width:0;border-left:1px solid var(--edge)}.tabs{padding:10px 12px;gap:2px;border-bottom:1px solid var(--edge);min-height:54px}.tabs button{background:none;border:1px solid transparent;padding:6px 9px;font-size:13px}.explain{padding:20px}.explain h2{font-size:21px;letter-spacing:-.6px;line-height:1.3;margin:7px 0 8px}.explain p{margin:8px 0 14px;font-size:14px;color:#c0cee2}.explain h3{font-size:13px;margin:20px 0 8px}.explain .step{width:100%;padding:9px 10px;border:1px solid #324156;background:#182334;display:flex;align-items:center;gap:12px;text-align:left;margin:5px 0;border-radius:7px;font-size:13px}.step b{font:12px var(--mono);color:var(--mint);white-space:nowrap}.step i{margin-left:auto;color:#7b9abf;font-style:normal}.explain code{color:#b7d9ff;font:13px var(--mono)}.warn{color:var(--amber)}.note{border-left:2px solid var(--amber);background:#27242a;padding:12px 14px;font-size:13px;color:#dacbb9;margin-top:20px}.note strong{color:var(--amber);display:block;margin-bottom:6px}.explain a{font-size:13px}.explain select{display:block;width:100%;margin:12px 0}.explain .answer{padding:14px;background:#152c2b;color:#a9ebd7;border-radius:8px}.bottom{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:14px 2px;color:var(--muted);font-size:13px}.bottom a{white-space:nowrap}.context{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:12px}.context button{font:12px var(--mono);padding:6px 9px}.pill{color:#b6c9e1}kbd{font:12px var(--mono);border:1px solid #3d506b;padding:1px 4px;border-radius:4px}
+@media(max-width:1240px){main{padding:16px 2vw}.workspace{grid-template-columns:minmax(0,1fr) 332px}nav{grid-column:1/-1;display:flex;align-items:center;gap:10px;border:0;border-bottom:1px solid var(--edge);padding:8px 13px}nav .label{margin:0}.tree{display:flex;gap:8px;align-items:center;padding:0}.tree button{margin:0;width:auto}.tree button span,.tip{display:none}}
+@media(max-width:910px){.workspace{grid-template-columns:1fr}.rail .path{order:3;width:100%;overflow-wrap:anywhere}.brand span{display:none}.tree .file{display:none}nav{overflow:auto}.top{flex-wrap:wrap}.bottom{flex-direction:column}.explain{padding:17px}aside{border:0;border-top:1px solid var(--edge)}main{padding:14px 3vw}.row{font:12px/24px var(--mono)}.row .num{width:33px;padding-right:6px;margin-right:9px}header .label{font-size:10px}.peek{padding:12px}.peek pre{white-space:pre-wrap;overflow-wrap:anywhere}.peek button{margin-left:0}.scroll{max-height:370px}.rail{gap:9px}.tabs{flex-wrap:wrap}.tree button{font-size:12px}.linebar{padding:0 12px}.linebar small{font-size:11px}nav .label{display:none}.tree{gap:0}.tree button:before{margin-right:4px}}
+@media(max-width:700px){#source{min-width:0}.row{align-items:flex-start;padding-right:6px}.row code{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}.row .num{flex-shrink:0}.row .token{display:inline}.scroll{max-height:53vh}.tree button{padding:5px 6px}}
+</style></head>
+<body><header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 38 38" fill="#73bcff"><path d="M30 6 7 19l23 13" stroke="#73bcff" stroke-width="4" fill="none"/><circle cx="7" cy="19" r="6"/><circle cx="30" cy="6" r="6"/><circle cx="30" cy="32" r="6"/></svg>
+RepoWalk <span>Code reader</span></div><div class="label">Interactive concept</div></header>
+<main>
+<div class="rail"><div class="nav"><button id="back" title="Go back" aria-label="Back">←</button><button id="forward" title="Go forward" aria-label="Forward">→</button></div><div class="path">repowalk / crates / gui / src / atlas / <strong id="filename"></strong></div><a id="github" target="_blank" rel="noopener">View on GitHub →</a></div>
+<div class="workspace">
+<nav><div class="label">Reading path</div><div class="tree"><span class="file">⌄ mod.rs</span><button data-fn="go">go<span>84</span></button></div><div class="tree"><span class="file">⌄ spatial.rs</span><button data-fn="follow">follow<span>34</span></button><button data-fn="link">link<span>45</span></button></div><div class="tip"><strong>Try this</strong>Inspect line 88. Select <code>id</code> to see where the value goes. Open the method, then go Back to the same argument.</div><div class="tip"><strong>Source key</strong><span class="mint">▏</span> Required condition<br><span class="blue">▏</span> Selected line<br><br><kbd>↑</kbd> <kbd>↓</kbd> Move by line</div></nav>
+<section class="center"><div class="linebar"><strong id="symbol"></strong><small id="range"></small></div><div class="scroll" id="scroll"><div id="source"></div></div><div class="peek" id="peek"></div><div class="trail" id="trail"></div></section>
+<aside><div class="tabs"><button data-tab="Line">Line</button><button data-tab="Values">Values</button><button data-tab="Function">Function</button><button data-tab="What if">What if</button></div><div class="explain" id="details" aria-live="polite"></div></aside>
+</div><div class="bottom"><span>Real source at 5190f7a · Three connected Rust methods. Explanations are hand-written. What if uses illustrative inputs.</span><a href="https://github.com/hassanraza-ai/repowalk/commit/90d7829" rel="noopener" target="_blank">Inspect the change →</a></div>
+</main>
+<script>
+const src={"go": {"file": "mod.rs", "start": 84, "lines": ["fn go(&mut self, id: usize) {", "    if id != self.current {", "        if let Some((old, filter, view)) = &self.cached {", "            if *old == self.current && *filter == self.filter {", "                self.spatial.follow(*old, id, view);", "            }", "        }", "        self.camera = Default::default();", "        self.drill = false;", "        self.current = id;", "        self.section = 0;", "    }", "}"]}, "follow": {"file": "spatial.rs", "start": 34, "lines": ["pub fn follow(&mut self, from: usize, to: usize, view: &View) {", "    if self.focus != Some(from) {", "        return;", "    }", "    for incoming in [true, false] {", "        if let Some(&evidence) = view.links.get(&(incoming, to)) {", "            self.link(from, to, incoming, evidence);", "        }", "    }", "}"]}, "link": {"file": "spatial.rs", "start": 45, "lines": ["fn link(&mut self, id: usize, next: usize, incoming: bool, evidence: (usize, usize)) {", "    if id == next {", "        return;", "    }", "    if !self.slots.contains_key(&next) {", "        if self.slots.len() >= LIMIT {", "            self.limited = true;", "            return;", "        }", "        let (x, y) = self.slots[&id];", "        let col = if incoming { x - 1 } else { x + 1 };", "        // Alternate above and below the parent, never reflow older siblings.", "        let slot = (0..)", "            .flat_map(|d| [(col, y + d), (col, y - d)])", "            .find(|s| self.occupied.insert(*s))", "            .unwrap();", "        self.slots.insert(next, slot);", "    }", "    let pair = if incoming { (next, id) } else { (id, next) };", "    self.links.insert(pair, evidence);", "}"]}},rev="5190f7a1d4423a46013492e3f80e5ca103c319aa",root="https://github.com/hassanraza-ai/repowalk/blob/"+rev+"/crates/gui/src/atlas/";
+const $=id=>document.getElementById(id), esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const methods={go:['Atlas::go',88,'Change the selection','A new selection may extend the Inspector map before it becomes current. The ordinary Atlas camera and drill state reset.','84 id enters the function|85 Skip the current selection|88 Try to preserve the link|93 Change the selection'],follow:['Map::follow',40,'Keep the matching connection','The old focus must agree. For both possible directions, look for evidence of a connection to the selected node. Each match is passed to link.','34 Receive the old and new IDs|35 Check the focus|39 Look up evidence|40 Record the match'],link:['Map::link',61,'Place a neighbor once','New nodes get a free position beside the existing symbol. Known nodes keep their position. Store the evidence in the direction of the call.','46 Skip a self-link|49 Check for an existing slot|50 Enforce the map limit|61 Place the new neighbor|64 Store the connection']};
+const text={
+84:['Request a destination','The caller supplies a node ID. The method can change the Atlas in place.'],
+85:['Ignore a repeated selection','If the requested node is already current, the method makes no changes.'],
+86:['Borrow the saved view','The cached tuple contains the previous node, its filters and a shared view. If the cache is empty, continue at line 91.'],
+87:['Reject stale evidence','The cached node and filters must both match. A mismatch skips the link lookup but still lets you navigate.'],
+88:['Try to keep the link','Before switching nodes, ask the Inspector map to retain the connection between the previous node and the one you selected. The method can still decline to add a link.'],
+91:['Reset the Atlas camera','This is the ordinary Atlas camera. The Inspector map keeps a separate camera, which is why this reset need not recenter it.'],
+92:['Leave drill-down mode','The next selection starts outside drill-down. This is independent of Inspector zoom.'],
+93:['Commit the selection','The requested node becomes current even if no saved view matched. The previous value was still available at line 88.'],
+94:['Reset the section','The section index returns to zero for the new selection.'],
+34:['Accept the call','The argument names change here. The old ID becomes from, the chosen ID becomes to, and the borrowed view supplies evidence.'],
+35:['Check the original focus','If the map is focused on another node, the method returns without touching it.'],
+36:['Stop this attempt','Control returns to Atlas::go. The rest of its navigation work can still run.'],
+38:['Check both directions','First look for an incoming edge, then an outgoing edge. A pair of functions may call one another.'],
+39:['Find the supporting evidence','Use the direction and destination as a lookup key. A missing direction adds nothing.'],
+40:['Record one connection','The two IDs, direction and evidence are passed to the map. Existing positions are reused.'],
+45:['Receive the endpoints','Here id is the original node and next is the chosen neighbor. The meaning of id differs from Atlas::go.'],
+46:['Check for a self-link','When the two IDs match, this function skips recording a connection.'],
+47:['Return immediately','Neither the layout nor the evidence table changes on this path.'],
+49:['Reuse a known position','Only unplaced neighbors enter this block. An existing neighbor goes straight to the evidence update at line 63.'],
+50:['Check available space','The source sets LIMIT to 300 nodes. A new neighbor at capacity cannot be inserted here.'],
+51:['Mark the map as full','The interface can use this flag to tell the reader the map reached its limit.'],
+52:['Stop at capacity','No slot or evidence is added for this new neighbor.'],
+54:['Read the origin slot','The map expects the original node to have a position. Indexing would panic if that invariant failed.'],
+55:['Choose a column','An incoming neighbor belongs one column to the left. An outgoing one belongs one column to the right.'],
+56:['Read the layout rule','The comment explains the intended behavior. Lines 57–61 implement it.'],
+57:['Search outward','Try increasing distances from the original row until an unoccupied slot is found.'],
+58:['Try both directions','For each distance, try a row below the parent and a row above it.'],
+59:['Reserve the first free slot','A successful insertion into the occupied set marks a position as taken and ends the search.'],
+60:['Extract the position','The algorithm assumes it will find a free row. This unwrap relies on that assumption.'],
+61:['Place the new neighbor','Store this node’s grid position. Existing neighbors never reach this line, so their positions stay fixed.'],
+63:['Restore call direction','For an incoming connection, the neighbor calls the origin. Reverse the endpoints to store caller first.'],
+64:['Save the evidence','Insert or replace the evidence for this ordered pair of nodes. Position and evidence are stored separately.']};
+const values={
+destination:{title:'Selected node',desc:'One ID travels through three arguments. Watch its name change. The next method also has an id, but that name refers to the origin.',stops:[['go',84,'id','Function input'],['go',88,'id','Second argument'],['follow',34,'to','Destination parameter'],['follow',40,'to','Second argument'],['link',45,'next','Neighbor parameter'],['link',61,'next','Position key']]},
+origin:{title:'Previous node',desc:'The saved ID must agree with the current selection. After dereferencing, it becomes the first argument of both calls.',stops:[['go',86,'old','Borrow from cache'],['go',87,'old','Check current ID'],['go',88,'old','Pass the old ID'],['follow',34,'from','Origin parameter'],['follow',40,'from','First argument'],['link',45,'id','Origin parameter'],['link',54,'id','Read its position']]},
+view:{title:'Saved view',desc:'The cache holds a shared view. The callee borrows it and uses the link table to find matching evidence.',stops:[['go',86,'view','Borrow cached view'],['go',88,'view','Third argument'],['follow',34,'view','Borrowed view'],['follow',39,'view','Read its links']]},
+evidence:{title:'Source evidence',desc:'Only a successful lookup reaches the map. The evidence is stored against the directed pair of nodes.',stops:[['follow',39,'evidence','Match in the view'],['follow',40,'evidence','Fourth argument'],['link',45,'evidence','Evidence parameter'],['link',64,'evidence','Save by endpoints']]}}
+const what=[
+['Known caller','Current 7 · Chosen 12 · Matching cache and focus · Incoming edge · 12 already placed','Keep the existing position. Update evidence for 12 → 7 and change the selection to 12.','go85 go88 follow39 follow40 link49 link64 go93'],
+['Stale filters','Current 7 · Chosen 12 · Cached filters differ','Skip follow at line 88. The selection still changes to 12. A later render can rebuild the map.','go85 go86 go87 go91 go93'],
+['Same node','Current 7 · Chosen 7','Nothing changes. The outer guard fails before any cache lookup.','go84 go85'],
+['No matching link','Current 7 · Chosen 12 · Matching cache and focus · Neither direction matches','Call follow, but skip link on both passes. Navigation still selects 12.','go88 follow35 follow38 follow39 go93'],
+['Full map','Current 7 · Chosen 12 · Valid incoming link · 300 nodes · 12 is new','Set the limit flag and return without adding the neighbor. Atlas still selects 12. These steps end before the next render.','go88 follow40 link49 link50 link51 link52 go93']];
+let s={fn:'go',line:88,tab:'Line',val:'destination',scenario:0},historyList=[],future=[];
+function go(change,remember=true){if(remember){historyList.push({...s,scroll:$('scroll').scrollTop,left:$('scroll').scrollLeft});future=[]}s={...s,scroll:null,left:null,...change};render()}
+function travel(from,to){if(!from.length)return;to.push({...s,scroll:$('scroll').scrollTop,left:$('scroll').scrollLeft});s=from.pop();render()}
+function navigate(fn,l,tab='Line',val=s.val){go({fn,line:Number(l),tab,val})}
+function guard(fn,n){
+ if(fn==='go')return n===88?[85,86,87]:n===87?[85,86]:n===86||n>=91&&n<=94?[85]:[];
+ if(fn==='follow')return n===40?[35,38,39]:n===39?[35,38]:n===36||n===38?[35]:[];
+ return n>=54&&n<=61?[46,49,50]:n===64||n===63?[46]:n===51||n===52?[46,49,50]:n===50?[46,49]:n===49?[46]:n===47?[46]:[]}
+function which(fn,word){if(word==='id')return fn==='go'?'destination':'origin';if(['to','next'].includes(word))return 'destination';if(['old','from'].includes(word))return 'origin';if(['view','evidence'].includes(word))return word;return null}
+function highlight(t,fn,i,click=true){
+ if(t.trim().startsWith('//'))return '<span class="comment">'+esc(t)+'</span>';
+ return esc(t).replace(/\b[A-Za-z_][a-zA-Z_0-9]*\b|\b[0-9]+\b/g,(w,at)=>{
+ const value=which(fn,w),active=click&&s.tab==='Values'&&s.val===value;
+ if(click&&value)return '<button class="token '+(active?'active':'')+'" data-v="'+value+'" data-n="'+i+'">'+w+'</button>';
+ if(['if','fn','let','pub','for','in','return','else','mut'].includes(w))return '<span class="kw">'+w+'</span>';
+ if(['false','true','0','1','LIMIT'].includes(w))return '<span class="lit">'+w+'</span>';
+ if(['usize','View','Some','Default'].includes(w))return '<span class="typ">'+w+'</span>';
+ if(t.includes(w+'('))return '<span class="func">'+w+'</span>';return w})
+}
+function action(fn,n,name,tab='Line',val=s.val){return '<button class="step" data-jump="'+fn+'|'+n+'|'+tab+'|'+val+'"><b>L'+n+'</b><span>'+name+'</span><i>→</i></button>'}
+function render(){
+ const {fn,line,tab,val}=s, file=src[fn],m=methods[fn],guards=guard(fn,line);
+ $('back').disabled=!historyList.length;$('forward').disabled=!future.length;
+ $('filename').textContent=file.file+' · '+line;$('github').href=root+file.file+'#L'+line;
+ $('symbol').textContent=m[0]+'()';$('range').textContent='Rust · L'+file.start+'–'+(file.start+file.lines.length-1);
+ document.querySelectorAll('[data-fn]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fn===fn));
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
+ $('source').innerHTML=file.lines.map((t,j)=>{let i=file.start+j;return '<div class="row '+(line===i?'picked':guards.includes(i)?'guard':'')+'" data-row="'+i+'"><button class="num" aria-label="Inspect line '+i+'">'+i+'</button><code>'+highlight(t,fn,i)+'</code></div>'}).join('');
+ const next=fn==='go'?'follow':fn==='follow'?'link':null;
+ let peek=next?'<div class="top"><span class="label">Definition preview</span><button data-jump="'+next+'|'+src[next].start+'|Line|'+val+'">Open '+methods[next][0]+' →</button></div><pre>'+highlight(src[next].lines[0],next,0,false)+'</pre><div class="dim">'+src[next].file+' · L'+src[next].start+' &nbsp; / &nbsp; '+methods[next][2]+'</div>':'<div class="label">State changes</div><pre>occupied  →  slots  →  links</pre><div class="dim">Only new nodes need a slot. A known node can still get updated evidence.</div>';
+ $('peek').innerHTML=peek;
+ const trail=[...historyList,s].slice(-4);
+ $('trail').innerHTML='<span>Trail</span>'+trail.map((a,i)=>i===trail.length-1?'<b>'+a.fn+' · '+a.line+'</b>':'<button data-back="'+(trail.length-1-i)+'">'+a.fn+' · '+a.line+'</button><span>›</span>').join('');
+ let html='';
+ if(tab==='Line'){
+ let info=text[line]||['End of this block','This brace closes a scope. Inspect the previous statement or use Function to see the surrounding logic.'];
+ html='<div class="label">'+file.file+' &nbsp; / &nbsp; Line '+line+'</div><h2>'+info[0]+'</h2><p>'+info[1]+'</p>';
+ if(guards.length)html+='<h3>What gets us here?</h3>'+guards.map(n=>action(fn,n,({85:'Destination differs',86:'Saved view exists',87:'Node and filters match',35:line===36?'Focus differs from origin':'Focus matches the origin',38:'Check each direction',39:'Evidence exists',46:line===47?'Same node':'Different nodes',49:'Neighbor is new',50:line===51||line===52?'Map is full':'Room for another node'})[n])).join('');
+ const keys=[...new Set((file.lines[line-file.start].match(/\b\w+\b/g)||[]).filter(w=>which(fn,w)))];
+ if(keys.length)html+='<h3>Follow a value</h3><div class="context">'+keys.map(w=>'<button data-v="'+which(fn,w)+'" data-n="'+line+'">'+w+' →</button>').join('')+'</div>';
+ if(line===88)html+='<div class="note"><strong>Check the target</strong>Preview 4 matched Atlas::follow here. The <a href="'+root+'mod.rs#L41" target="_blank" rel="noopener">field type</a> and three arguments point to Map::follow. This example shows the source-checked target.</div>';
+ }else if(tab==='Function'){
+ html='<div class="label">Function guide</div><h2>'+m[2]+'</h2><p>'+m[3]+'</p><h3>Key lines</h3>'+m[4].split('|').map(x=>action(fn,x.split(' ')[0],x.slice(x.indexOf(' ')+1))).join('')+'<h3>Source context</h3><a href="'+root+file.file+'#L'+file.start+'" target="_blank" rel="noopener">Read the full file →</a>';
+ }else if(tab==='Values'){
+ let v=values[val];html='<div class="label">Value trace</div><h2>'+v.title+'</h2><select id="choose" aria-label="Value to trace">'+Object.entries(values).map(([k,x])=>'<option value="'+k+'" '+(k===val?'selected':'')+'>'+x.title+'</option>').join('')+'</select><p>'+v.desc+'</p>'+v.stops.map(([f,n,w,d])=>action(f,n,'<code>'+f+' · '+w+'</code><br>'+d,'Values',val)).join('');
+ }else{
+ const a=what[s.scenario];html='<div class="label">Illustrative inputs</div><h2>Which path runs?</h2><select id="example" aria-label="Scenario">'+what.map((a,i)=>'<option value="'+i+'" '+(i===s.scenario?'selected':'')+'>'+a[0]+'</option>').join('')+'</select><p>'+a[1]+'</p><div class="answer">'+a[2]+'</div><h3>Key steps · source reasoning</h3>'+a[3].split(' ').map(x=>{const [,f,n]=x.match(/([a-z]+)(\d+)/);return action(f,n,f+' · '+text[n][0],'What if')}).join('')+'<p>These examples are hand-traced. No program was executed.</p>';
+ }
+ $('details').innerHTML=html;
+ if($('example'))$('example').onchange=e=>go({scenario:+e.target.value,fn:'go',line:85});
+ if($('choose'))$('choose').onchange=e=>{let k=e.target.value,[f,n]=values[k].stops[0];navigate(f,n,'Values',k)};
+ const box=$('scroll'),row=$('source').querySelector('.picked');
+ if(s.scroll!==null&&s.scroll!==undefined){box.scrollTop=s.scroll;box.scrollLeft=s.left||0}
+ else {let y=row.offsetTop-box.offsetTop;const r=row.getBoundingClientRect(),b=box.getBoundingClientRect();if(r.bottom>b.bottom||r.top<b.top)box.scrollTop+=r.top-b.top-b.height*.4;
+ if(innerWidth<700)box.scrollLeft=Math.max(0,(file.lines[line-file.start].search(/\S/)-1)*7)}
+}
+document.addEventListener('click',e=>{
+ let b=e.target.closest('button'),r=e.target.closest('[data-row]');
+ if(b?.id==='back')travel(historyList,future);
+ else if(b?.id==='forward')travel(future,historyList);
+ else if(b?.dataset.back){for(let i=0;i<+b.dataset.back;i++)travel(historyList,future)}
+ else if(b?.dataset.v)navigate(s.fn,b.dataset.n,'Values',b.dataset.v);
+ else if(b?.dataset.fn)navigate(b.dataset.fn,methods[b.dataset.fn][1]);
+ else if(b?.dataset.jump)navigate(...b.dataset.jump.split('|'));
+ else if(b?.dataset.tab)go({tab:b.dataset.tab});
+ else if(r)navigate(s.fn,r.dataset.row);
+ if(innerWidth<=910){
+ if(r)document.querySelector('aside').scrollIntoView({block:'start'});
+ else if(b?.dataset.jump||b?.dataset.fn||b?.dataset.back||b?.id==='back'||b?.id==='forward')document.querySelector('.center').scrollIntoView({block:'start'});
+ }
+});
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'||!['ArrowUp','ArrowDown'].includes(e.key))return;
+ e.preventDefault();const f=src[s.fn],n=s.line+(e.key==='ArrowUp'?-1:1);if(n>=f.start&&n<f.start+f.lines.length)navigate(s.fn,n);
+});
+render()
+</script></body></html>

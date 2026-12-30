@@ -1,0 +1,21 @@
+# Deep Read · DEEP-READ
+
+Branch `feature/deep-read` on `hassanraza-ai/repowalk`. Baseline 5190f7a. Read [PLAN](PLAN.md) for the original product spec, [concept](concept.html) for the hand-authored interaction reference. Production must use real source. Keep each checkpoint tested, commit this log with it and push to origin. Do not release or merge without instruction.
+
+## Delivery checklist
+
+- [ ] 1 · Rust receiver and arity regression, revision-aware spans, Unicode and CRLF, navigation round trip with editor and map state.
+- [ ] 2 · Unified Code view, file tree and outline, virtualized source, scope, selection levels, fold, peek, pin, back, search, edit, existing actions and entry points.
+- [ ] 3 · Argument mapping and value traces, reads and writes, effects, branch and exit navigation, uncertainty. Check Rust, JS, TS, Python fixtures.
+- [ ] 4 · What-if assumptions, alternative paths, coverage and ordered recording import, revision checks and comparison.
+- [ ] 5 · Hunk review, test context, bookmarks and questions, saved trail, resumption and export.
+- [ ] 6 · Local and opt-in external explanations with source preview, performance measurement, language support matrix, docs, visual and keyboard QA.
+- [ ] Final · Workspace tests, formatting, lint, real walkthrough, report limitations and external usability study separately.
+
+## Resume
+
+Start at crates/core/src/resolve.rs. Reproduce the incorrect exact edge for Atlas::go line 88. Preserve serialized analysis contracts. Run cargo test --locked -p repowalk-core, then cargo test --locked -p repowalk-gui for integration. Keep model access optional and use existing provider boundaries. Never execute a repository being inspected.
+
+## Checkpoints
+
+- Planning only. Copied the approved scope and interactive reference before implementation. The reference includes examples, not computed evidence.

@@ -1,0 +1,8 @@
+{
+  "id": "DEEP-READ",
+  "title": "Deep Read — from repository to expression",
+  "status": "in_progress",
+  "assignee": "Codex",
+  "description": "Implement docs/deep-read/PLAN.md across core, gui, CLI and docs. Track tests and remaining gates in HANDOFF.md.",
+  "artifacts": ["docs/deep-read/PLAN.md", "docs/deep-read/HANDOFF.md", "docs/deep-read/concept.html"]
+}
