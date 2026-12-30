@@ -39,6 +39,11 @@
         "command": "repowalk.review",
         "title": "Review Working Tree",
         "category": "RepoWalk"
+      },
+      {
+        "command": "repowalk.trace",
+        "title": "Trace Selected Value",
+        "category": "RepoWalk"
       }
     ],
     "configuration": {
