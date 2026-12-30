@@ -3,6 +3,7 @@ use super::*;
 use serde::{Deserialize, Serialize};
 
 mod check;
+mod share;
 pub(crate) use check::Check;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -116,6 +117,9 @@ pub(crate) fn list(
     } else if ui.button("Copy Markdown walkthrough").clicked() {
         let slug = root.and_then(repowalk_core::changes::github_slug);
         ui.ctx().copy_text(markdown(items, slug.as_deref()));
+    }
+    if let Some(root) = root {
+        check.share.show(ui, items, idx, root, dirty);
     }
     check.controls(ui, items, root);
     for (i, m) in items.iter().enumerate() {
