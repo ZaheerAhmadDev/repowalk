@@ -11,6 +11,7 @@ pub struct Call {
     pub span: Range<usize>,
     pub args: Vec<Range<usize>>,
     pub positional: bool,
+    pub indirect: bool,
 }
 #[derive(Debug, Clone)]
 pub struct Parameter {
@@ -49,7 +50,26 @@ impl Document {
             .or_else(|| field(func, "path"))
             .map(|n| raw(n, src).to_string());
         let owner = rust::receiver(call, src, &self.fields);
-        let positional = !call.has_error()
+        // A parameter or local binding called like a function can mask a
+        // same-named global. Stop even if the global has matching arity.
+        let indirect = func.kind() == "identifier"
+            && parents(call).find(|n| function(*n)).is_some_and(|scope| {
+                let nodes = super::facts::visit(scope, 16000);
+                nodes.len() == 16000
+                    || nodes
+                        .into_iter()
+                        .take_while(|n| n.start_byte() < func.start_byte())
+                        .any(|n| {
+                            n.kind() == "identifier"
+                                && raw(n, src) == raw(func, src)
+                                && (super::facts::declaration(n).is_some()
+                                    || n.parent().is_some_and(|p| {
+                                        p.kind() == "assignment" && field(p, "left") == Some(n)
+                                    }))
+                        })
+            });
+        let positional = !indirect
+            && !call.has_error()
             && !children(args).any(|n| {
                 matches!(
                     n.kind(),
@@ -63,6 +83,7 @@ impl Document {
             span: call.byte_range(),
             args: children(args).map(|n| n.byte_range()).collect(),
             positional,
+            indirect,
         })
     }
     pub fn parameters(&self, src: &str, line: usize, name: &str) -> Option<Vec<Parameter>> {
@@ -101,6 +122,9 @@ impl Document {
 }
 impl Call {
     pub fn candidates<'a>(&self, idx: &'a Index) -> Vec<&'a Symbol> {
+        if self.indirect {
+            return vec![];
+        }
         idx.symbols
             .iter()
             .filter(|s| {
@@ -150,6 +174,13 @@ mod tests {
     }
     #[test]
     fn no_invented_dynamic_mapping() {
+        let dynamic = "def pay(send,amount):\n    send(amount)";
+        let d = Document::parse("pay.py", dynamic);
+        assert!(
+            d.call(dynamic, dynamic.rfind("send").unwrap())
+                .unwrap()
+                .indirect
+        );
         let a = "const π = obj.run(x, ...rest);";
         let d = Document::parse("a.ts", a);
         let call = d.call(a, a.find("run").unwrap()).unwrap();

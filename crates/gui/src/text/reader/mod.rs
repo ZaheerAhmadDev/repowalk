@@ -49,6 +49,7 @@ pub struct Reader {
     pub(crate) restore: bool,
     pub editing: bool,
     cached: Option<Arc<Document>>,
+    parsing: Option<std::sync::mpsc::Receiver<Document>>,
     report: Report,
     verified: Option<Anchor>,
     scenario: paths::Scenario,
@@ -69,6 +70,7 @@ pub struct Reader {
 impl Reader {
     pub fn invalidate(&mut self) {
         self.cached = None;
+        self.parsing = None;
         self.peek = None;
         self.last = None;
     }
@@ -156,7 +158,20 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     let mut reader = std::mem::take(&mut app.reader);
     let src = &app.editor_buffers[&path];
     if reader.cached.as_ref().is_none_or(|d| d.path != path) {
-        reader.cached = Some(Arc::new(Document::parse(&path, src)));
+        reader.parsing = None;
+        if src.len() > 128 * 1024 {
+            reader.cached = Some(Arc::new(Document::plain(&path, src)));
+            let (tx, rx) = std::sync::mpsc::channel();
+            reader.parsing = Some(rx);
+            let (file, buffer, ctx) = (path.clone(), src.clone(), ui.ctx().clone());
+            std::thread::spawn(move || {
+                if tx.send(Document::parse(&file, &buffer)).is_ok() {
+                    ctx.request_repaint();
+                }
+            });
+        } else {
+            reader.cached = Some(Arc::new(Document::parse(&path, src)));
+        }
         reader.outline = idx
             .symbols
             .iter()
@@ -167,6 +182,29 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         reader.last = None;
         reader.visible.clear();
         reader.peek = None;
+    }
+    if let Some(worker) = &reader.parsing {
+        match worker.try_recv() {
+            Ok(parsed) => {
+                if reader
+                    .cached
+                    .as_ref()
+                    .is_some_and(|d| d.version == parsed.version && d.path == parsed.path)
+                {
+                    reader.cached = Some(Arc::new(parsed));
+                    reader.last = None;
+                    reader.scenario = Default::default();
+                }
+                reader.parsing = None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ui.weak("Reading source · building syntax details…");
+            }
+            Err(_) => {
+                reader.message = "Syntax unavailable. Plain source remains readable.".into();
+                reader.parsing = None;
+            }
+        }
     }
     let d = reader.cached.clone().unwrap();
     let old = reader.position.anchor.as_ref();
@@ -186,7 +224,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         stop.restore(&mut reader, &d, src);
         app.jump_line = None;
     } else if let Some(b) = reader.pending.take() {
-        reader.select(&d, b.min(src.len()), true);
+        reader.select(&d, src.floor_char_boundary(b.min(src.len())), true);
         app.jump_line = None;
     } else if let Some(line) = app.jump_line.take() {
         reader.line(&d, src, line);

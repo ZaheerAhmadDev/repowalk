@@ -1931,3 +1931,52 @@ fn deep_read_preserves_ten_stops_and_a_dirty_buffer() {
     h.run_steps(3);
     assert_eq!(h.state().reader.position.line, 3);
 }
+
+#[test]
+fn deep_read_maps_atlas_arguments_and_restores_the_call() {
+    use repowalk_core::{model::FileEntry, parse_rust, reader::Document};
+    let mut h = harness();
+    let app = h.state_mut();
+    let mut idx = Index::new(".");
+    let original = include_str!("atlas/mod.rs");
+    let spatial = include_str!("atlas/spatial.rs");
+    for (path, text) in [("src/mod.rs", original), ("src/spatial.rs", spatial)] {
+        let (symbols, calls, _) = parse_rust::extract(text, path);
+        idx.symbols.extend(symbols);
+        idx.call_sites.extend(calls);
+        idx.files.push(FileEntry {
+            path: path.into(),
+            lang: "Rust".into(),
+            lines: text.lines().count(),
+            mtime: 0,
+            is_entrypoint: false,
+        });
+        app.editor_buffers.insert(path.into(), text.into());
+    }
+    app.index = Some(Arc::new(idx));
+    app.show_sidebar = false;
+    app.select(Selection::File("src/mod.rs".into()));
+    let d = Document::parse("src/mod.rs", original);
+    let at = original.find("id, view);").unwrap();
+    let origin = d.anchor(at..at);
+    app.reader.position.anchor = Some(origin.clone());
+    app.reader.position.line = d.line(at);
+    h.run_steps(4);
+    assert!(h.query_by_label("Map::follow").is_some());
+    h.get_by_label("Follow argument").click_accesskit();
+    h.run_steps(4);
+    let arg = h.state().reader.position.anchor.as_ref().unwrap();
+    assert_eq!(arg.path, "src/spatial.rs");
+    assert!(spatial[arg.range.start..].starts_with("to: usize"));
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(4);
+    assert_eq!(h.state().reader.position.anchor, Some(origin));
+    h.get_by_label("What if").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label("Keep for comparison").is_some());
+    h.get_by_label("Trail").click_accesskit();
+    h.run_steps(3);
+    h.get_by_label("Come back").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state_mut().workspace.stops().len(), 1);
+}

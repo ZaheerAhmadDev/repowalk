@@ -301,6 +301,17 @@ impl Catalog {
         markers
     }
 
+    pub(crate) fn incoming_calls<'a>(
+        &'a self,
+        idx: &'a Index,
+        id: usize,
+    ) -> impl Iterator<Item = usize> + 'a {
+        self.nodes[id]
+            .incident
+            .iter()
+            .copied()
+            .filter(move |&i| self.ends[i].1 == Some(id) && idx.edges[i].kind == EdgeKind::Call)
+    }
     pub fn resolved(&self, i: usize) -> bool {
         matches!(self.ends[i], (Some(_), Some(_)))
     }

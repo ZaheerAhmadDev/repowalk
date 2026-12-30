@@ -118,9 +118,72 @@ impl Reader {
                         ui.strong(format!("{} lines · {} calls · {} decisions",d.line(scope.end)-d.line(scope.start)+1,count("Call"),count("Decision")));
                         ui.label(format!("{} explicit returns · {} possible error exits · {} field or index writes",count("Return"),count("Error exit")+count("Propagate error"),count("Field or index write")));
                     }else{ui.weak("Select a function body for its local effects.");}
+                    self.references(ui,app,idx,action);
                     self.sites(ui,d,src,&self.report.effects.clone());
                 }
                 Pane::Trail|Pane::Run|Pane::Paths|Pane::Outline=>{}
+            }
+        });
+    }
+
+    fn references(&self, ui: &mut Ui, app: &App, idx: &Index, action: &mut Action) {
+        let Some(sym) = self.symbol(idx).map(|i| &idx.symbols[i]) else {
+            return;
+        };
+        if let Some(cfg) = app
+            .analysis
+            .as_ref()
+            .and_then(|a| a.cfgs.iter().find(|c| c.symbol == sym.id))
+        {
+            ui.weak(format!(
+                "Cyclomatic {} · maximum nesting {} · cognitive {}",
+                cfg.cyclomatic, cfg.max_nesting, cfg.cognitive
+            ));
+        }
+        let c = &app.atlas.catalog;
+        let Some(&id) = c.ids.get(&sym.id) else {
+            return;
+        };
+        let mut rows = vec![];
+        let mut tentative = 0;
+        for i in c.incoming_calls(idx, id) {
+            if idx.edges[i].confidence != repowalk_core::model::Confidence::Exact || !c.resolved(i)
+            {
+                tentative += 1;
+                continue;
+            }
+            if let Some((file, Some(line))) = c.location(idx, i) {
+                rows.push((file, line, idx.edges[i].caller.as_str()))
+            }
+        }
+        rows.sort_by_key(|&(path, line, _)| (!repowalk_core::walk::test_path(path), path, line));
+        let distinct = rows
+            .iter()
+            .map(|&(p, _, caller)| (p, caller))
+            .collect::<std::collections::BTreeSet<_>>()
+            .len();
+        ui.label(format!(
+            "{} indexed sites · {} caller names · {tentative} tentative",
+            rows.len(),
+            distinct
+        ));
+        ui.collapsing("Callers and related tests", |ui| {
+            ui.weak("Static links only. Run shows recorded evidence.");
+            for &(file, line, name) in rows.iter().take(60) {
+                let prefix = if repowalk_core::walk::test_path(file) {
+                    "Test · "
+                } else {
+                    ""
+                };
+                if ui
+                    .button(format!("{prefix}{name} · {file}:{line}"))
+                    .clicked()
+                {
+                    *action = Action::Open(file.into(), line, None)
+                }
+            }
+            if rows.is_empty() {
+                ui.weak("No verified caller locations in this index.");
             }
         });
     }
@@ -133,6 +196,10 @@ impl Reader {
         t::section_header(ui, "Call target");
         if let Some(owner) = &call.owner {
             ui.strong(format!("{owner}::{}", call.name));
+        }
+        if call.indirect {
+            ui.weak("Local callable · its runtime target is unknown.");
+            return;
         }
         if candidates.is_empty() {
             ui.weak("Unresolved · no matching definition");
@@ -162,7 +229,25 @@ impl Reader {
                 if ui.button("Open").clicked() {
                     *action = Action::Open(s.file.clone(), s.start_line, None);
                 }
-                if ui.button("Pair arguments").clicked() {
+                let byte = self.position.anchor.as_ref().unwrap().range.start;
+                let inside = call.args.iter().any(|a| a.contains(&byte));
+                let can_pair = candidates.len() == 1
+                    && call.positional
+                    && (call.receiver.is_none() || call.owner.is_some());
+                if ui
+                    .add_enabled(
+                        can_pair,
+                        egui::Button::new(if inside {
+                            "Follow argument"
+                        } else {
+                            "Pair arguments"
+                        }),
+                    )
+                    .on_disabled_hover_text(
+                        "A unique target and direct positional arguments are required",
+                    )
+                    .clicked()
+                {
                     let Some(text) = target_text(app, s) else {
                         self.message = "Unable to load the target".into();
                         return;

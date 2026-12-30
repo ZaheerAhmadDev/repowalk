@@ -125,7 +125,7 @@ pub(super) fn guards(n: Node) -> Vec<Site> {
     out
 }
 
-fn declaration(n: Node) -> Option<Node> {
+pub(super) fn declaration(n: Node) -> Option<Node> {
     for parent in parents(n).skip(1) {
         match parent.kind() {
             "parameter" | "required_parameter" | "optional_parameter" | "formal_parameters"

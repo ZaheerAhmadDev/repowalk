@@ -65,6 +65,13 @@ impl Document {
             .filter(|_| path.ends_with(".rs"))
             .map(|t| rust::fields(t.root_node(), src))
             .unwrap_or_default();
+        Self {
+            tree,
+            fields,
+            ..Self::plain(path, src)
+        }
+    }
+    pub fn plain(path: &str, src: &str) -> Self {
         let starts = std::iter::once(0)
             .chain(src.match_indices('\n').map(|(i, _)| i + 1))
             .collect();
@@ -72,8 +79,8 @@ impl Document {
             path: path.into(),
             version: version(src),
             starts,
-            tree,
-            fields,
+            tree: None,
+            fields: Default::default(),
         }
     }
     pub fn anchor(&self, range: Range<usize>) -> Anchor {
