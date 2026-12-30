@@ -7,6 +7,7 @@ use crate::app::{App, Selection};
 use crate::theme;
 
 pub mod editor;
+pub mod reader;
 pub mod tree;
 
 /// Where the Text-mode FILES tree sits. The default is docked left like the
@@ -84,11 +85,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         }
     }
 
-    // Bottom: explain strip. Auto-expands when a symbol lands, collapses on demand.
-    explain_strip(ui, app);
-
-    // Rest: editor.
-    editor::ui(ui, app);
+    reader::ui(ui, app);
 }
 
 /// First run uses the same folder picker and index worker as the toolbar.

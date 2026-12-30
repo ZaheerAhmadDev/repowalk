@@ -55,6 +55,8 @@ pub enum TracePick {
 }
 
 pub struct App {
+    pub reader: text::reader::Reader,
+    source_request: Option<String>,
     pub workspace: workspace::Workspace,
     pub atlas: crate::atlas::Atlas,
     pub repo: Option<PathBuf>,
@@ -235,6 +237,11 @@ impl App {
         };
 
         let mut app = App {
+            reader: Default::default(),
+            source_request: std::env::args()
+                .nth(2)
+                .filter(|arg| arg == "--code")
+                .and_then(|_| std::env::args().nth(3)),
             workspace: workspace::Workspace::restore(cc),
             atlas: Default::default(),
             repo: None,
@@ -355,7 +362,7 @@ impl App {
     }
 
     fn finish_open(&mut self, repo: PathBuf, learned: LearnedRepository) {
-        let resume = self.restore.is_some();
+        let resume = self.restore.is_some() || self.source_request.is_some();
         self.adopt_repository(repo, learned);
         if !resume {
             self.workspace.page = Page::Overview;
@@ -377,6 +384,7 @@ impl App {
         self.list_cursor = 0;
         self.search_focus = false;
         self.pending_close = None;
+        self.reader = Default::default();
         self.editor_buffers.clear();
         self.dirty_edits.clear();
         self.open_file = None;
@@ -414,6 +422,24 @@ impl App {
                 session.restore_tabs_into(self);
                 self.show_sidebar = session.show_sidebar;
                 self.workspace.resume(&mut self.atlas);
+            }
+        }
+        if let Some(request) = self.source_request.take() {
+            let (path, line) = request
+                .rsplit_once(':')
+                .and_then(|(p, l)| l.parse::<usize>().ok().map(|n| (p, n)))
+                .unwrap_or((&request, 1));
+            if self
+                .index
+                .as_ref()
+                .is_some_and(|idx| idx.files.iter().any(|f| f.path == path))
+            {
+                self.select(Selection::File(path.into()));
+                self.set_mode(Mode::Text);
+                self.show_sidebar = false;
+                self.jump_line = Some(line);
+            } else {
+                self.error = Some(format!("Source path is outside this index · {path}"));
             }
         }
     }
@@ -544,7 +570,11 @@ impl App {
             self.show_sidebar = true;
             self.atlas.follow(self.selection.as_ref());
         }
-        let mut jump = None;
+        let mut jump = if mode == Mode::Text {
+            self.jump_line
+        } else {
+            None
+        };
         if self.mode == Mode::Atlas && matches!(mode, Mode::Text | Mode::Read) {
             if let Some(sel) = self.selection.clone() {
                 self.select(sel);
@@ -1033,8 +1063,7 @@ impl App {
     fn lenses(&mut self, ui: &mut egui::Ui) {
         for (mode, label, hint) in [
             (Mode::Atlas, "Atlas", "Explore dependencies"),
-            (Mode::Text, "Text", "Tab"),
-            (Mode::Read, "Read", "Ctrl+E"),
+            (Mode::Text, "Code", "Source and summary · Ctrl+E"),
             (Mode::Graph, "Graph", "g"),
             (Mode::Flow, "Flow", "Trace a path"),
             (
@@ -1043,7 +1072,14 @@ impl App {
                 "Control flow, types and modules",
             ),
         ] {
-            if mode_segment(ui, label, hint, self.mode == mode).clicked() {
+            if mode_segment(
+                ui,
+                label,
+                hint,
+                self.mode == mode || (mode == Mode::Text && self.mode == Mode::Read),
+            )
+            .clicked()
+            {
                 self.set_mode(mode);
             }
         }

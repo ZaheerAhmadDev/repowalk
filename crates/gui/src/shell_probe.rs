@@ -252,12 +252,12 @@ fn clicking_mode_segments_switches_mode() {
         "Diagrams button did not switch mode"
     );
 
-    harness.get_by_label("Text").click();
+    harness.get_by_label("Code").click();
     harness.run_steps(3);
     assert_eq!(
         harness.state().mode,
         Mode::Text,
-        "Text button did not switch mode"
+        "Code button did not switch mode"
     );
 }
 
@@ -404,12 +404,12 @@ fn shell_with_indexed_repo_paints_and_responds() {
         Mode::Graph,
         "Graph button dead with a repo loaded"
     );
-    harness.get_by_label("Text").click();
+    harness.get_by_label("Code").click();
     harness.run_steps(3);
     assert_eq!(
         harness.state().mode,
         Mode::Text,
-        "Text button dead with a repo loaded"
+        "Code button dead with a repo loaded"
     );
 
     // Search typing still works with a repo loaded.
@@ -476,12 +476,12 @@ fn shell_survives_small_windows() {
             "at {w}x{h}: Graph button did not switch mode"
         );
 
-        harness.get_by_label("Text").click();
+        harness.get_by_label("Code").click();
         harness.run_steps(3);
         assert_eq!(
             harness.state().mode,
             Mode::Text,
-            "at {w}x{h}: Text button did not switch mode"
+            "at {w}x{h}: Code button did not switch mode"
         );
     }
 }
@@ -781,6 +781,9 @@ fn search_opens_resolved_call_site_in_source() {
         h.state().jump_line.is_none(),
         "editor must consume the line jump"
     );
+    assert_eq!(h.state().reader.position.line, 20);
+    h.get_by_label("Edit").click_accesskit();
+    h.run_steps(3);
     assert!(h.query_by_label("Save (Ctrl+S)").is_some());
     assert_eq!(h.state().selection, Some(Selection::Symbol(target)));
 }

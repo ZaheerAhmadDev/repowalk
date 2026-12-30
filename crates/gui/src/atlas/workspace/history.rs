@@ -25,6 +25,7 @@ struct Visit {
     selection: Option<Selection>,
     file: Option<String>,
     line: Option<usize>,
+    reading: Option<crate::text::reader::Position>,
     diagram: DiagramsTab,
     flow: Option<Box<FlowState>>,
     trace: Option<(String, String)>,
@@ -64,6 +65,15 @@ impl Visit {
             show_sidebar: app.show_sidebar,
             file: app.open_file.clone(),
             line: app.jump_line,
+            reading: (mode == Mode::Text
+                && !app.reader.editing
+                && app
+                    .reader
+                    .position
+                    .anchor
+                    .as_ref()
+                    .is_some_and(|a| Some(&a.path) == app.open_file.as_ref()))
+            .then(|| app.reader.position.clone()),
             diagram: app.diagrams.tab,
             flow: (page == Page::Explore && mode == Mode::Flow).then(|| Box::new(app.flow.clone())),
             trace: app.trace.clone(),
@@ -117,6 +127,10 @@ impl Visit {
                 self.file == next.file
                     && self.selection == next.selection
                     && (next.line.is_none() || self.line == next.line)
+                    && match (&self.reading, &next.reading) {
+                        (Some(a), Some(b)) => a.anchor == b.anchor,
+                        _ => true,
+                    }
             }
         }
     }
@@ -125,6 +139,15 @@ impl Visit {
         if self.page == Page::Explore && matches!(self.mode, Mode::Text | Mode::Read) {
             if let Some(file) = &self.file {
                 app.goto_file(file.clone(), self.line, None);
+                app.reader.editing = self.mode == Mode::Text
+                    && self.reading.is_none()
+                    && app.dirty_edits.contains(file);
+                if let Some(pos) = &self.reading {
+                    app.reader.position = pos.clone();
+                    app.reader.restore = true;
+                    app.reader.editing = false;
+                    app.jump_line = None;
+                }
             }
         }
         app.workspace.page = self.page;

@@ -204,14 +204,16 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
                     let text =
                         egui_code_editor::highlighting::highlight(ui.ctx(), &editor, &row, &syntax)
                             .0;
-                    if ui
+                    let row_action = ui
                         .add(
                             egui::Button::selectable(range.contains(&line), text)
                                 .wrap_mode(egui::TextWrapMode::Extend)
                                 .min_size(egui::vec2(ui.available_width().min(200.), h)),
                         )
-                        .clicked()
-                    {
+                        .on_hover_text("Double-click to read this line in Code");
+                    if row_action.double_clicked() {
+                        jump = Some((path, Some(line)));
+                    } else if row_action.clicked() {
                         focus = Some(
                             c.nodes[file]
                                 .children
