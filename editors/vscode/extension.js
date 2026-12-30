@@ -14,6 +14,7 @@ async function invoke (command) {
       folder.uri.scheme !== 'file' || vscode.env.remoteName) {
     throw new Error('Open a file in a trusted local workspace.')
   }
+  if (command === 'repowalk.location') return require('./locations').open(vscode, folder)
   if (doc.isDirty) throw new Error('Save the current file before inspecting disk contents.')
   const selection = editor.selection
   const range = selection.isEmpty ? doc.getWordRangeAtPosition(selection.active) : selection
