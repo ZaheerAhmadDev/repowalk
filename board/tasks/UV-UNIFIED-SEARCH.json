@@ -1,0 +1,8 @@
+{
+  "id": "UV-UNIFIED-SEARCH",
+  "title": "Find indexed symbols and paths from the command palette",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 1. Reuse Search rankings and Code navigation from Ctrl+K. Preserve existing command shortcuts and disambiguate same-named results by file and line.",
+  "artifacts": ["crates/gui/src/app.rs", "crates/gui/src/shell_probe.rs"]
+}
