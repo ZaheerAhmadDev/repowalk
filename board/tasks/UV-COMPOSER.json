@@ -1,0 +1,12 @@
+{
+  "id": "UV-COMPOSER",
+  "title": "Review Composer dependency and platform requirements",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Compare production and development requirements without exposing versions or confusing ecosystem changes.",
+  "artifacts": [
+    "crates/core/src/changes/packages.rs",
+    "docs/understand-verify/REVIEW.md"
+  ],
+  "verification": []
+}
