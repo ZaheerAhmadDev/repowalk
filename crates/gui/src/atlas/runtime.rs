@@ -99,7 +99,7 @@ impl Runtime {
                     if old!=self.lcov{self.error=None;}
                 });
                 if self.lcov {
-                    ui.label("Run revision · full Git commit for Code view");
+                    ui.label("Run revision · full Git commit for Code and Review");
                     ui.add_enabled(self.pending.is_none(),egui::TextEdit::singleline(&mut self.revision));
                     ui.label("Paste LCOV text with repository-relative SF paths. Include TN for test labels. Review Inspector / Run for measured lines.");
                     ui.weak("No files are opened from these paths. Check the revision yourself. Unknown paths and out-of-range lines are skipped.");

@@ -2,6 +2,7 @@
 //! Resolve revisions before comparing. Broader snapshot inspection requires an explicit request.
 pub mod architecture;
 pub mod checklist;
+pub mod hits;
 mod packages;
 use anyhow::{bail, ensure, Context, Result};
 use std::{
@@ -321,6 +322,7 @@ pub struct Detail {
     pub dependencies: Vec<(char, String)>,
     pub packages: Vec<(char, String)>,
     pub map: Vec<MapRow>,
+    pub added_lines: Option<Vec<usize>>,
     pub patch: Vec<String>,
 }
 
@@ -455,7 +457,7 @@ impl Comparison {
             items.sort_by_key(|(status, _)| *status == '+');
             items
         };
-        let patch = if change.status == '?' {
+        let patch: Vec<String> = if change.status == '?' {
             after.lines().map(|l| format!("+{l}")).collect()
         } else {
             let mut args = arguments(&self.base, &self.target);
@@ -479,6 +481,7 @@ impl Comparison {
                 (change.status != 'D').then_some(after.as_str()),
             ),
             map,
+            added_lines: hits::additions(&patch),
             patch,
         })
     }

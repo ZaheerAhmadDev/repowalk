@@ -18,3 +18,11 @@ Redirect output outside the project when comparing the working tree. The file li
 Select a changed `package.json` in Review or look for **Package** findings in the CLI checklist. A plus sign means a newly declared name in this manifest, a minus sign means a removal, and a tilde means a changed specification or scope. Moving a name from development to runtime counts as a change. A question mark means one side could not be parsed. Check the diff for exact versions and sources.
 
 This compares direct entries under `dependencies`, `devDependencies`, `peerDependencies` and `optionalDependencies` across the chosen snapshots. The report displays names and current scopes and omits specification strings, which can contain private URLs. It does not resolve lockfiles, inspect transitive packages, run installers or infer that a declaration is used. Imports are reported separately.
+
+## Compare added lines with recorded test hits
+
+In desktop **Review**, choose **Commit or branch** and compare a baseline against the commit used for your test run. Open **Runtime → Line coverage**, enter the full target commit ID and paste LCOV with repository-relative `SF` paths. Add `TN` records to identify tests. After loading, select a changed file and expand **Recorded coverage of added lines**.
+
+The summary covers all additions in the file, including replacements, even if the patch view shows one hunk. A line with a positive count from any test counts once as hit. A line measured only at zero is separate from a line with no measurements. Unmeasured lines can include comments, non-executable lines and paths or lines absent from the local index. The detail shows up to 100 measurements.
+
+The revision is supplied by the person importing the report. RepoWalk requires an exact match to the resolved target Git commit and uses the target file path. It does not apply hits to the working tree, staging area or another commit. Hits do not prove a requirement was met or a branch was exercised. No tests run during import. The CLI checklist export remains independent of the desktop import.

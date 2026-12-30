@@ -259,6 +259,9 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
     let mut refresh = initial;
     let mut mark = None;
     ui.heading("Review changes");
+    if let Some(idx) = &app.index {
+        ui.horizontal_wrapped(|ui| app.atlas.runtime_controls(ui, idx));
+    }
     ui.horizontal_wrapped(|ui| {
         ui.label("From");
         ui.add(egui::TextEdit::singleline(&mut state.base).desired_width(120.));
@@ -539,6 +542,43 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                 }
             });
             let path = &c.changes[state.current].path;
+            let runtime = &app.atlas.runtime;
+            if let Some(coverage) = &runtime.coverage {
+                ui.collapsing("Recorded coverage of added lines", |ui| {
+                    let Some(added) = &d.added_lines else {
+                        ui.weak("No single-file patch available.");
+                        return;
+                    };
+                    let Some(report) = changes::hits::evidence(
+                        &c.target,
+                        path,
+                        added,
+                        coverage,
+                        &runtime.coverage_revision,
+                    ) else {
+                        ui.weak("Compare a commit matching the full revision supplied with LCOV.");
+                        return;
+                    };
+                    ui.label(format!(
+                        "{} hit · {} measured zero · {} unmeasured",
+                        report.hit, report.zero, report.unknown
+                    ));
+                    ui.weak("Whole file diff. Reported hits do not establish branch coverage.");
+                    let mut records = report.records.values().flatten();
+                    ScrollArea::vertical()
+                        .id_salt("review-hits")
+                        .max_height(150.)
+                        .show(ui, |ui| {
+                            for m in records.by_ref().take(100) {
+                                let test = m.test.as_deref().unwrap_or("Unnamed test");
+                                ui.monospace(format!("L{} · {} hits · {test}", m.line, m.hits));
+                            }
+                            if records.next().is_some() {
+                                ui.weak("First 100 measurements shown.");
+                            }
+                        });
+                });
+            }
             if !d.effects.is_empty() {
                 egui::CollapsingHeader::new(format!("Review {} effect changes", d.effects.len())).default_open(true).show(ui,|ui|{
                     ui.weak("Static comparison · up to 500 effects per version. Duplicate statements are omitted. Links open current indexed source.");
