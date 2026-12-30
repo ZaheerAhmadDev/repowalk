@@ -15,3 +15,16 @@ def pay(amount, ok):
 Select `due` on line 5. **Inputs** includes the parameter, discount and guard. **Uses** leads to the saved receipt and return. **Both** combines the two without expanding every other consumer of `amount`. Select a source line to inspect it in context, press Escape or choose **Show full source**. Existing folds survive unless they hide the destination.
 
 The reader follows possible assignments in source order within one function. It shows the first line of each matching site. It does not prove which write reached a read, interpret a condition, cross a call boundary or fully resolve aliases, destructuring or loops. Use existing argument navigation to continue across a call. The reader flags parse errors and traversal limits. It examines up to 16,000 syntax nodes and follows at most 32 identifiers and 128 occurrences per direction, with smaller caps on individual transfers. It never edits or executes the project.
+
+## Trace a value from the terminal
+
+Save the example above as `checkout.py` and run these commands from the project root.
+
+```sh
+repowalk trace-value due --at checkout.py:5 --direction inputs
+repowalk trace-value due --at checkout.py:5 --direction uses --json
+```
+
+The first lists lines 1, 2, 4 and 5. The second reports lines 4, 5, 6 and 7 with line 4 in `guards`. Omit `--direction` for both. The JSON `partial` flag signals a syntax or traversal limit. Even a complete traversal describes possible local dependencies only.
+
+Use a project-relative path and a one-based line number. If a name appears twice on one line, pass `--column` with its one-based starting character, counting Unicode code points. Matches inside strings and comments are ignored. The optional final argument sets the project root. The command reads a single UTF-8 file up to 2 MiB and prints locations without source excerpts.

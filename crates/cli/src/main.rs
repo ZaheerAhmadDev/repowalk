@@ -14,6 +14,8 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
+    /// Follow a local identifier through possible assignments and guards.
+    TraceValue(commands::trace_value::Args),
     /// Find candidate features inferred from literal routes and requests.
     Feature {
         #[arg(default_value = "")]
@@ -150,6 +152,7 @@ mod render;
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse().cmd {
+        Cmd::TraceValue(args) => args.run(),
         Cmd::Review {
             base,
             target,

@@ -5,7 +5,7 @@
   "assignee": "Codex Cloud",
   "description": "Use the same local slicing query for one explicitly selected identifier in a repository file. Provide deterministic human and JSON output and a real CLI integration test.",
   "artifacts": [
-    "crates/cli/src/trace_value.rs",
+    "crates/cli/src/commands/trace_value.rs",
     "crates/cli/tests/trace_value.rs",
     "docs/understand-verify/SLICES.md"
   ]

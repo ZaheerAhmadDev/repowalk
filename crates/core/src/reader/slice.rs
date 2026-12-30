@@ -18,6 +18,12 @@ pub struct Slice {
 }
 
 impl Document {
+    /// Test the exact syntax range, excluding strings, comments and longer names.
+    pub fn is_local_name(&self, range: std::ops::Range<usize>) -> bool {
+        self.node(range.start)
+            .is_some_and(|n| n.byte_range() == range && facts::is_local(n))
+    }
+
     pub fn local_slice(&self, src: &str, byte: usize, direction: Direction) -> Slice {
         let mut result = Slice::default();
         let Some(start) = self.node(byte).filter(|n| facts::is_local(*n)) else {
