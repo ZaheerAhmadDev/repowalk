@@ -119,3 +119,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - UV-PR-LINKS · [CI at 1806ca7](https://github.com/hassanraza-ai/repowalk/actions/runs/52793120648) passed 614 tests, 5 ignored. Generated revision-specific blob URLs from validated repository names and local Git prefixes. Actual repository identity remains supplied by the user.
 
 - UV-DECISION-STEPS · [CI at dacdefb](https://github.com/hassanraza-ai/repowalk/actions/runs/52793684183) passed 615 tests, 5 ignored. [Journey controls](FEATURES.md#stop-at-a-decision-or-exception) select the next explicit condition or exception in evidence order. The scanner preserves source locations without condition or message text. Handler outcomes and branch assumptions remain open.
+
+- UV-PR-MARKDOWN · [CI at e1fb08a](https://github.com/hassanraza-ai/repowalk/actions/runs/52794054826) passed formatting, strict Clippy, build and 615 tests, 5 ignored. The CLI subprocess check verified exact IDs, reported totals and the absent coverage label. A Git fixture checked the zero-hit line number. All 47 requirement rows remain present. The 20 checked local Markdown section references resolved.
