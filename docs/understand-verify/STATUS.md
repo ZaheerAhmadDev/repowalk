@@ -86,8 +86,8 @@ See [Notebook](MEMORY.md), [local history](../../crates/gui/src/atlas/review.rs)
 | --- | --- |
 | Project Memory | Notebook retains explicit reading stops and detects changed files on disk. Surface stale explanations and decisions. |
 | Git history intelligence | Review lists recent commits and can compare revisions. Add evidence-based evolution summaries for the current selection. |
-| VS Code extension | Open. Begin with a file and selection handoff that restores the source position. |
-| Read-only MCP server | Open. Define bounded read-only queries over the existing index and reject out-of-project paths. |
+| VS Code extension | [Local extension](../../editors/vscode/README.md) opens indexed lines and local reports. Verify in a live host, then add range explanation and reverse navigation. |
+| Read-only MCP server | [Snapshot server](../../integrations/mcp/README.md) serves six bounded metadata tools. Verify client integration and extend offline analysis coverage. |
 | GitHub pull request import | Open. Start with user-supplied pull request metadata and local Git revisions to keep review offline. |
 | CI reports | Review can inspect selected LCOV records. Add reproducible CI review output with test, revision and uncertainty fields. |
 | Shareable guided investigations | Local stops exist. Export an ordered redacted trail and validate source anchors on import. |
