@@ -15,6 +15,7 @@ pub struct Evidence {
 #[derive(Debug, Serialize)]
 pub struct Requirement {
     pub request: String,
+    pub possible_prohibition: bool,
     pub leads: Vec<usize>,
 }
 #[derive(Debug, Serialize)]
@@ -25,6 +26,15 @@ pub struct Review {
     pub files: Vec<Evidence>,
     pub omitted: usize,
     pub truncated_prompt: bool,
+}
+fn possible_prohibition(request: &str) -> bool {
+    let normalized = request.to_lowercase().replace('’', "'");
+    normalized
+        .split(|c: char| !c.is_alphabetic() && c != '\'')
+        .any(|word| {
+            matches!(word, "no" | "not" | "never" | "avoid" | "without" | "cannot")
+                || word.ends_with("n't")
+        })
 }
 fn words(s: &str) -> BTreeSet<String> {
     s.split(|c: char| !c.is_alphanumeric())
@@ -54,6 +64,12 @@ fn words(s: &str) -> BTreeSet<String> {
                         | "change"
                         | "only"
                         | "not"
+                        | "avoid"
+                        | "never"
+                        | "without"
+                        | "cannot"
+                        | "must"
+                        | "don"
                 )
         })
         .collect()
@@ -145,7 +161,11 @@ impl Review {
                     .enumerate()
                     .filter_map(|(i, key)| (!key.is_disjoint(&tokens)).then_some(i))
                     .collect();
-                Requirement { request, leads }
+                Requirement {
+                    possible_prohibition: possible_prohibition(line),
+                    request,
+                    leads,
+                }
             })
             .collect();
         Self {
@@ -171,6 +191,9 @@ impl Review {
         }
         for r in &self.requirements {
             let _ = writeln!(s, "\n- [ ] {}", literal(&r.request));
+            if r.possible_prohibition {
+                s.push_str("  - Possible prohibition. Check for conflicting changes, including removals. A missing match does not rule out a conflict.\n");
+            }
             if r.leads.is_empty() {
                 s.push_str("  - No keyword match. Check manually.\n");
             }
@@ -200,6 +223,32 @@ impl Review {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn negative_constraints_are_questions_even_without_leads() {
+        let c = Comparison {
+            base: "a".into(),
+            target: Target::Staged,
+            head: None,
+            changes: vec![],
+        };
+        let r = Review::new(
+            &c,
+            vec![Evidence {
+                path: "never/logging.rs".into(),
+                ..Default::default()
+            }],
+            "Never log secrets\nDon’t remove logging\nNotify the team",
+        );
+        assert!(r.requirements[0].possible_prohibition);
+        assert!(r.requirements[0].leads.is_empty());
+        assert!(r.requirements[1].possible_prohibition);
+        assert_eq!(r.requirements[1].leads, vec![0]);
+        assert!(!r.requirements[2].possible_prohibition);
+        assert_eq!(r.markdown().matches("Possible prohibition").count(), 2);
+        assert!(possible_prohibition("MUST NOT delete"));
+        assert!(possible_prohibition("shouldn't fail"));
+        assert!(!possible_prohibition("update notifications"));
+    }
     #[test]
     fn checklist_does_not_certify_requests_or_hide_unmatched_paths() {
         let c = Comparison {
