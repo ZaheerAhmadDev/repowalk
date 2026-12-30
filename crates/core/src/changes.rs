@@ -700,6 +700,7 @@ mod tests {
         };
         assert_eq!(counts("x.py").hit, 1);
         assert_eq!(counts("x.py").zero_lines, [2]);
+        assert!(review.markdown().contains("Zero hits on target lines 2."));
         assert_eq!(counts("y.py").unmeasured, 1);
         let stale = diff.checklist_with_coverage(&sub, "", Some((&measured, &first)));
         assert!(stale.files.iter().all(|f| f.added_coverage.is_none()));
