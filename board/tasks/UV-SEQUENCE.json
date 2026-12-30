@@ -1,0 +1,12 @@
+{
+  "id": "UV-SEQUENCE",
+  "title": "interactive sequence diagrams for feature journeys",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 3. Show inferred interactions by role, preserve ambiguous routes and gaps, and reuse the evidence cursor and source links. Keep recorded execution separate.",
+  "artifacts": [
+    "crates/gui/src/atlas/evidence.rs",
+    "crates/gui/src/atlas/evidence_sequence.rs",
+    "docs/understand-verify/FEATURES.md"
+  ]
+}
