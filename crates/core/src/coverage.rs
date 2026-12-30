@@ -25,7 +25,9 @@ pub fn lcov(text: &str, idx: &Index) -> Result<Coverage> {
         .iter()
         .map(|f| (f.path.as_str(), f.lines))
         .collect();
-    parse(text, |path, n| known.get(path).is_some_and(|&size| n <= size))
+    parse(text, |path, n| {
+        known.get(path).is_some_and(|&size| n <= size)
+    })
 }
 
 /// Restrict the import to file paths from the selected comparison. Only the
