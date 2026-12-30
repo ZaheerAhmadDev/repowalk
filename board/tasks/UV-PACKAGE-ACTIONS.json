@@ -1,0 +1,12 @@
+{
+  "id": "UV-PACKAGE-ACTIONS",
+  "title": "desktop artifact downloader runtime update",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 0. Resolve the three deprecated Node 20 actionlint annotations on the two desktop workflows. Preserve artifact selection, output paths, checksums, triggers, permissions and draft gates. Do not trigger packaging or publication.",
+  "artifacts": [
+    ".github/workflows/desktop-platform.yml",
+    ".github/workflows/universal-mac.yml",
+    "docs/understand-verify/PREVIEW5.md"
+  ]
+}
