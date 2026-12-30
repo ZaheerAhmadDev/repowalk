@@ -92,12 +92,14 @@ impl Document {
             return None;
         }
         let row = self.row(src, line);
-        let mut defs = src.get(row.clone())?.match_indices(name).filter_map(|(i, _)| {
-            let n = self.node(row.start + i)?;
-            parents(n).find(|f| {
-                function(*f) && field(*f, "name") == Some(n) && raw(n, src) == name
-            })
-        });
+        let mut defs = src
+            .get(row.clone())?
+            .match_indices(name)
+            .filter_map(|(i, _)| {
+                let n = self.node(row.start + i)?;
+                parents(n)
+                    .find(|f| function(*f) && field(*f, "name") == Some(n) && raw(n, src) == name)
+            });
         let fun = defs.next()?;
         if defs.next().is_some() || fun.has_error() {
             return None;
@@ -120,7 +122,14 @@ impl Document {
             stack.extend(children(n));
         }
         let value = match tail.kind() {
-            "return_statement" | "return_expression" => children(tail).next()?,
+            "return_statement" | "return_expression" => {
+                let mut values = children(tail);
+                let value = values.next()?;
+                if values.next().is_some() {
+                    return None;
+                }
+                value
+            }
             "identifier" if fun.kind() == "function_item" && tail == last => tail,
             _ => return None,
         };
