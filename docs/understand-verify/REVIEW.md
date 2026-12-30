@@ -15,9 +15,11 @@ Redirect output outside the project when comparing the working tree. The file li
 
 ## Direct package changes
 
-Select a changed `package.json` in Review or look for **Package** findings in the CLI checklist. A plus sign means a newly declared name in this manifest, a minus sign means a removal, and a tilde means a changed specification or scope. Moving a name from development to runtime counts as a change. A question mark means one side could not be parsed. Check the diff for exact versions and sources.
+Select a changed `package.json` or `composer.json` in Review or look for **Package** findings in the CLI checklist. A plus sign means a newly declared name in this manifest, a minus sign means a removal, and a tilde means a changed specification or scope. Moving a name from development to runtime counts as a change. A question mark means one side could not be parsed. Check the diff for exact versions and sources.
 
-This compares direct entries under `dependencies`, `devDependencies`, `peerDependencies` and `optionalDependencies` across the chosen snapshots. The report displays names and current scopes and omits specification strings, which can contain private URLs. It does not resolve lockfiles, inspect transitive packages, run installers or infer that a declaration is used. Imports are reported separately.
+For Composer, `require` and `require-dev` include platform requirements such as `php` or `ext-json`. Check these separately from installed libraries. A rename between Composer and npm reports removal and addition even for an identical name.
+
+For npm, Review compares direct entries under `dependencies`, `devDependencies`, `peerDependencies` and `optionalDependencies` across the chosen snapshots. The report displays names and current scopes and omits specification strings, which can contain private URLs. It does not resolve lockfiles, inspect transitive packages, run installers or infer that a declaration is used. Imports are reported separately.
 
 ## Compare added lines with recorded test hits
 
