@@ -1,10 +1,22 @@
 {
   "id": "UV-DEPENDENCIES",
   "title": "Identify dependency additions in Review",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Phase 2 of UNDERSTAND-VERIFY. Compare declared dependencies from both snapshots and surface new requirements in desktop and CLI review without running the project.",
   "artifacts": [
-    "docs/understand-verify/REVIEW.md"
+    "docs/understand-verify/REVIEW.md",
+    "crates/core/src/changes/packages.rs",
+    "crates/core/src/changes.rs",
+    "crates/core/src/changes/checklist.rs",
+    "crates/gui/src/atlas/review.rs",
+    "docs/understand-verify/HANDOFF.md",
+    "skills/repowalk/snapshot-dependencies/SKILL.md"
+  ],
+  "verification": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked --verbose",
+    "cargo test --workspace --locked --verbose"
   ]
 }

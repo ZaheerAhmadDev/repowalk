@@ -1,0 +1,15 @@
+# Desktop Preview 5 package check
+
+Verified on 2026-12-30 against the fork. The tag `desktop-v2.1.0-preview.5` resolved to [85c1595](https://github.com/hassanraza-ai/repowalk/commit/85c159524ed9fef194ca9f2537bf9c4204eb2dd2). The [packaging workflow](https://github.com/hassanraza-ai/repowalk/actions/runs/52763064187) used that same commit. All eight jobs succeeded.
+
+Each attachment job ran `sha256sum --check ./*.sha256` and reported `OK` for its archive before upload. The draft had three uploaded archives and one matching checksum file per archive. These are GitHub's recorded archive digests.
+
+| Archive and verification job | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [RepoWalk-linux-x86_64.tar.gz](https://github.com/hassanraza-ai/repowalk/actions/runs/52763064187/job/163311868262) | 17439171 | `d55b7d2d1da36e209b8e61fcd6267b109f74dbf80871244e355e897d5481cb02` |
+| [RepoWalk-macos-universal.tar.gz](https://github.com/hassanraza-ai/repowalk/actions/runs/52763064187/job/163324622348) | 27976418 | `833e6c6ec383955aab47c6f52107f4b356288346cbc9613cb053296fdef9083f` |
+| [RepoWalk-windows-x86_64.zip](https://github.com/hassanraza-ai/repowalk/actions/runs/52763064187/job/163312265788) | 13059777 | `54bed0438fb7534d7786d394920ca9c4ed57b9d3dc986df5fb65186d08e02462` |
+
+The [universal Mac job](https://github.com/hassanraza-ai/repowalk/actions/runs/52763064187/job/163323876436) also checked both architectures and the extracted app and CLI. This check covers the build and attachment records. Independent downloads, interactive desktop tests and publication remain separate. The draft predates subsequent roadmap work.
+
+Before publication, review the current dependency audit, verify downloaded archives against their checksum files and smoke-test each platform. Recheck the source and hashes if any archive is replaced.
