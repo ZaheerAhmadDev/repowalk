@@ -1,0 +1,10 @@
+{
+  "id": "UV-DEPENDENCIES",
+  "title": "Identify dependency additions in Review",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 2 of UNDERSTAND-VERIFY. Compare declared dependencies from both snapshots and surface new requirements in desktop and CLI review without running the project.",
+  "artifacts": [
+    "docs/understand-verify/REVIEW.md"
+  ]
+}
