@@ -1,7 +1,3 @@
-<div align="center">
-
-<img src="site/media/mark.svg" width="54" alt="">
-
 # RepoWalk
 
 **Start with the whole repo. Find the line that explains it.**
@@ -15,8 +11,6 @@
 | Files | Lines | Symbols | Entry points |
 | :---: | :---: | :---: | :---: |
 | **229** | **35,973** | **1,575** | **4** |
-
-</div>
 
 RepoWalk is a desktop code explorer and CLI. Open a local project, pick a starting point and follow the calls into the source. The map and reader work offline. If you want a second opinion, preview the context before sending it to a local or hosted model.
 
@@ -107,3 +101,7 @@ Extract the whole archive and open the included `sample` folder. Windows may sho
 ---
 
 [Apache-2.0](LICENSE) · Hassan Raza’s fork of [RepoWalk by Zaheer Ahmad and contributors](https://github.com/ZaheerAhmadDev/repowalk).
+
+## Local integrations
+
+Open a saved line and inspect local reports with the [VS Code extension](editors/vscode/README.md). Query an existing index through the [read-only MCP adapter](integrations/mcp/README.md). Both are development previews on this branch.
