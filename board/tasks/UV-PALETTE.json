@@ -1,0 +1,12 @@
+{
+  "id": "UV-PALETTE",
+  "title": "Unify palette and workspace navigation",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 1. Make the six workspace destinations reachable through Ctrl+K and make search visible from non-Explore pages. Share the toolbar navigation state and cover keyboard use with headless tests.",
+  "artifacts": [
+    "crates/gui/src/app.rs",
+    "crates/gui/src/atlas/workspace.rs",
+    "crates/gui/src/shell_probe.rs"
+  ]
+}
