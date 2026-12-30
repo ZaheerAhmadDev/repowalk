@@ -1396,6 +1396,28 @@ impl App {
     fn palette_matches(&mut self) -> Vec<PaletteAction> {
         let query = self.palette_query.trim();
         let q = query.to_lowercase();
+        if let Some(term) = q.strip_prefix("here:") {
+            let (Some(idx), Some(path)) = (&self.index, &self.open_file) else {
+                return Vec::new();
+            };
+            let key = format!("{q}\0{path}");
+            if let Some((_, rows)) = self.palette_sources.as_ref().filter(|(p, _)| p == &key) {
+                return rows.clone();
+            }
+            let rows: Vec<_> = idx
+                .symbols
+                .iter()
+                .filter(|s| &s.file == path && s.name.to_lowercase().contains(term.trim()))
+                .take(20)
+                .map(|s| PaletteAction {
+                    label: format!("{} · {}:{}", s.name, s.file, s.start_line),
+                    hint: "Current file",
+                    kind: PaletteKind::Source(Selection::Symbol(s.id.clone())),
+                })
+                .collect();
+            self.palette_sources = Some((key, rows.clone()));
+            return rows;
+        }
         let mut actions: Vec<_> = palette_actions(self)
             .into_iter()
             .filter(|a| {
@@ -1435,7 +1457,7 @@ impl App {
             .show(ctx, |ui| {
                 ui.set_width(width);
                 let edit = egui::TextEdit::singleline(&mut self.palette_query)
-                    .hint_text("Search commands, symbols and files…");
+                    .hint_text("Search commands, symbols and files or type here:");
                 let resp = ui.add(edit);
                 // Ctrl+K used to open a palette you had to CLICK into before
                 // you could type — keyboard-only use was impossible.
@@ -1479,7 +1501,11 @@ impl App {
                         }
                     });
                 if actions.is_empty() {
-                    ui.weak("No matching commands, symbols or files.");
+                    if self.palette_query.trim().to_lowercase().starts_with("here:") {
+                        ui.weak("Open an indexed file or try another symbol in this file.");
+                    } else {
+                        ui.weak("No matching commands, symbols or files.");
+                    }
                 }
                 ui.add_space(theme::space_1());
                 ui.colored_label(theme::text_muted(), "↑↓ navigate · ↵ run · esc close");
