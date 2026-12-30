@@ -12,6 +12,12 @@ Run a **RepoWalk** command from the command palette.
 
 Reports open as plain text beside the editor. Unsaved changes in other files are excluded. Reports stop at 60 seconds or 4 MiB of output. The CLI can populate its usual local cache. Remote windows and files resolving outside the active workspace folder are unsupported.
 
-This development extension does not explain arbitrary ranges or provide a return link from RepoWalk. No marketplace installation is required.
+### Return to a reading stop
 
-Run `node --test editors/vscode/extension.test.js` from the checkout root to check command arguments and refusal paths with a mocked editor.
+In RepoWalk, use **Notebook → Share reading locations → Prepare locations → Copy locations**. In VS Code, activate a file in the matching trusted workspace folder. Run **RepoWalk: Open Copied Reading Location**. Only this command reads the clipboard. Pick a path from the ordered list to open its selection. The command uses the local workspace directly, so it needs no binary setting.
+
+The file must match the saved version, including line endings, and be at most 2 MiB. Changed buffers, invalid UTF-8 boundaries and paths resolving outside the folder are rejected. If a file uses a different encoding or a byte order mark, its editor text may differ from the saved bytes.
+
+Arbitrary range explanation is still pending. No marketplace installation is required.
+
+Run `node --test editors/vscode/extension.test.js editors/vscode/locations.test.js` from the checkout root to check command arguments and refusal paths with a mocked editor.
