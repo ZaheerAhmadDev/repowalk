@@ -771,10 +771,20 @@ fn palette_opens_the_selected_same_named_symbol_and_paths_without_changing_searc
     h.run_steps(4);
     assert_eq!(h.state().reader.position.line, 10);
     assert_eq!(h.state().open_file.as_deref(), Some("src/main.rs"));
+    search(&mut h, "here: RUN");
+    assert!(h.query_by_label_contains("run · src/main.rs:10").is_some());
+    assert!(h.query_by_label_contains("run · src/alt.rs:3").is_none());
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
     search(&mut h, "alt.rs");
     h.key_press(egui::Key::Enter);
     h.run_steps(4);
     assert_eq!(h.state().open_file.as_deref(), Some("src/alt.rs"));
+    search(&mut h, "here: RUN");
+    assert!(h.query_by_label_contains("run · src/main.rs:10").is_none());
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert_eq!(h.state().reader.position.line, 3);
     assert_eq!(h.state().mode, Mode::Text);
     assert_eq!(h.state().query, "prior search");
     assert!(h.state().search_regex);
@@ -1993,6 +2003,39 @@ fn inspector_caller_expands_in_place_and_keeps_the_previous_branch_clickable() {
     h.run_steps(3);
     assert_eq!(h.state().mode, Mode::Text);
     assert_eq!(h.state().open_file.as_deref(), Some("src/main.rs"));
+}
+
+#[test]
+fn destination_pairs_keep_the_reading_position_and_unsaved_source() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let path = idx.symbols[0].file.clone();
+    let mut src = std::fs::read_to_string(root.join(&path)).unwrap();
+    src.push_str("\n\n");
+    let a = h.state_mut();
+    a.adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    a.editor_buffers.insert(path.clone(), src.clone());
+    a.dirty_edits.insert(path.clone());
+    a.goto_file(path.clone(), Some(2), Some(Selection::File(path.clone())));
+    h.run_steps(3);
+    for (from, start, _) in workspace::DESTINATIONS {
+        for (to, end, _) in workspace::DESTINATIONS {
+            if start == end {
+                continue;
+            }
+            workspace::navigate(h.state_mut(), from, start == "Code");
+            h.run_steps(2);
+            workspace::navigate(h.state_mut(), to, end == "Code");
+            h.run_steps(2);
+            let app = h.state();
+            assert_eq!(app.workspace.page, to, "{start} to {end}");
+            assert_eq!(app.open_file.as_ref(), Some(&path), "{start} to {end}");
+            assert_eq!(app.reader.position.line, 2, "{start} to {end}");
+            assert!(app.dirty_edits.contains(&path));
+            assert_eq!(app.editor_buffers[&path], src);
+        }
+    }
 }
 
 #[test]
