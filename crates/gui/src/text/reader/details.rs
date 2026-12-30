@@ -101,6 +101,22 @@ impl Reader {
                 if ui.button("Pin").clicked(){self.position.pin=Some(Arc::new((format!("{} · L{}",d.path,d.line(selected.start)),snippet.chars().take(4096).collect())))}
             });
             ui.colored_label(t::accent(),format!("{}  ·  L{}–{}",if self.position.level==0{self.report.syntax.as_str()}else{"Enclosing range"},d.line(selected.start),d.line(selected.end.saturating_sub(1))));
+            use crate::atlas::workspace::Depth;
+            match app.workspace.depth(){
+                Depth::Understand=>{
+                    let count=self.report.guards.len();
+                    if count==0{ui.weak("No surrounding checks found. Other code can still affect this line.");}
+                    else {ui.label(format!("This line depends on {count} checks. Follow the highlighted lines to see why."));}
+                    if self.report.call.as_ref().is_some_and(|c| c.indirect || c.receiver.is_some() && c.owner.is_none()){
+                        ui.weak("The code alone does not tell us which function will run.");
+                    }
+                }
+                Depth::Inspect=>{
+                    ui.monospace(format!("{} · bytes {}..{}",d.path,selected.start,selected.end));
+                    ui.weak(format!("Buffer {:016x} · {} guards · {} scope effects",d.version,self.report.guards.len(),self.report.effects.len()));
+                }
+                Depth::Develop=>{}
+            }
             if self.position.level==0&&!self.report.explanation.is_empty(){
                 ui.label(&self.report.explanation);
             }else{ui.monospace(snippet.chars().take(160).collect::<String>());}
@@ -114,7 +130,7 @@ impl Reader {
             match self.position.pane{
                 Pane::Line=>{
                     self.calls(ui,app,idx,src,action);
-                    t::section_header(ui,"What gets us here?");
+                    t::section_header(ui,if app.workspace.depth()==Depth::Understand{"Why can this line run?"}else{"What gets us here?"});
                     if self.report.guards.is_empty(){ui.weak("No enclosing guards found in this scope.");}
                     self.sites(ui,d,src,&self.report.guards.clone());
                     t::section_header(ui,"Nearby effects");

@@ -1484,7 +1484,7 @@ fn project_overview_to_inspector_and_saved_filter() {
     };
     h.get_by_label("Exact only").click();
     h.run_steps(2);
-    h.get_by_label("Saved").click();
+    h.get_by_label("Notebook").click();
     h.run_steps(3);
     h.get_by_label(&path).click_accesskit();
     h.run_steps(3);
@@ -2051,4 +2051,25 @@ fn deep_read_frame_profile() {
     peeks.sort_unstable();
     println!("24,000 lines · first frame {first:?} · target ready {ready:?} · 100 jumps p95 {:?} · 100 cross-file peeks p95 {:?}", jumps[94], peeks[94]);
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn depth_changes_keep_the_selected_expression() {
+    let mut h = harness();
+    let a = h.state_mut();
+    a.index = Some(Arc::new(sample_index()));
+    let path = "src/main.rs";
+    a.editor_buffers
+        .insert(path.into(), "fn run(){\n    work();\n}\n".into());
+    a.goto_file(path.into(), Some(2), Some(Selection::File(path.into())));
+    h.run_steps(3);
+    let anchor = h.state().reader.position.anchor.clone().unwrap();
+    for (from, to) in [("Develop", "Understand"), ("Understand", "Inspect")] {
+        h.get_by_label(from).click();
+        h.run_steps(3);
+        h.get_by_label(to).click();
+        h.run_steps(3);
+        assert_eq!(h.state().reader.position.anchor.as_ref(), Some(&anchor));
+    }
+    assert!(h.query_by_label_contains("bytes ").is_some());
 }

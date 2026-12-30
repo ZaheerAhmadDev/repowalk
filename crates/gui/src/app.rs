@@ -1059,6 +1059,9 @@ impl App {
                 "Control flow, types and modules",
             ),
         ] {
+            if mode == Mode::Text && self.index.is_some() {
+                continue;
+            }
             if mode_segment(
                 ui,
                 label,
@@ -1108,6 +1111,10 @@ impl App {
                 let view = ui.menu_button(
                     crate::icons::glyph(crate::icons::GEAR, 15.0).color(theme::text_secondary()),
                     |ui| {
+                        if self.index.is_some() {
+                            self.workspace.depth_control(ui);
+                            ui.separator();
+                        }
                         let dark = self.theme_mode == theme::ThemeMode::Dark;
                         if ui.selectable_label(dark, "Dark theme").clicked() {
                             self.theme_mode = theme::ThemeMode::Dark;

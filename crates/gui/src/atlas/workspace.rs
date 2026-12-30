@@ -20,8 +20,28 @@ pub enum Page {
     Saved,
 }
 
+#[derive(Default, Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Depth {
+    Understand,
+    #[default]
+    Develop,
+    Inspect,
+}
+
+impl Depth {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Understand => "Understand",
+            Self::Develop => "Develop",
+            Self::Inspect => "Inspect",
+        }
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize, Default)]
 struct Journal {
+    #[serde(default)]
+    depth: Depth,
     #[serde(default)]
     stops: Vec<crate::text::reader::trail::Mark>,
     #[serde(default)]
@@ -201,6 +221,32 @@ impl Workspace {
     pub(crate) fn stops(&mut self) -> &mut Vec<crate::text::reader::trail::Mark> {
         &mut self.journal().stops
     }
+    pub fn depth(&self) -> Depth {
+        self.projects
+            .get(&self.root)
+            .map(|j| j.depth)
+            .unwrap_or_default()
+    }
+    pub fn depth_control(&mut self, ui: &mut Ui) {
+        let depth = self.depth();
+        ui.menu_button(depth.name(), |ui| {
+            ui.weak("Reading depth for this project");
+            for (d, hint) in [
+                (Depth::Understand, "Plain language and a starting point"),
+                (Depth::Develop, "Source and relationships"),
+                (Depth::Inspect, "Locations and analysis limits"),
+            ] {
+                if ui
+                    .selectable_label(depth == d, d.name())
+                    .on_hover_text(hint)
+                    .clicked()
+                {
+                    self.journal().depth = d;
+                    ui.close();
+                }
+            }
+        });
+    }
     fn journal(&mut self) -> &mut Journal {
         self.projects.entry(self.root.clone()).or_default()
     }
@@ -209,19 +255,52 @@ impl Workspace {
 pub fn navigation(ui: &mut Ui, app: &mut App) {
     history::controls(ui, app);
     ui.separator();
-    for (page, label) in [
-        (Page::Overview, "Overview"),
-        (Page::Explore, "Explore"),
-        (Page::Changes, "Changes"),
-        (Page::Health, "Health"),
-        (Page::Saved, "Saved"),
+    let code = matches!(app.mode, Mode::Text | Mode::Read);
+    for (page, label, hint) in [
+        (Page::Overview, "Overview", "Choose a starting point"),
+        (Page::Explore, "Explore", "Maps, calls, flow and diagrams"),
+        (Page::Explore, "Code", "Read and edit source"),
+        (
+            Page::Changes,
+            "Review",
+            "Compare changes and check evidence",
+        ),
+        (
+            Page::Health,
+            "Health",
+            "Inspect complexity and uncertain links",
+        ),
+        (Page::Saved, "Notebook", "Saved maps and reading trails"),
     ] {
+        let source = label == "Code";
+        let active = app.workspace.page == page && (page != Page::Explore || code == source);
         if ui
-            .selectable_label(app.workspace.page == page, label)
+            .selectable_label(active, label)
+            .on_hover_text(hint)
             .clicked()
+            && !active
         {
             app.workspace.page = page;
+            if source && !code {
+                app.set_mode(Mode::Text);
+            } else if page == Page::Explore && !source && code {
+                app.set_mode(Mode::Atlas);
+            }
+            if source && app.open_file.is_none() {
+                let c = &app.atlas.catalog;
+                if let Some(node) = c
+                    .nodes
+                    .get(c.start)
+                    .filter(|n| matches!(n.kind, Kind::File(_)))
+                {
+                    app.select(crate::app::Selection::File(node.key.clone()));
+                }
+            }
         }
+    }
+    if ui.available_width() > 305. {
+        ui.separator();
+        app.workspace.depth_control(ui);
     }
     if app.repo.is_some() && ui.available_width() > 420. {
         ui.separator();
@@ -356,6 +435,38 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
     }
     let mut source = None;
     ui.add_space(8.);
+    match app.workspace.depth() {
+        Depth::Understand => {
+            ui.label("Pick a question to begin. Open a file to check what the code actually says.");
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("How does it work?").clicked() {
+                    start_tour(app);
+                }
+                if ui.button("Where is a feature?").clicked() {
+                    app.atlas.finder.start("");
+                }
+                if ui.button("What did AI change?").clicked() {
+                    app.workspace.page = Page::Changes;
+                }
+                if ui.button("Read the starting file").clicked() {
+                    app.set_mode(Mode::Text);
+                    app.select(crate::app::Selection::File(c.nodes[c.start].key.clone()));
+                }
+            });
+        }
+        Depth::Inspect => {
+            ui.monospace(format!(
+                "{} indexed edges · {} source files · {}",
+                idx.edges.len(),
+                c.guide.source_files,
+                c.head.as_deref().unwrap_or("No Git revision")
+            ));
+            ui.weak(
+                "Index includes local files. A name match alone cannot confirm a runtime call.",
+            );
+        }
+        Depth::Develop => {}
+    }
     card(ui, |ui| {
         ui.label(
             RichText::new("START HERE")
