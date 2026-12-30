@@ -46,3 +46,9 @@ In the example above, select `discount` on line 2, choose **Values → Inputs** 
 Select `total` in a call such as `pay(total)`. In **Values**, choose **Trace parameter uses**. If the unique matching definition is `pay(amount)`, the reader opens `amount` and filters the target to its local uses, assignments and guards. A label identifies the caller, line and parameter pairing. **Back** returns to the selected argument. Choose **Follow argument** instead to inspect the parameter in the full source.
 
 Each trace crosses one boundary. Repeat at the next call to continue. Only plain identifiers in direct positional arguments qualify. Expressions, uncertain receivers, multiple candidate definitions and unsupported parameter patterns cannot establish this mapping. If the target buffer changes between pairing and navigation, pair again. A static name match cannot prove which implementation ran.
+
+## Trace a return from a call
+
+Select a direct call in **Values** and choose **Trace return inputs**. For a unique compatible definition ending in a simple return such as `return total`, Code selects the final name and shows its local inputs. A final bare identifier in a Rust function also qualifies. Use **Back** to return to the caller.
+
+This follows one possible source relationship. Multiple explicit returns, computed expressions and unresolved calls need manual inspection. Exceptions, implicit exits and runtime dispatch may change the result. The trace does not propagate through later uses in the caller.
