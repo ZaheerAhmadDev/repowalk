@@ -108,3 +108,5 @@ Check the latest task records and commits before claiming work. Start with the [
 
 - UV-INTEGRATION and UV-COMPOSER · [CI at 6a17d36](https://github.com/hassanraza-ai/repowalk/actions/runs/52789538560) passed 608 tests, 5 ignored. The new Linux subprocess test caught an MCP mismatch between enclosing names and IDs. The adapter now verifies the call site and a single containing definition. The test queried a real generated Python index without changing its bytes. The same run checked PR totals at HEAD and Composer scopes, invalid declarations and staged changes.
 - UV-VSCODE · Added exact selected-value tracing. Node 24 passed all five mocked command argument checks including a repeated identifier after a non-BMP character. Live host, range explanation and returning to VS Code remain open.
+
+- UV-PALETTE-HERE and UV-DESTINATIONS · [CI at 7174a2b](https://github.com/hassanraza-ai/repowalk/actions/runs/52790018973) passed 609 tests, 5 ignored. All 30 ordered destination changes preserved the file, line and dirty source. Scoped Ctrl+K search distinguished two identically named symbols after switching files and retained the sidebar query and regex setting.
