@@ -69,6 +69,9 @@ def review(folder):
     counts.write_text(json.dumps(run), encoding="utf-8")
     args = [CLI, "review-pr", event, ROOT, "--tests", counts]
     report = json.loads(execute(*args).stdout)
+    markdown = execute(*args, "--format", "markdown").stdout
+    assert head in markdown and "3 passed · 1 failed · 2 skipped" in markdown
+    assert "No LCOV supplied" in markdown
     assert report["reported_tests"] == run
     assert report["review"]["base"] == report["review"]["target"] == head
     assert report["review"]["files"] == []
