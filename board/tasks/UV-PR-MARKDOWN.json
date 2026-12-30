@@ -1,0 +1,15 @@
+{
+  "id": "UV-PR-MARKDOWN",
+  "title": "Export offline review evidence as readable Markdown",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Offer an explicit Markdown format with exact revisions, source links, test totals and added line coverage. Keep JSON default and make uncertainty visible.",
+  "artifacts": [
+    "crates/core/src/changes/checklist.rs",
+    "crates/cli/src/pr.rs",
+    "crates/cli/src/main.rs",
+    "integrations/smoke.py",
+    "docs/understand-verify/REVIEW.md"
+  ],
+  "verification": []
+}
