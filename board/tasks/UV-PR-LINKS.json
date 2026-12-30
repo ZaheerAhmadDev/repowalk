@@ -1,7 +1,7 @@
 {
   "id": "UV-PR-LINKS",
   "title": "Generate exact source links for reviewed changes",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Use the supplied GitHub base and head repository names, checked endpoint IDs and local Git prefix. Escape path bytes, preserve deletions and avoid inventing links for missing repositories.",
   "artifacts": [
@@ -9,5 +9,7 @@
     "crates/cli/src/pr.rs",
     "docs/understand-verify/REVIEW.md"
   ],
-  "verification": []
+  "verification": [
+    "GitHub Actions 52793120648 at 1806ca7 passed 614 tests, 5 ignored. Verified root and nested prefixes, reserved characters, Unicode and invalid repository names."
+  ]
 }
