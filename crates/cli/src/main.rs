@@ -32,6 +32,12 @@ pub enum Cmd {
         /// Optional revision-matched test counts.
         #[arg(long)]
         tests: Option<PathBuf>,
+        /// LCOV file using project-relative SF records.
+        #[arg(long, requires = "coverage_revision")]
+        lcov: Option<PathBuf>,
+        /// Full commit ID reported by the coverage producer.
+        #[arg(long, requires = "lcov")]
+        coverage_revision: Option<String>,
     },
     /// Check changed paths and effects against one requirement per line.
     Review {
@@ -171,7 +177,14 @@ fn main() -> anyhow::Result<()> {
             metadata,
             path,
             tests,
-        } => pr::run(&path, &metadata, tests.as_deref()),
+            lcov,
+            coverage_revision,
+        } => pr::run(
+            &path,
+            &metadata,
+            tests.as_deref(),
+            lcov.as_deref().zip(coverage_revision.as_deref()),
+        ),
         Cmd::Review {
             base,
             target,
