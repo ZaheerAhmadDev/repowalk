@@ -57,7 +57,7 @@ impl Reader {
         &mut self,
         doc: &Document,
         jump: ArgumentJump,
-    ) -> Option<(String, Slice)> {
+    ) -> Option<(String, Direction, Slice)> {
         let target = jump.parameter;
         if doc.path != target.path || doc.version != target.version {
             self.message = "Target changed. Pair the call again before following it.".into();
@@ -188,6 +188,7 @@ mod tests {
             parameter: doc.anchor(at..at + 6),
             trace: Some((
                 "checkout".into(),
+                Direction::Outputs,
                 doc.local_slice(src, at, Direction::Outputs),
             )),
         };
