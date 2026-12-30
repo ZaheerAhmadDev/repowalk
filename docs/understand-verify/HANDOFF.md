@@ -84,3 +84,4 @@ Check the latest task records and commits before claiming work. The reader can f
 - UV-DOWNLOAD-CHECK · in_progress · Codex Cloud. Phase 0. Independently verify Preview 5 archive downloads while the sequence tests build. No changes to the draft.
 - UV-DOWNLOAD-CHECK · done · Six draft downloads matched GitHub sizes and digests. All three attached checksums passed. [Archive inspection](PREVIEW5.md#independent-download-check) found the desktop and CLI binaries in each. No execution or publication. The patched rebuild remains open.
 - UV-FIELD-ROUTES · in_progress · Codex Cloud. Phase 0. Verify named middleware, anonymous callbacks and decorated handlers against immutable Express and FastAPI sources without executing project code.
+- UV-FIELD-ROUTES checkpoint · Added [Express and FastAPI](FIELD.md#check-express-and-fastapi-routes) to the pinned local field probe. Both the two-project and four-project invocations passed. Awaiting combined workspace CI.

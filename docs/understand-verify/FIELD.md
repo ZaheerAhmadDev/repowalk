@@ -26,3 +26,20 @@ Use five participants per group in section 21. Obtain consent, use disposable co
 ## Governance discussion
 
 Before shared branding or commercial work, confirm preferred upstream contribution scope, naming, signing responsibility, issue triage and maintenance ownership with the two maintainers. This checklist records questions, not an agreement.
+
+## Check Express and FastAPI routes
+
+Add local Git repositories containing Express v5.1.0 and FastAPI 0.115.12 after the original two arguments. The longer invocation also runs the RepoWalk and Flask checks.
+
+```sh
+cargo run --locked -p repowalk-core --example field_check -- . /path/to/flask /path/to/express /path/to/fastapi
+```
+
+The example reads two pinned blobs into a fresh temporary directory, indexes only those files, scans them with Feature Explorer’s discovery code and removes the directory. It does not load dependencies or run the servers.
+
+| Question | Evidence to verify | What stays unknown |
+| --- | --- | --- |
+| Who checks access to the Express edit route? | [GET on line 78](https://github.com/expressjs/express/blob/cd7d4397c398a3f3ecadeaf9ef6ac1377bd414c4/examples/route-middleware/index.js#L78) names `loadUser` on line 25 then `andRestrictToSelf` on line 36. | The final anonymous handler has no named target. DELETE on line 82 has a named loader, a factory call and an anonymous handler. The last two must remain gaps. |
+| Do two FastAPI routes with one dependency share a handler? | [The decorators on lines 14 and 19](https://github.com/fastapi/fastapi/blob/628c34e0cae200564d191c95d7edea78c88c4b5e/docs_src/dependencies/tutorial001.py#L14-L21) map to `read_items` on line 15 and `read_users` on line 20 respectively. | `common_parameters` is a dependency. Neither decorator identifies it as the handler. Runtime injection is outside this check. |
+
+The four-project probe passed in the cloud on 2026-12-30. It verified the two original reader answers, four route sites, four unique local definitions and three intentionally unresolved callback positions. The two-file Express and FastAPI index, scan and assertions took 84.5 ms in one debug run. This timing excludes checkout, blob reads and setup. It covers selected files only and provides no estimate of full-project indexing or human navigation time.
