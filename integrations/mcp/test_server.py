@@ -27,6 +27,20 @@ class Snapshot(unittest.TestCase):
         out = server.query(self.idx, "get_execution_path", {"id": "tests/a.py:1"})
         self.assertEqual(out["matches"][0]["symbol"]["name"], "f")
 
+    def test_enclosing_name_needs_one_local_definition(self):
+        self.idx["edges"][0]["caller"] = "test_f"
+        self.idx["call_sites"] = [dict(file="tests/a.py", line=2, enclosing="test_f")]
+        self.idx["symbols"].append(symbol("other.py", "test_f"))
+        def query():
+            return server.query(self.idx, "get_callers", {"id": "b.py:1"})["matches"]
+        self.assertEqual(query()[0]["symbol"]["file"], "tests/a.py")
+        self.idx["call_sites"][0]["line"] = 4
+        self.assertEqual(query(), [])
+        self.idx["call_sites"][0]["line"] = 2
+        self.idx["symbols"].append(dict(symbol("tests/a.py", "test_f"),
+                                        start_line=2, id="tests/a.py:2"))
+        self.assertEqual(query(), [])
+
     def test_bounds(self):
         matches = server.query(self.idx, "find_definition", {"name": "f"})["matches"]
         self.assertEqual(len(matches), 1)
