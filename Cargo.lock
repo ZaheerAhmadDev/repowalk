@@ -3079,7 +3079,7 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
 name = "repowalk-cli"
-version = "2.1.0-preview.4"
+version = "2.1.0-preview.5"
 dependencies = [
  "anyhow",
  "clap",
@@ -3090,7 +3090,7 @@ dependencies = [
 
 [[package]]
 name = "repowalk-core"
-version = "2.1.0-preview.4"
+version = "2.1.0-preview.5"
 dependencies = [
  "anyhow",
  "ignore",
@@ -3108,7 +3108,7 @@ dependencies = [
 
 [[package]]
 name = "repowalk-gui"
-version = "2.1.0-preview.4"
+version = "2.1.0-preview.5"
 dependencies = [
  "accesskit",
  "anyhow",

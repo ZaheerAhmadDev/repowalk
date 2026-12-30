@@ -18,3 +18,4 @@ Start with the release workflow, tests and fixed-source probes. Reuse existing D
 ## Log
 
 - Planning checkpoint. 21 numbered sections, six phases and balanced code fences checked. No application changes in this commit.
+- Phase 0. Prepare desktop-v2.1.0-preview.5 from 487ebd1 with Deep Read and the egui 0.38 fixes. Prior integration ran 576 tests successfully, 5 ignored, strict Clippy and fmt green. Version metadata validated. Check the draft and platform jobs on the fork, verify bundles and checksums before publication. Continue development separately from the tagged source.
