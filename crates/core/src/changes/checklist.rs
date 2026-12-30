@@ -224,7 +224,7 @@ impl Review {
         self.requirements.iter().any(|r| r.leads.contains(&i))
     }
     pub fn markdown(&self) -> String {
-        let mut s=format!("# Change review\n\n{} → {}\n\n{} files inspected · {} omitted · {} changed test paths\n\nKeyword matches suggest where to look. They cannot establish intent or correctness. Execution evidence was not supplied.\n",literal(&self.base),literal(&self.target),self.files.len(),self.omitted,self.files.iter().filter(|e|e.test).count());
+        let mut s=format!("# Change review\n\n{} → {}\n\n{} files inspected · {} omitted · {} changed test paths\n\nKeyword matches suggest where to look. They cannot establish intent or correctness. Changed test paths alone do not show which lines ran.\n",literal(&self.base),literal(&self.target),self.files.len(),self.omitted,self.files.iter().filter(|e|e.test).count());
         if self.truncated_prompt {
             s.push_str("\nSome requirements were shortened or omitted.\n");
         }
@@ -246,6 +246,25 @@ impl Review {
                 s.push_str(
                     "Check scope. No requirement matched this path or its indexed changes.\n\n",
                 );
+            }
+            if let Some(c) = &e.added_coverage {
+                let _ = writeln!(
+                    s,
+                    "Added lines · {} hit · {} measured at zero · {} unmeasured\n",
+                    c.hit, c.zero, c.unmeasured
+                );
+                if !c.zero_lines.is_empty() {
+                    let lines = c
+                        .zero_lines
+                        .iter()
+                        .map(usize::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let _ = writeln!(s, "Zero hits on target lines {lines}.\n");
+                }
+                if c.omitted_zero_lines > 0 {
+                    let _ = writeln!(s, "{} more zero-hit lines omitted.\n", c.omitted_zero_lines);
+                }
             }
             if let Some(reason) = &e.unavailable {
                 let _ = writeln!(s, "Unavailable · {}", literal(reason));
