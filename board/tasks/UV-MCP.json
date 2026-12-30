@@ -6,7 +6,10 @@
   "description": "Serve bounded local index metadata for an explicitly opened root without source access or command execution.",
   "artifacts": [
     "integrations/mcp/server.py",
-    "integrations/mcp/README.md"
+    "integrations/mcp/README.md",
+    "integrations/mcp/test_server.py"
   ],
-  "verification": []
+  "verification": [
+    "Python 3.12 ran four snapshot and wire fixture tests successfully in memory. Client integration and real index validation still pending."
+  ]
 }
