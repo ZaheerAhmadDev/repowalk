@@ -35,3 +35,4 @@ Start with the release workflow, tests and fixed-source probes. Reuse existing D
 - UV-TRACE-VALUE checkpoint · [CLI and JSON](SLICES.md#trace-a-value-from-the-terminal) use the same local slice as Code. Added an end-to-end command test with repeated identifiers and a Unicode character. CI pending.
 - UV-AUDIT · in_progress · Codex Cloud. Phase 0 dependency audit. Patch the roadmap lockfile for zbus and zvariant and verify the resulting resolution. Existing Preview 5 archives remain unchanged.
 - UV-AUDIT checkpoint · Updated zbus and zbus_macros to 5.19.2, zvariant to 5.15.2 and zvariant_utils to 4.2.1. Versions and checksums from crates.io-index. No audit exemptions added. Awaiting the combined locked build, tests, Clippy and audit.
+- UV-NOTEBOOK-CHECK · in_progress · Codex Cloud. Phase 5 Notebook. Compare saved stops with disk on request and summarize only explicit reading statuses. Keep the original saved anchors intact.

@@ -1,0 +1,11 @@
+{
+  "id": "UV-NOTEBOOK-CHECK",
+  "title": "Check saved reading stops for drift",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 5 Project Memory. Add an on-demand check against current working files. Distinguish saved intent, missing or uncheckable files and changed buffers. Keep results local and transient.",
+  "artifacts": [
+    "crates/gui/src/text/reader/trail.rs",
+    "docs/understand-verify/MEMORY.md"
+  ]
+}
