@@ -11,6 +11,17 @@ pub struct Evidence {
     pub test: bool,
     pub findings: Vec<String>,
     pub unavailable: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub added_coverage: Option<AddedCoverage>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AddedCoverage {
+    pub hit: usize,
+    pub zero: usize,
+    pub unmeasured: usize,
+    pub zero_lines: Vec<usize>,
+    pub omitted_zero_lines: usize,
 }
 #[derive(Debug, Serialize)]
 pub struct Requirement {
@@ -91,6 +102,15 @@ fn literal(s: &str) -> String {
 }
 impl Comparison {
     pub fn checklist(&self, root: &Path, prompt: &str) -> Review {
+        self.checklist_with_coverage(root, prompt, None)
+    }
+
+    pub fn checklist_with_coverage(
+        &self,
+        root: &Path,
+        prompt: &str,
+        run: Option<(&crate::coverage::Coverage, &str)>,
+    ) -> Review {
         let mut files = Vec::new();
         for (file, c) in self.changes.iter().take(80).enumerate() {
             let mut e = Evidence {
@@ -103,6 +123,23 @@ impl Comparison {
             match self.detail(root, file) {
                 Err(err) => e.unavailable = Some(brief(&err.to_string())),
                 Ok(d) => {
+                    if let (Some((coverage, rev)), Some(lines)) = (run, &d.added_lines) {
+                        let hits =
+                            super::hits::evidence(&self.target, &c.path, lines, coverage, rev);
+                        e.added_coverage = hits.map(|hits| AddedCoverage {
+                            hit: hits.hit,
+                            zero: hits.zero,
+                            unmeasured: hits.unknown,
+                            zero_lines: hits
+                                .records
+                                .iter()
+                                .filter(|(_, rows)| rows.iter().all(|row| row.hits == 0))
+                                .map(|(&line, _)| line)
+                                .take(100)
+                                .collect(),
+                            omitted_zero_lines: hits.zero.saturating_sub(100),
+                        });
+                    }
                     for (sign, name) in d.packages {
                         e.findings.push(format!("{sign} Package {}", brief(&name)));
                     }
