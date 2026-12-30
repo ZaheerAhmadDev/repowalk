@@ -23,3 +23,7 @@ Before publication, review the current dependency audit, verify downloaded archi
 ## Rebuild required before distribution
 
 The tagged archives predate the [roadmap lockfile update](https://github.com/hassanraza-ai/repowalk/commit/489b9fdcc0bed3e355d924c3e51adf0d0d7d50b1) for [zbus](https://github.com/RustSec/advisory-db/blob/main/crates/zbus/RUSTSEC-2026-0740.md) and [zvariant](https://github.com/RustSec/advisory-db/blob/main/crates/zvariant/RUSTSEC-2026-0741.md). [Rust Audit](https://github.com/hassanraza-ai/repowalk/actions/runs/52774599440) passed on the updated source with the existing policy. Rebuild from a reviewed, patched revision and repeat verification before distributing binaries. These new checks do not apply retroactively to the archived build.
+
+## Subsequent workflow check
+
+The platform and universal macOS workflows now request [download-artifact v7](https://github.com/actions/download-artifact/blob/37930b1c2abaa49bbe596cd826c3c89aef350131/action.yml), which declares Node 24 and accepts the same name, pattern and path inputs used here. Three steps changed. Artifact names, directory structure, permissions, draft checks and checksums remain unchanged. Verify this change in the next authorized package build. It does not alter any Preview 5 download.
