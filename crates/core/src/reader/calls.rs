@@ -86,6 +86,48 @@ impl Document {
             indirect,
         })
     }
+    /// A single explicit terminal return, or a Rust block's final identifier.
+    pub fn returned_name(&self, src: &str, line: usize, name: &str) -> Option<Range<usize>> {
+        if version(src) != self.version {
+            return None;
+        }
+        let row = self.row(src, line);
+        let mut defs = src.get(row.clone())?.match_indices(name).filter_map(|(i, _)| {
+            let n = self.node(row.start + i)?;
+            parents(n).find(|f| {
+                function(*f) && field(*f, "name") == Some(n) && raw(n, src) == name
+            })
+        });
+        let fun = defs.next()?;
+        if defs.next().is_some() || fun.has_error() {
+            return None;
+        }
+        let body = field(fun, "body")?;
+        let last = children(body).last()?;
+        let tail = if last.kind() == "expression_statement" {
+            children(last).next()?
+        } else {
+            last
+        };
+        let mut stack = vec![body];
+        while let Some(n) = stack.pop() {
+            if function(n) {
+                continue;
+            }
+            if matches!(n.kind(), "return_statement" | "return_expression") && n != tail {
+                return None;
+            }
+            stack.extend(children(n));
+        }
+        let value = match tail.kind() {
+            "return_statement" | "return_expression" => children(tail).next()?,
+            "identifier" if fun.kind() == "function_item" && tail == last => tail,
+            _ => return None,
+        };
+        (value.kind() == "identifier" && self.is_local_name(value.byte_range()))
+            .then(|| value.byte_range())
+    }
+
     pub fn parameters(&self, src: &str, line: usize, name: &str) -> Option<Vec<Parameter>> {
         let row = self.row(src, line);
         for (offset, _) in src.get(row.clone())?.match_indices(name) {
@@ -160,6 +202,28 @@ impl Call {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn return_requires_one_direct_terminal_name() {
+        for (file, src) in [
+            ("f.py", "def f(x):\n    return x"),
+            ("f.js", "function f(x) { return x; }"),
+            ("f.rs", "fn f(x: i32) -> i32 { x }"),
+        ] {
+            let d = Document::parse(file, src);
+            let span = d.returned_name(src, 1, "f").unwrap();
+            assert_eq!(span.start, src.rfind('x').unwrap());
+            assert!(d.returned_name("", 1, "f").is_none());
+        }
+        for src in [
+            "function f(x) { if (x) return y; return x; }",
+            "function f(x) { return x + 1; }",
+            "function f(x) { x; }",
+        ] {
+            let d = Document::parse("f.js", src);
+            assert!(d.returned_name(src, 1, "f").is_none());
+        }
+    }
+
     #[test]
     fn receiver_and_argument_mapping() {
         let a="struct Atlas { spatial: spatial::Map }\nimpl Atlas { fn go(&self,id:usize){ self.spatial.follow(\n*old, id, view); } }";
