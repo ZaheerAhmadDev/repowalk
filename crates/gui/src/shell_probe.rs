@@ -2194,6 +2194,8 @@ fn deep_read_maps_atlas_arguments_and_restores_the_call() {
     assert!(h.query_by_label("Keep for comparison").is_some());
     h.get_by_label("Trail").click_accesskit();
     h.run_steps(3);
+    assert!(h.query_by_label("Decision").is_some());
+    assert!(h.query_by_label("Explanation").is_some());
     h.get_by_label("Come back").click_accesskit();
     h.run_steps(3);
     assert_eq!(h.state_mut().workspace.stops().len(), 1);
