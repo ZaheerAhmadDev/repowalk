@@ -1,6 +1,6 @@
 # Roadmap evidence and remaining work
 
-This is a coverage map of [section 19](PLAN.md#19-the-roadmap-i-would-actually-follow) through the [recorded journey checkpoint](https://github.com/hassanraza-ai/repowalk/commit/3a6f35337df7c53e9266cff1e77b218c73332bb5). Each row names what can be checked today or what still needs implementation. The [handoff](HANDOFF.md) links verification runs and the [task board](../../board/tasks) tracks ownership. A completed checkpoint can cover only part of a row.
+This is a coverage map of [section 19](PLAN.md#19-the-roadmap-i-would-actually-follow) through the [offline review checkpoint](https://github.com/hassanraza-ai/repowalk/commit/3900688f3b54122a02c4a8ed8f671234d7b313a3). Each row names what can be checked today or what still needs implementation. The [handoff](HANDOFF.md) links verification runs and the [task board](../../board/tasks) tracks ownership. A completed checkpoint can cover only part of a row.
 
 The next product priorities follow the proposal’s closing recommendation. Improve prompt review, make journey alternatives explicit and trace returned values across calls. Keep the release and study gates visible alongside these changes.
 
@@ -12,7 +12,7 @@ See [package checks](PREVIEW5.md) and [field checks](FIELD.md).
 | --- | --- |
 | Publish updated desktop binaries containing Deep Read | Draft archives verified. Rebuild with the patched lockfile, smoke-test each platform and obtain release authorization. |
 | Resolve outstanding regressions after the framework upgrade | Headless GUI probes pass. Test the native shell, text rendering, input and accessibility after the framework upgrade. |
-| Implement repeatable real-project benchmarks | Four pinned projects cover selected questions. Add the six other projects in section 18 and measure memory, correctness and latency at the proposed sizes. |
+| Implement repeatable real-project benchmarks | Four projects have analysis checks and six more have pinned source answers. Run all ten through RepoWalk and measure memory, correctness and latency at the proposed sizes. |
 | Test main workflows with actual developers | External. Run the consent-based study with five people in each of the three groups. |
 | Identify the most confusing interactions | External. Record hesitation, missed evidence and wrong jumps during the study, then rank by observed impact. |
 | Establish a reliable release pipeline | The draft pipeline produced all packages. Exercise the updated downloader during the next authorized build and test recovery. |
