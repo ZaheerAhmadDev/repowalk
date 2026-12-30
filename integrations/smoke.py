@@ -58,6 +58,13 @@ def review(folder):
     counts = folder / "counts.json"
     event.write_text(json.dumps({"pull_request": {
         "number": 7, "base": {"sha": head}, "head": {"sha": head}}}), encoding="utf-8")
+    coverage = folder / "cov.info"
+    coverage.write_text("SF:x.py\nDA:1,0\nend_of_record\n", encoding="utf-8")
+    args = [CLI, "review-pr", event, ROOT, "--lcov", coverage]
+    missing = execute(*args, check=False)
+    assert missing.returncode != 0 and "--coverage-revision" in missing.stderr
+    mismatch = execute(*args, "--coverage-revision", "0" * 40, check=False)
+    assert mismatch.returncode != 0 and "Coverage revision" in mismatch.stderr
     run = {"revision": head, "passed": 3, "failed": 1, "skipped": 2}
     counts.write_text(json.dumps(run), encoding="utf-8")
     args = [CLI, "review-pr", event, ROOT, "--tests", counts]
