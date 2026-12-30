@@ -10,7 +10,13 @@ Each attachment job ran `sha256sum --check ./*.sha256` and reported `OK` for its
 | [RepoWalk-macos-universal.tar.gz](https://github.com/hassanraza-ai/repowalk/actions/runs/52763064187/job/163324622348) | 27976418 | `833e6c6ec383955aab47c6f52107f4b356288346cbc9613cb053296fdef9083f` |
 | [RepoWalk-windows-x86_64.zip](https://github.com/hassanraza-ai/repowalk/actions/runs/52763064187/job/163312265788) | 13059777 | `54bed0438fb7534d7786d394920ca9c4ed57b9d3dc986df5fb65186d08e02462` |
 
-The [universal Mac job](https://github.com/hassanraza-ai/repowalk/actions/runs/52763064187/job/163323876436) also checked both architectures and the extracted app and CLI. This check covers the build and attachment records. Independent downloads, interactive desktop tests and publication remain separate. The draft predates subsequent roadmap work.
+The [universal Mac job](https://github.com/hassanraza-ai/repowalk/actions/runs/52763064187/job/163323876436) also checked both architectures and the extracted app and CLI. The draft predates subsequent roadmap work.
+
+## Independent download check
+
+On 2026-12-30 the cloud checkout downloaded the three archives and their three checksum files from draft 503994944 through the authenticated GitHub release assets API. All six byte lengths and SHA-256 digests matched the asset records. Running `sha256sum --check ./*.sha256` in the download directory returned OK for each archive.
+
+Both compressed tar files passed `gzip -t`. Python's `tarfile` listed 15 Linux and 22 macOS entries, including directories. The Windows ZIP contained 14 entries and `ZipFile.testzip()` found no CRC errors. Each archive included the desktop app, CLI, sample files, licenses and starting instructions. No packaged executable was launched. Interactive tests and publication remain open.
 
 Before publication, review the current dependency audit, verify downloaded archives against their checksum files and smoke-test each platform. Recheck the source and hashes if any archive is replaced.
 

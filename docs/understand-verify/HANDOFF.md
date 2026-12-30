@@ -17,7 +17,7 @@ Each UV task has its own [board record](../../board/tasks). The checkboxes above
 
 | Phase | Verified checkpoints | Remaining examples |
 | --- | --- | --- |
-| 0 | [Draft assets](PREVIEW5.md), patched source audit, [field checks](FIELD.md) | Rebuild from patched source, independently test downloads, broaden real-project probes, conduct participant study and agree governance |
+| 0 | [Draft downloads](PREVIEW5.md#independent-download-check), patched source audit, [field checks](FIELD.md) | Rebuild from patched source, smoke-test rebuilt packages, broaden real-project probes, conduct participant study and agree governance |
 | 1 | Six destinations, depth, [Ctrl+K commands, symbols and paths](#using-the-command-palette) and sidebar visibility | Shared inspector actions, contextual search and onboarding across lenses |
 | 2 | [Review and impact](REVIEW.md), direct package.json dependencies and [revision-matched line hits](REVIEW.md#compare-added-lines-with-recorded-test-hits) | Broaden manifest coverage, improve prompt matching and carry selected evidence into export |
 | 3 | [Feature group corrections and literal journeys](FEATURES.md), Django and Go adapters | Branch choices, visual sequences and recorded-run comparisons |
@@ -82,3 +82,4 @@ Check the latest task records and commits before claiming work. The reader can f
 - UV-SEQUENCE · in_progress · Codex Cloud. Phase 3. Show a possible sequence in Feature Explorer with selectable steps, explicit gaps and source jumps. Preserve the evidence list and avoid assuming a runtime order.
 - UV-UNIFIED-SEARCH · done · [CI at aec6204](https://github.com/hassanraza-ai/repowalk/actions/runs/52780320838) passed formatting, strict Clippy, build and 599 workspace tests, 5 ignored. The headless keyboard test selected a duplicate definition by path and line, opened a file and preserved the separate regex query. The same eight palette-related tests passed locally.
 - UV-DOWNLOAD-CHECK · in_progress · Codex Cloud. Phase 0. Independently verify Preview 5 archive downloads while the sequence tests build. No changes to the draft.
+- UV-DOWNLOAD-CHECK · done · Six draft downloads matched GitHub sizes and digests. All three attached checksums passed. [Archive inspection](PREVIEW5.md#independent-download-check) found the desktop and CLI binaries in each. No execution or publication. The patched rebuild remains open.
