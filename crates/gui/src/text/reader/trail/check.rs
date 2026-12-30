@@ -45,6 +45,15 @@ pub(crate) struct Check {
     failed: bool,
 }
 
+fn needs_review(mark: &Mark, snapshot: &Snapshot) -> bool {
+    matches!(mark.kind.as_str(), "Decision" | "Explanation")
+        && match snapshot.get(&mark.file) {
+            Some(Disk::Version(v)) => *v != mark.version,
+            Some(Disk::Missing) => true,
+            _ => false,
+        }
+}
+
 impl Check {
     pub(super) fn controls(&mut self, ui: &mut Ui, items: &[Mark], root: Option<&Path>) {
         if items.is_empty() {
@@ -60,6 +69,13 @@ impl Check {
             count("Question"),
             count("Come back")
         ));
+        if count("Decision") + count("Explanation") > 0 {
+            ui.label(format!(
+                "{} decisions · {} explanations",
+                count("Decision"),
+                count("Explanation")
+            ));
+        }
         if let Some(rx) = &self.pending {
             match rx.try_recv() {
                 Ok(snapshot) => self.snapshot = Some(snapshot),
@@ -98,6 +114,13 @@ impl Check {
             ui.weak("Check interrupted. Try again.");
         }
         if let Some(snapshot) = &self.snapshot {
+            let review = items.iter().filter(|m| needs_review(m, snapshot)).count();
+            if review > 0 {
+                ui.colored_label(
+                    t::warning(),
+                    format!("Review {review} notes with changed or missing source"),
+                );
+            }
             let changed = items
                 .iter()
                 .filter(
@@ -112,6 +135,9 @@ impl Check {
 
     pub(super) fn status(&self, ui: &mut Ui, mark: &Mark) {
         if let Some(snapshot) = &self.snapshot {
+            if needs_review(mark, snapshot) {
+                ui.colored_label(t::warning(), "Recheck this note against the current source.");
+            }
             match snapshot.get(&mark.file) {
                 Some(Disk::Version(v)) if *v == mark.version => {
                     ui.weak("File matched at last check");
@@ -134,6 +160,37 @@ impl Check {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn flags_changed_and_missing_evidence_only_for_reasoning_notes() {
+        let mut mark = Mark {
+            file: "a.py".into(),
+            line: 1,
+            end: 1,
+            byte: 0,
+            until: 1,
+            version: 7,
+            level: 0,
+            kind: "Decision".into(),
+            note: "Keep this fallback for offline mode".into(),
+            revision: None,
+        };
+        let mut snapshot = Snapshot::new();
+        for kind in ["Decision", "Explanation"] {
+            mark.kind = kind.into();
+            for (disk, expected) in [
+                (Disk::Version(7), false),
+                (Disk::Version(8), true),
+                (Disk::Unknown, false),
+                (Disk::Missing, true),
+            ] {
+                snapshot.insert(mark.file.clone(), disk);
+                assert_eq!(needs_review(&mark, &snapshot), expected);
+            }
+        }
+        mark.kind = "Question".into();
+        assert!(!needs_review(&mark, &snapshot));
+    }
 
     #[test]
     fn distinguishes_changed_missing_and_unreadable_without_touching_sources() {
