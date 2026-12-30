@@ -86,6 +86,32 @@ impl Document {
             indirect,
         })
     }
+    /// Match only a call that is the entire initializer of a single local name.
+    pub fn result_binding(&self, src: &str, call: &Call) -> Option<Range<usize>> {
+        if self.version != version(src) {
+            return None;
+        }
+        let node = parents(self.node(call.span.start)?).find(|n| {
+            matches!(n.kind(), "call" | "call_expression") && n.byte_range() == call.span
+        })?;
+        let binding = node.parent()?;
+        if binding.has_error() || !parents(binding).any(function) {
+            return None;
+        }
+        let (left, right) = match binding.kind() {
+            "let_declaration" => ("pattern", "value"),
+            "variable_declarator" => ("name", "value"),
+            "assignment" if binding.parent()?.kind() == "expression_statement" => ("left", "right"),
+            _ => return None,
+        };
+        let target = field(binding, left)?;
+        if field(binding, right)? != node || target.kind() != "identifier" {
+            return None;
+        }
+        let span = target.byte_range();
+        (raw(target, src) != "_" && self.is_local_name(span.clone())).then_some(span)
+    }
+
     /// A single explicit terminal return, or a Rust block's final identifier.
     pub fn returned_name(&self, src: &str, line: usize, name: &str) -> Option<Range<usize>> {
         if version(src) != self.version {
@@ -211,6 +237,33 @@ impl Call {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn direct_results_need_one_untransformed_local_binding() {
+        for (path, source) in [
+            ("a.rs", "fn f() { let bill = price(x); send(bill); }"),
+            ("a.js", "function f() { const bill = price(x); send(bill); }"),
+            ("a.py", "def f():\n    bill = price(x)\n    send(bill)"),
+        ] {
+            let doc = Document::parse(path, source);
+            let call = doc.call(source, source.find("price").unwrap()).unwrap();
+            let range = doc.result_binding(source, &call).unwrap();
+            assert_eq!(&source[range], "bill");
+            assert!(doc.result_binding("", &call).is_none());
+        }
+        for expr in [
+            "let bill = price(x) + 1;",
+            "let bill = wrap(price(x));",
+            "let (a, b) = price(x);",
+            "let _ = price(x);",
+            "price(x);",
+        ] {
+            let source = format!("fn f() {{ {expr} }}");
+            let doc = Document::parse("a.rs", &source);
+            let call = doc.call(&source, source.find("price").unwrap()).unwrap();
+            assert!(doc.result_binding(&source, &call).is_none(), "{expr}");
+        }
+    }
+
     #[test]
     fn return_requires_one_direct_terminal_name() {
         for (file, src) in [
