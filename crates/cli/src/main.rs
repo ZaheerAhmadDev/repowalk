@@ -23,7 +23,7 @@ pub enum Cmd {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
-    /// Compare local pull request tips and export a JSON review.
+    /// Compare local pull request tips and export JSON or Markdown.
     ReviewPr {
         /// GitHub pull request or event JSON file.
         metadata: PathBuf,
@@ -38,6 +38,8 @@ pub enum Cmd {
         /// Full commit ID reported by the coverage producer.
         #[arg(long, requires = "lcov")]
         coverage_revision: Option<String>,
+        #[arg(long, default_value = "json", value_parser = ["json", "markdown"])]
+        format: String,
     },
     /// Check changed paths and effects against one requirement per line.
     Review {
@@ -179,11 +181,13 @@ fn main() -> anyhow::Result<()> {
             tests,
             lcov,
             coverage_revision,
+            format,
         } => pr::run(
             &path,
             &metadata,
             tests.as_deref(),
             lcov.as_deref().zip(coverage_revision.as_deref()),
+            format == "markdown",
         ),
         Cmd::Review {
             base,
