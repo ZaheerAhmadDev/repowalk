@@ -1,12 +1,14 @@
 {
   "id": "UV-IMPACT-EVIDENCE",
   "title": "Separate exact and inferred evidence in CLI impact paths",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Report confidence for the same target-side witness as the existing graph.",
   "artifacts": [
     "crates/core/src/changes/architecture.rs",
     "crates/cli/src/main.rs"
   ],
-  "verification": []
+  "verification": [
+    "GitHub Actions 52788243102 at 3900688 passed formatting, strict Clippy, build and 606 workspace tests with 5 ignored. Unit fixtures passed. End-to-end external PR validation remains open."
+  ]
 }
