@@ -9,5 +9,7 @@
     "editors/vscode/extension.js",
     "editors/vscode/README.md"
   ],
-  "verification": []
+  "verification": [
+    "Node 24 syntax check passed. Mock editor and child process tests passed for four command argument lists, path containment and workspace trust. Live extension host still required."
+  ]
 }
