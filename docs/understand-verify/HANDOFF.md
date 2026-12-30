@@ -4,6 +4,8 @@ Work on `roadmap/understand-verify` in hassanraza-ai/repowalk, starting at 487eb
 
 ## Delivery ledger
 
+The [requirement map](STATUS.md) tracks evidence and open work for all 47 items in section 19. Update the affected row when the evidence changes.
+
 - [ ] 0. Ship Deep Read builds, verify framework migration, build repeatable real project checks, audit overlap, record study and governance needs.
 - [ ] 1. Six destinations, depth, onboarding, shared inspector, search, selection and history continuity.
 - [ ] 2. Local and revision review, dependencies, effects, impact, test evidence, prompt checklist, visual comparison and export.
@@ -20,7 +22,7 @@ Each UV task has its own [board record](../../board/tasks). The checkboxes above
 | 0 | [Draft downloads](PREVIEW5.md#independent-download-check), patched source audit, [four pinned field checks](FIELD.md) | Rebuild from patched source, smoke-test rebuilt packages, broaden real-project probes, conduct participant study and agree governance |
 | 1 | Six destinations, depth, [Ctrl+K commands, symbols and paths](#using-the-command-palette) and sidebar visibility | Shared inspector actions, contextual search and onboarding across lenses |
 | 2 | [Review and impact](REVIEW.md), direct package.json dependencies and [revision-matched line hits](REVIEW.md#compare-added-lines-with-recorded-test-hits) | Broaden manifest coverage, improve prompt matching and carry selected evidence into export |
-| 3 | [Feature group corrections and literal journeys](FEATURES.md), Django and Go adapters, [possible sequences](FEATURES.md#read-a-possible-sequence) | Branch choices and recorded-run comparisons |
+| 3 | [Feature group corrections and literal journeys](FEATURES.md), Django and Go adapters, [possible sequences](FEATURES.md#read-a-possible-sequence) and [recorded calls](FEATURES.md#compare-recorded-calls) | Branch choices, failure paths and playback across decisions |
 | 4 | [Local slices](SLICES.md), guard context, trace-value CLI, direct member operations, [slice comparison](SLICES.md#compare-two-slices) and [direct argument tracing](SLICES.md#follow-a-value-into-a-function) | Trace return values, inspect lifecycles, schemas, lineage and type evidence |
 | 5 | [Notebook status and file changes](MEMORY.md) | Revision summaries, editor integration, read-only MCP, PR and CI workflows and shared investigations |
 
@@ -32,7 +34,7 @@ Type a symbol name or part of a file path in the same box. Matching commands app
 
 ## Resume
 
-Check the latest task records and commits before claiming work. The reader can follow direct arguments one call at a time. Keep unknown dispatch and transformed arguments explicit when broadening the analysis. The external release, participant and governance gates remain open. Reuse existing Deep Read, Atlas and Changes analysis. Preserve unsupported and unknown cases. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
+Check the latest task records and commits before claiming work. Start with the [remaining work](STATUS.md). Prioritize negated prompt requirements in Review, branch choices in Feature Explorer and tracing return values in Code. Check new claims before editing. The reader can follow direct arguments one call at a time. Keep unknown dispatch and transformed arguments explicit when broadening the analysis. The external release, participant and governance gates remain open. Reuse existing Deep Read, Atlas and Changes analysis. Preserve unsupported and unknown cases. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
 
 ## Log
 
@@ -94,3 +96,5 @@ Check the latest task records and commits before claiming work. The reader can f
 - UV-PACKAGE-ACTIONS · done · [Actionlint at d62b76f](https://github.com/hassanraza-ai/repowalk/runs/163374335976) and [YAML lint](https://github.com/hassanraza-ai/repowalk/runs/163374197882) passed with zero annotations. All three Node 20 findings cleared. Package execution remains a separate release check.
 - UV-JOURNEY-RUN checkpoint · Added [recorded call comparison](FEATURES.md#compare-recorded-calls) to possible sequences. Reuses the existing runtime import and the exact indexed edge for each resolved call. Local Atlas tests passed, including repeated events, alternatives, stale revisions and unmatched positions. Workspace verification pending.
 - UV-LEDGER · in_progress · Codex Cloud. Trace every section 19 requirement to evidence and remaining work. Keep partial delivery distinct from a completed phase.
+- UV-LEDGER · done · Compared [the map](STATUS.md) with the unchanged proposal at d458a70. Six phase headings and all 47 requirements match in order. All 15 local links resolved. No whole phase was closed by this audit.
+- UV-JOURNEY-RUN · done · [CI at 3a6f353](https://github.com/hassanraza-ai/repowalk/actions/runs/52782804226) passed formatting, strict Clippy, build and 601 workspace tests, 5 ignored. The local suite matched. The headless comparison preserved duplicate events and refused missing revisions, mismatches and ambiguous calls. The separate Markdown checks still flag the existing README HTML.

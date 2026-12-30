@@ -1,0 +1,94 @@
+# Roadmap evidence and remaining work
+
+This is a coverage map of [section 19](PLAN.md#19-the-roadmap-i-would-actually-follow) through the [recorded journey checkpoint](https://github.com/hassanraza-ai/repowalk/commit/3a6f35337df7c53e9266cff1e77b218c73332bb5). Each row names what can be checked today or what still needs implementation. The [handoff](HANDOFF.md) links verification runs and the [task board](../../board/tasks) tracks ownership. A completed checkpoint can cover only part of a row.
+
+The next product priorities follow the proposal’s closing recommendation. Improve prompt review, make journey alternatives explicit and trace returned values across calls. Keep the release and study gates visible alongside these changes.
+
+## Phase 0 — Stabilization and real-world validation
+
+See [package checks](PREVIEW5.md) and [field checks](FIELD.md).
+
+| Requirement | Evidence and remaining work |
+| --- | --- |
+| Publish updated desktop binaries containing Deep Read | Draft archives verified. Rebuild with the patched lockfile, smoke-test each platform and obtain release authorization. |
+| Resolve outstanding regressions after the framework upgrade | Headless GUI probes pass. Test the native shell, text rendering, input and accessibility after the framework upgrade. |
+| Implement repeatable real-project benchmarks | Four pinned projects cover selected questions. Add the six other projects in section 18 and measure memory, correctness and latency at the proposed sizes. |
+| Test main workflows with actual developers | External. Run the consent-based study with five people in each of the three groups. |
+| Identify the most confusing interactions | External. Record hesitation, missed evidence and wrong jumps during the study, then rank by observed impact. |
+| Establish a reliable release pipeline | The draft pipeline produced all packages. Exercise the updated downloader during the next authorized build and test recovery. |
+| Review existing feature duplication | The overlap audit identified shared buffers, duplicated labels and reusable evidence sources. Revisit after the next navigation changes. |
+| Establish agreement with the original author about the project's direction | External. Both maintainers must agree on contribution scope, branding, releases and ownership. |
+
+## Phase 1 — Product consolidation
+
+See the [shell probes](../../crates/gui/src/shell_probe.rs) and [palette guide](HANDOFF.md#using-the-command-palette).
+
+| Requirement | Evidence and remaining work |
+| --- | --- |
+| Six-destination navigation | Toolbar and palette expose the six destinations. Verify each entry point at small sizes and with assistive technology. |
+| Shared selection and navigation state | Probes cover ten reading stops, dirty buffers and branching history. Check continuity across every destination pair. |
+| Universal inspector | Atlas has an inspector. Carry the same source, reference and explanation actions into the other destinations. |
+| Consistent visual design system | The shell uses shared theme tokens. Audit density, focus and contrast across panels on native displays. |
+| Progressive technical depth | Depth changes retain the selected expression. Check novice and advanced detail across Review and feature journeys. |
+| Unified search and command palette | Ctrl+K opens commands, files and symbols. Add context-aware results and measure search latency on large indexes. |
+| Better onboarding | Starting questions and project entry points are available. Measure first successful investigations without coaching. |
+| Remove redundant interface elements | Navigation labels are consolidated. Compare overlapping graph, flow and inspector actions before removing controls. |
+
+## Phase 2 — AI change review
+
+See the [desktop and CLI review guide](REVIEW.md).
+
+| Requirement | Evidence and remaining work |
+| --- | --- |
+| Working-tree and branch comparisons | Working tree, index and Git revisions are selectable. Preserve snapshot identity for every new evidence source. |
+| Behavioral change detection | Changed guards and calls are surfaced. Expand regression cases for early returns and exception paths. |
+| Change impact | Impact identifies potential callers. Separate exact and tentative matches in exported findings. |
+| New dependency identification | Direct package.json changes are covered. Add other manifests and keep ambiguous specifications explicit. |
+| Review against an original prompt | The checklist matches local words. Improve negation and unmatched requirement handling without claiming semantic compliance. |
+| Visual before-and-after comparisons | Before and after source and project maps are available. Test preservation of selected evidence across changed and moved code. |
+| Exportable review reports | Markdown and JSON reports exist. Carry revision-matched test evidence into export with its limitations. |
+
+## Phase 3 — Feature and execution understanding
+
+See [Feature Explorer](FEATURES.md) and the [local path evaluator](../../crates/core/src/reader/paths.rs).
+
+| Requirement | Evidence and remaining work |
+| --- | --- |
+| Framework-aware route discovery | Literal registrations include Django and Go. Resolve supported prefixes and keep dynamic callbacks uncertain. |
+| Feature Explorer | Local group corrections persist. Extend grouping beyond literal paths with inspectable evidence. |
+| Frontend-to-backend connections | Requests and routes share a literal path. Distinguish HTTP methods and service boundaries before claiming stronger matches. |
+| Interactive sequence diagrams | The selectable diagram shares source links and a cursor with the evidence list. Add expansion of individual call details. |
+| Conditional path exploration | The reader evaluates local guard assumptions. Apply them to individual journey choices and keep alternatives visible. |
+| Execution playback | Previous and next currently traverse evidence order. Add decision pauses and success or failure path controls. |
+| Recorded execution integration | Imported events can select unique steps at a matching revision. Compare runs without merging observed order into static discovery order. |
+| Failure-path discovery | Gaps expose unresolved links. Identify actual error returns and exception paths separately from gaps. |
+
+## Phase 4 — Advanced source and data intelligence
+
+See [slices and state](SLICES.md) and [existing transfer analysis](../../crates/gui/src/atlas/lineage.rs).
+
+| Requirement | Evidence and remaining work |
+| --- | --- |
+| Program slicing | Local inputs, uses, guards, two-slice comparison and CLI are available. Extend precision for aliases and control dependencies. |
+| Cross-function value tracing | Direct positional identifiers can follow one argument into a parameter. Trace the corresponding return value back to its consumer. |
+| State transitions | Direct field writes and updates appear in source order. Show transitions and their conditions across methods. |
+| Object lifecycle inspection | Member operations provide evidence. Link construction, mutation, escape and disposal for a single object. |
+| Data lineage | Existing transfer analysis includes transformed inputs and storage. Connect it to the reader with source-backed explanations. |
+| Database structure visualization | Storage and query signals are available. Extract explicit schema relationships and provide a navigable view. |
+| Enhanced type resolution | Receiver checks and local definitions support some jumps. Verify overloads, unions and interface implementations against fixtures. |
+| Optional language-server integration | Open. Define an explicit per-project trust boundary and preserve parser-only operation when no server is available. |
+
+## Phase 5 — Project intelligence and integrations
+
+See [Notebook](MEMORY.md), [local history](../../crates/gui/src/atlas/review.rs) and [model controls](../../crates/gui/src/atlas/assistant.rs).
+
+| Requirement | Evidence and remaining work |
+| --- | --- |
+| Project Memory | Notebook retains explicit reading stops and detects changed files on disk. Surface stale explanations and decisions. |
+| Git history intelligence | Review lists recent commits and can compare revisions. Add evidence-based evolution summaries for the current selection. |
+| VS Code extension | Open. Begin with a file and selection handoff that restores the source position. |
+| Read-only MCP server | Open. Define bounded read-only queries over the existing index and reject out-of-project paths. |
+| GitHub pull request import | Open. Start with user-supplied pull request metadata and local Git revisions to keep review offline. |
+| CI reports | Review can inspect selected LCOV records. Add reproducible CI review output with test, revision and uncertainty fields. |
+| Shareable guided investigations | Local stops exist. Export an ordered redacted trail and validate source anchors on import. |
+| Improved optional model integration | Model controls include prompt review and citation checks. Integrate only explicitly selected evidence and retain offline workflows. |

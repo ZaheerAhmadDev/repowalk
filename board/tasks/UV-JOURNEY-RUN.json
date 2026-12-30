@@ -1,13 +1,22 @@
 {
   "id": "UV-JOURNEY-RUN",
   "title": "recorded call comparisons for feature journeys",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Phase 3. Connect the inferred sequence view to the existing imported call overlay when its reported revision matches the index. Preserve event order, repetitions and unknowns. Never attribute an event to a route on name or adjacency alone.",
   "artifacts": [
     "crates/gui/src/atlas/evidence.rs",
     "crates/gui/src/atlas/evidence_sequence.rs",
     "crates/gui/src/atlas/journey.rs",
-    "docs/understand-verify/FEATURES.md"
+    "docs/understand-verify/FEATURES.md",
+    "crates/gui/src/atlas/evidence_recorded.rs"
+  ],
+  "verification": [
+    "cargo test --locked -p repowalk-gui atlas:: passed 26 tests",
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked",
+    "cargo test --workspace --locked",
+    "GitHub Actions 52782804226 at 3a6f353 and local workspace, each 601 passed and 5 ignored"
   ]
 }
