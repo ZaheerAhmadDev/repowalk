@@ -21,7 +21,7 @@ Each UV task has its own [board record](../../board/tasks). The checkboxes above
 | 1 | Six destinations, depth, Ctrl+K destinations and sidebar visibility | Shared inspector actions, contextual search and onboarding across lenses |
 | 2 | [Review and impact](REVIEW.md), direct package.json dependencies and [revision-matched line hits](REVIEW.md#compare-added-lines-with-recorded-test-hits) | Broaden manifest coverage, improve prompt matching and carry selected evidence into export |
 | 3 | [Feature group corrections and literal journeys](FEATURES.md), Django and Go adapters | Branch choices, visual sequences and recorded-run comparisons |
-| 4 | [Local slices](SLICES.md), guard context, trace-value CLI, direct member operations and [slice comparison](SLICES.md#compare-two-slices) | Trace across functions, inspect lifecycles, schemas, lineage and type evidence |
+| 4 | [Local slices](SLICES.md), guard context, trace-value CLI, direct member operations, [slice comparison](SLICES.md#compare-two-slices) and [direct argument tracing](SLICES.md#follow-a-value-into-a-function) | Trace return values, inspect lifecycles, schemas, lineage and type evidence |
 | 5 | [Notebook status and file changes](MEMORY.md) | Revision summaries, editor integration, read-only MCP, PR and CI workflows and shared investigations |
 
 ### Using the command palette
@@ -30,7 +30,7 @@ Open a project and press **Ctrl+K**. Search for **Go to Notebook**, **Go to Revi
 
 ## Resume
 
-Check the latest task records and commits before claiming work. Cross-function tracing still needs explicit argument pairs and ambiguity handling. The external release, participant and governance gates remain open. Reuse existing Deep Read, Atlas and Changes analysis. Preserve unsupported and unknown cases. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
+Check the latest task records and commits before claiming work. The reader can follow direct arguments one call at a time. Keep unknown dispatch and transformed arguments explicit when broadening the analysis. The external release, participant and governance gates remain open. Reuse existing Deep Read, Atlas and Changes analysis. Preserve unsupported and unknown cases. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
 
 ## Log
 
@@ -75,3 +75,4 @@ Check the latest task records and commits before claiming work. Cross-function t
 - UV-COMPARE-SLICES · done · [CI at 16e9988](https://github.com/hassanraza-ai/repowalk/actions/runs/52778799896) passed formatting, strict Clippy, build and 595 workspace tests, 5 ignored. The headless shell selected A and B, compared their shared and distinct lines, returned to A and cleared it. A second test checked file and revision invalidation.
 - UV-ARGUMENT-TRACE checkpoint · Values offers [Trace parameter uses](SLICES.md#follow-a-value-into-a-function) for direct identifiers. Checks full target name and source version, keeps method dispatch uncertainty and uses shared Back navigation. Added headless cross-file and stale-target regressions. Verification pending.
 - UV-UNIFIED-SEARCH · in_progress · Codex Cloud. Bring indexed symbol and file results to Ctrl+K alongside existing commands. Keep sidebar queries independent.
+- UV-ARGUMENT-TRACE · done · [CI at 7eea031](https://github.com/hassanraza-ai/repowalk/actions/runs/52779404433) passed formatting, strict Clippy, build and 598 tests, 5 ignored. The headless shell traced total into amount in another file and returned with Back. Unit tests rejected stale versions, name prefixes and rest parameters.
