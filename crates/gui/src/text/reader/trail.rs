@@ -169,7 +169,7 @@ impl Reader {
         action: &mut Action,
     ) {
         ui.strong("Reading trail");
-        ui.weak("Saved on this device for this repository.");
+        ui.weak("Saved locally. Markdown walkthroughs include your notes.");
         ui.add(
             egui::TextEdit::multiline(&mut self.note)
                 .char_limit(1600)
@@ -179,8 +179,21 @@ impl Reader {
         );
         let range = self.selected();
         ui.horizontal_wrapped(|ui| {
-            for kind in ["Come back", "Question", "Understood"] {
-                if ui.button(kind).clicked() {
+            let kinds = [
+                "Come back",
+                "Question",
+                "Understood",
+                "Decision",
+                "Explanation",
+            ];
+            for kind in kinds {
+                let needs_text = matches!(kind, "Decision" | "Explanation");
+                let enabled = !needs_text || !self.note.trim().is_empty();
+                if ui
+                    .add_enabled(enabled, egui::Button::new(kind))
+                    .on_disabled_hover_text("Write a note above before saving it.")
+                    .clicked()
+                {
                     let revision = app.atlas.catalog.head.clone().filter(|h| {
                         app.repo.as_ref().is_some_and(|r| {
                             repowalk_core::changes::matches_revision(r, h, &d.path, src)
