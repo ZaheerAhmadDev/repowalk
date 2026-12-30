@@ -182,13 +182,22 @@ fn signal(n: Node<'_>, src: &str, lang: &str) -> Option<(&'static str, String)> 
         "config.get" | "settings.get" | "viper.GetString" => "Config",
         "flags.enabled" | "flags.isEnabled" | "isFeatureEnabled" => "Flag",
         "db.table" | "db.collection" | "db.Table" | "Table" => "Storage",
-        "fetch" | "axios.get" | "axios.post" => "Request",
+        "fetch" | "axios.get" | "axios.post" | "axios.put" | "axios.patch" | "axios.delete"
+        | "axios.head" | "axios.options" => "Request",
         _ => {
             let (obj, method) = func.split_once('.')?;
             if !matches!(obj, "app" | "router" | "api" | "server" | "http")
                 || !matches!(
                     method,
-                    "get" | "put" | "patch" | "post" | "delete" | "route" | "HandleFunc"
+                    "get"
+                        | "put"
+                        | "patch"
+                        | "post"
+                        | "delete"
+                        | "head"
+                        | "options"
+                        | "route"
+                        | "HandleFunc"
                 )
             {
                 return None;
