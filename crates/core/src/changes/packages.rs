@@ -7,15 +7,20 @@ type Declarations = BTreeMap<String, BTreeMap<&'static str, String>>;
 
 fn declarations(path: &str, source: Option<&str>) -> Option<Declarations> {
     let mut packages = Declarations::new();
-    if let Some(text) = source.filter(|_| Path::new(path).ends_with("package.json")) {
-        let manifest: Value = serde_json::from_str(text).ok()?;
-        let fields = manifest.as_object()?;
-        for scope in [
+    let scopes: &[&str] = match Path::new(path).file_name().and_then(|n| n.to_str()) {
+        Some("composer.json") => &["require", "require-dev"],
+        Some("package.json") => &[
             "dependencies",
             "devDependencies",
             "optionalDependencies",
             "peerDependencies",
-        ] {
+        ],
+        _ => return Some(packages),
+    };
+    if let Some(text) = source {
+        let manifest: Value = serde_json::from_str(text).ok()?;
+        let fields = manifest.as_object()?;
+        for &scope in scopes {
             if let Some(section) = fields.get(scope) {
                 for (name, spec) in section.as_object()? {
                     if name.is_empty() || name.chars().any(char::is_control) {
@@ -40,11 +45,18 @@ pub(super) fn compare(
 ) -> Vec<(char, String)> {
     let (Some(mut old), Some(new)) = (declarations(old_path, before), declarations(path, after))
     else {
-        return vec![('?', "Cannot compare package.json declarations".into())];
+        return vec![('?', "Cannot compare direct package declarations".into())];
     };
+    let composer = |p: &str| Path::new(p).ends_with("composer.json");
+    let same_ecosystem = composer(old_path) == composer(path);
     let mut changes = Vec::new();
     for (name, specs) in new {
-        let sign = match old.remove(&name) {
+        let previous = if same_ecosystem {
+            old.remove(&name)
+        } else {
+            None
+        };
+        let sign = match previous {
             None => '+',
             Some(previous) if previous == specs => continue,
             Some(_) => '~',
@@ -60,6 +72,27 @@ pub(super) fn compare(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn composer_separates_platform_and_dev_requirements_from_npm() {
+        let path = "api/composer.json";
+        let old = Some(r#"{"require-dev":{"vendor/tool":"1"}}"#);
+        let new = Some(r#"{"require":{"vendor/tool":"2","php":"^8.2","ext-json":"*"}}"#);
+        assert_eq!(
+            compare(path, old, path, new),
+            vec![
+                ('+', "ext-json (require)".into()),
+                ('+', "php (require)".into()),
+                ('~', "vendor/tool (require)".into()),
+            ]
+        );
+        let npm = Some(r#"{"dependencies":{"vendor/tool":"1"}}"#);
+        let moved = compare("package.json", npm, path, old);
+        assert_eq!(moved[0].0, '+');
+        assert_eq!(moved[1].0, '-');
+        let bad = Some(r#"{"require-dev":{"vendor/tool":false}}"#);
+        assert_eq!(compare(path, old, path, bad)[0].0, '?');
+    }
 
     #[test]
     fn compares_names_across_scopes_without_exporting_specs() {
