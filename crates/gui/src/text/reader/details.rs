@@ -93,6 +93,12 @@ impl Reader {
             });
             ui.colored_label(t::accent(),format!("{}  ·  L{}–{}",if self.position.level==0{self.report.syntax.as_str()}else{"Enclosing range"},d.line(selected.start),d.line(selected.end.saturating_sub(1))));
             ui.monospace(snippet.chars().take(160).collect::<String>());
+            if let Some(hint)=explain::syntax_hint(&d.path,snippet){ui.label(hint);}
+            ui.menu_button("Ask about selection",|ui|{
+                ui.weak("Review and edit the draft before sending.");
+                if ui.button("Locations and counts").clicked(){*action=Action::Ask(false);ui.close();}
+                if ui.button("Include selected source and related lines").clicked(){*action=Action::Ask(true);ui.close();}
+            });
             if self.report.truncated{ui.colored_label(t::warning(),"Large scope · partial evidence");}
             match self.position.pane{
                 Pane::Line=>{

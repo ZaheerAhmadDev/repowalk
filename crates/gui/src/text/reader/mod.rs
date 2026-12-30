@@ -11,6 +11,8 @@ use repowalk_core::{
 use std::{ops::Range, sync::Arc};
 
 mod details;
+mod explain;
+pub(crate) use explain::Draft;
 mod paths;
 mod run;
 mod source;
@@ -213,6 +215,11 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         }
     }
     match action {
+        Action::Ask(with_source) => {
+            app.atlas
+                .assistant
+                .prepare_source(reader.draft(&d, src, with_source))
+        }
         Action::Mark(mark) => {
             app.workspace.stops().push(mark);
             reader.message = "Added to Saved · Reading trail".into()
@@ -239,6 +246,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     app.reader = reader;
 }
 enum Action {
+    Ask(bool),
     Mark(trail::Mark),
     Saved,
     None,
@@ -265,7 +273,7 @@ impl Reader {
     }
     fn header(&mut self, ui: &mut Ui, d: &Document, src: &str, idx: &Index, action: &mut Action) {
         ui.horizontal_wrapped(|ui| {
-            ui.strong("Code");
+            ui.add_space(6.);
             if ui
                 .selectable_label(self.position.pane == Pane::Outline, "Outline")
                 .clicked()
@@ -276,7 +284,7 @@ impl Reader {
             if ui.button("Summary").clicked() {
                 *action = Action::Summary
             }
-            if ui.button("Graph").clicked() {
+            if ui.button("Locate in graph").clicked() {
                 *action = Action::Graph
             }
             if ui.button("Edit").clicked() {
@@ -297,14 +305,17 @@ impl Reader {
                     .hint_text("Find in file")
                     .desired_width(118.),
             );
+            if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
+                input.request_focus();
+            }
             if input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 self.search(d, src, false);
                 input.request_focus();
             }
-            if ui.small_button("Prev").clicked() {
+            if !self.query.is_empty() && ui.small_button("Prev").clicked() {
                 self.search(d, src, true)
             }
-            if ui.small_button("Next").clicked() {
+            if !self.query.is_empty() && ui.small_button("Next").clicked() {
                 self.search(d, src, false)
             }
         });
@@ -335,6 +346,10 @@ impl Reader {
                     }
                     self.visible.clear();
                 }
+            }
+            if !self.position.folded.is_empty() && ui.small_button("Unfold all").clicked() {
+                self.position.folded.clear();
+                self.visible.clear();
             }
             let label = s.map_or(d.path.as_str(), |s| s.signature.as_str());
             ui.add(

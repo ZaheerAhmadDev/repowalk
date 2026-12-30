@@ -44,6 +44,16 @@ impl Reader {
                     0
                 }
             });
+            if ui.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowUp)) {
+                self.position.level =
+                    (self.position.level + 1).min(self.report.levels.len().saturating_sub(1));
+            }
+            if ui.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowDown)) {
+                self.position.level = self.position.level.saturating_sub(1);
+            }
+            if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::C)) {
+                ui.ctx().copy_text(src[self.selected()].to_owned());
+            }
             if delta != 0 {
                 self.line(
                     d,

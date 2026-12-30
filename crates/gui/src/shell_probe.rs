@@ -1903,3 +1903,31 @@ fn inspector_caller_expands_in_place_and_keeps_the_previous_branch_clickable() {
     assert_eq!(h.state().mode, Mode::Text);
     assert_eq!(h.state().open_file.as_deref(), Some("src/main.rs"));
 }
+
+#[test]
+fn deep_read_preserves_ten_stops_and_a_dirty_buffer() {
+    let mut h = harness();
+    let a = h.state_mut();
+    a.index = Some(std::sync::Arc::new(sample_index()));
+    let path = "src/main.rs";
+    let src = "fn run(){\n".to_owned() + &"    work();\n".repeat(20) + "}\n";
+    a.editor_buffers.insert(path.into(), src.clone());
+    a.dirty_edits.insert(path.into());
+    a.goto_file(path.into(), Some(2), Some(Selection::File(path.into())));
+    h.run_steps(3);
+    for i in 3..=12 {
+        h.state_mut().jump_line = Some(i);
+        h.run_steps(2);
+        assert_eq!(h.state().reader.position.line, i);
+    }
+    for i in (2..12).rev() {
+        h.get_by_label("Back").click_accesskit();
+        h.run_steps(3);
+        assert_eq!(h.state().reader.position.line, i);
+    }
+    assert!(h.state().dirty_edits.contains(path));
+    assert_eq!(h.state().editor_buffers[path], src);
+    h.get_by_label("Forward").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().reader.position.line, 3);
+}

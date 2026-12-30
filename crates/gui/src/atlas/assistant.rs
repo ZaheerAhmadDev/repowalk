@@ -97,6 +97,27 @@ impl Assistant {
         self.open
     }
 
+    pub fn prepare_source(&mut self, draft: crate::text::reader::Draft) {
+        self.open = true;
+        if self.pending.is_some() {
+            return;
+        }
+        self.focus = None;
+        self.answer = None;
+        self.related.clear();
+        self.revision = draft.revision;
+        self.label = format!("{} · line {}", draft.file, draft.lines[0]);
+        self.context = draft.context;
+        self.summary = draft.summary;
+        self.links = draft
+            .lines
+            .into_iter()
+            .map(|line| (draft.file.clone(), line))
+            .collect();
+        self.question="Explain the selection briefly. Cite the supplied file:line locations. Keep inferred behavior separate from observations and identify missing evidence.".into();
+        self.default_models();
+    }
+
     pub fn prepare(&mut self, c: &Catalog, idx: &Index, id: usize, v: &View) {
         self.open = true;
         if self.pending.is_some() {
@@ -197,13 +218,16 @@ impl Assistant {
         }
         self.context = context.chars().take(4000).collect();
         self.question = "What is this responsible for, and what should I read next?".into();
+        self.answer = None;
+        self.default_models();
+    }
+    fn default_models(&mut self) {
         if self.models == [String::new(), String::new()] {
             self.models = [
                 env::var("REPOWALK_LOCAL_MODEL").unwrap_or_else(|_| "qwen2.5-coder:3b".into()),
                 env::var("REPOWALK_API_MODEL").unwrap_or_default(),
             ];
         }
-        self.answer = None;
     }
 
     /// Keep the draft and its evidence pinned until explicitly replaced.
@@ -333,7 +357,7 @@ impl Assistant {
             });
         ui.horizontal_wrapped(|ui|{
                     ui.label("Question");
-                    for (title,text) in [("Explain","What is this responsible for, and what should I read next?"),("Review a change","What might break if I change this? Name specific callers, checks and gaps in the evidence."),("Trace calls","Describe the call sequence supported by these links. Where does the evidence stop?")]{
+                    for (title,text) in [("Teach","Explain each step for a newcomer and define unfamiliar syntax. Cite file:line."),("Explain","What is this responsible for, and what should I read next?"),("Review a change","What might break if I change this? Name specific callers, checks and gaps in the evidence."),("Trace calls","Describe the call sequence supported by these links. Where does the evidence stop?")]{
                         if ui.small_button(title).clicked(){self.question=text.into();}
                     }
                 });
