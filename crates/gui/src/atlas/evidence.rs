@@ -337,7 +337,10 @@ fn show_journey(
             {
                 *cursor += 1;
             }
-            let controls = [("Decision", "Next decision"), ("Exception", "Next exception")];
+            let controls = [
+                ("Decision", "Next decision"),
+                ("Exception", "Next exception"),
+            ];
             for (role, label) in controls {
                 let next = (*cursor + 1..j.steps.len()).find(|&i| j.steps[i].role == role);
                 if let Some(i) = next.filter(|_| ui.button(label).clicked()) {
