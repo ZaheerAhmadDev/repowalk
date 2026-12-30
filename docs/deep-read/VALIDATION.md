@@ -37,6 +37,20 @@ The optional test opens a generated 24,000-line Rust source in the actual Code w
 
 Every jump selects a distributed call line, checks the position and confirms that the previous preview closed. Every Peek uses the accessibility action and checks the new preview body against the other file. The times include the app's frame processing and accessibility tree. They exclude GPU presentation, physical input devices and application startup. The peak memory figure covers the test process including fixture construction.
 
+The two optimized runs at d283a4c used Linux, Rust 1.96.0 and the machine described above. Each row represents an independent process.
+
+| Profile | First frame | Target ready | Jump p95 | Peek p95 | Peak RSS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release 1 | 15.6 ms | 111.2 ms | 3.36 ms | 2.06 ms | Unmeasured |
+| Release 2 | 40.7 ms | 277.5 ms | 13.96 ms | 9.83 ms | 44.5 MiB |
+| Debug | 205.5 ms | 597.5 ms | 52.11 ms | 25.59 ms | 62.0 MiB |
+
+Both optimized runs met the proposed frame targets for this fixture. Debug navigation exceeded the 50 ms target. The initial debug run before reusing visible rows recorded 104.23 ms for jumps. Load varied across runs. Measure the test executable directly for peak RSS to exclude the compiler. On Linux, the second release sample used Python's `resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss` after running the test binary as the only child.
+
+## Workspace checks
+
+At d283a4c, the locked workspace run passed 576 tests and failed none. Five opt-in tests were skipped by default. The desktop frame test above is one of the five and was run separately. Formatting and strict all-target Clippy passed. The screenshot in the guide was captured from the native application. No model inference or participant testing was performed.
+
 ## Manual acceptance study
 
 Run the same unfamiliar, locally available change in the baseline and current versions. Alternate the starting version across five developers. Give them no source locations in advance. Ask each person to locate the write, explain a skipped call, follow a renamed amount, identify a branch with missing execution evidence and return to their starting expression. Record time, wrong jumps, lost positions and success per task. Keep actual usability findings separate from automated tests. This study needs human participants and has not been performed.

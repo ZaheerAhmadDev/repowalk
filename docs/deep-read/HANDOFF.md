@@ -2,6 +2,8 @@
 
 Branch `feature/deep-read` on `hassanraza-ai/repowalk`. Baseline 5190f7a. Read [PLAN](PLAN.md) for the original product spec, [concept](concept.html) for the hand-authored interaction reference. Production must use real source. Keep each checkpoint tested, commit this log with it and push to origin. Do not release or merge without instruction.
 
+**Implementation complete on the feature branch.** The tested code is d283a4c. See [validation](VALIDATION.md) for the two release profiles, reference checks and scope of the automated tests. The remaining human study and any live provider evaluation are separate from delivery of the code.
+
 ## Delivery checklist
 
 - [x] 1 · Rust receiver and arity regression, revision-aware spans, Unicode and CRLF, navigation round trip with editor and map state.
@@ -10,7 +12,7 @@ Branch `feature/deep-read` on `hassanraza-ai/repowalk`. Baseline 5190f7a. Read [
 - [x] 4 · What-if assumptions, alternative paths, coverage and ordered recording import, revision checks and comparison.
 - [x] 5 · Hunk review, test context, bookmarks and questions, saved trail, resumption and export.
 - [x] 6 · Local and opt-in external explanations with source preview, performance measurement, language support matrix, docs, visual and keyboard QA.
-- [ ] Final · Workspace tests, formatting, lint, real walkthrough, report limitations and external usability study separately.
+- [x] Final · Workspace tests, formatting, lint, real walkthrough, report limitations and external usability study separately.
 
 ## Reproduce the current build
 
@@ -25,6 +27,16 @@ Branch `feature/deep-read` on `hassanraza-ai/repowalk`. Baseline 5190f7a. Read [
 - End-to-end usability with five people requires a separate user study. No human results are assumed. CPU timing is measured separately from display latency.
 - Analysis is bounded. Direct positional calls and local assignments have the strongest evidence. Dynamic dispatch, aliases through arbitrary containers, macros and callback implementations can remain unresolved. Navigation can always fall back to source.
 - The release and GitHub Pages still describe Preview 4. This feature branch is for review. No merge, new packages or deployment are part of this task.
+
+## Design decisions and scope
+
+| Area | Behavior on this branch |
+| --- | --- |
+| Reading layout | The existing project tree stays available. Outline and selection details share one panel. On smaller screens the panel moves below the source. Inspector uses a double-click to open a source location. Pin holds one passage while the user navigates. |
+| Control and data flow | Grow or shrink a real syntax range, inspect guards and follow explicit value transfers one step at a time. What if filters possible effects in source order. It cannot prove feasibility or predict runtime values. |
+| Review | Full Git hunks remain available alongside guard comparisons. The comparison considers up to 500 effects per side and skips ambiguous repeat matches. Saved serves as the reading queue. Related tests are leads. Only an appropriate imported run establishes execution evidence. |
+| Versions | Touched notes are marked for review and reopen near the old line. There is no automatic remapping to another definition based solely on a spelling match. |
+| Model validation | The editable selection prompt is tested locally. No hosted or local model was contacted and no model output quality is claimed. |
 
 ## Checkpoints
 
@@ -41,3 +53,4 @@ Branch `feature/deep-read` on `hassanraza-ai/repowalk`. Baseline 5190f7a. Read [
 - CLI reconciliation. Rust Analysis now records method token coordinates and caches receiver and argument evidence outside the frozen Index. Warm learns rebind unchanged callers against current definitions and reject incompatible signatures. Prevented double-counting the method as a field. The core library passed 227 tests including relocation, arity mismatch and the updated callback case. Verify both refs queries with a rebuilt CLI and rerun workspace gates.
 - Warm-cache correction. The rebuilt CLI resolved the original call only under `spatial.rs:34` in both the focused example and a copy of RepoWalk’s crates. Repeated queries exposed full Rust reanalysis whenever an unchanged manifest coexisted with trait implementations. Changed the invalidation check to compare file stamps. The regression test verifies reuse and invalidation on a subsequent edit. Both CLI queries now report zero files reanalyzed on the unchanged 164-file checkout. Next record desktop frame timings and final workspace checks.
 - Desktop performance checkpoint. Added an opt-in profile that asserts the open line and preview contents, drives 100 jumps and invokes Peek 100 times on a 24,000-line file. Initial unoptimized jump p95 reached 104 ms. Reused the visible row map across navigation, rebuilding it when folds, documents or history require it. After that change all 576 regular tests passed, five opt-in tests were skipped by default, and formatting and strict workspace Clippy passed. Record release-mode timings separately in VALIDATION.md.
+- Final verification. Both optimized desktop runs passed with first frames under 41 ms, p95 jumps under 14 ms and p95 previews under 10 ms. These are headless app frames for a generated source file. One debug run remained just above the jump target. Checked local documentation links and board artifacts. No packages, deployments or main branch changes.
