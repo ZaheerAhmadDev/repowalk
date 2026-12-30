@@ -1,4 +1,4 @@
-//! LCOV line records attach only to indexed paths. No path from the report is opened.
+//! LCOV line records attach only to known paths. No report path is opened.
 use crate::model::Index;
 use anyhow::{ensure, Context, Result};
 use std::{
@@ -20,12 +20,28 @@ pub struct Measurement {
 }
 
 pub fn lcov(text: &str, idx: &Index) -> Result<Coverage> {
-    ensure!(text.len() <= 2_097_152, "Coverage exceeds 2 MiB.");
     let known: HashMap<_, _> = idx
         .files
         .iter()
         .map(|f| (f.path.as_str(), f.lines))
         .collect();
+    parse(text, |path, n| known.get(path).is_some_and(|&size| n <= size))
+}
+
+/// Restrict the import to file paths from the selected comparison. Only the
+/// subsequent intersection with target-side additions establishes a line hit.
+pub fn lcov_for_review(text: &str, comparison: &crate::changes::Comparison) -> Result<Coverage> {
+    let paths: std::collections::HashSet<_> = comparison
+        .changes
+        .iter()
+        .take(80)
+        .map(|file| file.path.as_str())
+        .collect();
+    parse(text, |path, _| paths.contains(path))
+}
+
+fn parse(text: &str, accept: impl Fn(&str, usize) -> bool) -> Result<Coverage> {
+    ensure!(text.len() <= 2_097_152, "Coverage exceeds 2 MiB.");
     let mut result = Coverage::default();
     let mut test = None;
     let mut source = None;
@@ -56,7 +72,7 @@ pub fn lcov(text: &str, idx: &Index) -> Result<Coverage> {
                 .context("Missing execution count")?
                 .parse::<u64>()?;
             ensure!(n > 0, "Expected one-based LCOV line numbers.");
-            if known.get(path).is_none_or(|&size| n > size) {
+            if !accept(path, n) {
                 result.unmatched += 1;
                 continue;
             }
