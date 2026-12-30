@@ -2,7 +2,7 @@
 
 Open **Review**, choose the baseline and the working tree, staged files or another Git revision. Compare. Expand **Check a change against its prompt** and put one requirement on each line. Select **Build checklist**. Follow each suggested file into the existing before/after view and inspect changed guards. Open the project comparison to see potential callers. Look through every unmatched path. Refresh Compare after further edits.
 
-The checklist compares local words in paths and changed facts. It cannot interpret negation or prove that code satisfies a request. Missing matches need manual investigation. **Copy Markdown** includes the prompt and source excerpts. Review them before sharing. Editing a prompt clears its report. Switching comparisons retains the prompt within the open project and clears the results.
+The checklist compares local words in paths and changed facts. It flags common English negatives such as `never`, `avoid` and `don’t` as possible prohibitions. Inspect additions and removals for conflicts even if no keywords match. The flag applies to the whole line, so split mixed instructions. Quoted words, double negatives and idioms can mislead it. The JSON field `possible_prohibition` is a review hint. The checklist cannot establish compliance. Missing matches need manual investigation. **Copy Markdown** includes the prompt and source excerpts. Review them before sharing. Editing a prompt clears its report. Switching comparisons retains the prompt within the open project and clears the results.
 
 ```sh
 repowalk review --base main --prompt ../requirements.txt --format markdown
