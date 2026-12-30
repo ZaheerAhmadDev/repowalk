@@ -22,3 +22,15 @@ In **Follow journey**, choose **Possible sequence**. Each row shows one interact
 Select an arrow or its label to inspect the step. **Previous step** and **Next step** follow discovery order. The source link above the diagram opens the corresponding file and line. Switching to **Evidence list** keeps your position.
 
 A path can have several requests and candidate routes. Rows next to each other may be alternatives. For example, GET and POST handlers can share a URL. Arrows describe references and do not establish data flow, execution order or an observed request.
+
+## Compare recorded calls
+
+Import a local **Runtime → Call trace** with the full indexed Git commit in the `revision` field. Each call identifies its repository-relative source file, one-based line and target definition ID. In **Follow journey → Possible sequence**, expand **Compare recorded calls**.
+
+The separate list follows the imported order across the whole run. Repeated calls keep their event numbers. A uniquely matched event selects the corresponding step in the possible sequence. Use its source link to inspect the call.
+
+- **Unmatched call** means the imported event has no unique indexed call edge.
+- **No matching step in this journey** means the indexed edge is absent from this bounded journey.
+- **Multiple possible steps** means more than one step references that edge, for example when two candidate handlers reach the same helper.
+
+A missing or different indexed Git revision disables comparison. The run label and revision come from the imported file. A matching site alone cannot identify which request caused it. Unsaved edits and disk changes can differ from the indexed revision. Verify the source in Code before relying on it.

@@ -173,6 +173,7 @@ mod tests {
             role,
             detail: detail.into(),
             depth,
+            edge: None,
         };
         let j = Journey {
             path: "/buy".into(),
@@ -192,7 +193,7 @@ mod tests {
             .allow_missing_glyphs()
             .build_ui_state(
                 move |ui, (cursor, sequence, action)| {
-                    show_journey(ui, &j, cursor, sequence, &idx, action);
+                    show_journey(ui, &j, cursor, sequence, Default::default(), &idx, action);
                 },
                 (0, false, None),
             );

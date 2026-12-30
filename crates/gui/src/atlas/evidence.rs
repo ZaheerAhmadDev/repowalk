@@ -2,6 +2,8 @@
 //! request. Snapshot and cancellation belong to the current repository.
 #[path = "evidence_features.rs"]
 mod features;
+#[path = "evidence_recorded.rs"]
+mod recorded;
 #[path = "evidence_sequence.rs"]
 mod sequence;
 use super::{questions::Intent, t, App, Index, Mode, Selection};
@@ -297,6 +299,7 @@ fn show_journey(
     j: &super::journey::Journey,
     cursor: &mut usize,
     sequence: &mut bool,
+    recording: recorded::Comparison<'_>,
     idx: &Index,
     action: &mut Option<Action>,
 ) -> bool {
@@ -317,6 +320,9 @@ fn show_journey(
             ui.selectable_value(sequence, false, "Evidence list");
             ui.selectable_value(sequence, true, "Possible sequence");
         });
+        if *sequence {
+            recording.show(ui, j, cursor);
+        }
         *cursor = (*cursor).min(j.steps.len() - 1);
         ui.horizontal_wrapped(|ui| {
             if ui
@@ -467,7 +473,8 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             ui.weak(format!("{} files scanned · {} skipped · {} inferred references{} · disk may differ from the index",inv.scanned,inv.skipped,inv.signals.len(),if inv.truncated{" (limit reached)"}else{""}));
         }
         if let Some(j)=&f.journey{
-            let back=show_journey(ui,j,&mut f.step,&mut f.sequence,&idx,&mut action);
+            let recording = recorded::Comparison { head: c.head.as_deref(), trace: app.atlas.runtime.overlay.as_ref() };
+            let back=show_journey(ui,j,&mut f.step,&mut f.sequence,recording,&idx,&mut action);
             if back{f.journey=None;}
             return;
         }

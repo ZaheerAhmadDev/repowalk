@@ -12,6 +12,8 @@ pub struct Step {
     pub role: &'static str,
     pub detail: String,
     pub depth: usize,
+    /// Only resolved calls can be compared with an imported trace.
+    pub edge: Option<usize>,
 }
 
 #[derive(Default)]
@@ -147,6 +149,7 @@ impl Journey {
                     role,
                     detail: callback.clone(),
                     depth: 1,
+                    edge: None,
                 });
                 result.downstream(id, c, idx, inventory);
             }
@@ -167,6 +170,7 @@ impl Journey {
                 role,
                 detail,
                 depth,
+                edge: None,
             });
         }
     }
@@ -219,6 +223,7 @@ impl Journey {
                     role: if target.is_some() { "Call" } else { "Gap" },
                     detail,
                     depth,
+                    edge: target.map(|_| i),
                 });
                 if let Some(next) = target.filter(|n| seen.insert(*n)) {
                     if depth < 5 {
@@ -274,6 +279,19 @@ mod tests {
             .steps
             .iter()
             .any(|s| s.role == "Gap" && s.detail.contains("missing")));
+        let call = j
+            .steps
+            .iter()
+            .find(|s| s.role == "Call" && s.line == 3)
+            .unwrap();
+        let edge = call.edge.unwrap();
+        assert!(c.resolved(edge));
+        assert_eq!(idx.edges[edge].line, 3);
+        assert!(j
+            .steps
+            .iter()
+            .filter(|s| s.role != "Call")
+            .all(|s| s.edge.is_none()));
         assert!(!j.limited);
         std::fs::remove_dir_all(&root).unwrap();
     }
