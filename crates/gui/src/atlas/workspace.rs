@@ -43,6 +43,8 @@ struct Journal {
     #[serde(default)]
     depth: Depth,
     #[serde(default)]
+    feature_groups: BTreeMap<String, String>,
+    #[serde(default)]
     stops: Vec<crate::text::reader::trail::Mark>,
     #[serde(default)]
     reviewed: Option<String>,
@@ -247,6 +249,9 @@ impl Workspace {
             }
         });
     }
+    pub(super) fn feature_groups(&mut self) -> &mut BTreeMap<String, String> {
+        &mut self.journal().feature_groups
+    }
     fn journal(&mut self) -> &mut Journal {
         self.projects.entry(self.root.clone()).or_default()
     }
@@ -443,7 +448,7 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
                     start_tour(app);
                 }
                 if ui.button("Where is a feature?").clicked() {
-                    app.atlas.finder.start("");
+                    app.atlas.finder.features();
                 }
                 if ui.button("What did AI change?").clicked() {
                     app.workspace.page = Page::Changes;
@@ -531,6 +536,13 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
             }
             if ui.button("Browse all files").clicked() {
                 jump(app, 0);
+            }
+            if ui
+                .button("Feature Explorer")
+                .on_hover_text("Scan local source for routes and requests")
+                .clicked()
+            {
+                app.atlas.finder.features();
             }
             if ui.button("Find evidence").clicked() {
                 app.atlas.finder.start("");

@@ -14,6 +14,13 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
+    /// Find candidate features inferred from literal routes and requests.
+    Feature {
+        #[arg(default_value = "")]
+        query: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
     /// Check changed paths and effects against one requirement per line.
     Review {
         #[arg(long, default_value = "HEAD")]
@@ -183,6 +190,32 @@ fn main() -> anyhow::Result<()> {
             }
             for (file, name, line) in &a.lost {
                 println!("No remaining indexed callers · {file}:{line} · {name}");
+            }
+            Ok(())
+        }
+        Cmd::Feature { query, path } => {
+            use repowalk_core::{discover, features, pipeline};
+            let idx = pipeline::build_index(&path, &|_| {})?;
+            let inv = discover::scan(&path, &idx, || false)?;
+            let query = query.to_lowercase();
+            println!(
+                "Inferred features · {} files scanned · {} skipped · truncated {}",
+                inv.scanned, inv.skipped, inv.truncated
+            );
+            for e in features::candidates(&inv) {
+                if !e.suggested.to_lowercase().contains(&query)
+                    && !e.path.to_lowercase().contains(&query)
+                {
+                    continue;
+                }
+                println!("{} · {}", e.suggested, e.path);
+                for i in e.signals {
+                    let s = &inv.signals[i];
+                    println!(
+                        "  {} · {} · {}:{}",
+                        s.kind, s.name, idx.files[s.file].path, s.line
+                    );
+                }
             }
             Ok(())
         }

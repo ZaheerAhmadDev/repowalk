@@ -89,9 +89,8 @@ impl Comparison {
                         e.findings.push(format!("{sign} Import {}", brief(&name)));
                     }
                     for change in d.effects {
-                        let pos = |n: Option<usize>| {
-                            n.map_or_else(String::new, |l| format!("L{l} "))
-                        };
+                        let pos =
+                            |n: Option<usize>| n.map_or_else(String::new, |l| format!("L{l} "));
                         e.findings.push(format!(
                             "{} · {}{} → {}{}",
                             brief(&change.title),

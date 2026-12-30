@@ -9,6 +9,7 @@ pub mod coverage;
 pub mod discover;
 pub mod export;
 pub mod feature;
+pub mod features;
 pub mod flow;
 pub mod learn;
 pub mod metrics;

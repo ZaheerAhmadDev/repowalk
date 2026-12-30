@@ -1,5 +1,7 @@
 //! Explicit, local evidence search. Keep the last results until the next
 //! request. Snapshot and cancellation belong to the current repository.
+#[path = "evidence_features.rs"]
+mod features;
 use super::{questions::Intent, t, App, Index, Mode, Selection};
 use eframe::egui::{self, ScrollArea};
 use repowalk_core::{
@@ -108,6 +110,7 @@ fn search(
 }
 
 struct Results {
+    endpoints: Vec<repowalk_core::features::Endpoint>,
     inventory: Option<Arc<Inventory>>,
     hits: Vec<Hit>,
     query: String,
@@ -115,6 +118,8 @@ struct Results {
 
 #[derive(Default)]
 pub struct Finder {
+    features: features::Browser,
+    step: usize,
     pub open: bool,
     query: String,
     results: Option<Results>,
@@ -134,7 +139,14 @@ impl Finder {
         self.trace = Some(trace_steps(analysis, id));
     }
 
+    pub fn features(&mut self) {
+        self.start("");
+        self.features.active = true;
+        self.features.scan = true;
+    }
     pub fn start(&mut self, q: &str) {
+        self.features.active = false;
+        self.features.scan = false;
         self.open = true;
         self.query = q.into();
         self.trace = None;
@@ -280,6 +292,7 @@ fn show_transfers(
 fn show_journey(
     ui: &mut egui::Ui,
     j: &super::journey::Journey,
+    cursor: &mut usize,
     idx: &Index,
     action: &mut Option<Action>,
 ) -> bool {
@@ -294,6 +307,35 @@ fn show_journey(
         back = ui.button("Back to results").clicked();
     });
     ui.weak("Matched by literal path. HTTP methods, deployment boundaries and execution order are unverified. Select any step for source.");
+    if !j.steps.is_empty() {
+        *cursor = (*cursor).min(j.steps.len() - 1);
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(*cursor > 0, egui::Button::new("Previous step"))
+                .clicked()
+            {
+                *cursor -= 1;
+            }
+            if ui
+                .add_enabled(*cursor + 1 < j.steps.len(), egui::Button::new("Next step"))
+                .clicked()
+            {
+                *cursor += 1;
+            }
+            ui.strong(format!("Evidence {} of {}", *cursor + 1, j.steps.len()));
+            let step = &j.steps[*cursor];
+            if ui
+                .link(format!(
+                    "{} · {}:{}",
+                    step.role, idx.files[step.file].path, step.line
+                ))
+                .clicked()
+            {
+                *action = Some(Action::Source(idx.files[step.file].path.clone(), step.line));
+            }
+        });
+        ui.colored_label(t::accent(), &j.steps[*cursor].detail);
+    }
     if j.routes == 0 {
         ui.colored_label(
             t::warning(),
@@ -343,7 +385,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
     }
     let mut action = None;
     let mut open = true;
-    let mut request = None;
+    let mut request = std::mem::take(&mut f.features.scan).then_some(true);
     let analysis = app.analysis.clone();
     let c = &app.atlas.catalog;
     if let Some(rx) = &f.pending {
@@ -392,7 +434,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
         ui.weak("Search the index or ask a local question. Scan disk to include UI events, API routes, requests, settings, flags, models and queries.");
         ui.horizontal_wrapped(|ui|{
             let field=ui.add(egui::TextEdit::singleline(&mut f.query).desired_width(320.).hint_text("Name, path or Who calls checkout?"));
-            if ui.button("Find").clicked() || (field.lost_focus() && ui.input(|i|i.key_pressed(egui::Key::Enter))){request=Some(false);}
+            if ui.button("Find").clicked() || (field.lost_focus() && ui.input(|i|i.key_pressed(egui::Key::Enter))){f.features.active=false;request=Some(false);}
             if ui.button("Scan disk and find").on_hover_text("Read supported source files up to 2 MiB each. An empty query lists just the scan. No code is executed.").clicked(){request=Some(true);}
             if f.pending.is_some(){
                 ui.spinner();
@@ -412,9 +454,21 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             ui.weak(format!("{} files scanned · {} skipped · {} inferred references{} · disk may differ from the index",inv.scanned,inv.skipped,inv.signals.len(),if inv.truncated{" (limit reached)"}else{""}));
         }
         if let Some(j)=&f.journey{
-            let back=show_journey(ui,j,&idx,&mut action);
+            let back=show_journey(ui,j,&mut f.step,&idx,&mut action);
             if back{f.journey=None;}
             return;
+        }
+        if let Some(results)=&f.results{
+            if let Some(inv)=&results.inventory{
+                ui.toggle_value(&mut f.features.active,"Group by feature");
+                if f.features.active{
+                    if let Some(path)=f.features.show(ui,&results.endpoints,app.workspace.feature_groups(),inv,&idx,&mut action){
+                        f.step=0;
+                        f.journey=Some(super::journey::Journey::build(&path,c,&idx,inv));
+                    }
+                    return;
+                }
+            }
         }
         if let (Some((i,steps)),Some(a))=(&f.trace,analysis.as_ref()){
             let mut back=false;
@@ -474,7 +528,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     }
                     if let Some(inv)=results.inventory.as_ref().filter(|_|matches!(hit.kind,"Route"|"Request")){
                         if ui.small_button("Follow").on_hover_text("Match request paths, handlers and static calls").clicked(){
-                            f.journey=Some(super::journey::Journey::build(&hit.name,c,&idx,inv));
+                            f.step=0; f.journey=Some(super::journey::Journey::build(&hit.name,c,&idx,inv));
                         }
                     }
                     if let (Some(i),Some(a))=(hit.variable,analysis.as_ref()){
@@ -526,7 +580,12 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     inventory
                 };
                 let hits = search(&idx, analysis.as_deref(), inventory.as_deref(), &query);
+                let endpoints = inventory
+                    .as_deref()
+                    .map(repowalk_core::features::candidates)
+                    .unwrap_or_default();
                 Ok(Results {
+                    endpoints,
                     inventory,
                     hits,
                     query,
