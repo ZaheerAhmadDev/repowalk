@@ -19,9 +19,9 @@ Each UV task has its own [board record](../../board/tasks). The checkboxes above
 | --- | --- | --- |
 | 0 | [Draft assets](PREVIEW5.md), patched source audit, [field checks](FIELD.md) | Rebuild from patched source, independently test downloads, broaden real-project probes, conduct participant study and agree governance |
 | 1 | Six destinations, depth, Ctrl+K destinations and sidebar visibility | Shared inspector actions, contextual search and onboarding across lenses |
-| 2 | [Review and impact](REVIEW.md), direct package.json dependencies | Associate changed lines with revision-matched test hits, broaden manifest coverage, improve prompt matching |
+| 2 | [Review and impact](REVIEW.md), direct package.json dependencies and [revision-matched line hits](REVIEW.md#compare-added-lines-with-recorded-test-hits) | Broaden manifest coverage, improve prompt matching and carry selected evidence into export |
 | 3 | [Feature group corrections and literal journeys](FEATURES.md), Django and Go adapters | Branch choices, visual sequences and recorded-run comparisons |
-| 4 | [Local slices](SLICES.md), guard context and trace-value CLI | Compare slices, trace across functions, inspect object state, schemas, lineage and type evidence |
+| 4 | [Local slices](SLICES.md), guard context, trace-value CLI and direct member operations | Compare slices, trace across functions, inspect lifecycles, schemas, lineage and type evidence |
 | 5 | [Notebook status and file changes](MEMORY.md) | Revision summaries, editor integration, read-only MCP, PR and CI workflows and shared investigations |
 
 ### Using the command palette
@@ -30,7 +30,7 @@ Open a project and press **Ctrl+K**. Search for **Go to Notebook**, **Go to Revi
 
 ## Resume
 
-Check the latest task records and commits before claiming work. The next review gap is matching recorded line hits to a selected Git target. Treat an absent measurement as unknown and never attach a run to another revision. Reuse existing Deep Read, Atlas and Changes analysis. Preserve unsupported and unknown cases. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
+Check the latest task records and commits before claiming work. The next local reader task is comparing two slices on the same source revision. Preserve the old anchor and prevent stale comparisons after edits or file switches. Cross-function tracing still needs explicit argument pairs and ambiguity handling. The external release, participant and governance gates remain open. Reuse existing Deep Read, Atlas and Changes analysis. Preserve unsupported and unknown cases. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
 
 ## Log
 
@@ -68,3 +68,4 @@ Check the latest task records and commits before claiming work. The next review 
 - UV-STATE · in_progress · Codex Cloud. Phase 4 state inspection. Distinguish changes to an object's stored fields from use of a key, value or method receiver.
 - UV-REVIEW-HITS · done · [CI at 6a10545](https://github.com/hassanraza-ai/repowalk/actions/runs/52777041950) passed formatting, strict Clippy, build and 592 tests, 5 ignored. Verified multi-hunk target numbering, context exclusion, positive versus zero and absent records, and rejection of other targets. Desktop LCOV controls were compiled, not manually exercised.
 - UV-STATE checkpoint · [Local state inspection](SLICES.md#inspect-local-state) in Values distinguishes direct writes, compound updates, method calls and property reads. Earlier member writes participate in input slices. Rust, Python and TypeScript regression fixtures added. CI pending.
+- UV-STATE · done · [CI at 62ae656](https://github.com/hassanraza-ai/repowalk/actions/runs/52777505251) passed fmt, strict Clippy, build and 593 workspace tests, 5 ignored. Tested nested receiver writes, separate index keys, compound updates and unknown method effects in Rust, Python and TypeScript. These are syntax roles, not runtime observations.

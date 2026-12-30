@@ -1,12 +1,20 @@
 {
   "id": "UV-STATE",
   "title": "Classify direct object and index operations in Values",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Phase 4. Distinguish property and index reads, writes, compound updates and method receivers by syntax. Preserve shadowing and show evidence in source order without inferring runtime mutation.",
   "artifacts": [
     "crates/core/src/reader/facts.rs",
     "crates/gui/src/text/reader/details.rs",
-    "docs/understand-verify/SLICES.md"
+    "docs/understand-verify/SLICES.md",
+    "crates/core/src/reader/slice.rs",
+    "docs/understand-verify/HANDOFF.md"
+  ],
+  "verification": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked --verbose",
+    "cargo test --workspace --locked --verbose"
   ]
 }
