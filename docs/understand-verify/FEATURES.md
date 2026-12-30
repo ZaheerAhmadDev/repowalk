@@ -44,3 +44,11 @@ When several routes share a URL, choose **Next route alternative** in **Possible
 Select a route in **Follow journey**. When the same literal path has client requests, the detail compares explicit HTTP methods. For example, a POST registration alongside `axios.post`, `axios.get` and `fetch` shows one same, one different and one unknown. The counts refer to source sites, not traffic.
 
 The scanner recognizes Axios GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS helpers. A plain `fetch` has unknown method here because options are not evaluated. Generic route registrations and Django paths without an explicit method remain unknown. Matching methods do not establish a shared host or a runtime connection. Different methods remain visible because framework fallbacks, middleware and proxies can change dispatch.
+
+## Stop at a decision or exception
+
+Use **Next decision** or **Next exception** in the evidence list or possible sequence. A button appears when there is a later matching step. Each jump selects the next site in discovery order, including sites under alternative handlers. Follow the selected source link to inspect the condition, surrounding guards and exception handling.
+
+The scan recognizes supported if statements and expressions, Python elif and raise statements, and JavaScript or TypeScript throw statements. It records location and syntax category without retaining expressions or exception messages. The scan budgets 50,000 control sites separately from other feature signals. Each journey remains limited to 160 steps and four downstream call levels.
+
+An exception can be handled locally. An unresolved call is still a gap. Neither shows that a request failed. Error returns and implicit exceptions need separate investigation.
