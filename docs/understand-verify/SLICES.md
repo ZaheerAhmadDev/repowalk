@@ -34,3 +34,9 @@ Use a project-relative path and a one-based line number. If a name appears twice
 Select `cart` in `cart.items[key].cost = price`. **Values** identifies the field write on `cart` and leaves `key` and `price` as inputs. Direct compound updates such as `cart.tax += 2` read and write the field. A method call such as `cart.save()` is marked as a call with unknown mutation.
 
 The list is in source order, including writes that may be skipped at runtime. Input slices include earlier direct writes through the selected binding. They do not establish the precise field value, track arbitrary aliases or infer changes made by the method body.
+
+## Compare two slices
+
+In the example above, select `discount` on line 2, choose **Values → Inputs** and **Keep as A for comparison**. The reader restores the full source so you can select `due` on line 5 and choose **Inputs** for B. Expand **A only**, **Shared** or **B only** to see the original lines and open any of them. The shared lines include the parameter and discount. Only B includes the guard and assignment on lines 4 and 5.
+
+**Return to A** reselects the first identifier. **Clear A** discards the comparison. A stays in memory only for this file and buffer version. Changing files or editing the buffer clears it. A shared line can contain different expressions. Partial slices retain their warning.

@@ -111,7 +111,7 @@ impl Reader {
                 let guard = self
                     .slice
                     .as_ref()
-                    .is_some_and(|s| s.guards.contains(&line))
+                    .is_some_and(|s| s.evidence.guards.contains(&line))
                     || self
                         .report
                         .guards

@@ -1973,6 +1973,45 @@ fn deep_read_preserves_ten_stops_and_a_dirty_buffer() {
 }
 
 #[test]
+fn deep_read_compares_slices_and_returns_to_the_original_identifier() {
+    use repowalk_core::reader::Document;
+    let mut h = harness();
+    let file = "src/main.rs";
+    let src = "fn f(x: usize) {\n    let a = x + 1;\n    let b = x * 2;\n    emit(a, b);\n}";
+    let doc = Document::parse(file, src);
+    let app = h.state_mut();
+    app.index = Some(Arc::new(sample_index()));
+    app.show_sidebar = false;
+    app.editor_buffers.insert(file.into(), src.into());
+    app.select(Selection::File(file.into()));
+    let select = |app: &mut App, needle: &str| {
+        let at = src.find(needle).unwrap();
+        app.reader.position.anchor = Some(doc.anchor(at..at));
+        app.reader.position.line = doc.line(at);
+    };
+    select(app, "a =");
+    let first = app.reader.position.anchor.clone();
+    h.run_steps(4);
+    for label in ["Values", "Inputs", "Keep as A for comparison"] {
+        h.get_by_label(label).click_accesskit();
+        h.run_steps(3);
+    }
+    select(h.state_mut(), "b =");
+    h.run_steps(3);
+    h.get_by_label("Inputs").click_accesskit();
+    h.run_steps(3);
+    for label in ["Shared · 1", "A only · 1", "B only · 1"] {
+        assert!(h.query_by_label(label).is_some(), "{label}");
+    }
+    h.get_by_label("Return to A").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().reader.position.anchor, first);
+    h.get_by_label("Clear A").click_accesskit();
+    h.run_steps(2);
+    assert!(h.query_by_label("Return to A").is_none());
+}
+
+#[test]
 fn deep_read_maps_atlas_arguments_and_restores_the_call() {
     use repowalk_core::{model::FileEntry, parse_rust, reader::Document};
     let mut h = harness();

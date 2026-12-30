@@ -52,7 +52,8 @@ pub struct Reader {
     cached: Option<Arc<Document>>,
     parsing: Option<std::sync::mpsc::Receiver<Document>>,
     report: Report,
-    slice: Option<repowalk_core::reader::slice::Slice>,
+    slice: Option<slice::View>,
+    baseline: Option<slice::View>,
     verified: Option<Anchor>,
     scenario: paths::Scenario,
     query: String,
@@ -72,6 +73,8 @@ pub struct Reader {
 }
 impl Reader {
     pub fn invalidate(&mut self) {
+        self.baseline = None;
+        self.clear_slice();
         self.cached = None;
         self.parsing = None;
         self.peek = None;
@@ -90,6 +93,9 @@ impl Reader {
         self.select(doc, row.start + code.len() - code.trim_start().len(), true);
     }
     fn prepare(&mut self, doc: &Document, src: &str) {
+        if self.baseline.as_ref().is_some_and(|a| !a.matches(doc)) {
+            self.baseline = None;
+        }
         if self.last != self.position.anchor
             || self.position.pane != Pane::Values
             || self.position.hidden
@@ -119,7 +125,7 @@ impl Reader {
     fn prepare_rows(&mut self, doc: &Document) {
         if let Some(slice) = &self.slice {
             if self.visible.is_empty() {
-                self.visible.clone_from(&slice.lines);
+                self.visible.clone_from(&slice.evidence.lines);
             }
             return;
         }
