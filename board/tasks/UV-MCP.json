@@ -10,6 +10,7 @@
     "integrations/mcp/test_server.py"
   ],
   "verification": [
-    "Python 3.12 ran four snapshot and wire fixture tests successfully in memory. Client integration and real index validation still pending."
+    "Python 3.12 ran four snapshot and wire fixture tests successfully in memory. Client integration and real index validation still pending.",
+    "Linux GitHub Actions 52789538560 at 6a17d36 passed 608 tests, 5 ignored. Built CLI generated a real Python index. Stdio client verified definition, caller, traversal rejection and unchanged index bytes. Local PR smoke checked identical endpoints and stale count rejection. Five Python unit checks also passed. Additional tools and third-party clients remain open."
   ]
 }
