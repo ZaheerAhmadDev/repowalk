@@ -216,6 +216,18 @@ impl Journey {
             };
             let offset = inventory.signals.partition_point(|s| s.file < file);
             let begin = self.steps.len();
+            let controls = &inventory.controls;
+            let first = controls.partition_point(|s| s.file < file);
+            for site in controls[first..].iter().take_while(|s| s.file == file) {
+                if self.full() {
+                    break;
+                }
+                if enclosing(c, idx, site) == Some(id) {
+                    let owner = &c.nodes[id].label;
+                    let detail = format!("{owner} · {} · possible source path", site.name);
+                    self.at(site, site.kind, detail, depth);
+                }
+            }
             for site in inventory.signals[offset..]
                 .iter()
                 .take_while(|s| s.file == file)
@@ -310,7 +322,7 @@ mod tests {
     fn request_to_storage_retains_routes_and_stops_at_unresolved_callbacks() {
         let root = std::env::temp_dir().join(format!("repowalk-journey-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("api.py"),"@app.post('/buy')\ndef pay():\n    save()\n\ndef save():\n    db.table('orders')\n    pay()\n").unwrap();
+        std::fs::write(root.join("api.py"),"@app.post('/buy')\ndef pay():\n    save()\n\ndef save():\n    db.table('orders')\n    if invalid:\n        raise ValueError('private')\n    pay()\n").unwrap();
         std::fs::write(root.join("client.ts"),"button.addEventListener('click',buy);\nfunction buy(){ fetch('/buy'); axios.patch('/buy'); }\nrouter.post('/buy', missing); router.get('/other',skip);").unwrap();
         let idx = repowalk_core::pipeline::build_index(&root, &|_| {}).unwrap();
         let c = Catalog::build(&idx);
@@ -326,6 +338,8 @@ mod tests {
             .steps
             .iter()
             .any(|s| s.role == "Gap" && s.detail.contains("missing")));
+        assert!(j.steps.iter().any(|s| s.role == "Decision" && s.line == 7));
+        assert!(j.steps.iter().any(|s| s.role == "Exception" && s.line == 8));
         let call = j
             .steps
             .iter()
