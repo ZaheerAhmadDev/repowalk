@@ -1,5 +1,6 @@
 //! Explicit, local change review. Side-by-side facts are read from Git.
 //! Navigation always opens the independently indexed working tree.
+mod checklist;
 mod project;
 mod projects;
 mod tour;
@@ -36,6 +37,7 @@ fn poll<T>(rx: &mut Option<Response<T>>) -> Option<Result<T, String>> {
 
 #[derive(Default)]
 pub(super) struct Review {
+    checklist: checklist::Checklist,
     project: project::Project,
     timeline: projects::Timeline,
     pub(super) services: projects::Services,
@@ -75,6 +77,7 @@ impl Review {
             1 => Target::Staged,
             _ => Target::Revision(self.revision.clone()),
         };
+        self.checklist.reset();
         self.snapshot = None;
         self.project = Default::default();
         self.detail = None;
@@ -355,6 +358,13 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
     if !c.changes.is_empty() {
         if let Some(detail) = poll(&mut state.loading_detail) {
             state.detail = Some(detail);
+        }
+        if let Some(index) = state.checklist.show(ui, &root, &c) {
+            state.tour.clear();
+            state.search.clear();
+            state.folder.clear();
+            state.map = false;
+            state.select(ui, root.clone(), index);
         }
         let mut choose = None;
         ui.horizontal_wrapped(|ui| {

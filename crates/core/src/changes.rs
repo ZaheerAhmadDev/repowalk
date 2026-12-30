@@ -1,6 +1,7 @@
 //! Read-only local Git comparisons. Never switch branches or write a tree.
 //! Resolve revisions before comparing. Broader snapshot inspection requires an explicit request.
 pub mod architecture;
+pub mod checklist;
 use anyhow::{bail, ensure, Context, Result};
 use std::{
     collections::BTreeMap,

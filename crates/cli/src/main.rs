@@ -14,6 +14,31 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
+    /// Check changed paths and effects against one requirement per line.
+    Review {
+        #[arg(long, default_value = "HEAD")]
+        base: String,
+        #[arg(long, conflicts_with = "staged")]
+        target: Option<String>,
+        #[arg(long)]
+        staged: bool,
+        /// Read a local UTF-8 prompt file. Exports include this content.
+        #[arg(long)]
+        prompt: Option<PathBuf>,
+        #[arg(long,default_value="markdown",value_parser=["json","markdown"])]
+        format: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+    /// Compare local call graphs and report potential downstream impact.
+    Impact {
+        #[arg(long, default_value = "HEAD")]
+        base: String,
+        #[arg(long)]
+        target: Option<String>,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
     /// Orientation in one screen: metrics, tree, health
     Map { path: PathBuf },
     /// Build or refresh the repository index and analysis cache
@@ -118,6 +143,49 @@ mod render;
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse().cmd {
+        Cmd::Review {
+            base,
+            target,
+            staged,
+            prompt,
+            format,
+            path,
+        } => {
+            use repowalk_core::changes::{compare, Target};
+            let target = target.map(Target::Revision).unwrap_or(if staged {
+                Target::Staged
+            } else {
+                Target::Worktree
+            });
+            let prompt = prompt
+                .map(std::fs::read_to_string)
+                .transpose()?
+                .unwrap_or_default();
+            let review = compare(&path, &base, target)?.checklist(&path, &prompt);
+            if format == "json" {
+                println!("{}", serde_json::to_string_pretty(&review)?);
+            } else {
+                print!("{}", review.markdown());
+            }
+            Ok(())
+        }
+        Cmd::Impact { base, target, path } => {
+            use repowalk_core::changes::{compare, Target};
+            let c = compare(
+                &path,
+                &base,
+                target.map(Target::Revision).unwrap_or_default(),
+            )?;
+            let a = c.architecture(&path)?;
+            println!("Potential impact · {} changed paths · {} affected · {} unresolved links before / {} after",c.changes.len(),a.affected.len(),a.gaps[0],a.gaps[1]);
+            for (file, changed, hops) in &a.affected {
+                println!("{file} → {changed} · {hops} hops");
+            }
+            for (file, name, line) in &a.lost {
+                println!("No remaining indexed callers · {file}:{line} · {name}");
+            }
+            Ok(())
+        }
         Cmd::Map { path } => commands::map::run(&path),
         Cmd::Learn { path } => commands::artifacts::run_learn(&path),
         Cmd::Tour { path } => commands::tour::run(&path),
