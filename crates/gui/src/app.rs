@@ -1501,7 +1501,12 @@ impl App {
                         }
                     });
                 if actions.is_empty() {
-                    if self.palette_query.trim().to_lowercase().starts_with("here:") {
+                    if self
+                        .palette_query
+                        .trim()
+                        .to_lowercase()
+                        .starts_with("here:")
+                    {
                         ui.weak("Open an indexed file or try another symbol in this file.");
                     } else {
                         ui.weak("No matching commands, symbols or files.");
