@@ -1,0 +1,14 @@
+{
+  "id": "UV-EDITOR-RETURN",
+  "title": "Return from a Notebook trail to VS Code",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Let users explicitly paste an exported portable location list, choose an anchor and open its validated range in a trusted local workspace.",
+  "artifacts": [
+    "editors/vscode/locations.js",
+    "editors/vscode/extension.js",
+    "editors/vscode/package.json",
+    "editors/vscode/README.md"
+  ],
+  "verification": []
+}
