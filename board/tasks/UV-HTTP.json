@@ -1,0 +1,13 @@
+{
+  "id": "UV-HTTP",
+  "title": "Distinguish HTTP methods on same-path journey alternatives",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Compare explicit request methods with route declarations. Preserve unknown fetch options and ambiguous same-path handlers without claiming runtime matches.",
+  "artifacts": [
+    "crates/gui/src/atlas/journey.rs",
+    "crates/core/src/discover.rs",
+    "docs/understand-verify/FEATURES.md"
+  ],
+  "verification": []
+}
