@@ -683,7 +683,9 @@ mod tests {
         fs::write(&composer, r#"{"require":{"vendor/cart":"^1"}}"#).unwrap();
         run(&["add", "part/composer.json"]);
         let staged = report(Target::Staged);
-        assert!(staged.markdown().contains("+ Package vendor/cart (require)"));
+        assert!(staged
+            .markdown()
+            .contains("+ Package vendor/cart (require)"));
         fs::remove_dir_all(root).unwrap();
     }
 }
