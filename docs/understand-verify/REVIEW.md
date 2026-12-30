@@ -36,9 +36,12 @@ Save a GitHub pull request REST object or an event containing `pull_request` out
 ```sh
 repowalk review-pr ../pull.json . > ../review.json
 repowalk review-pr ../pull.json . --tests ../tests.json > ../with-tests.json
+repowalk review-pr ../pull.json . --format markdown --tests ../tests.json > ../review.md
 ```
 
-The JSON report compares the two supplied tips directly. Changes made on the base branch since divergence can make this differ from GitHub’s merge-base view. Inspect the resolved IDs, omitted files and unavailable evidence. The metadata does not authenticate the sender or repository.
+JSON is the default. Use `--format markdown` for a readable checklist with reported totals, coverage limits and links in file order. The `--lcov` and `--coverage-revision` options work with both formats. Markdown output can contain source excerpts. Inspect the report before sharing.
+
+The report compares the two supplied tips directly. Changes made on the base branch since divergence can make this differ from GitHub’s merge-base view. Inspect the resolved IDs, omitted files and unavailable evidence. The metadata does not authenticate the sender or repository.
 
 The optional test file contains `revision` (the exact lowercase head SHA) and unsigned integer totals `passed`, `failed` and `skipped`. Counts for other revisions are rejected, including merge commits. Missing evidence is null. Totals are supplied by the user and do not show which changed lines were covered. Each input file is limited to 2 MiB. Inspect exported source excerpts before sharing.
 
