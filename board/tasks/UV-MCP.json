@@ -1,0 +1,12 @@
+{
+  "id": "UV-MCP",
+  "title": "Read-only MCP snapshot queries",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Serve bounded local index metadata for an explicitly opened root without source access or command execution.",
+  "artifacts": [
+    "integrations/mcp/server.py",
+    "integrations/mcp/README.md"
+  ],
+  "verification": []
+}
