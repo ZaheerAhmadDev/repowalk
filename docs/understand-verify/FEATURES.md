@@ -34,3 +34,7 @@ The separate list follows the imported order across the whole run. Repeated call
 - **Multiple possible steps** means more than one step references that edge, for example when two candidate handlers reach the same helper.
 
 A missing or different indexed Git revision disables comparison. The run label and revision come from the imported file. A matching site alone cannot identify which request caused it. Unsaved edits and disk changes can differ from the indexed revision. Verify the source in Code before relying on it.
+
+## Inspect another registration
+
+When several routes share a URL, choose **Next route alternative** in **Possible sequence**. The selection jumps to the next route registration in discovery order and wraps to the first. Inspect the method and source before following a handler. The counter groups steps under the preceding route. This navigation does not choose a runtime branch or filter recorded events.
