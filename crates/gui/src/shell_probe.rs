@@ -730,6 +730,44 @@ fn command_palette_autofocuses_its_input() {
 }
 
 #[test]
+fn palette_reaches_notebook_then_opens_search_from_it() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    let actions = palette_actions(h.state());
+    for (_, label, _) in workspace::DESTINATIONS {
+        assert!(actions.iter().any(|a| a.label == format!("Go to {label}")));
+    }
+    let run = |h: &mut Harness<'static, App>, query: &str| {
+        h.state_mut().show_command_palette = true;
+        h.run_steps(3);
+        h.query_all_by_role(accesskit::Role::TextInput)
+            .find(|n| n.is_focused())
+            .unwrap()
+            .type_text(query);
+        h.run_steps(2);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(3);
+        assert!(!h.state().show_command_palette);
+    };
+    run(&mut h, "notebook");
+    assert_eq!(h.state().workspace.page, Page::Saved);
+    h.state_mut().show_sidebar = false;
+    h.state_mut().atlas.expanded = true;
+    run(&mut h, "focus search");
+    assert_eq!(h.state().workspace.page, Page::Explore);
+    assert_eq!(h.state().sidebar_tab, sidebar::Tab::Search);
+    assert!(h.state().show_sidebar);
+    assert!(!h.state().atlas.expanded);
+    assert!(h
+        .query_all_by_role(accesskit::Role::TextInput)
+        .any(|n| n.is_focused()));
+}
+
+#[test]
 fn search_opens_resolved_call_site_in_source() {
     use repowalk_core::analysis::{FunctionCfg, UseKind, UseSite};
     let mut h = harness();

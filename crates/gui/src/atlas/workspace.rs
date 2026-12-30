@@ -259,26 +259,48 @@ impl Workspace {
     }
 }
 
+pub(crate) const DESTINATIONS: [(Page, &str, &str); 6] = [
+    (Page::Overview, "Overview", "Choose a starting point"),
+    (Page::Explore, "Explore", "Maps, calls, flow and diagrams"),
+    (Page::Explore, "Code", "Read and edit source"),
+    (
+        Page::Changes,
+        "Review",
+        "Compare changes and check evidence",
+    ),
+    (
+        Page::Health,
+        "Health",
+        "Inspect complexity and uncertain links",
+    ),
+    (Page::Saved, "Notebook", "Saved maps and reading trails"),
+];
+
+pub(crate) fn navigate(app: &mut App, page: Page, source: bool) {
+    let code = matches!(app.mode, Mode::Text | Mode::Read);
+    app.workspace.page = page;
+    if source && !code {
+        app.set_mode(Mode::Text);
+    } else if page == Page::Explore && !source && code {
+        app.set_mode(Mode::Atlas);
+    }
+    if source && app.open_file.is_none() {
+        let c = &app.atlas.catalog;
+        if let Some(node) = c
+            .nodes
+            .get(c.start)
+            .filter(|n| matches!(n.kind, Kind::File(_)))
+        {
+            app.select(crate::app::Selection::File(node.key.clone()));
+        }
+    }
+}
+
 pub fn navigation(ui: &mut Ui, app: &mut App) {
     history::controls(ui, app);
     ui.separator();
     let code = matches!(app.mode, Mode::Text | Mode::Read);
-    for (page, label, hint) in [
-        (Page::Overview, "Overview", "Choose a starting point"),
-        (Page::Explore, "Explore", "Maps, calls, flow and diagrams"),
-        (Page::Explore, "Code", "Read and edit source"),
-        (
-            Page::Changes,
-            "Review",
-            "Compare changes and check evidence",
-        ),
-        (
-            Page::Health,
-            "Health",
-            "Inspect complexity and uncertain links",
-        ),
-        (Page::Saved, "Notebook", "Saved maps and reading trails"),
-    ] {
+    for (page, label, hint) in DESTINATIONS {
         let source = label == "Code";
         let active = app.workspace.page == page && (page != Page::Explore || code == source);
         if ui
@@ -287,22 +309,7 @@ pub fn navigation(ui: &mut Ui, app: &mut App) {
             .clicked()
             && !active
         {
-            app.workspace.page = page;
-            if source && !code {
-                app.set_mode(Mode::Text);
-            } else if page == Page::Explore && !source && code {
-                app.set_mode(Mode::Atlas);
-            }
-            if source && app.open_file.is_none() {
-                let c = &app.atlas.catalog;
-                if let Some(node) = c
-                    .nodes
-                    .get(c.start)
-                    .filter(|n| matches!(n.kind, Kind::File(_)))
-                {
-                    app.select(crate::app::Selection::File(node.key.clone()));
-                }
-            }
+            navigate(app, page, source);
         }
     }
     if ui.available_width() > 305. {

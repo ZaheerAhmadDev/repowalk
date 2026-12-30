@@ -687,6 +687,7 @@ impl App {
             if esc || ctrl_k {
                 self.show_command_palette = false;
                 self.palette_query.clear();
+                self.palette_cursor = 0;
             }
             return;
         }
@@ -741,14 +742,7 @@ impl App {
             return;
         }
         if plain(Key::Slash) && !editing {
-            self.atlas.expanded = false;
-            self.workspace.page = Page::Explore;
-            // Raise the Search panel like the palette's sibling action does:
-            // the focus flag was otherwise consumed only when the panel
-            // happened to be rendered later, i.e. `/` did nothing visible.
-            self.sidebar_tab = sidebar::Tab::Search;
-            self.show_sidebar = true;
-            self.search_focus = true;
+            self.open_panel(ctx, sidebar::Tab::Search);
         }
         if esc {
             self.pending_graph_focus = None;
@@ -1383,29 +1377,22 @@ impl App {
         }
     }
 
+    fn open_panel(&mut self, ctx: &egui::Context, tab: sidebar::Tab) {
+        self.workspace.page = Page::Explore;
+        self.atlas.expanded = false;
+        if self.mode == Mode::Atlas && ctx.viewport_rect().width() < 1050. {
+            self.workspace.inspector = false;
+        }
+        self.sidebar_tab = tab;
+        self.show_sidebar = true;
+        self.search_focus = tab == sidebar::Tab::Search;
+    }
+
     /// Ctrl+K command palette (Hick's-law overflow valve; recognition over recall).
     fn command_palette(&mut self, ctx: &egui::Context) {
         if !self.show_command_palette {
             return;
         }
-        // The visible rows, filtered exactly like the Enter path used to —
-        // so ↑↓/↵ agree with what is drawn (the audit caught Enter forever
-        // running "the first action" regardless).
-        let q = self.palette_query.to_lowercase();
-        let actions: Vec<crate::app::PaletteAction> = palette_actions(self)
-            .into_iter()
-            .filter(|a| {
-                q.is_empty()
-                    || a.label.to_lowercase().contains(&q)
-                    || a.hint.to_lowercase().contains(&q)
-            })
-            .collect();
-        // Clamp the keyboard cursor into the visible rows.
-        self.palette_cursor = if actions.is_empty() {
-            0
-        } else {
-            self.palette_cursor.min(actions.len() - 1)
-        };
         let mut run: Option<crate::app::PaletteAction> = None;
         let width = (ctx.viewport_rect().width() * 0.9).min(380.0);
         // A modal, not a floating Window: the backdrop blocks clicks from
@@ -1421,6 +1408,18 @@ impl App {
                 // Ctrl+K used to open a palette you had to CLICK into before
                 // you could type — keyboard-only use was impossible.
                 resp.request_focus();
+                if resp.changed() {
+                    self.palette_cursor = 0;
+                }
+                let q = self.palette_query.trim().to_lowercase();
+                let actions: Vec<_> = palette_actions(self)
+                    .into_iter()
+                    .filter(|a| {
+                        q.is_empty()
+                            || a.label.to_lowercase().contains(&q)
+                            || a.hint.to_lowercase().contains(&q)
+                    })
+                    .collect();
                 // ↑↓ move the keyboard cursor (consumed so they don't
                 // scroll anything else behind the window).
                 let (up, down) = ui.input_mut(|i| {
@@ -1436,21 +1435,25 @@ impl App {
                     .saturating_sub(up)
                     .min(len - 1);
                 ui.add_space(theme::space_2());
-                for (idx, action) in actions.iter().enumerate() {
-                    let selected = idx == self.palette_cursor;
-                    let text = if action.hint.is_empty() {
-                        action.label.to_string()
-                    } else {
-                        format!("{}    ({})", action.label, action.hint)
-                    };
-                    let label = ui.selectable_label(selected, text);
-                    if selected {
-                        label.scroll_to_me(Some(egui::Align::Center));
-                    }
-                    if label.clicked() {
-                        run = Some(action.clone());
-                    }
-                }
+                egui::ScrollArea::vertical()
+                    .max_height(ctx.viewport_rect().height() * 0.62)
+                    .show(ui, |ui| {
+                        for (idx, action) in actions.iter().enumerate() {
+                            let selected = idx == self.palette_cursor;
+                            let text = if action.hint.is_empty() {
+                                action.label.to_string()
+                            } else {
+                                format!("{}    ({})", action.label, action.hint)
+                            };
+                            let label = ui.selectable_label(selected, text);
+                            if selected && (up + down > 0 || resp.changed()) {
+                                label.scroll_to_me(None);
+                            }
+                            if label.clicked() {
+                                run = Some(action.clone());
+                            }
+                        }
+                    });
                 if actions.is_empty() {
                     ui.weak("no matching commands");
                 }
@@ -1481,42 +1484,11 @@ impl App {
                 PaletteKind::ModeFlow => self.set_mode(Mode::Flow),
                 PaletteKind::ModeDiagrams => self.set_mode(Mode::Diagrams),
                 PaletteKind::ModeRead => self.set_mode(Mode::Read),
-                PaletteKind::PanelExplorer => {
-                    self.sidebar_tab = sidebar::Tab::Explorer;
-                    self.show_sidebar = true;
-                }
-                PaletteKind::PanelSearch => {
-                    self.sidebar_tab = sidebar::Tab::Search;
-                    self.show_sidebar = true;
-                    self.search_focus = true;
-                }
+                PaletteKind::Destination(page, source) => workspace::navigate(self, page, source),
+                PaletteKind::Panel(tab) => self.open_panel(ctx, tab),
                 PaletteKind::QuickOpen => {
                     self.show_quick_open = true;
                     self.quick_open_query.clear();
-                }
-                PaletteKind::PanelUsage => {
-                    self.sidebar_tab = sidebar::Tab::Usage;
-                    self.show_sidebar = true;
-                }
-                PaletteKind::PanelHealth => {
-                    self.sidebar_tab = sidebar::Tab::Health;
-                    self.show_sidebar = true;
-                }
-                PaletteKind::PanelNotes => {
-                    self.sidebar_tab = sidebar::Tab::Notes;
-                    self.show_sidebar = true;
-                }
-                PaletteKind::PanelOnboard => {
-                    self.sidebar_tab = sidebar::Tab::Onboard;
-                    self.show_sidebar = true;
-                }
-                PaletteKind::FocusSearch => {
-                    // Same as its sibling PanelSearch: raise the panel THEN
-                    // focus — this used to only set the flag, a no-op while
-                    // the Search panel wasn't visible.
-                    self.sidebar_tab = sidebar::Tab::Search;
-                    self.show_sidebar = true;
-                    self.search_focus = true;
                 }
                 PaletteKind::OpenRepo => self.show_open_popup = true,
                 PaletteKind::ExportPng => self.export_png(ctx),
@@ -1987,14 +1959,9 @@ enum PaletteKind {
     ModeFlow,
     ModeDiagrams,
     ModeRead,
-    PanelExplorer,
-    PanelSearch,
+    Destination(Page, bool),
+    Panel(sidebar::Tab),
     QuickOpen,
-    PanelUsage,
-    PanelHealth,
-    PanelNotes,
-    PanelOnboard,
-    FocusSearch,
     OpenRepo,
     ExportPng,
     ExportMd,
@@ -2048,37 +2015,32 @@ fn palette_actions(app: &App) -> Vec<PaletteAction> {
         PaletteAction {
             label: "Show variables panel".to_string(),
             hint: "",
-            kind: PaletteKind::PanelUsage,
+            kind: PaletteKind::Panel(sidebar::Tab::Usage),
         },
         PaletteAction {
             label: "Show Explorer".to_string(),
             hint: "Ctrl+B to toggle the sidebar",
-            kind: PaletteKind::PanelExplorer,
+            kind: PaletteKind::Panel(sidebar::Tab::Explorer),
         },
         PaletteAction {
             label: "Show search panel".to_string(),
-            hint: "/",
-            kind: PaletteKind::PanelSearch,
+            hint: "/ · Focus search",
+            kind: PaletteKind::Panel(sidebar::Tab::Search),
         },
         PaletteAction {
             label: "Show repository health panel".to_string(),
             hint: "",
-            kind: PaletteKind::PanelHealth,
+            kind: PaletteKind::Panel(sidebar::Tab::Health),
         },
         PaletteAction {
             label: "Show notes panel".to_string(),
             hint: "",
-            kind: PaletteKind::PanelNotes,
+            kind: PaletteKind::Panel(sidebar::Tab::Notes),
         },
         PaletteAction {
             label: "Show Repo 101 (onboarding)".to_string(),
             hint: "",
-            kind: PaletteKind::PanelOnboard,
-        },
-        PaletteAction {
-            label: "Focus search".to_string(),
-            hint: "/",
-            kind: PaletteKind::FocusSearch,
+            kind: PaletteKind::Panel(sidebar::Tab::Onboard),
         },
         PaletteAction {
             label: "Open repository…".to_string(),
@@ -2174,6 +2136,18 @@ fn palette_actions(app: &App) -> Vec<PaletteAction> {
                 hint: "Usage",
                 kind: PaletteKind::CallSites(id),
             });
+        }
+    }
+    if app.index.is_some() {
+        for (page, label, hint) in workspace::DESTINATIONS.into_iter().rev() {
+            actions.insert(
+                0,
+                PaletteAction {
+                    label: format!("Go to {label}"),
+                    hint,
+                    kind: PaletteKind::Destination(page, label == "Code"),
+                },
+            );
         }
     }
     actions
