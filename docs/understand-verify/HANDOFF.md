@@ -11,9 +11,26 @@ Work on `roadmap/understand-verify` in hassanraza-ai/repowalk, starting at 487eb
 - [ ] 4. Value and control slices, object state, data lineage, schemas, types and optional trusted language servers.
 - [ ] 5. Project memory, history, editor, read-only MCP, PR and CI review, shared investigations and model context.
 
+## Checkpoint index
+
+Each UV task has its own [board record](../../board/tasks). The checkboxes above cover whole phases. A finished task can leave other work in its phase open.
+
+| Phase | Verified checkpoints | Remaining examples |
+| --- | --- | --- |
+| 0 | [Draft assets](PREVIEW5.md), patched source audit, [field checks](FIELD.md) | Rebuild from patched source, independently test downloads, broaden real-project probes, conduct participant study and agree governance |
+| 1 | Six destinations, depth, Ctrl+K destinations and sidebar visibility | Shared inspector actions, contextual search and onboarding across lenses |
+| 2 | [Review and impact](REVIEW.md), direct package.json dependencies | Associate changed lines with revision-matched test hits, broaden manifest coverage, improve prompt matching |
+| 3 | [Feature group corrections and literal journeys](FEATURES.md), Django and Go adapters | Branch choices, visual sequences and recorded-run comparisons |
+| 4 | [Local slices](SLICES.md), guard context and trace-value CLI | Compare slices, trace across functions, inspect object state, schemas, lineage and type evidence |
+| 5 | [Notebook status and file changes](MEMORY.md) | Revision summaries, editor integration, read-only MCP, PR and CI workflows and shared investigations |
+
+### Using the command palette
+
+Open a project and press **Ctrl+K**. Search for **Go to Notebook**, **Go to Review** or another destination, then press Enter. Type **Focus search** to open the Search panel from any destination. The same action is available with **/** outside text fields. Use the arrow keys to choose a result and Escape to cancel.
+
 ## Resume
 
-Start with the release workflow, tests and fixed-source probes. Reuse existing Deep Read, Atlas and Changes analysis. Preserve unsupported and unknown cases. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
+Check the latest task records and commits before claiming work. The next review gap is matching recorded line hits to a selected Git target. Treat an absent measurement as unknown and never attach a run to another revision. Reuse existing Deep Read, Atlas and Changes analysis. Preserve unsupported and unknown cases. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
 
 ## Log
 
@@ -45,3 +62,4 @@ Start with the release workflow, tests and fixed-source probes. Reuse existing D
 - UV-PALETTE · in_progress · Codex Cloud. Phase 1 command palette. Fix invisible sidebar actions from Review and Notebook, reuse the six workspace destinations and verify keyboard navigation.
 - UV-ROUTES · done · [CI at b5fe120](https://github.com/hassanraza-ai/repowalk/actions/runs/52775734679) passed fmt, strict Clippy, build and 589 tests, 5 ignored. Discovery tests preserve literal paths and drop metadata. The headless journey resolves the named Django view and leaves a qualified view as a gap.
 - UV-PALETTE checkpoint · Ctrl+K now offers the same six destinations as the toolbar. Sidebar commands return to Explore and reveal the chosen panel even from an expanded Atlas. Search and Focus search share one row. A keyboard probe covers Notebook → Search. CI pending.
+- UV-PALETTE · done · [CI at 1067692](https://github.com/hassanraza-ai/repowalk/actions/runs/52776290972) passed formatting, strict Clippy, build and 590 tests, 5 ignored. The headless shell typed both commands, opened Notebook and verified that Search became visible with keyboard focus. No on-screen evaluation was performed.
