@@ -39,6 +39,7 @@ type Snapshot = BTreeMap<String, Disk>;
 
 #[derive(Default)]
 pub(crate) struct Check {
+    pub(super) share: super::share::Share,
     pending: Option<Receiver<Snapshot>>,
     snapshot: Option<Snapshot>,
     failed: bool,
@@ -47,7 +48,9 @@ pub(crate) struct Check {
 impl Check {
     pub(super) fn controls(&mut self, ui: &mut Ui, items: &[Mark], root: Option<&Path>) {
         if items.is_empty() {
-            *self = Self::default();
+            self.pending = None;
+            self.snapshot = None;
+            self.failed = false;
             return;
         }
         let count = |kind: &str| items.iter().filter(|m| m.kind == kind).count();
