@@ -1,0 +1,12 @@
+{
+  "id": "UV-IMPACT-EVIDENCE",
+  "title": "Separate exact and inferred evidence in CLI impact paths",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Report confidence for the same target-side witness as the existing graph.",
+  "artifacts": [
+    "crates/core/src/changes/architecture.rs",
+    "crates/cli/src/main.rs"
+  ],
+  "verification": []
+}
