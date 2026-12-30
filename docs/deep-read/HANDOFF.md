@@ -19,3 +19,4 @@ Start at crates/core/src/resolve.rs. Reproduce the incorrect exact edge for Atla
 ## Checkpoints
 
 - Planning only. Copied the approved scope and interactive reference before implementation. The reference includes examples, not computed evidence.
+- Core evidence checkpoint. Added source-version anchors, selection ranges, argument pairing with arity checks, direct Rust field receivers, bounded scope effects and guard/binding sites. Invalidated pre-fix cache headers without changing Index schema. The full locked core suite passed including seven new reader tests. Dynamic method owners, unsupported destructuring and aliases remain uncertain. Next integrate the reader and restore anchors in shared history.

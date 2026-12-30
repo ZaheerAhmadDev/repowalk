@@ -77,6 +77,7 @@ fn extract_defs(root: Node, source: &str, path: &str) -> Vec<Symbol> {
 }
 
 fn extract_calls(root: Node, source: &str, path: &str) -> Vec<CallSite> {
+    let fields = crate::reader::rust::fields(root, source);
     static QUERY: OnceLock<Option<Query>> = OnceLock::new();
     let Some(query) = syntax::query(&QUERY, tree_sitter_rust::LANGUAGE.into(), CALLS) else {
         return Vec::new();
@@ -97,7 +98,8 @@ fn extract_calls(root: Node, source: &str, path: &str) -> Vec<CallSite> {
         };
         out.push(CallSite {
             file: path.to_string(),
-            callee: callee.to_string(),
+            callee: crate::reader::rust::receiver(call, source, &fields)
+                .map_or_else(|| callee.to_string(), |ty| format!("{ty}::{callee}")),
             line: call.start_position().row + 1,
             enclosing: enclosing_fn(call, source),
         });

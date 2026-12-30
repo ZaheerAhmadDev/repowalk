@@ -1,0 +1,160 @@
+//! A call is anchored by its exact expression and argument ranges. A spelling
+//! hit is a candidate only. Always inspect the receiver before choosing a jump.
+use super::*;
+use crate::model::{Index, Symbol, SymbolKind};
+
+#[derive(Clone, Debug)]
+pub struct Call {
+    pub name: String,
+    pub receiver: Option<String>,
+    pub owner: Option<String>,
+    pub span: Range<usize>,
+    pub args: Vec<Range<usize>>,
+    pub positional: bool,
+}
+#[derive(Debug, Clone)]
+pub struct Parameter {
+    pub name: String,
+    pub span: Range<usize>,
+}
+
+pub(super) fn function(n: Node) -> bool {
+    matches!(
+        n.kind(),
+        "function_item"
+            | "function_definition"
+            | "function_declaration"
+            | "method_definition"
+            | "arrow_function"
+            | "function_expression"
+            | "method_declaration"
+            | "closure_expression"
+    )
+}
+
+impl Document {
+    pub fn call(&self, src: &str, byte: usize) -> Option<Call> {
+        let call = parents(self.node(byte)?)
+            .take_while(|n| !function(*n))
+            .find(|n| matches!(n.kind(), "call_expression" | "call"))?;
+        let func = field(call, "function")?;
+        let args = field(call, "arguments")?;
+        let name = field(func, "field")
+            .or_else(|| field(func, "property"))
+            .or_else(|| field(func, "attribute"))
+            .or_else(|| field(func, "name"))
+            .unwrap_or(func);
+        let receiver = field(func, "value")
+            .or_else(|| field(func, "object"))
+            .or_else(|| field(func, "path"))
+            .map(|n| raw(n, src).to_string());
+        let owner = rust::receiver(call, src, &self.fields);
+        let positional = !call.has_error()
+            && !children(args).any(|n| {
+                matches!(
+                    n.kind(),
+                    "spread_element" | "list_splat" | "dictionary_splat" | "keyword_argument"
+                )
+            });
+        Some(Call {
+            name: raw(name, src).into(),
+            receiver,
+            owner,
+            span: call.byte_range(),
+            args: children(args).map(|n| n.byte_range()).collect(),
+            positional,
+        })
+    }
+    pub fn parameters(&self, src: &str, line: usize, name: &str) -> Option<Vec<Parameter>> {
+        let row = self.row(src, line);
+        for (offset, _) in src.get(row.clone())?.match_indices(name) {
+            let n = self.node(row.start + offset)?;
+            let Some(fun) = parents(n).find(|f| function(*f) && field(*f, "name") == Some(n))
+            else {
+                continue;
+            };
+            let params = field(fun, "parameters")?;
+            if params.has_error() {
+                return None;
+            }
+            let mut result = Vec::new();
+            for param in children(params) {
+                if param.kind() == "self_parameter" {
+                    continue;
+                }
+                let ident = field(param, "pattern")
+                    .or_else(|| field(param, "name"))
+                    .or_else(|| children(param).next())
+                    .unwrap_or(param);
+                if ident.kind() != "identifier" {
+                    return None;
+                }
+                result.push(Parameter {
+                    name: raw(ident, src).into(),
+                    span: ident.byte_range(),
+                });
+            }
+            return Some(result);
+        }
+        None
+    }
+}
+impl Call {
+    pub fn candidates<'a>(&self, idx: &'a Index) -> Vec<&'a Symbol> {
+        idx.symbols
+            .iter()
+            .filter(|s| {
+                matches!(s.kind, SymbolKind::Method | SymbolKind::Function)
+                    && s.name == self.name
+                    && self
+                        .owner
+                        .as_ref()
+                        .is_none_or(|owner| s.container.as_ref() == Some(owner))
+            })
+            .collect()
+    }
+    pub fn paired<'a>(&self, params: &'a [Parameter], byte: usize) -> Option<&'a Parameter> {
+        if !self.positional
+            || params.len() != self.args.len()
+            || self.receiver.is_some() && self.owner.is_none()
+        {
+            return None;
+        }
+        params.get(self.args.iter().position(|r| r.contains(&byte))?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn receiver_and_argument_mapping() {
+        let a="struct Atlas { spatial: spatial::Map }\nimpl Atlas { fn go(&self,id:usize){ self.spatial.follow(\n*old, id, view); } }";
+        let b="impl Map {\nfn follow(&self, from:usize,to:usize,view:&View) {self.link(from,to,true,ev);}\nfn link(&self,id:usize,next:usize,inc:bool,ev:Ev){} }";
+        let d = Document::parse("a.rs", a);
+        let other = Document::parse("b.rs", b);
+        let byte = a.rfind("id").unwrap();
+        let c = d.call(a, byte).unwrap();
+        assert_eq!(c.owner.as_deref(), Some("Map"));
+        let params = other.parameters(b, 2, "follow").unwrap();
+        assert_eq!(c.paired(&params, byte).unwrap().name, "to");
+        assert!(c.paired(&params[..1], byte).is_none());
+        let link = b.find(",to,true").unwrap() + 1;
+        let dest = other.call(b, link).unwrap();
+        assert_eq!(
+            dest.paired(&other.parameters(b, 3, "link").unwrap(), link)
+                .unwrap()
+                .name,
+            "next"
+        );
+    }
+    #[test]
+    fn no_invented_dynamic_mapping() {
+        let a = "const π = obj.run(x, ...rest);";
+        let d = Document::parse("a.ts", a);
+        let call = d.call(a, a.find("run").unwrap()).unwrap();
+        assert_eq!(call.name, "run");
+        assert!(!call.positional);
+        assert_eq!(call.owner, None);
+    }
+}

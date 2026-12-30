@@ -26,7 +26,8 @@ use std::path::{Path, PathBuf};
 /// pipeline-internal bookkeeping, not part of the frozen `index.json` contract.
 /// Version 3 also retires indexes with ambiguous same-module ties marked exact.
 /// Version 2 retires indexes that treated module declarations as callable.
-const CACHE_HEADER_VERSION: u32 = 3;
+// Version 4 adds Rust field receiver evidence to call names.
+const CACHE_HEADER_VERSION: u32 = 4;
 
 /// `<root>/.repowalk/index.json`
 pub fn cache_path(root: &Path) -> PathBuf {
