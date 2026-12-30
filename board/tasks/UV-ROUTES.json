@@ -1,11 +1,19 @@
 {
   "id": "UV-ROUTES",
   "title": "Recognize Django URL patterns and Go HTTP method paths",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Phase 3. Extend the existing local discovery and journey path adapters for explicit Django URL registrations and method-prefixed Go ServeMux handlers. Keep unverified callbacks unresolved.",
   "artifacts": [
     "crates/core/src/discover.rs",
-    "docs/understand-verify/FEATURES.md"
+    "docs/understand-verify/FEATURES.md",
+    "crates/gui/src/atlas/journey.rs",
+    "docs/understand-verify/HANDOFF.md"
+  ],
+  "verification": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked --verbose",
+    "cargo test --workspace --locked --verbose"
   ]
 }
