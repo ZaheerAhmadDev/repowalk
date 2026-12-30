@@ -16,6 +16,8 @@ pub struct Signal {
 #[derive(Default)]
 pub struct Inventory {
     pub signals: Vec<Signal>,
+    /// Separate budget so control sites cannot displace route discovery.
+    pub controls: Vec<Signal>,
     pub scanned: usize,
     pub skipped: usize,
     pub truncated: bool,
@@ -255,6 +257,17 @@ pub(crate) fn collect(
     src: &str,
     out: &mut Vec<Signal>,
 ) -> bool {
+    collect_sites(file, path, lang, src, out, None)
+}
+
+fn collect_sites(
+    file: usize,
+    path: &str,
+    lang: &str,
+    src: &str,
+    out: &mut Vec<Signal>,
+    mut controls: Option<&mut Vec<Signal>>,
+) -> bool {
     let tree = match lang {
         "python" => syntax::parse_python(src),
         "javascript" | "typescript" => syntax::parse_script(syntax::script_kind(path), src),
@@ -268,6 +281,23 @@ pub(crate) fn collect(
     let mut cursor = tree.walk();
     loop {
         let n = cursor.node();
+        if let Some(sites) = controls.as_deref_mut().filter(|s| s.len() < CAP) {
+            let control = match n.kind() {
+                "if_statement" | "if_expression" | "elif_clause" => Some(("Decision", "if")),
+                "throw_statement" => Some(("Exception", "throw")),
+                "raise_statement" => Some(("Exception", "raise")),
+                _ => None,
+            };
+            if let Some((kind, label)) = control.filter(|_| !n.has_error()) {
+                sites.push(Signal {
+                    kind,
+                    name: label.into(),
+                    file,
+                    line: n.start_position().row + 1,
+                    callbacks: Vec::new(),
+                });
+            }
+        }
         if let Some((kind, name)) = signal(n, src, lang) {
             out.push(Signal {
                 file,
@@ -328,19 +358,50 @@ pub fn scan(root: &Path, idx: &Index, cancelled: impl Fn() -> bool) -> std::io::
                 .ok()?;
             (src.len() <= 2_097_152).then_some(src)
         };
-        if read().is_some_and(|src| collect(i, &file.path, &file.lang, &src, &mut result.signals)) {
+        if read().is_some_and(|src| {
+            if result.controls.len() >= CAP {
+                return collect(i, &file.path, &file.lang, &src, &mut result.signals);
+            }
+            collect_sites(
+                i,
+                &file.path,
+                &file.lang,
+                &src,
+                &mut result.signals,
+                Some(&mut result.controls),
+            )
+        }) {
             result.scanned += 1;
         } else {
             result.skipped += 1;
         }
     }
-    result.truncated |= result.signals.len() >= CAP;
+    result.truncated |= result.signals.len() >= CAP || result.controls.len() >= CAP;
     Ok(result)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn control_sites_do_not_store_conditions_or_exception_messages() {
+        let mut controls = Vec::new();
+        let mut signals = Vec::new();
+        let src = "if (secret) { throw new Error('private') }";
+        assert!(collect_sites(
+            0,
+            "a.ts",
+            "typescript",
+            src,
+            &mut signals,
+            Some(&mut controls),
+        ));
+        assert!(signals.is_empty());
+        assert_eq!(controls.len(), 2);
+        assert_eq!(controls[0].name, "if");
+        assert_eq!(controls[1].name, "throw");
+    }
+
     #[test]
     fn urlpatterns_and_method_patterns_keep_only_literal_paths_and_handlers() {
         let mut out = vec![];
