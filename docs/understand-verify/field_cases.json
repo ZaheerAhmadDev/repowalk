@@ -1,0 +1,136 @@
+[
+  {
+    "repo": "BurntSushi/ripgrep",
+    "tag": "14.1.1",
+    "sha": "4649aa9700619f94cf9c66876e9549d83420e16c",
+    "path": "crates/core/main.rs",
+    "question": "Where does main send the parsed arguments?",
+    "anchors": [
+      [
+        43,
+        "fn main() -> ExitCode {"
+      ],
+      [
+        44,
+        "match run(flags::parse()) {"
+      ],
+      [
+        77,
+        "fn run(result: crate::flags::ParseResult<HiArgs>) -> anyhow::Result<ExitCode> {"
+      ]
+    ]
+  },
+  {
+    "repo": "django/django",
+    "tag": "5.1",
+    "sha": "373cb3037fe4e67adbac9ac43340391e859aa957",
+    "path": "django/core/handlers/base.py",
+    "question": "Do both response paths call the middleware chain?",
+    "anchors": [
+      [
+        136,
+        "def get_response(self, request):"
+      ],
+      [
+        140,
+        "response = self._middleware_chain(request)"
+      ],
+      [
+        152,
+        "async def get_response_async(self, request):"
+      ],
+      [
+        162,
+        "response = await self._middleware_chain(request)"
+      ]
+    ]
+  },
+  {
+    "repo": "react/react",
+    "tag": "v18.3.1",
+    "sha": "f1338f8080abd1386454a10bbf93d67bfe37ce85",
+    "path": "packages/react/src/ReactHooks.js",
+    "question": "Does useState delegate to the dispatcher?",
+    "anchors": [
+      [
+        80,
+        "export function useState<S>("
+      ],
+      [
+        84,
+        "return dispatcher.useState(initialState);"
+      ]
+    ]
+  },
+  {
+    "repo": "vercel/next.js",
+    "tag": "v14.2.0",
+    "sha": "774563f2b994ae9686b8ec68b506a6ef3d7c9756",
+    "path": "examples/api-routes/pages/api/people/index.ts",
+    "question": "Which handler returns the people collection?",
+    "anchors": [
+      [
+        5,
+        "export default function handler("
+      ],
+      [
+        9,
+        "return res.status(200).json(people);"
+      ]
+    ]
+  },
+  {
+    "repo": "excalidraw/excalidraw",
+    "tag": "v0.17.6",
+    "sha": "0dbd2a39319d41fda37b2945dea0dcbd58d6a564",
+    "path": "src/components/App.tsx",
+    "question": "Which two bindings lead to the canvas pointer-down handler?",
+    "anchors": [
+      [
+        1147,
+        "onPointerDown={(event) => this.handleCanvasPointerDown(event)}"
+      ],
+      [
+        1336,
+        "onPointerDown={this.handleCanvasPointerDown}"
+      ],
+      [
+        4593,
+        "private handleCanvasPointerDown = ("
+      ]
+    ]
+  },
+  {
+    "repo": "prometheus/prometheus",
+    "tag": "v2.53.0",
+    "sha": "4c35b9250afefede41c5f5acd76191f90f625898",
+    "path": "web/web.go",
+    "question": "How does the HTTP server deliver errors and respond to cancellation?",
+    "anchors": [
+      [
+        585,
+        "func (h *Handler) Run(ctx context.Context, listener net.Listener, webConfig string) error {"
+      ],
+      [
+        622,
+        "go func() {"
+      ],
+      [
+        623,
+        "errCh <- toolkit_web.Serve(listener, httpSrv, &toolkit_web.FlagConfig{WebConfigFile: &webConfig}, h.logger)"
+      ],
+      [
+        627,
+        "case e := <-errCh:"
+      ],
+      [
+        629,
+        "case <-ctx.Done():"
+      ],
+      [
+        630,
+        "httpSrv.Shutdown(ctx)"
+      ]
+    ]
+  }
+]
