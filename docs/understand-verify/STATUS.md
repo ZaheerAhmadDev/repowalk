@@ -26,11 +26,11 @@ See the [shell probes](../../crates/gui/src/shell_probe.rs) and [palette guide](
 | Requirement | Evidence and remaining work |
 | --- | --- |
 | Six-destination navigation | Toolbar and palette expose the six destinations. Verify each entry point at small sizes and with assistive technology. |
-| Shared selection and navigation state | Probes cover ten reading stops, dirty buffers and branching history. Check continuity across every destination pair. |
+| Shared selection and navigation state | Probes cover ten reading stops, dirty buffers and branching history. All 30 ordered destination pairs preserved a dirty document and line in the headless probe. Verify native keyboard and focus behavior. |
 | Universal inspector | Atlas has an inspector. Carry the same source, reference and explanation actions into the other destinations. |
 | Consistent visual design system | The shell uses shared theme tokens. Audit density, focus and contrast across panels on native displays. |
 | Progressive technical depth | Depth changes retain the selected expression. Check novice and advanced detail across Review and feature journeys. |
-| Unified search and command palette | Ctrl+K opens commands, files and symbols. Add context-aware results and measure search latency on large indexes. |
+| Unified search and command palette | Ctrl+K opens commands, files and symbols. `here:` scopes symbol results to the open file. Measure latency on large indexes. |
 | Better onboarding | Starting questions and project entry points are available. Measure first successful investigations without coaching. |
 | Remove redundant interface elements | Navigation labels are consolidated. Compare overlapping graph, flow and inspector actions before removing controls. |
 
