@@ -672,6 +672,27 @@ mod tests {
         .unwrap();
         run(&["add", "part/x.py", "part/y.py", "part/test_order.py"]);
         run(&["commit", "-qm", "three"]);
+        let rev = revision(&sub, "HEAD").unwrap();
+        let diff = compare(&sub, "HEAD^", Target::Revision(rev.clone())).unwrap();
+        let data = "SF:x.py\nDA:1,2\nDA:2,0\nend_of_record\nSF:../x.py\nDA:2,9\nend_of_record";
+        let run = crate::coverage::lcov_for_review(data, &diff).unwrap();
+        assert_eq!(run.unmatched, 1);
+        let review = diff.checklist_with_coverage(&sub, "", Some((&run, &rev)));
+        let counts = |path: &str| {
+            review
+                .files
+                .iter()
+                .find(|f| f.path == path)
+                .unwrap()
+                .added_coverage
+                .as_ref()
+                .unwrap()
+        };
+        assert_eq!(counts("x.py").hit, 1);
+        assert_eq!(counts("x.py").zero_lines, [2]);
+        assert_eq!(counts("y.py").unmeasured, 1);
+        let stale = diff.checklist_with_coverage(&sub, "", Some((&run, &first)));
+        assert!(stale.files.iter().all(|f| f.added_coverage.is_none()));
         fs::write(sub.join("x.py"), "import y\ndef run(): return 3\n").unwrap();
         fs::write(sub.join("y.py"), "import x\ndef cost(): return 1\n").unwrap();
         let before = fs::read(root.join(".git/index")).unwrap();
