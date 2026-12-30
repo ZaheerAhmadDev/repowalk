@@ -1,6 +1,6 @@
 # Deep Read
 
-Deep Read is the Code workspace on the development branch. The [implementation plan](PLAN.md) describes the design. The [handoff](HANDOFF.md) records implementation and validation. The original [interactive study](concept.html) uses hand-authored examples from Preview 4.
+Deep Read is the Code workspace on `main`. Build from source to use it with this checkout. The [implementation plan](PLAN.md) describes the design. The [handoff](HANDOFF.md) records implementation and validation. The original [interactive study](concept.html) uses hand-authored examples from Preview 4.
 
 ## Try it in RepoWalk
 
