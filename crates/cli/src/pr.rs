@@ -57,7 +57,10 @@ pub fn run(
     let coverage = if let Some((path, revision)) = lcov {
         ensure!(revision == head, "Coverage revision must match the PR head");
         let text = String::from_utf8(read(path)?)?;
-        Some(repowalk_core::coverage::lcov_for_review(&text, &comparison)?)
+        Some(repowalk_core::coverage::lcov_for_review(
+            &text,
+            &comparison,
+        )?)
     } else {
         None
     };
