@@ -51,6 +51,7 @@ impl Reader {
                 (Pane::Function, "Function"),
                 (Pane::Paths, "What if"),
                 (Pane::Run, "Run"),
+                (Pane::Trail, "Trail"),
             ] {
                 ui.selectable_value(&mut self.position.pane, pane, name);
             }
@@ -60,6 +61,11 @@ impl Reader {
         let snippet = src.get(selected.clone()).unwrap_or_default();
         ScrollArea::vertical().id_salt(("code-facts",self.position.pane as u8)).show(ui,|ui|{
             if app.dirty_edits.contains(&d.path){ui.colored_label(t::warning(),"Unsaved buffer · indexed links may differ");}
+            if self.position.pane==Pane::Trail{
+                self.trail(ui,d,src,app,action);
+                if ui.button("Manage saved stops").clicked(){*action=Action::Saved;}
+                return
+            }
             if self.position.pane==Pane::Run{self.evidence(ui,app,d,src,idx,action);return}
             if self.position.pane==Pane::Paths{
                 self.scenario.prepare(d,&self.report);
@@ -112,7 +118,7 @@ impl Reader {
                     }else{ui.weak("Select a function body for its local effects.");}
                     self.sites(ui,d,src,&self.report.effects.clone());
                 }
-                Pane::Run|Pane::Paths|Pane::Outline=>{}
+                Pane::Trail|Pane::Run|Pane::Paths|Pane::Outline=>{}
             }
         });
     }

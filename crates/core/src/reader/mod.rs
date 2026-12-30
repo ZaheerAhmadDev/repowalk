@@ -7,6 +7,7 @@ use tree_sitter::{Node, Tree};
 pub mod calls;
 mod facts;
 pub mod paths;
+pub mod review;
 pub use facts::{Report, Site};
 pub mod rust;
 

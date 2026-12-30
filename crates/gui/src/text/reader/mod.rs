@@ -14,6 +14,7 @@ mod details;
 mod paths;
 mod run;
 mod source;
+pub(crate) mod trail;
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
 enum Pane {
@@ -24,6 +25,7 @@ enum Pane {
     Outline,
     Paths,
     Run,
+    Trail,
 }
 
 #[derive(Default, Clone)]
@@ -48,6 +50,8 @@ pub struct Reader {
     verified: Option<Anchor>,
     scenario: paths::Scenario,
     query: String,
+    note: String,
+    resume: Option<trail::Mark>,
     pending: Option<usize>,
     reveal: bool,
     peek: Option<(String, String)>,
@@ -164,7 +168,10 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         reader.restore = false;
         reader.line(&d, src, line);
     }
-    if let Some(b) = reader.pending.take() {
+    if let Some(stop) = reader.resume.take() {
+        stop.restore(&mut reader, &d, src);
+        app.jump_line = None;
+    } else if let Some(b) = reader.pending.take() {
         reader.select(&d, b.min(src.len()), true);
         app.jump_line = None;
     } else if let Some(line) = app.jump_line.take() {
@@ -176,7 +183,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     reader.header(ui, &d, src, &idx, &mut action);
     reader.prepare(&d, src);
     if reader.position.pane == Pane::Run && !reader.position.hidden {
-        app.atlas.runtime_controls(ui,&idx);
+        app.atlas.runtime_controls(ui, &idx);
     }
     let small = ui.available_width() < 690.;
     if !reader.position.hidden {
@@ -206,6 +213,11 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         }
     }
     match action {
+        Action::Mark(mark) => {
+            app.workspace.stops().push(mark);
+            reader.message = "Added to Saved · Reading trail".into()
+        }
+        Action::Saved => app.workspace.page = crate::atlas::workspace::Page::Saved,
         Action::None => {}
         Action::Summary => app.set_mode(Mode::Read),
         Action::Edit => {
@@ -227,6 +239,8 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     app.reader = reader;
 }
 enum Action {
+    Mark(trail::Mark),
+    Saved,
     None,
     Edit,
     Summary,

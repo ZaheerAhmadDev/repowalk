@@ -23,6 +23,8 @@ pub enum Page {
 #[derive(Clone, Serialize, Deserialize, Default)]
 struct Journal {
     #[serde(default)]
+    stops: Vec<crate::text::reader::trail::Mark>,
+    #[serde(default)]
     reviewed: Option<String>,
     #[serde(default)]
     layout: Option<Layout>,
@@ -195,6 +197,9 @@ impl Workspace {
         self.last = None;
         self.inspector = false;
         self.preview = Default::default();
+    }
+    pub(crate) fn stops(&mut self) -> &mut Vec<crate::text::reader::trail::Mark> {
+        &mut self.journal().stops
     }
     fn journal(&mut self) -> &mut Journal {
         self.projects.entry(self.root.clone()).or_default()
@@ -575,6 +580,12 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
 }
 
 fn saved(ui: &mut Ui, app: &mut App, idx: &Index) {
+    ui.heading("Reading trail");
+    if let Some(stop) = crate::text::reader::trail::list(ui, app.workspace.stops(), idx) {
+        stop.open(app);
+        return;
+    }
+    ui.separator();
     let c = app.atlas.catalog.clone();
     let j = app.workspace.journal();
     ui.heading("Saved maps");

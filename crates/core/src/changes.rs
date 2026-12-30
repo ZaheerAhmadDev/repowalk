@@ -283,6 +283,7 @@ pub fn recent_history(root: &Path, since_midnight: bool) -> Result<Vec<Commit>> 
 
 #[derive(Default, Debug)]
 pub struct Detail {
+    pub effects: Vec<crate::reader::review::Change>,
     pub symbols: Vec<(char, String)>,
     pub dependencies: Vec<(char, String)>,
     pub map: Vec<MapRow>,
@@ -434,6 +435,7 @@ impl Comparison {
                 .collect()
         };
         Ok(Detail {
+            effects: crate::reader::review::compare(&change.path, &before, &after),
             symbols: changed("Definition"),
             dependencies: changed("Import"),
             map,
