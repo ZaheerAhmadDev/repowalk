@@ -327,8 +327,10 @@ impl Reader {
                             && (call.receiver.is_none() || call.owner.is_some())
                     }) {
                         if returned {
-                            let Some(span) = other.returned_name(&text, s.start_line, &s.name) else {
-                                self.message = "No single direct return found. Inspect the source.".into();
+                            let Some(span) = other.returned_name(&text, s.start_line, &s.name)
+                            else {
+                                self.message =
+                                    "No single direct return found. Inspect the source.".into();
                                 return;
                             };
                             let origin = format!(
