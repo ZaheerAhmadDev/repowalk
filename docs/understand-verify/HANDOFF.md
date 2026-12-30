@@ -17,10 +17,10 @@ Each UV task has its own [board record](../../board/tasks). The checkboxes above
 
 | Phase | Verified checkpoints | Remaining examples |
 | --- | --- | --- |
-| 0 | [Draft downloads](PREVIEW5.md#independent-download-check), patched source audit, [field checks](FIELD.md) | Rebuild from patched source, smoke-test rebuilt packages, broaden real-project probes, conduct participant study and agree governance |
+| 0 | [Draft downloads](PREVIEW5.md#independent-download-check), patched source audit, [four pinned field checks](FIELD.md) | Rebuild from patched source, smoke-test rebuilt packages, broaden real-project probes, conduct participant study and agree governance |
 | 1 | Six destinations, depth, [Ctrl+K commands, symbols and paths](#using-the-command-palette) and sidebar visibility | Shared inspector actions, contextual search and onboarding across lenses |
 | 2 | [Review and impact](REVIEW.md), direct package.json dependencies and [revision-matched line hits](REVIEW.md#compare-added-lines-with-recorded-test-hits) | Broaden manifest coverage, improve prompt matching and carry selected evidence into export |
-| 3 | [Feature group corrections and literal journeys](FEATURES.md), Django and Go adapters | Branch choices, visual sequences and recorded-run comparisons |
+| 3 | [Feature group corrections and literal journeys](FEATURES.md), Django and Go adapters, [possible sequences](FEATURES.md#read-a-possible-sequence) | Branch choices and recorded-run comparisons |
 | 4 | [Local slices](SLICES.md), guard context, trace-value CLI, direct member operations, [slice comparison](SLICES.md#compare-two-slices) and [direct argument tracing](SLICES.md#follow-a-value-into-a-function) | Trace return values, inspect lifecycles, schemas, lineage and type evidence |
 | 5 | [Notebook status and file changes](MEMORY.md) | Revision summaries, editor integration, read-only MCP, PR and CI workflows and shared investigations |
 
@@ -86,3 +86,5 @@ Check the latest task records and commits before claiming work. The reader can f
 - UV-FIELD-ROUTES · in_progress · Codex Cloud. Phase 0. Verify named middleware, anonymous callbacks and decorated handlers against immutable Express and FastAPI sources without executing project code.
 - UV-FIELD-ROUTES checkpoint · Added [Express and FastAPI](FIELD.md#check-express-and-fastapi-routes) to the pinned local field probe. Both the two-project and four-project invocations passed. Awaiting combined workspace CI.
 - UV-SEQUENCE checkpoint · Added a [possible sequence](FEATURES.md#read-a-possible-sequence) to the existing Feature Explorer. Evidence list and diagram share the same cursor, path candidates, limits and source links. Verification pending.
+- UV-SEQUENCE · done · [Combined CI at 7cb2023](https://github.com/hassanraza-ai/repowalk/actions/runs/52781864009) passed formatting, strict Clippy, build and 600 workspace tests, 5 ignored. The local suite matched those totals. A headless check switched views at two widths, selected a gap and an alternative route, advanced to the handler and activated the exact source link. No native visual assessment.
+- UV-FIELD-ROUTES · done · Same combined CI. The separate local field run checked RepoWalk, Flask, Express and FastAPI. Four selected route sites matched their expected callback lists and three anonymous or dynamic positions stayed unknown. Full application performance and user studies remain open.
