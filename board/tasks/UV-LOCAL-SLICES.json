@@ -1,0 +1,10 @@
+{
+  "id": "UV-LOCAL-SLICES",
+  "title": "Trace local assignments in both directions",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 4. Build a bounded, source-linked slice from a selected binding in Code. Preserve guard context, shadowing and uncertainty.",
+  "artifacts": [
+    "docs/understand-verify/SLICES.md"
+  ]
+}
