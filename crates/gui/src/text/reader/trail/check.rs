@@ -1,0 +1,152 @@
+//! A user-requested snapshot. Retain only version stamps, never source.
+use super::{t, Mark, Ui};
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{ErrorKind, Read};
+use std::path::Path;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Disk {
+    Version(u64),
+    Missing,
+    Unknown,
+}
+
+fn inspect(root: &Path, file: &str) -> Disk {
+    const LIMIT: u64 = 2 << 20;
+    let path = Path::new(file);
+    use std::path::Component;
+    let local = |c| matches!(c, Component::Normal(_) | Component::CurDir);
+    if !path.components().all(local) {
+        return Disk::Unknown;
+    }
+    let path = match root.join(path).canonicalize() {
+        Ok(path) if path.starts_with(root) && path.is_file() => path,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Disk::Missing,
+        _ => return Disk::Unknown,
+    };
+    let mut text = String::new();
+    let Ok(input) = std::fs::File::open(path) else {
+        return Disk::Unknown;
+    };
+    match input.take(LIMIT + 1).read_to_string(&mut text) {
+        Ok(n) if n as u64 <= LIMIT => Disk::Version(repowalk_core::reader::version(&text)),
+        _ => Disk::Unknown,
+    }
+}
+
+type Snapshot = BTreeMap<String, Disk>;
+
+#[derive(Default)]
+pub(crate) struct Check {
+    pending: Option<Receiver<Snapshot>>,
+    snapshot: Option<Snapshot>,
+    failed: bool,
+}
+
+impl Check {
+    pub(super) fn controls(&mut self, ui: &mut Ui, items: &[Mark], root: Option<&Path>) {
+        if items.is_empty() {
+            *self = Self::default();
+            return;
+        }
+        let count = |kind: &str| items.iter().filter(|m| m.kind == kind).count();
+        ui.label(format!(
+            "{} understood · {} questions · {} to revisit",
+            count("Understood"),
+            count("Question"),
+            count("Come back")
+        ));
+        if let Some(rx) = &self.pending {
+            match rx.try_recv() {
+                Ok(snapshot) => self.snapshot = Some(snapshot),
+                Err(TryRecvError::Disconnected) => self.failed = true,
+                Err(TryRecvError::Empty) => {
+                    ui.spinner();
+                    ui.weak("Checking saved files…");
+                    return;
+                }
+            }
+            self.pending = None;
+        }
+        if let Some(root) = root {
+            if ui.button("Check saved files on disk").clicked() {
+                let paths: BTreeSet<_> = items.iter().map(|m| m.file.clone()).collect();
+                let root = root.to_owned();
+                let ctx = ui.ctx().clone();
+                let (tx, rx) = mpsc::channel();
+                self.pending = Some(rx);
+                self.failed = false;
+                self.snapshot = None;
+                std::thread::spawn(move || {
+                    let mut results = Snapshot::new();
+                    if let Ok(root) = root.canonicalize() {
+                        for path in paths.into_iter().take(128) {
+                            let status = inspect(&root, &path);
+                            results.insert(path, status);
+                        }
+                    }
+                    let _ = tx.send(results);
+                    ctx.request_repaint();
+                });
+            }
+        }
+        if self.failed {
+            ui.weak("Check interrupted. Try again.");
+        }
+        if let Some(snapshot) = &self.snapshot {
+            let changed = items
+                .iter()
+                .filter(|m| {
+                    matches!(snapshot.get(&m.file), Some(Disk::Version(v)) if *v != m.version)
+                })
+                .count();
+            ui.weak(format!("Last disk check · {changed} stops in changed files"));
+        }
+    }
+
+    pub(super) fn status(&self, ui: &mut Ui, mark: &Mark) {
+        if let Some(snapshot) = &self.snapshot {
+            match snapshot.get(&mark.file) {
+                Some(Disk::Version(v)) if *v == mark.version => {
+                    ui.weak("File matched at last check");
+                }
+                Some(Disk::Version(_)) => {
+                    ui.colored_label(t::warning(), "File changed · review this stop");
+                }
+                Some(Disk::Missing) => {
+                    ui.colored_label(t::warning(), "Missing on disk at last check");
+                }
+                _ => {
+                    ui.weak("Not checked · unavailable or outside the scan limits");
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn distinguishes_changed_missing_and_unreadable_without_touching_sources() {
+        let dir = std::env::temp_dir().join(format!("repowalk-notes-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let root = dir.canonicalize().unwrap();
+        let path = root.join("a.py");
+        fs::write(&path, "x = 1").unwrap();
+        let saved = Disk::Version(repowalk_core::reader::version("x = 1"));
+        assert_eq!(inspect(&root, "a.py"), saved);
+        fs::write(&path, "x = 2").unwrap();
+        assert_ne!(inspect(&root, "a.py"), saved);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "x = 2");
+        fs::write(&path, [255]).unwrap();
+        assert_eq!(inspect(&root, "a.py"), Disk::Unknown);
+        fs::remove_file(path).unwrap();
+        assert_eq!(inspect(&root, "a.py"), Disk::Missing);
+        assert_eq!(inspect(&root, "../outside.py"), Disk::Unknown);
+        fs::remove_dir_all(dir).unwrap();
+    }
+}

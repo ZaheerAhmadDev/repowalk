@@ -2,6 +2,9 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 
+mod check;
+pub(crate) use check::Check;
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Mark {
     pub file: String,
@@ -97,11 +100,13 @@ pub fn markdown(marks: &[Mark], github: Option<&str>) -> String {
     s
 }
 
-pub fn list(
+pub(crate) fn list(
     ui: &mut Ui,
     items: &mut Vec<Mark>,
     idx: &Index,
     root: Option<&std::path::Path>,
+    check: &mut Check,
+    dirty: &std::collections::HashSet<String>,
 ) -> Option<Mark> {
     let mut open = None;
     let mut remove = None;
@@ -112,6 +117,7 @@ pub fn list(
         let slug = root.and_then(repowalk_core::changes::github_slug);
         ui.ctx().copy_text(markdown(items, slug.as_deref()));
     }
+    check.controls(ui, items, root);
     for (i, m) in items.iter().enumerate() {
         ui.push_id(i, |ui| {
             ui.separator();
@@ -119,7 +125,11 @@ pub fn list(
                 open = Some(m.clone())
             }
             if !idx.files.iter().any(|f| f.path == m.file) {
-                ui.colored_label(t::warning(), "Missing file");
+                ui.colored_label(t::warning(), "Missing from the index");
+            }
+            check.status(ui, m);
+            if dirty.contains(&m.file) {
+                ui.weak("Unsaved edits excluded from disk checks");
             }
             if !m.note.is_empty() {
                 ui.label(&m.note);

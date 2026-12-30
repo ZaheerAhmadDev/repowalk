@@ -144,6 +144,7 @@ pub struct Workspace {
     pub page: Page,
     pub(super) review: super::review::Review,
     projects: BTreeMap<String, Journal>,
+    notebook_check: crate::text::reader::trail::Check,
     root: String,
     last: Option<usize>,
     pub inspector: bool,
@@ -210,6 +211,7 @@ impl Workspace {
         self.history = Default::default();
         self.unavailable = false;
         self.review = Default::default();
+        self.notebook_check = Default::default();
         self.root = root
             .canonicalize()
             .unwrap_or_else(|_| root.to_owned())
@@ -705,9 +707,17 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
 
 fn saved(ui: &mut Ui, app: &mut App, idx: &Index) {
     ui.heading("Reading trail");
-    if let Some(stop) =
-        crate::text::reader::trail::list(ui, app.workspace.stops(), idx, app.repo.as_deref())
-    {
+    let workspace = &mut app.workspace;
+    let key = workspace.root.clone();
+    let journal = workspace.projects.entry(key).or_default();
+    if let Some(stop) = crate::text::reader::trail::list(
+        ui,
+        &mut journal.stops,
+        idx,
+        app.repo.as_deref(),
+        &mut workspace.notebook_check,
+        &app.dirty_edits,
+    ) {
         stop.open(app);
         return;
     }
