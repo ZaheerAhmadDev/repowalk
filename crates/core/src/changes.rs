@@ -271,6 +271,68 @@ pub struct Commit {
     pub subject: String,
 }
 
+/// Ask Git which commits changed this line in the exact saved reader version.
+pub fn line_history(root: &Path, file: &str, line: usize, stamp: u64) -> Result<Vec<Commit>> {
+    ensure!(
+        !file.is_empty()
+            && !file.chars().any(char::is_control)
+            && Path::new(file)
+                .components()
+                .all(|part| matches!(part, std::path::Component::Normal(_))),
+        "Select a project file"
+    );
+    let head = revision(root, "HEAD")?;
+    let text = source(root, Some(&head), file).context("File unavailable at HEAD")?;
+    ensure!(
+        crate::reader::version(&text) == stamp,
+        "The selected buffer differs from HEAD. Review local changes first."
+    );
+    ensure!(
+        (1..=text.lines().count()).contains(&line),
+        "Select a non-virtual source line"
+    );
+    let range = format!("{line},{line}:./{file}");
+    let output = git(
+        root,
+        &[
+            "log",
+            "--no-show-signature",
+            "--no-decorate",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-patch",
+            "-100",
+            "--date=format-local:%Y-%m-%d",
+            "--format=%H%x00%cd%x00%s",
+            "-L",
+            &range,
+            &head,
+        ],
+        1 << 20,
+    )?;
+    String::from_utf8_lossy(&output)
+        .lines()
+        .filter(|row| !row.is_empty())
+        .map(|row| {
+            let mut parts = row.splitn(3, '\0');
+            let id = parts.next().context("Missing commit identifier")?;
+            ensure!(
+                id.len() == head.len() && id.bytes().all(|c| c.is_ascii_hexdigit()),
+                "Bad history record"
+            );
+            Ok(Commit {
+                id: id.into(),
+                date: parts.next().context("Missing date")?.into(),
+                subject: parts
+                    .next()
+                    .context("Missing subject")?
+                    .escape_debug()
+                    .to_string(),
+            })
+        })
+        .collect()
+}
+
 /// Latest commits touching the open project. Never populate this by fetching.
 pub fn history(root: &Path) -> Result<Vec<Commit>> {
     recent_history(root, false)
@@ -553,6 +615,14 @@ mod tests {
         );
         run(&["commit", "-qm", "one"]);
         let first = revision(&root, "HEAD").unwrap();
+        let stamp = crate::reader::version("import sys\ndef run(): return 1\n");
+        let rows = line_history(&sub, "-a b.py", 2, stamp).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, first);
+        assert_eq!(rows[0].subject, "one");
+        assert!(line_history(&sub, "-a b.py", 2, 0).is_err());
+        assert!(line_history(&sub, "-a b.py", 3, stamp).is_err());
+        assert!(line_history(&sub, "../other", 1, stamp).is_err());
         run(&["mv", path, "part/x.py"]);
         let staged = compare(&root, "HEAD", Target::Staged).unwrap();
         assert_eq!(staged.changes[0].previous.as_deref(), Some(path));
