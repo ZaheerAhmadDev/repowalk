@@ -1,7 +1,7 @@
 {
   "id": "UV-LINE-HISTORY",
   "title": "Inspect local Git history for a selected Code line",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Resolve HEAD once and check the exact reader buffer stamp before requesting bounded Git line history. Keep whole-project review separate.",
   "artifacts": [
@@ -9,5 +9,7 @@
     "crates/gui/src/atlas/review.rs",
     "docs/understand-verify/REVIEW.md"
   ],
-  "verification": []
+  "verification": [
+    "GitHub Actions 52791952475 at 1055c92 passed formatting, strict Clippy, build and 612 tests with 5 ignored. Verified subdirectory source with spaces and leading dash, line range, stale buffer and traversal rejection."
+  ]
 }
