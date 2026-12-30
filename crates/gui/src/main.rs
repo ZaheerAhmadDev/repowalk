@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 //! repowalk GUI entry — eframe shell. OWNER: RSK-14.
 use eframe::egui;
 
@@ -24,6 +26,10 @@ mod usage;
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../assets/repowalk.png"))
+                    .expect("bundled RepoWalk icon"),
+            )
             .with_inner_size([1280.0, 800.0])
             // Dynamic layout floor: below this the shell collapses its hint
             // rows and clamps its panels, so a small screen stays usable —

@@ -19,6 +19,7 @@ pub mod parse_go;
 pub mod parse_py;
 pub mod parse_rust;
 pub mod pipeline;
+pub mod reader;
 pub mod refs;
 pub mod resolve;
 pub mod rules;

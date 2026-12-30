@@ -3,6 +3,7 @@
 //! Composes sub-tabs, transport, canvas, and the step-detail panel over
 //! `repowalk_core::flow::{trace, waves}` (CORE-1). OWNER: TL-GRAPH (GRAPH-1).
 pub mod feature;
+mod guide;
 pub mod playback;
 pub mod render;
 
@@ -30,8 +31,11 @@ pub enum FlowTab {
 }
 
 /// Flow-mode state owned by `App`.
+#[derive(Clone)]
 pub struct FlowState {
     pub tab: FlowTab,
+    paused: [(f64, Option<String>); 3],
+    example: Option<Option<(String, String)>>,
     /// Trace endpoints — seeded from `app.trace` (the graph trace picker).
     pub trace_a: String,
     pub trace_b: String,
@@ -65,6 +69,8 @@ impl Default for FlowState {
     fn default() -> Self {
         Self {
             tab: FlowTab::default(),
+            paused: Default::default(),
+            example: None,
             trace_a: String::new(),
             trace_b: String::new(),
             wave_source: String::new(),
@@ -84,6 +90,19 @@ impl Default for FlowState {
 }
 
 impl FlowState {
+    fn switch_tab(&mut self, tab: FlowTab) {
+        if self.tab == tab {
+            return;
+        }
+        self.paused[self.tab as usize] = (self.playback.playhead, self.detail.take());
+        self.tab = tab;
+        (self.playback.playhead, self.detail) = self.paused[tab as usize].clone();
+        self.playback.playing = false;
+        self.pick = TracePick::None;
+        self.wave_pick = false;
+        self.pick_query.clear();
+    }
+
     /// Adopt externally picked endpoints the way the graph trace picker seeds
     /// itself: `app.trace` drives A→B, the selected symbol seeds the wave
     /// source. A change rewinds the playhead to the start.
@@ -100,11 +119,15 @@ impl FlowState {
                 }
             }
             self.seeded_trace = trace.clone();
-            self.detail = None;
-            self.playback.playhead = 0.0;
+            if self.tab == FlowTab::Trace {
+                self.detail = None;
+                self.playback.playhead = 0.0;
+            } else {
+                self.paused[FlowTab::Trace as usize] = Default::default();
+            }
         }
         if let Some(Selection::Symbol(id)) = selection {
-            if self.seeded_symbol.as_deref() != Some(id.as_str()) {
+            if self.wave_source.is_empty() && self.seeded_symbol.as_deref() != Some(id.as_str()) {
                 self.wave_source = id.clone();
                 self.seeded_symbol = Some(id.clone());
                 // Rewind the playhead ONLY for the Waves tab (this seed
@@ -156,8 +179,8 @@ impl Sequence {
     pub fn default_detail(&self, step: usize) -> Option<String> {
         match self {
             Sequence::Path(p) => p.get(step).cloned(),
-            // Waves: the entrypoint is the anchor; chips inspect any member.
-            Sequence::Waves(l) => l.first().and_then(|src| src.first()).cloned(),
+            // Waves follow the active layer unless a chip is selected.
+            Sequence::Waves(l) => l.get(step).and_then(|src| src.first()).cloned(),
             Sequence::Feature(s) => s.steps.get(step).map(|st| st.symbol.clone()),
             Sequence::PickEndpoints
             | Sequence::NoPath
@@ -226,14 +249,33 @@ pub fn ui(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut App) {
     let seq = sequence(&idx, &app.flow);
     let steps = seq.step_count();
 
+    if steps == 0 {
+        app.flow.playback.playing = false;
+        guide::prompt(ui, app, &idx, &seq);
+        return;
+    }
+    let before = playback::step_pos(app.flow.playback.playhead, steps).0;
     app.flow.playback.advance(ctx, steps);
     app.flow.playback.request_repaint_while_playing(ctx, steps);
     render::transport(ui, &mut app.flow, steps);
     ui.add_space(theme::space_2());
 
     let (step, progress) = playback::step_pos(app.flow.playback.playhead, steps);
+    if before != step {
+        app.flow.detail = None;
+    }
+    let original = app.flow.tab;
+    guide::summary(ui, &idx, &seq, step, &mut app.flow);
+    if app.flow.tab != original {
+        return;
+    }
+    let progress = if theme::reduced_motion() {
+        1.
+    } else {
+        progress
+    };
     // Frozen-at-progress while paused; looping PULSE_MS phase while playing.
-    let pulse = if app.flow.playback.playing {
+    let pulse = if app.flow.playback.playing && !theme::reduced_motion() {
         playback::pulse_phase(ctx.input(|i| i.time))
     } else {
         theme::ease_in_out(progress)
@@ -283,39 +325,7 @@ pub fn ui(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut App) {
                 }
             }
         }
-        Sequence::PickEndpoints => match app.flow.tab {
-            FlowTab::Trace => hint(
-                ui,
-                "Pick a start (A) and an end (B) in the trace card above to draw the call path.",
-            ),
-            FlowTab::Waves => hint(
-                ui,
-                "Pick an entrypoint in the card above; the waves fan out from it.",
-            ),
-            FlowTab::Feature => hint(ui, "Search for a feature entrypoint in the picker above."),
-        },
-        Sequence::NoPath => hint(
-            ui,
-            format!(
-                "no call path from {} to {} — try swap in the trace card above",
-                render::display_name(&idx, &app.flow.trace_a),
-                render::display_name(&idx, &app.flow.trace_b)
-            ),
-        ),
-        Sequence::UnknownSource => hint(
-            ui,
-            format!(
-                "unknown symbol — “{}” is not an endpoint of any call edge",
-                render::display_name(&idx, &app.flow.wave_source)
-            ),
-        ),
-        Sequence::UnknownFeatureEntry => hint(
-            ui,
-            format!(
-                "unknown entry — “{}” is not a symbol in this index",
-                render::display_name(&idx, &app.flow.feature_entry)
-            ),
-        ),
+        _ => return,
     }
 
     // Step-detail panel for the current (or clicked) step.
@@ -323,7 +333,11 @@ pub fn ui(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut App) {
     if let Some(id) = detail {
         let incoming = incoming_edge(&idx, &seq, step, &id);
         theme::separator(ui);
-        if let Some(open_id) = render::step_detail(ui, &idx, &id, incoming) {
+        if let Some(open_id) = egui::ScrollArea::vertical()
+            .id_salt(("step-detail", &id))
+            .show(ui, |ui| render::step_detail(ui, &idx, &id, incoming))
+            .inner
+        {
             open_source(app, &idx, &open_id);
         }
     }
@@ -336,7 +350,7 @@ fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
     let both = !app.flow.trace_a.is_empty() && !app.flow.trace_b.is_empty();
     egui::Frame::new()
         .fill(theme::surface_e1())
-        .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
+        .stroke(egui::Stroke::new(1.0, theme::border_strong()))
         .corner_radius(theme::CORNER_MD)
         .inner_margin(egui::Margin::symmetric(
             theme::space_3() as i8,
@@ -357,25 +371,21 @@ fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                             .clicked()
                     {
                         std::mem::swap(&mut app.flow.trace_a, &mut app.flow.trace_b);
-                        app.trace = Some((
-                            app.flow.trace_a.clone(),
-                            app.flow.trace_b.clone(),
-                        ));
+                        app.trace = Some((app.flow.trace_a.clone(), app.flow.trace_b.clone()));
                         app.flow.detail = None;
                         app.flow.playback.playhead = 0.0;
                     }
                 });
             });
-            ui.label(
-                egui::RichText::new(
-                    "Choose where to start (A) and where to end (B) — the storyboard follows the shortest call path between them.",
-                )
-                .size(theme::FONT_SMALL)
-                .color(theme::text_muted()),
-            );
-            ui.add_space(theme::space_1());
-            endpoint_row(ui, app, idx, "A", "Start (A)", TracePick::PickA);
-            endpoint_row(ui, app, idx, "B", "End (B)", TracePick::PickB);
+            if ui.available_width() >= 620. {
+                ui.columns(2, |cols| {
+                    endpoint_row(&mut cols[0], app, idx, "A", "Start (A)", TracePick::PickA);
+                    endpoint_row(&mut cols[1], app, idx, "B", "End (B)", TracePick::PickB);
+                });
+            } else {
+                endpoint_row(ui, app, idx, "A", "Start (A)", TracePick::PickA);
+                endpoint_row(ui, app, idx, "B", "End (B)", TracePick::PickB);
+            }
             if !matches!(app.flow.pick, TracePick::None) {
                 ui.add_space(theme::space_1());
                 let slot = if app.flow.pick == TracePick::PickA {
@@ -391,15 +401,6 @@ fn endpoints_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                     slot,
                     format!("search functions for the {what} ({slot})…"),
                     assign_endpoint,
-                );
-            }
-            if both {
-                ui.label(
-                    egui::RichText::new(
-                        "Shortest path ready — Space plays it; the left/right arrow keys step through it.",
-                    )
-                    .size(theme::FONT_SMALL)
-                    .color(theme::text_muted()),
                 );
             }
         });
@@ -421,47 +422,53 @@ fn endpoint_row(
     } else {
         app.flow.trace_b.clone()
     };
-    ui.horizontal(|ui| {
-        ui.add_sized(
-            [74.0, 20.0],
-            egui::Label::new(
-                egui::RichText::new(label)
-                    .size(theme::FONT_SMALL)
-                    .color(if armed {
-                        theme::accent()
-                    } else {
-                        theme::text_muted()
-                    }),
-            ),
-        );
-        if value.is_empty() {
-            ui.label(
-                egui::RichText::new("not set")
-                    .size(theme::FONT_SMALL)
-                    .color(theme::text_muted()),
-            );
-        } else {
-            ui.label(egui::RichText::new(render::display_name(idx, &value)).strong());
-            ui.label(
-                egui::RichText::new(render::file_of(&value))
-                    .size(theme::FONT_SMALL)
-                    .color(theme::text_muted()),
-            );
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let text = if armed {
-                "cancel"
-            } else if value.is_empty() {
-                "choose…"
+    egui::Frame::new()
+        .fill(theme::surface_e0())
+        .corner_radius(theme::CORNER_MD)
+        .stroke(egui::Stroke::new(
+            1.,
+            if armed {
+                theme::accent()
             } else {
-                "change"
-            };
-            if ui.small_button(text).clicked() {
-                app.flow.pick = if armed { TracePick::None } else { pick };
-                app.flow.pick_query.clear();
-            }
+                theme::border_strong()
+            },
+        ))
+        .inner_margin(theme::space_2())
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.colored_label(
+                    if slot == "A" {
+                        theme::info()
+                    } else {
+                        theme::success()
+                    },
+                    label,
+                );
+                let name = if value.is_empty() {
+                    "Select a function".into()
+                } else {
+                    render::display_name(idx, &value)
+                };
+                ui.add_sized(
+                    [(ui.available_width() - 94.).max(0.), theme::row_height()],
+                    egui::Label::new(name).truncate(),
+                )
+                .on_hover_text(&value);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let text = if armed {
+                        "cancel"
+                    } else if value.is_empty() {
+                        "choose…"
+                    } else {
+                        "change"
+                    };
+                    if ui.button(text).clicked() {
+                        app.flow.pick = if armed { TracePick::None } else { pick };
+                        app.flow.pick_query.clear();
+                    }
+                });
+            });
         });
-    });
 }
 
 /// The Waves tab's entrypoint chooser. Selecting here keeps the reader in
@@ -471,7 +478,7 @@ fn waves_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
     let show_search = app.flow.wave_pick || value.is_empty();
     egui::Frame::new()
         .fill(theme::surface_e1())
-        .stroke(egui::Stroke::new(1.0, theme::border_subtle()))
+        .stroke(egui::Stroke::new(1.0, theme::border_strong()))
         .corner_radius(theme::CORNER_MD)
         .inner_margin(egui::Margin::symmetric(
             theme::space_3() as i8,
@@ -522,7 +529,7 @@ fn waves_card(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
                     } else {
                         "change"
                     };
-                    if ui.small_button(text).clicked() {
+                    if ui.button(text).clicked() {
                         app.flow.wave_pick = !app.flow.wave_pick;
                         app.flow.pick_query.clear();
                     }
@@ -554,8 +561,14 @@ pub(crate) fn picker_hits(idx: &Index, query: &str, limit: usize) -> Vec<(String
             .map(|s| (s.id.clone(), s.file.clone()))
             .collect()
     } else {
-        search::search(idx, query, limit)
+        search::search(idx, query, limit.saturating_mul(6))
             .into_iter()
+            .filter(|h| {
+                idx.symbols
+                    .iter()
+                    .any(|s| s.id == h.target && feature::is_callable(s.kind))
+            })
+            .take(limit)
             .map(|h| (h.target, h.path))
             .collect()
     }
@@ -707,51 +720,41 @@ fn find_call(idx: &Index, callee: &str, callers: &[String]) -> Option<(String, C
 /// line — `open_file_with` alone loaded the buffer invisibly behind the flow
 /// canvas and looked like a dead control.
 fn open_source(app: &mut App, idx: &Index, id: &str) {
-    let (file, line) = match idx.symbols.iter().find(|s| s.id == id) {
-        Some(sym) => (sym.file.clone(), Some(sym.start_line)),
-        None => (render::file_of(id).to_string(), Some(render::line_of(id))),
+    let Some(sym) = idx.symbols.iter().find(|s| s.id == id) else {
+        return;
     };
+    let (file, line) = (sym.file.clone(), Some(sym.start_line));
     app.goto_file(file, line, Some(Selection::Symbol(id.to_string())));
 }
 
 /// Sub-tab strip: A→B trace / entrypoint waves / feature slice. Clicking a tab
 /// rewinds.
 fn sub_tabs(ui: &mut egui::Ui, flow: &mut FlowState) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::space_2();
-        if ui
-            .selectable_value(&mut flow.tab, FlowTab::Trace, "A to B trace")
-            .clicked()
-        {
-            flow.playback.playhead = 0.0;
-            // Each sub-tab replays a different-length sequence: switching
-            // tabs rewinds AND pauses (the new tab otherwise auto-plays from
-            // the old tab's timeline).
-            flow.playback.playing = false;
-            flow.pick = TracePick::None;
-            flow.pick_query.clear();
-            flow.wave_pick = false;
-        }
-        if ui
-            .selectable_value(&mut flow.tab, FlowTab::Waves, "Entrypoint waves")
-            .clicked()
-        {
-            flow.playback.playhead = 0.0;
-            flow.playback.playing = false;
-            flow.pick = TracePick::None;
-            flow.pick_query.clear();
-            flow.wave_pick = false;
-        }
-        if ui
-            .selectable_value(&mut flow.tab, FlowTab::Feature, "Feature")
-            .on_hover_text("Pick an entrypoint and read what it calls, depth by depth")
-            .clicked()
-        {
-            flow.playback.playhead = 0.0;
-            flow.playback.playing = false;
-            flow.pick = TracePick::None;
-            flow.pick_query.clear();
-            flow.wave_pick = false;
+    ui.horizontal_wrapped(|ui| {
+        for (tab, label, hint) in [
+            (
+                FlowTab::Trace,
+                "A to B trace",
+                "Find the shortest call path between two functions",
+            ),
+            (
+                FlowTab::Waves,
+                "Entrypoint waves",
+                "Group reachable functions by distance from the start",
+            ),
+            (
+                FlowTab::Feature,
+                "Feature",
+                "Follow the call tree and review static usage",
+            ),
+        ] {
+            if ui
+                .selectable_label(flow.tab == tab, label)
+                .on_hover_text(hint)
+                .clicked()
+            {
+                flow.switch_tab(tab);
+            }
         }
     });
 }

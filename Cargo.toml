@@ -3,13 +3,13 @@ resolver = "2"
 members = ["crates/core", "crates/gui", "crates/cli"]
 
 [workspace.package]
-version = "2.0.0"
+version = "2.1.0-preview.4"
 edition = "2021"
 license = "Apache-2.0"
 rust-version = "1.96"
 
 # egui_code_editor 0.4.2 ships without the serde derives its own `serde`
-# feature implies; egui_graphs 0.32 forces egui/persistence, which makes
+# feature implies; egui_graphs 0.33 forces egui/persistence, which makes
 # egui require them. Vendored copy adds exactly that derive — see vendor/README.md.
 [patch.crates-io]
 egui_code_editor = { path = "vendor/egui_code_editor-0.4.2" }

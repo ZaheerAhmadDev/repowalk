@@ -253,12 +253,12 @@ fn clicking_mode_segments_switches_mode() {
         "Diagrams button did not switch mode"
     );
 
-    harness.get_by_label("Text").click();
+    harness.get_by_label("Code").click();
     harness.run_steps(3);
     assert_eq!(
         harness.state().mode,
         Mode::Text,
-        "Text button did not switch mode"
+        "Code button did not switch mode"
     );
 }
 
@@ -405,12 +405,12 @@ fn shell_with_indexed_repo_paints_and_responds() {
         Mode::Graph,
         "Graph button dead with a repo loaded"
     );
-    harness.get_by_label("Text").click();
+    harness.get_by_label("Code").click();
     harness.run_steps(3);
     assert_eq!(
         harness.state().mode,
         Mode::Text,
-        "Text button dead with a repo loaded"
+        "Code button dead with a repo loaded"
     );
 
     // Search typing still works with a repo loaded.
@@ -478,12 +478,12 @@ fn shell_survives_small_windows() {
             "at {w}x{h}: Graph button did not switch mode"
         );
 
-        harness.get_by_label("Text").click();
+        harness.get_by_label("Code").click();
         harness.run_steps(3);
         assert_eq!(
             harness.state().mode,
             Mode::Text,
-            "at {w}x{h}: Text button did not switch mode"
+            "at {w}x{h}: Code button did not switch mode"
         );
     }
 }
@@ -505,7 +505,7 @@ fn flow_view_explains_its_endpoints_in_place() {
     assert!(tree.contains("Start (A)"), "A slot missing:\n{tree}");
     assert!(tree.contains("End (B)"), "B slot missing:\n{tree}");
     assert!(
-        tree.contains("not set"),
+        tree.contains("Select a function"),
         "empty endpoint state missing:\n{tree}"
     );
     assert_eq!(
@@ -783,6 +783,9 @@ fn search_opens_resolved_call_site_in_source() {
         h.state().jump_line.is_none(),
         "editor must consume the line jump"
     );
+    assert_eq!(h.state().reader.position.line, 20);
+    h.get_by_label("Edit").click_accesskit();
+    h.run_steps(3);
     assert!(h.query_by_label("Save (Ctrl+S)").is_some());
     assert_eq!(h.state().selection, Some(Selection::Symbol(target)));
 }
@@ -860,8 +863,10 @@ fn graph_toolbar_controls_stay_on_screen_at_1280() {
         r.left() >= 0.0 && r.right() <= 1280.0,
         "trace button clips at 1280: {r:?}"
     );
-    // The layout toggle is the last control in the filter row; if it is
-    // on-screen, the row has not overflowed.
+    harness.get_by_label("Connections");
+    harness.get_by_label("Layered");
+    harness.get_by_label("Force").click();
+    harness.run_steps(3);
     assert!(
         harness.query_by_label("relayout").is_some() || harness.query_by_label("re-tree").is_some(),
         "layout/relayout control missing from graph legend:\n{tree}"
@@ -1619,4 +1624,431 @@ fn atlas_accessible_connection_opens_source() {
     h.run_steps(3);
     assert_eq!(h.state().open_file.as_deref(), Some("tool.py"));
     assert_eq!(h.state().mode, Mode::Text);
+}
+
+#[test]
+fn narrow_connections_follow_both_directions_and_back() {
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+    let mut index = sample_index();
+    let mut callee = index.symbols[0].clone();
+    callee.id = "src/main.rs:21".into();
+    callee.name = "execute".into();
+    callee.start_line = 21;
+    callee.end_line = 24;
+    index.edges.push(Edge {
+        caller: index.symbols[0].id.clone(),
+        callee: callee.id.clone(),
+        line: 11,
+        kind: EdgeKind::Call,
+        confidence: Confidence::Exact,
+    });
+    index.symbols.push(callee);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(900., 900.))
+        .build_eframe(|cc| App::new(cc));
+    h.state_mut().index = Some(Arc::new(index));
+    h.state_mut()
+        .focus_in_graph(Selection::Symbol("src/main.rs:10".into()));
+    h.run_steps(4);
+    let next = h.get_by_role_and_label(accesskit::Role::Button, "execute");
+    assert!(next.rect().right() <= 900.);
+    next.click();
+    h.run_steps(4);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::Symbol("src/main.rs:21".into()))
+    );
+    assert_eq!(h.state().mode, Mode::Graph);
+    h.get_by_label("Back").click();
+    h.run_steps(4);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::Symbol("src/main.rs:10".into()))
+    );
+    h.get_by_role_and_label(accesskit::Role::Button, "run")
+        .click();
+    h.run_steps(4);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/main.rs"));
+}
+
+#[test]
+fn unrelated_file_selection_does_not_dim_the_entire_graph() {
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+    let mut h = harness();
+    let mut idx = sample_index();
+    idx.edges.push(Edge {
+        caller: idx.symbols[0].id.clone(),
+        callee: "helper".into(),
+        line: 11,
+        kind: EdgeKind::Call,
+        confidence: Confidence::NameOnly,
+    });
+    h.state_mut().index = Some(Arc::new(idx));
+    h.state_mut().set_mode(Mode::Graph);
+    h.state_mut().selection = Some(Selection::File("other.rs".into()));
+    h.run_steps(3);
+    h.get_by_label("Layered").click();
+    h.run_steps(4);
+    let g = &h.state().graph_state.as_ref().unwrap().1;
+    assert_eq!(g.node_count(), 2);
+    assert!(g.g().node_weights().all(|node| !node.display().dimmed));
+}
+
+#[test]
+fn bare_import_paths_open_the_indexed_file() {
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+    let mut index = sample_index();
+    let mut target = index.files[0].clone();
+    target.path = "src/module.rs".into();
+    index.files.push(target);
+    index.edges.push(Edge {
+        caller: "src/main.rs".into(),
+        callee: "src/module.rs".into(),
+        line: 0,
+        kind: EdgeKind::Import,
+        confidence: Confidence::Exact,
+    });
+    let mut h = harness();
+    h.state_mut().index = Some(Arc::new(index));
+    h.state_mut()
+        .focus_in_graph(Selection::File("src/main.rs".into()));
+    h.run_steps(3);
+    h.get_by_role_and_label(accesskit::Role::Button, "src/module.rs")
+        .click();
+    h.run_steps(4);
+    assert_eq!(
+        h.state().selection,
+        Some(Selection::File("src/module.rs".into()))
+    );
+    h.get_by_role_and_label(accesskit::Role::Button, "src/module.rs")
+        .click();
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/module.rs"));
+}
+
+#[test]
+fn workspace_history_restores_inspector_health_and_branching() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut().adopt_repository(
+        root.clone(),
+        LearnedRepository::new(idx.clone(), analysis.clone(), None),
+    );
+    h.state_mut()
+        .atlas
+        .follow(Some(&Selection::File("main.rs".into())));
+    h.state_mut().workspace.inspector = true;
+    h.run_steps(3);
+    h.get_by_label("Summary").click_accesskit();
+    h.run_steps(2);
+    h.state_mut()
+        .atlas
+        .follow(Some(&Selection::File("util.rs".into())));
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("Trail · 2").is_some());
+    h.get_by_label("Health").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label("Repository health").is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::File("util.rs".into())));
+    assert!(h.query_by_label("Static evidence").is_some());
+    assert!(h.query_by_label("Trail · 2").is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::File("main.rs".into())));
+    h.get_by_label("Overview").click_accesskit();
+    h.run_steps(3);
+    h.get_by_label("Forward").click();
+    h.run_steps(2);
+    assert_eq!(h.state().workspace.page, Page::Overview);
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    h.get_by_label("Back").click();
+    h.run_steps(2);
+    assert_eq!(h.state().workspace.page, Page::Explore);
+}
+
+#[test]
+fn health_review_opens_real_source_then_returns_to_the_report() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    h.get_by_label("Health").click_accesskit();
+    h.run_steps(3);
+    h.get_by_role_and_label(accesskit::Role::Button, "main")
+        .click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().open_file.as_deref(), Some("main.rs"));
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label("Repository health").is_some());
+    h.get_by_label("Forward").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().open_file.as_deref(), Some("main.rs"));
+}
+
+#[test]
+fn inspector_follows_two_calls_and_reopens_the_previous_caller() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let id = |name: &str| {
+        idx.symbols
+            .iter()
+            .find(|s| s.name == name && s.file.ends_with(".rs"))
+            .unwrap()
+            .id
+            .clone()
+    };
+    let (main, helper, greet) = (id("main"), id("helper"), id("greet"));
+    let app = h.state_mut();
+    app.adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    app.atlas.follow(Some(&Selection::Symbol(main)));
+    app.workspace.inspector = true;
+    h.run_steps(3);
+    h.get_by_label("Uses").click_accesskit();
+    h.run_steps(2);
+    for (name, target) in [("helper", &helper), ("greet", &greet)] {
+        h.get_by_label_contains(&format!("{name}  ·  1  ·  {target}"))
+            .click_accesskit();
+        h.run_steps(3);
+        assert_eq!(h.state().selection, Some(Selection::Symbol(target.clone())));
+    }
+    assert!(h.query_by_label("Trail · 3").is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().selection, Some(Selection::Symbol(helper)));
+    assert!(h
+        .query_by_label_contains(&format!("greet  ·  1  ·  {greet}"))
+        .is_some());
+}
+
+#[test]
+fn inspector_caller_expands_in_place_and_keeps_the_previous_branch_clickable() {
+    use repowalk_core::model::{Confidence, Edge, EdgeKind};
+    let mut idx = sample_index();
+    for (name, line) in [("parse", 15), ("load", 20), ("start", 25), ("other", 30)] {
+        let mut sym = idx.symbols[0].clone();
+        sym.name = name.into();
+        sym.id = format!("src/main.rs:{line}");
+        sym.start_line = line;
+        sym.end_line = line + 2;
+        idx.symbols.push(sym);
+    }
+    for (caller, callee) in [(10, 15), (20, 10), (25, 20), (30, 10)] {
+        idx.edges.push(Edge {
+            caller: format!("src/main.rs:{caller}"),
+            callee: format!("src/main.rs:{callee}"),
+            line: caller + 1,
+            kind: EdgeKind::Call,
+            confidence: Confidence::Exact,
+        });
+    }
+    let mut h = harness();
+    let app = h.state_mut();
+    app.adopt_repository(
+        "sample".into(),
+        LearnedRepository::new(idx, Analysis::new(), None),
+    );
+    app.editor_buffers
+        .insert("src/main.rs".into(), "// source\n".repeat(42));
+    app.atlas
+        .follow(Some(&Selection::Symbol("src/main.rs:10".into())));
+    app.workspace.inspector = true;
+    app.show_sidebar = false;
+    h.run_steps(3);
+    h.get_by_label("Used by").click_accesskit();
+    h.run_steps(3);
+    let center = h
+        .get_by_label("Open evidence from src/main.rs:20")
+        .rect()
+        .center();
+    assert!(center.y < h.get_by_label_contains("Evidence   ").rect().top());
+    h.get_by_label_contains("load  ·  1  ·  src/main.rs:20")
+        .click_accesskit();
+    h.run_steps(3);
+    let next = h
+        .get_by_label("Open evidence from src/main.rs:25")
+        .rect()
+        .center();
+    let retained = h
+        .get_by_label("Open evidence to src/main.rs:10")
+        .rect()
+        .center();
+    assert!(next.x < retained.x);
+    assert!(h
+        .query_by_label("Open evidence src/main.rs:30 to src/main.rs:10")
+        .is_some());
+    assert!(h
+        .query_by_label("Open evidence src/main.rs:10 to src/main.rs:15")
+        .is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    let restored = h
+        .get_by_label("Open evidence from src/main.rs:20")
+        .rect()
+        .center();
+    assert!((restored - retained).length() < 1.);
+    h.get_by_label("Open evidence src/main.rs:25 to src/main.rs:20")
+        .click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/main.rs"));
+}
+
+#[test]
+fn deep_read_preserves_ten_stops_and_a_dirty_buffer() {
+    let mut h = harness();
+    let a = h.state_mut();
+    a.index = Some(std::sync::Arc::new(sample_index()));
+    let path = "src/main.rs";
+    let src = "fn run(){\n".to_owned() + &"    work();\n".repeat(20) + "}\n";
+    a.editor_buffers.insert(path.into(), src.clone());
+    a.dirty_edits.insert(path.into());
+    a.goto_file(path.into(), Some(2), Some(Selection::File(path.into())));
+    h.run_steps(3);
+    for i in 3..=12 {
+        h.state_mut().jump_line = Some(i);
+        h.run_steps(2);
+        assert_eq!(h.state().reader.position.line, i);
+    }
+    for i in (2..12).rev() {
+        h.get_by_label("Back").click_accesskit();
+        h.run_steps(3);
+        assert_eq!(h.state().reader.position.line, i);
+    }
+    assert!(h.state().dirty_edits.contains(path));
+    assert_eq!(h.state().editor_buffers[path], src);
+    h.get_by_label("Forward").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().reader.position.line, 3);
+}
+
+#[test]
+fn deep_read_maps_atlas_arguments_and_restores_the_call() {
+    use repowalk_core::{model::FileEntry, parse_rust, reader::Document};
+    let mut h = harness();
+    let app = h.state_mut();
+    let mut idx = Index::new(".");
+    let original = include_str!("atlas/mod.rs");
+    let spatial = include_str!("atlas/spatial.rs");
+    for (path, text) in [("src/mod.rs", original), ("src/spatial.rs", spatial)] {
+        let (symbols, calls, _) = parse_rust::extract(text, path);
+        idx.symbols.extend(symbols);
+        idx.call_sites.extend(calls);
+        idx.files.push(FileEntry {
+            path: path.into(),
+            lang: "Rust".into(),
+            lines: text.lines().count(),
+            mtime: 0,
+            is_entrypoint: false,
+        });
+        app.editor_buffers.insert(path.into(), text.into());
+    }
+    app.index = Some(Arc::new(idx));
+    app.show_sidebar = false;
+    app.select(Selection::File("src/mod.rs".into()));
+    let d = Document::parse("src/mod.rs", original);
+    let at = original.find("id, view);").unwrap();
+    let origin = d.anchor(at..at);
+    app.reader.position.anchor = Some(origin.clone());
+    app.reader.position.line = d.line(at);
+    h.run_steps(4);
+    assert!(h.query_by_label("Map::follow").is_some());
+    h.get_by_label("Follow argument").click_accesskit();
+    h.run_steps(4);
+    let arg = h.state().reader.position.anchor.as_ref().unwrap();
+    assert_eq!(arg.path, "src/spatial.rs");
+    assert!(spatial[arg.range.start..].starts_with("to: usize"));
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(4);
+    assert_eq!(h.state().reader.position.anchor, Some(origin));
+    h.get_by_label("What if").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label("Keep for comparison").is_some());
+    h.get_by_label("Trail").click_accesskit();
+    h.run_steps(3);
+    h.get_by_label("Come back").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state_mut().workspace.stops().len(), 1);
+}
+
+/// Exercise the actual Code workspace without GPU presentation. Record latency
+/// outside normal CI so load on the executor cannot make correctness tests flaky.
+#[test]
+#[ignore = "opt-in Deep Read desktop profiling"]
+fn deep_read_frame_profile() {
+    use repowalk_core::{model::FileEntry, parse_rust};
+    use std::time::{Duration, Instant};
+    let root = std::env::temp_dir().join(format!("repowalk-frames-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    let path = "amounts.rs";
+    let mut src = String::new();
+    for i in 0..4000 {
+        src.push_str(&format!("fn f{i}(x: usize) {{\n    if x > 1 {{\n        review_amount(x);\n    }}\n    // end\n}}\n"));
+    }
+    let definition = "fn review_amount(x: usize) {\n    let _ = x;\n}";
+    let mut idx = Index::new(".");
+    for (file, text) in [(path, src.as_str()), ("review.rs", definition)] {
+        std::fs::write(root.join(file), text).unwrap();
+        let (symbols, calls, _) = parse_rust::extract(text, file);
+        idx.symbols.extend(symbols);
+        idx.call_sites.extend(calls);
+        idx.files.push(FileEntry {
+            path: file.into(),
+            lang: "rust".into(),
+            lines: text.lines().count(),
+            mtime: 0,
+            is_entrypoint: false,
+        });
+    }
+    let mut h = harness();
+    let app = h.state_mut();
+    app.index = Some(Arc::new(idx));
+    app.repo = Some(root.clone());
+    app.show_sidebar = false;
+    let start = Instant::now();
+    app.goto_file(path.into(), Some(3), Some(Selection::File(path.into())));
+    h.step();
+    let first = start.elapsed();
+    assert_eq!(h.state().reader.position.line, 3);
+    while h.query_by_label("Peek").is_none() {
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "no indexed target"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+        h.step();
+    }
+    let ready = start.elapsed();
+    let mut jumps = Vec::new();
+    let mut peeks = Vec::new();
+    for i in 1..=100 {
+        let line = (i * 997 % 4000) * 6 + 3;
+        let start = Instant::now();
+        h.state_mut().jump_line = Some(line);
+        h.step();
+        jumps.push(start.elapsed());
+        assert_eq!(h.state().reader.position.line, line);
+        assert!(h.query_by_label(definition).is_none());
+        let start = Instant::now();
+        h.get_by_label("Peek").click_accesskit();
+        h.step();
+        peeks.push(start.elapsed());
+        assert!(h.query_by_label(definition).is_some());
+    }
+    jumps.sort_unstable();
+    peeks.sort_unstable();
+    println!("24,000 lines · first frame {first:?} · target ready {ready:?} · 100 jumps p95 {:?} · 100 cross-file peeks p95 {:?}", jumps[94], peeks[94]);
+    std::fs::remove_dir_all(root).unwrap();
 }

@@ -27,19 +27,19 @@ use repowalk_core::model::{FileEntry, Index};
 // ── Tuning knobs ────────────────────────────────────────────────────────────
 
 /// Card canvas width; body rows scale inside it.
-const CARD_W: f32 = 150.0;
+const CARD_W: f32 = 214.0;
 /// Card header height (the file name strip).
-const HEAD_H: f32 = 16.0;
+const HEAD_H: f32 = 24.0;
 /// One symbol row height.
-const ROW_H: f32 = 11.0;
+const ROW_H: f32 = 17.0;
 /// The LOC footer strip height.
-const FOOT_H: f32 = 11.0;
+const FOOT_H: f32 = 22.0;
 /// Vertical gap between stacked cards.
-const GAP_Y: f32 = 8.0;
+const GAP_Y: f32 = 12.0;
 /// Horizontal gap between module columns.
 const COL_GAP: f32 = 30.0;
 /// Module header strip height.
-const GROUP_HEAD_H: f32 = 20.0;
+const GROUP_HEAD_H: f32 = 28.0;
 /// Cards drawn cap (honesty banner when the repo is bigger).
 const CARD_CAP: usize = 400;
 /// Rows of the file's real symbols shown on the mini-view.
@@ -358,8 +358,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let mut deep = ui
         .ctx()
         .data_mut(|d| *d.get_temp_mut_or_default::<bool>(deep_id));
-    let mut reset_requested = false;
-    header(ui, &lay, &link_list, &mut reset_requested, &mut deep);
+
+    header(ui, &lay, &link_list, &mut deep);
     ui.ctx()
         .data_mut(|d| *d.get_temp_mut_or_default::<bool>(deep_id) = deep);
 
@@ -376,16 +376,14 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         .fill(theme::bg_base())
         .stroke(Stroke::new(1.0, theme::border_subtle()))
         .show(ui, |ui| {
+            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
+            let mut state = interact::CanvasState::load(ui.ctx(), key);
+
+            let camera = interact::toolbar(ui, &state);
             let (rect, resp) =
                 ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
             let painter = ui.painter_at(rect);
             let origin = rect.min;
-            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
-            let mut state = interact::CanvasState::load(ui.ctx(), key);
-            if reset_requested {
-                state.reset();
-            }
-            let s = state.layer.scale;
 
             // Interact items: module headers then cards, every id a member of
             // its module group (one drag = the whole module column).
@@ -410,10 +408,12 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 .map(|(group, _)| (header_id(group), group_id(group)))
                 .chain(lay.cards.iter().map(|c| (c.id.clone(), group_id(&c.group))))
                 .collect();
-            let (hovered, actions) = interact::frame_with(&resp, &mut state, &items, &member_of);
+            let (hovered, actions) =
+                interact::frame_with(&resp, &mut state, &items, camera, &member_of);
             if actions.double_clicked_empty {
                 state.reset();
             }
+            let s = state.layer.scale;
 
             let placed: BTreeMap<&str, Rect> = lay
                 .cards
@@ -469,6 +469,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             // Module headers ride their group; dim when no card of the module
             // is lit. (A path's directory IS the module name.)
             for (group, pos) in &lay.headers {
+                if s < 0.55 {
+                    break;
+                }
                 let any_lit = focus.lit.iter().any(|l| module_of(l) == *group);
                 painter.text(
                     state.layer.to_screen(
@@ -476,7 +479,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                             + state.group_offset(&group_id(group)),
                     ) + origin.to_vec2(),
                     Align2::LEFT_TOP,
-                    elide(&format!("{group}/"), 40),
+                    elide(&format!("{group}/"), 27),
                     font(theme::FONT_SMALL * s, true),
                     if focus_now.is_some() && !any_lit {
                         theme::dim_alpha(50)
@@ -502,11 +505,17 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     (theme::accent(), 1.4)
                 };
                 let stroke = Stroke::new(width_f.max(s.min(1.0)), color);
-                let a = Pos2::new(ra.max.x, ra.center().y);
-                let b = Pos2::new(rb.min.x, rb.center().y);
+                let Some((a, b)) = super::motion::ports(*ra, *rb) else {
+                    continue;
+                };
                 painter.line_segment([a, b], stroke);
                 arrow_head(&painter, a, b, stroke);
-                if l.count > 1 {
+                if !state.is_dragging()
+                    && (hovered.as_ref() == Some(&l.from) || hovered.as_ref() == Some(&l.to))
+                {
+                    super::motion::signal(&painter, &[a, b], color);
+                }
+                if l.count > 1 && !dim && s >= 0.65 {
                     let mid = Pos2::new((a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
                     painter.text(
                         mid - Vec2::new(0.0, 3.0),
@@ -565,6 +574,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     egui::StrokeKind::Middle,
                 );
 
+                if s < 0.55 || !crect.intersects(rect) {
+                    continue;
+                }
+                let painter = painter.with_clip_rect(painter.clip_rect().intersect(crect));
                 let pad = theme::space_2() * s;
                 let mut ty = crect.min.y + 3.0 * s;
                 // The head: the real file name (correct name, no ids), stars
@@ -574,7 +587,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     Align2::LEFT_TOP,
                     elide(
                         &format!("{}{}", c.file_name(), if c.entry { " ★" } else { "" }),
-                        24,
+                        22,
                     ),
                     font(theme::FONT_BODY * s, true),
                     if focus_now.is_some() && !lit {
@@ -583,7 +596,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         theme::text_primary()
                     },
                 );
-                ty += HEAD_H.max(15.0) * s.min(1.0) + 1.0 * s;
+                ty += HEAD_H * s;
 
                 // Body rows: the file's real symbols (functions/types).
                 let text_color = |c0: Color32| {
@@ -597,7 +610,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     painter.text(
                         Pos2::new(crect.min.x + pad, ty),
                         Align2::LEFT_TOP,
-                        elide(name, 18),
+                        elide(name, 25),
                         font(theme::FONT_SMALL * s, true),
                         text_color(theme::text_secondary()),
                     );
@@ -608,7 +621,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 }
                 // Filler rows: a stable fraction of the real line count.
                 for i in 0..filler_rows(c.lines) {
-                    let w = (CARD_W - 2.0 * pad) * (0.35 + 0.25 * (i % 3) as f32);
+                    let w = (crect.width() - 2.0 * pad) * (0.35 + 0.25 * (i % 3) as f32);
                     painter.rect_filled(
                         Rect::from_min_size(
                             Pos2::new(crect.min.x + pad, ty + 2.0 * s),
@@ -706,17 +719,11 @@ fn card_in_count(id: &str, links: &[FileLink]) -> usize {
 }
 
 /// The header strip: counts, cap honesty, the Deep toggle, Reset, hints.
-fn header(
-    ui: &mut egui::Ui,
-    lay: &FilesLayout,
-    links: &[FileLink],
-    reset: &mut bool,
-    deep: &mut bool,
-) {
-    ui.horizontal(|ui| {
+fn header(ui: &mut egui::Ui, lay: &FilesLayout, links: &[FileLink], deep: &mut bool) {
+    ui.horizontal_wrapped(|ui| {
         ui.label(
             egui::RichText::new(format!(
-                "{} file(s) · {} import link(s) — one per file pair",
+                "{} files · {} import links",
                 lay.total,
                 links.len()
             ))
@@ -725,53 +732,19 @@ fn header(
         );
         if lay.shown < lay.total {
             ui.label(
-                egui::RichText::new(format!(
-                    "showing first {} (cap {CARD_CAP} cards)",
-                    lay.shown
-                ))
-                .size(theme::FONT_SMALL)
-                .color(theme::warning()),
+                egui::RichText::new(format!("Showing {} files", lay.shown))
+                    .size(theme::FONT_SMALL)
+                    .color(theme::warning()),
             );
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .button("Reset")
-                .on_hover_text(
-                    "put every card back on the deterministic layout \
-                     (double-click on empty canvas does the same)",
-                )
-                .clicked()
-            {
-                *reset = true;
-            }
-            ui.checkbox(deep, "deep").on_hover_text(
-                "hover a card and light its WHOLE import chain both ways \
-                     (transitive affected set), not just direct neighbours",
+        if links.is_empty() {
+            ui.weak("No imports resolved between indexed files.");
+        } else {
+            ui.checkbox(deep, "Indirect links").on_hover_text(
+                "Highlight the full import chain in both directions when hovering a file.",
             );
-            ui.vertical(|ui| {
-                // Dynamic: on a narrow pane the two caption rows step aside
-                // (the hover tags carry the same words).
-                if ui.available_width() > 560.0 {
-                    ui.label(
-                        egui::RichText::new(
-                            "what you see: one card per real file — the name in its head, \
-                             its actual symbols below, its line count; arrows = A imports B",
-                        )
-                        .size(theme::FONT_SMALL)
-                        .color(theme::text_muted()),
-                    );
-                    ui.label(
-                        egui::RichText::new(
-                            "gestures: hover to light the link set · wheel zoom · drag empty \
-                             space pans · drag a card or its module name to move the module \
-                             · click opens the file",
-                        )
-                        .size(theme::FONT_SMALL)
-                        .color(theme::text_muted()),
-                    );
-                }
-            });
-        });
+        }
+        ui.weak("Click a file to open it");
     });
     theme::separator(ui);
 }

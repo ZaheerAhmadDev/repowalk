@@ -58,13 +58,13 @@ pub(crate) fn append(
     symbols: &[Symbol],
     out: &mut Analysis,
     known: &mut BTreeMap<String, String>,
-) {
+) -> Vec<crate::reader::rust::Hint> {
     let Some(tree) = syntax::parse_rust(source) else {
-        return;
+        return vec![];
     };
     let root = tree.root_node();
     let Some(items) = collect_items(root, source) else {
-        return;
+        return vec![];
     };
 
     let line_count = source.lines().count().max(1);
@@ -77,7 +77,7 @@ pub(crate) fn append(
 
     let (types, type_edges) = build_types(&ctx, &items, known);
     let (variables, mut uses) = collect_variables(&ctx, &items);
-    collect_use_sites(&ctx, &items, known, &mut uses);
+    let hints = collect_use_sites(&ctx, &items, known, &mut uses, root);
     let cfgs: Vec<FunctionCfg> = items
         .functions
         .iter()
@@ -89,6 +89,7 @@ pub(crate) fn append(
     out.variables.extend(variables);
     out.uses.extend(uses);
     out.cfgs.extend(cfgs);
+    hints
 }
 
 struct Ctx<'a> {
@@ -725,6 +726,14 @@ fn collect_variables(ctx: &Ctx, items: &Items) -> (Vec<Variable>, Vec<UseSite>) 
 
     // field accesses: `value.field`
     for fe in &items.field_accesses {
+        // In self.map.follow(), map is a field but follow is a method.
+        // The call collector owns that occurrence, including unresolved calls.
+        if fe.parent().is_some_and(|p| {
+            matches!(p.kind(), "call_expression" | "generic_function")
+                && p.child_by_field_name("function") == Some(*fe)
+        }) {
+            continue;
+        }
         let Some(fnode) = fe.child_by_field_name("field") else {
             continue;
         };
@@ -837,7 +846,10 @@ fn collect_use_sites(
     items: &Items,
     known: &BTreeMap<String, String>,
     uses: &mut Vec<UseSite>,
-) {
+    root: Node,
+) -> Vec<crate::reader::rust::Hint> {
+    let fields = crate::reader::rust::fields(root, ctx.source);
+    let mut hints = Vec::new();
     for call in &items.calls {
         let Some(callee) = call
             .child_by_field_name("function")
@@ -845,9 +857,39 @@ fn collect_use_sites(
         else {
             continue;
         };
-        let line = call.start_position().row + 1;
-        let col = call.start_position().column + 1;
-        let target = resolve_callee(ctx, &callee, line).unwrap_or(callee);
+        // Chained calls can share their expression start. Key the reference
+        // by method token so a nested call never borrows its receiver's proof.
+        let position = call
+            .child_by_field_name("function")
+            .and_then(|f| f.child_by_field_name("field"))
+            .unwrap_or(*call)
+            .start_position();
+        let line = position.row + 1;
+        let col = position.column + 1;
+        let target = if let Some(owner) = crate::reader::rust::receiver(*call, ctx.source, &fields)
+        {
+            let args = call
+                .child_by_field_name("arguments")
+                .map_or(0, |a| crate::reader::children(a).count());
+            hints.push(crate::reader::rust::Hint {
+                line,
+                column: col,
+                owner: owner.clone(),
+                method: callee.clone(),
+                args,
+            });
+            let mut local = ctx.symbols.iter().filter(|s| {
+                s.kind == SymbolKind::Method
+                    && s.name == callee
+                    && s.container.as_deref() == Some(&owner)
+            });
+            match (local.next(), local.next()) {
+                (Some(s), None) => s.id.clone(),
+                _ => callee,
+            }
+        } else {
+            resolve_callee(ctx, &callee, line).unwrap_or(callee)
+        };
         uses.push(UseSite {
             target,
             file: ctx.file.to_string(),
@@ -879,6 +921,8 @@ fn collect_use_sites(
             snippet: snippet(ctx.source, line),
         });
     }
+    hints.sort_by_key(|h| (h.line, h.column));
+    hints
 }
 
 fn callee_name(func: Node, source: &str) -> Option<String> {

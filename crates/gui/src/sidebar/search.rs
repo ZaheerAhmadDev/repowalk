@@ -138,6 +138,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     }
     let box_resp = egui::TextEdit::singleline(&mut app.query)
         .id(egui::Id::unique("search-box"))
+        .margin(egui::Margin::symmetric(
+            theme::space_2() as i8,
+            theme::space_1() as i8,
+        ))
         .hint_text(if app.search_regex {
             "symbol or path pattern"
         } else {
@@ -176,6 +180,7 @@ fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         return;
     }
 
+    ui.weak(format!("{} matches", hits.len()));
     let cap = ui.available_height().max(theme::row_height() * 3.0);
     egui::ScrollArea::vertical()
         .id_salt("search-results")

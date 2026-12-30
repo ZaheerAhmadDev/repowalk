@@ -1,60 +1,73 @@
+---
 name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: ["main"]
+    branches: [main]
+    paths:
+      - 'site/**'
+      - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
-        with:
-          enablement: true
-
-      - name: Prepare deploy root (ensure index.html at artifact root)
+      # Pages is configured to build the root of gh-pages. Its environment
+      # allows that branch alone to deploy. Publish only the tracked site tree.
+      - name: Update the Pages source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          rm -rf .deploy_root
-          mkdir -p .deploy_root
-
-          if [ -f "site/index.html" ]; then
-            echo "index.html found at site/"
-            cp -a site/. .deploy_root/
-          elif [ -f "site/dist/index.html" ]; then
-            echo "index.html found at site/dist/"
-            cp -a site/dist/. .deploy_root/
-          elif [ -f "site/site/index.html" ]; then
-            echo "index.html found at site/site/"
-            cp -a site/site/. .deploy_root/
-          else
-            echo "Error: index.html not found under site/, site/dist/, or site/site/ — listing site/ for debug:" >&2
-            ls -la site || true
-            exit 1
+          set -euo pipefail
+          test -s site/index.html
+          test -f site/.nojekyll
+          gh api "repos/$GITHUB_REPOSITORY/pages" |
+            jq -e '.build_type == "legacy" and .source.branch == "gh-pages" and .source.path == "/"'
+          git fetch --depth=1 origin refs/heads/gh-pages
+          parent=$(git rev-parse FETCH_HEAD)
+          tree=$(git rev-parse HEAD:site)
+          target=$parent
+          if [[ "$tree" != "$(git rev-parse "$parent^{tree}")" ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            target=$(git commit-tree "$tree" -p "$parent" -m "Publish site from $GITHUB_SHA")
+            git push origin "$target:refs/heads/gh-pages"
           fi
+          echo "commit=$target" >> "$GITHUB_OUTPUT"
 
-          echo "Contents of .deploy_root (top-level):"
-          ls -la .deploy_root
-          find .deploy_root -maxdepth 2 -type f | sort
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: .deploy_root
-
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      # A push with GITHUB_TOKEN does not trigger a Pages build on its own.
+      - name: Request and verify the Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ steps.source.outputs.commit }}
+        run: |
+          set -euo pipefail
+          builds="repos/$GITHUB_REPOSITORY/pages/builds"
+          gh api --method POST "$builds"
+          for attempt in {1..60}; do
+            sleep 5
+            latest=$(gh api "$builds/latest")
+            [[ "$(jq -r .commit <<< "$latest")" == "$TARGET" ]] || continue
+            status=$(jq -r .status <<< "$latest")
+            echo "Pages build $TARGET (check $attempt): $status"
+            case "$status" in
+              built) exit 0 ;;
+              errored) jq .error <<< "$latest"; exit 1 ;;
+            esac
+          done
+          echo "::error::Pages did not finish building $TARGET within five minutes"
+          exit 1

@@ -1,0 +1,58 @@
+---
+name: Publish RepoWalk CLI
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['packaging/cli/build.sh', 'packaging/cli/Dockerfile']
+
+permissions:
+  contents: read
+  actions: read
+  packages: write
+
+concurrency: repowalk-cli-release
+
+jobs:
+  publish:
+    if: github.repository == 'hassanraza-ai/repowalk' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      IMAGE: ghcr.io/hassanraza-ai/repowalk-cli
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify release archive and run offline sample
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash packaging/cli/build.sh
+      - name: Publish the tested image and verify the registry copy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker-login"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          trap 'docker logout ghcr.io' EXIT
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          version=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' repowalk-cli:local)
+          revision=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' repowalk-cli:local)
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/desktop-v$version" --jq .sha)" = "$revision"
+          docker tag repowalk-cli:local "$IMAGE:$version"
+          docker push "$IMAGE:$version"
+          docker pull "$IMAGE:$version"
+          test "$(docker inspect --format '{{.Id}}' repowalk-cli:local)" = "$(docker inspect --format '{{.Id}}' "$IMAGE:$version")"
+          docker run --rm --network none "$IMAGE:$version" --help
+          docker tag repowalk-cli:local "$IMAGE:latest"
+          docker push "$IMAGE:latest"
+          docker pull "$IMAGE:latest"
+          test "$(docker inspect --format '{{.Id}}' repowalk-cli:local)" = "$(docker inspect --format '{{.Id}}' "$IMAGE:latest")"
+          docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:latest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the package link and visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api /users/hassanraza-ai/packages/container/repowalk-cli \
+            --jq '[.html_url,.visibility,.repository.full_name]' || echo "See the package page for visibility."

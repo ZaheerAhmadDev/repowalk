@@ -14,7 +14,10 @@ enum Import {
 }
 
 #[derive(Default)]
-pub(super) struct Runtime {
+pub(crate) struct Runtime {
+    pub previous: Option<Overlay>,
+    pub coverage_revision: String,
+    revision: String,
     pub overlay: Option<Overlay>,
     pub coverage: Option<Coverage>,
     lcov: bool,
@@ -40,8 +43,11 @@ impl Runtime {
                     match result {
                         Ok(data) => {
                             match data {
-                                Import::Calls(trace) => self.overlay = Some(trace),
-                                Import::Lines(cov) => self.coverage = Some(cov),
+                                Import::Calls(trace) => self.previous = self.overlay.replace(trace),
+                                Import::Lines(cov) => {
+                                    self.coverage_revision = self.revision.clone();
+                                    self.coverage = Some(cov)
+                                }
                             }
                             changed = true;
                             self.json.clear();
@@ -66,6 +72,7 @@ impl Runtime {
             ui.colored_label(t::success(),format!("{} @ {}{test}  ·  {} sites  ·  {} unmatched",o.run,o.revision,o.counts.len(),o.unmatched)).on_hover_text("Reported run and revision. Verify the snapshot matches. Static links absent from a run may still execute.");
             if ui.small_button("Clear trace").clicked() {
                 self.overlay = None;
+                self.previous = None;
                 changed = true;
             }
         }
@@ -92,6 +99,8 @@ impl Runtime {
                     if old!=self.lcov{self.error=None;}
                 });
                 if self.lcov {
+                    ui.label("Run revision · full Git commit for Code view");
+                    ui.add_enabled(self.pending.is_none(),egui::TextEdit::singleline(&mut self.revision));
                     ui.label("Paste LCOV text with repository-relative SF paths. Include TN for test labels. Review Inspector / Run for measured lines.");
                     ui.weak("No files are opened from these paths. Check the revision yourself. Unknown paths and out-of-range lines are skipped.");
                 }else{

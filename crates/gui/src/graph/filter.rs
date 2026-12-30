@@ -93,9 +93,10 @@ pub fn matches_search(query: &str, fields: &[&str]) -> bool {
 /// How the graph is laid out on the canvas.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum GraphLayout {
+    #[default]
+    Connections,
     /// Force-directed (Fruchterman–Reingold): organic clusters, best for
     /// spotting hubs, cycles and tightly-coupled groups.
-    #[default]
     Force,
     /// Layered top-down (hierarchical): call/import direction reads as rows,
     /// best for "what sits on top of what".
@@ -126,6 +127,7 @@ pub fn resolve_layout_pick(
 /// Remembered filter/cluster state (egui temp memory; deliberately not `App`).
 #[derive(Clone, Debug, Default)]
 pub struct GraphUiState {
+    pub explorer: super::connections::Explorer,
     pub confidence: ConfidenceFilter,
     /// `Some(module)` restricts the graph to one module.
     pub module: Option<String>,
@@ -242,9 +244,9 @@ mod tests {
     }
 
     #[test]
-    fn default_layout_is_force() {
-        assert_eq!(GraphUiState::default().layout, GraphLayout::Force);
-        assert_eq!(GraphLayout::default(), GraphLayout::Force);
+    fn default_layout_is_connections() {
+        assert_eq!(GraphUiState::default().layout, GraphLayout::Connections);
+        assert_eq!(GraphLayout::default(), GraphLayout::Connections);
     }
 
     #[test]

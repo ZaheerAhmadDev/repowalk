@@ -25,6 +25,8 @@
 //! needs instead of showing a `0` that would read as a result. An empty
 //! findings list is called out as "no findings", distinct from "no guardrails
 //! configured".
+mod review;
+pub(crate) use review::Review;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -120,6 +122,7 @@ impl CacheKey {
 /// Everything the panel reads, computed once per artifact and cached.
 #[derive(Clone)]
 struct Cache {
+    report: Arc<review::Report>,
     key: CacheKey,
     /// Pins the exact artifacts the key fingerprints. Without this, the bare
     /// `Arc` addresses could be reused by a NEW allocation (same address,
@@ -144,8 +147,12 @@ impl Cache {
         idx: &repowalk_core::model::Index,
         analysis: Option<&Analysis>,
         repo: Option<&Path>,
+        app: &App,
     ) -> Self {
-        let v1 = Arc::new(metrics::compute(idx));
+        let v1 = app
+            .cached_metrics
+            .clone()
+            .unwrap_or_else(|| Arc::new(metrics::compute(idx)));
         let v2 = analysis.map(|a| Arc::new(metrics::compute_v2(idx, a)));
         let module_files = Arc::new(if analysis.is_some() {
             module_files_map(idx)
@@ -165,6 +172,7 @@ impl Cache {
 
         Self {
             key,
+            report: Arc::new(review::Report::build(idx, analysis, &v1, app)),
             _pin: pin,
             v1,
             v2,
@@ -201,6 +209,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 &idx,
                 analysis.as_deref(),
                 repo.as_deref(),
+                app,
             );
             ui.ctx()
                 .data_mut(|d| d.insert_temp(cache_id, built.clone()));
@@ -208,19 +217,36 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
         }
     };
 
+    let full = app.workspace.page == crate::atlas::workspace::Page::Health;
+    if full && review::show(ui, app, &cache, &idx) {
+        return;
+    }
+    if !full && ui.button("Open full health report").clicked() {
+        app.workspace.page = crate::atlas::workspace::Page::Health;
+    }
     egui::ScrollArea::vertical()
-        .id_salt("health-scroll")
+        .id_salt(("health-scroll", full, app.health.section))
         .show(ui, |ui| {
-            overview(ui, &idx, &cache.v1);
-            theme::separator(ui);
-            guardrails(ui, app, &cache);
-            theme::separator(ui);
+            if !full {
+                overview(ui, &idx, &cache.v1);
+                theme::separator(ui);
+            }
+            if !full || app.health.section == 4 {
+                guardrails(ui, app, &cache);
+                if full {
+                    return;
+                }
+                theme::separator(ui);
+            }
             match &cache.v2 {
                 Some(v2) => {
                     complexity_table(ui, app, &cache.module_files, &v2.complexity_by_module);
                     theme::separator(ui);
                     god_files(ui, app, &v2.god_files);
                     theme::separator(ui);
+                    if full {
+                        return;
+                    }
                     hotspot_list(ui, app, &v2.hotspots);
                     theme::separator(ui);
                     unused_variables(ui, v2.unused_variables);

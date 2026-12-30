@@ -53,6 +53,7 @@ pub(super) struct Review {
     folder: String,
     map: bool,
     filtered: bool,
+    hunk: Option<usize>,
     show_history: bool,
     since_midnight: bool,
     loading_history: Option<Response<Vec<changes::Commit>>>,
@@ -88,6 +89,7 @@ impl Review {
             return;
         };
         self.current = i;
+        self.hunk = None;
         self.detail = None;
         self.loading_detail = Some(job(ui, move || c.detail(&root, i)));
     }
@@ -349,6 +351,7 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
     ui.weak("Compare refreshes disk changes. Unsaved editor buffers are excluded. Map links refer to the current project index.");
     ui.separator();
     let mut jump = None;
+    let mut open_line = None;
     if !c.changes.is_empty() {
         if let Some(detail) = poll(&mut state.loading_detail) {
             state.detail = Some(detail);
@@ -526,14 +529,73 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                     ui.checkbox(&mut state.filtered, "Changes and related calls only");
                 }
             });
+            let path = &c.changes[state.current].path;
+            if !d.effects.is_empty() {
+                egui::CollapsingHeader::new(format!("Review {} effect changes", d.effects.len())).default_open(true).show(ui,|ui|{
+                    ui.weak("Static comparison · up to 500 effects per version. Duplicate statements are omitted. Links open current indexed source.");
+                    ScrollArea::vertical().id_salt("review-effects").max_height(188.).show(ui,|ui|{
+                        for effect in &d.effects{
+                            ui.monospace(&effect.title);
+                            ui.columns(2,|cols|{
+                                cols[0].colored_label(t::warning(),format!("Before   {}",effect.previous));
+                                cols[1].colored_label(t::success(),format!("After   {}",effect.current));
+                            });
+                            if let Some(line)=effect.after.filter(|_|matches!(c.target,Target::Worktree)&&app.atlas.catalog.ids.contains_key(path)){
+                                if ui.small_button(format!("Inspect L{line}")).clicked(){open_line=Some((path.clone(),line))}
+                            }
+                            ui.separator();
+                        }
+                    });
+                });
+            }
             if state.map {
                 structure(ui, d, state.filtered);
             } else {
+                let starts: Vec<_> = d
+                    .patch
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, s)| s.starts_with("@@ ").then_some(i))
+                    .collect();
+                if starts.len() > 1 {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.selectable_value(&mut state.hunk, None, "All hunks");
+                        let n = state.hunk.unwrap_or(0);
+                        if ui
+                            .add_enabled(n > 0, egui::Button::new("Previous hunk"))
+                            .clicked()
+                        {
+                            state.hunk = Some(n - 1)
+                        }
+                        if let Some(i) = state.hunk {
+                            ui.label(format!("{} / {}", i + 1, starts.len()));
+                        }
+                        if ui
+                            .add_enabled(
+                                state.hunk.is_none() || n + 1 < starts.len(),
+                                egui::Button::new(if state.hunk.is_none() {
+                                    "First hunk"
+                                } else {
+                                    "Next hunk"
+                                }),
+                            )
+                            .clicked()
+                        {
+                            state.hunk = Some(state.hunk.map_or(0, |i| i + 1));
+                        }
+                    });
+                }
+                let patch = state
+                    .hunk
+                    .filter(|&i| i < starts.len())
+                    .map_or(d.patch.as_slice(), |i| {
+                        &d.patch[starts[i]..starts.get(i + 1).copied().unwrap_or(d.patch.len())]
+                    });
                 ScrollArea::both()
-                    .id_salt(("diff", state.current))
+                    .id_salt(("diff", state.current, state.hunk))
                     .max_height(420.)
-                    .show_rows(ui, 18., d.patch.len(), |ui, range| {
-                        for line in &d.patch[range] {
+                    .show_rows(ui, 18., patch.len(), |ui, range| {
+                        for line in &patch[range] {
                             let ink = match line.chars().next() {
                                 Some('+' | '-') => color(line.chars().next().unwrap()),
                                 Some('@') => t::info(),
@@ -549,6 +611,11 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         }
     } else {
         ui.label("No changes in this comparison.");
+    }
+    if let Some((file, line)) = open_line {
+        app.select(crate::app::Selection::File(file));
+        app.set_mode(crate::app::Mode::Text);
+        app.jump_line = Some(line);
     }
     if let Some(id) = mark {
         app.workspace.mark(id);

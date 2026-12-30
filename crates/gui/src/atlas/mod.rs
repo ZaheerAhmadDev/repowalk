@@ -6,6 +6,7 @@ pub mod evidence;
 pub mod inspector;
 mod review;
 mod runtime;
+mod spatial;
 pub mod workspace;
 pub use canvas::motif;
 mod data;
@@ -31,14 +32,14 @@ struct Location {
     camera: canvas::Camera,
     drill: bool,
     section: usize,
+    panel: usize,
     filter: Filter,
 }
 #[derive(Default)]
 pub struct Atlas {
     pub catalog: Arc<Catalog>,
+    spatial: spatial::Map,
     current: usize,
-    previous: Vec<Location>,
-    forward: Vec<Location>,
     camera: canvas::Camera,
     drill: bool,
     pub expanded: bool,
@@ -47,12 +48,17 @@ pub struct Atlas {
     impact: Option<data::Impact>,
     section: usize,
     panel: usize,
-    runtime: runtime::Runtime,
+    pub(crate) runtime: runtime::Runtime,
     pub finder: evidence::Finder,
     pub assistant: assistant::Assistant,
 }
 
 impl Atlas {
+    pub(crate) fn runtime_controls(&mut self, ui: &mut Ui, idx: &Arc<Index>) {
+        if self.runtime.controls(ui, idx, &self.catalog) {
+            self.cached = None;
+        }
+    }
     pub fn new(catalog: Catalog) -> Self {
         Self {
             current: catalog.start,
@@ -67,32 +73,26 @@ impl Atlas {
             camera: self.camera,
             drill: self.drill,
             section: self.section,
+            panel: self.panel,
             filter: self.filter,
         }
     }
-    fn history(&mut self, forward: bool) {
-        let saved = self.location();
-        let (from, to) = if forward {
-            (&mut self.forward, &mut self.previous)
-        } else {
-            (&mut self.previous, &mut self.forward)
-        };
-        if let Some(loc) = from.pop() {
-            to.push(saved);
-            self.current = loc.id;
-            self.camera = loc.camera;
-            self.drill = loc.drill;
-            self.section = loc.section;
-            self.filter = loc.filter;
-        }
+    fn restore_location(&mut self, loc: Location) {
+        self.current = loc.id;
+        self.camera = loc.camera;
+        self.drill = loc.drill;
+        self.section = loc.section;
+        self.panel = loc.panel;
+        self.filter = loc.filter;
+        self.impact = None;
     }
     fn go(&mut self, id: usize) {
         if id != self.current {
-            if self.previous.len() == 100 {
-                self.previous.remove(0);
+            if let Some((old, filter, view)) = &self.cached {
+                if *old == self.current && *filter == self.filter {
+                    self.spatial.follow(*old, id, view);
+                }
             }
-            self.forward.clear();
-            self.previous.push(self.location());
             self.camera = Default::default();
             self.drill = false;
             self.current = id;
@@ -200,12 +200,19 @@ pub fn sidebar(ui: &mut Ui, app: &mut App) {
             x += w;
         }
         ui.horizontal_wrapped(|ui| {
-            for (lang, count) in &m.langs {
+            for (lang, count) in m.langs.iter().take(3) {
                 ui.label(
                     RichText::new(format!("{lang}  {count}"))
                         .small()
                         .color(t::module_color(lang)),
                 );
+            }
+            if m.langs.len() > 3 {
+                ui.menu_button(format!("+{} more", m.langs.len() - 3), |ui| {
+                    for (lang, n) in m.langs.iter().skip(3) {
+                        ui.label(format!("{lang}  {n}"));
+                    }
+                });
             }
         });
     }
@@ -360,16 +367,6 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         .id_salt("atlas-path")
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(!a.previous.is_empty(), egui::Button::new("Back"))
-                    .on_hover_text("Back")
-                    .clicked()
-                {
-                    a.history(false);
-                }
-                if !a.forward.is_empty() && ui.button("Forward").clicked() {
-                    a.history(true);
-                }
                 for &part in path.iter().rev() {
                     if part != 0 {
                         ui.weak("/");
@@ -409,12 +406,15 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             if ui.button("Open source").clicked() {
                 action = Some(Mode::Text);
             }
-            if ui.button("Read file").clicked() {
-                action = Some(Mode::Read);
-            }
-            if !narrow && ui.button("Focus in graph").clicked() {
-                action = Some(Mode::Graph);
-            }
+            let mut links = |ui: &mut Ui| {
+                if ui.button("Read file").clicked() {
+                    action = Some(Mode::Read);
+                }
+                if ui.button("Focus in graph").clicked() {
+                    action = Some(Mode::Graph);
+                }
+            };
+            if narrow { ui.menu_button("More", &mut links); } else {links(ui);}
         }
         if ui
             .add(
@@ -427,21 +427,28 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             a.assistant.prepare(&c, &idx, a.current, &view);
         }
     });
+    let inspector = app.workspace.inspector && id != 0;
     let previous_scale = a.camera.scale;
     if id != 0 {
+        egui::Frame::new().fill(t::surface_e0()).corner_radius(t::CORNER_MD).stroke((1.,t::border_strong())).inner_margin(t::space_1()).show(ui,|ui|{
+        ui.set_min_width(ui.available_width());
         ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x=t::space_1();
+            if narrow {ui.spacing_mut().button_padding.x=t::space_1();}
             ui.selectable_value(&mut a.filter.kind, None, "All links");
             ui.selectable_value(&mut a.filter.kind, Some(EdgeKind::Call), "Calls");
             ui.selectable_value(&mut a.filter.kind, Some(EdgeKind::Import), "Imports");
             ui.separator();
             ui.checkbox(&mut a.filter.exact, "Exact only");
-            ui.checkbox(&mut a.filter.grouped, "Group by component")
+            ui.checkbox(&mut a.filter.grouped, if narrow {"Group"}else{"Group by component"})
                 .on_hover_text("Bundle external links by package manifest or top folder. This is a directory heuristic. Evidence retains individual sites.");
-            a.camera.controls(ui);
+            ui.separator();
+            if inspector {a.spatial.controls(ui);} else {a.camera.controls(ui);}
             if a.runtime.controls(ui, &idx, &c) {
+                a.spatial=Default::default();
                 a.cached = None;
             }
-        });
+        });});
     }
     if a.current != id {
         ui.ctx().request_repaint();
@@ -513,7 +520,12 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 egui::Label::new(RichText::new(description).color(t::text_secondary())).truncate(),
             );
         }
-        match canvas::draw(ui, &c, id, &v, &mut a.camera, a.expanded) {
+        let pick = if inspector {
+            a.spatial.draw(ui, &c, id, &v, a.filter, a.expanded)
+        } else {
+            canvas::draw(ui, &c, id, &v, &mut a.camera, a.expanded)
+        };
+        match pick {
             Some(canvas::Pick::Inside) => a.drill = !a.drill,
             Some(canvas::Pick::Inspect) => {
                 a.expanded = false;
@@ -524,7 +536,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             None => (),
         }
     }
-    if (previous_scale < 1.6) != (a.camera.scale < 1.6) {
+    if !inspector && (previous_scale < 1.6) != (a.camera.scale < 1.6) {
         a.drill = a.camera.scale >= 1.6;
         ui.ctx().request_repaint();
     }
@@ -734,15 +746,17 @@ mod history_tests {
         a.drill = true;
         a.filter.exact = true;
         a.section = 4;
+        let back = a.location();
         a.go(1);
         a.filter.exact = false;
         assert_eq!(a.camera.scale, 1.);
         assert!(!a.drill);
-        a.history(false);
+        let forward = a.location();
+        a.restore_location(back);
         assert!(a.filter.exact);
         assert!(a.drill);
         assert_eq!((a.current, a.section, a.camera.scale), (0, 4, 1.8));
-        a.history(true);
+        a.restore_location(forward);
         assert!(!a.filter.exact);
         assert_eq!((a.current, a.section, a.camera.scale), (1, 0, 1.));
     }

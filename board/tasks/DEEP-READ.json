@@ -1,0 +1,26 @@
+{
+  "id": "DEEP-READ",
+  "title": "Deep Read — from repository to expression",
+  "status": "done",
+  "assignee": "Codex",
+  "description": "Implement docs/deep-read/PLAN.md across core, gui, CLI and docs. Track tests and remaining gates in HANDOFF.md.",
+  "artifacts": [
+    "docs/deep-read/PLAN.md",
+    "docs/deep-read/HANDOFF.md",
+    "docs/deep-read/README.md",
+    "docs/deep-read/VALIDATION.md",
+    "docs/deep-read/concept.html",
+    "docs/deep-read/reader.png",
+    "crates/core/src/reader",
+    "crates/gui/src/text/reader",
+    "crates/core/examples/bench_reader.rs",
+    "crates/gui/src/shell_probe.rs",
+    "skills/repowalk/deep-read/SKILL.md"
+  ],
+  "verification": [
+    "cargo fmt --all --check",
+    "cargo test --workspace --locked",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo test --release --locked -p repowalk-gui deep_read_frame_profile -- --ignored --nocapture"
+  ]
+}

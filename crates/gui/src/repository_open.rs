@@ -4,6 +4,36 @@ use repowalk_core::{analysis::Analysis, learn, model::Index, pipeline};
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc, Mutex};
 
+/// Resolve a checkout or linked worktree without executing Git or changing branches.
+pub(super) fn git_root(path: &Path) -> Option<PathBuf> {
+    let dir = path.canonicalize().ok()?;
+    dir.ancestors()
+        .find(|root| {
+            let marker = root.join(".git");
+            marker.is_dir()
+                || (marker.is_file()
+                    && std::fs::File::open(marker).is_ok_and(|mut file| {
+                        let mut header = [0; 8];
+                        std::io::Read::read_exact(&mut file, &mut header).is_ok()
+                            && &header == b"gitdir: "
+                    }))
+        })
+        .map(Path::to_owned)
+}
+
+#[test]
+fn git_tree_uses_nearest_root_including_worktrees() {
+    let root = std::env::temp_dir().join(format!("repowalk-roots-{}", std::process::id()));
+    let child = root.join("work/src");
+    std::fs::create_dir_all(&child).unwrap();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    assert_eq!(git_root(&child), root.canonicalize().ok());
+    std::fs::write(root.join("work/.git"), "gitdir: ../.git/worktrees/work").unwrap();
+    assert_eq!(git_root(&child), root.join("work").canonicalize().ok());
+    assert_eq!(git_root(&child.join("missing")), None);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 pub(super) struct LearnedRepository {
     pub index: Index,
     pub catalog: crate::atlas::Catalog,
@@ -40,6 +70,7 @@ enum OpenState {
 
 pub(super) struct RepositoryOpen {
     state: OpenState,
+    pub(super) git_tree: bool,
     folder_pick: Option<mpsc::Receiver<Option<PathBuf>>>,
     ctx: egui::Context,
 }
@@ -54,19 +85,25 @@ impl RepositoryOpen {
     pub fn new(ctx: egui::Context) -> Self {
         Self {
             state: OpenState::Idle,
+            git_tree: false,
             folder_pick: None,
             ctx,
         }
     }
 
-    pub fn browse(&mut self) {
+    pub fn browse(&mut self, git_tree: bool) {
         let Some(sender) = self.begin_folder_pick() else {
             return;
         };
+        self.git_tree = git_tree;
         let ctx = self.ctx.clone();
         std::thread::spawn(move || {
             let path = rfd::FileDialog::new()
-                .set_title("Open a codebase folder")
+                .set_title(if git_tree {
+                    "Choose a folder inside a local Git working tree"
+                } else {
+                    "Open a codebase folder"
+                })
                 .pick_folder();
             let _ = sender.send(path);
             ctx.request_repaint();

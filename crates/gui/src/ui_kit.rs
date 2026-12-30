@@ -46,14 +46,22 @@ pub fn tab_strip<T: PartialEq + Copy>(
     tabs: &[(T, &str)],
 ) -> Option<T> {
     let mut picked = None;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::space_3();
-        for (tab, label) in tabs {
-            if ui.selectable_label(*tab == current, *label).clicked() {
-                picked = Some(*tab);
-            }
-        }
-    });
+    egui::Frame::new()
+        .fill(theme::surface_e0())
+        .stroke(egui::Stroke::new(1., theme::border_strong()))
+        .corner_radius(theme::CORNER_MD)
+        .inner_margin(theme::space_1())
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = theme::space_1();
+                for (tab, label) in tabs {
+                    if ui.selectable_label(*tab == current, *label).clicked() {
+                        picked = Some(*tab);
+                    }
+                }
+            });
+        });
     picked
 }
 

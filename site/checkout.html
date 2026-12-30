@@ -94,6 +94,10 @@
       <article id="lab" class="block">
         <div class="eyebrow">Follow along</div>
         <h2>Run the checkout lab</h2>
+        <p>
+          <a href="index.html#install">Download RepoWalk for your desktop</a> to follow the video.
+          The commands below build from source and use the resulting executable paths.
+        </p>
         <h3>1. Prepare the lab</h3>
         <p>
           Use a Bash terminal with Git, Rust 1.95+, Python 3, pip and venv.
@@ -103,7 +107,7 @@
         <div class="snippet">
           <pre><code>git clone https://github.com/hassanraza-ai/repowalk.git
 cd repowalk
-cargo build --release -p repowalk-gui
+cargo build --locked --release -p repowalk-gui
 python3 scripts/tutorial_demo.py ../checkout-demo
 python3 -m venv ../rw-env
 source ../rw-env/bin/activate

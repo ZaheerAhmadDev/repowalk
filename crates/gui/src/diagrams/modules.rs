@@ -33,8 +33,8 @@ struct DepFilter {
 }
 
 // ── Geometry: fixed node size, layered grid → deterministic layout ──────────
-const NODE_W: f32 = 184.0;
-const NODE_H: f32 = 48.0;
+const NODE_W: f32 = 220.0;
+const NODE_H: f32 = 56.0;
 const GAP_X: f32 = 64.0;
 const GAP_Y: f32 = 18.0;
 const TEXT_CHARS: usize = 26;
@@ -319,17 +319,11 @@ fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
     });
 }
 
-fn header(
-    ui: &mut egui::Ui,
-    lay: &ModuleLayout,
-    edge_count: usize,
-    cycles: &[Vec<String>],
-    reset: &mut bool,
-) {
-    ui.horizontal(|ui| {
+fn header(ui: &mut egui::Ui, lay: &ModuleLayout, edge_count: usize, cycles: &[Vec<String>]) {
+    ui.horizontal_wrapped(|ui| {
         ui.label(
             egui::RichText::new(format!(
-                "{} node(s) · {} edge(s) · {} layer(s)",
+                "{} nodes · {} links · {} layers",
                 lay.total, edge_count, lay.layers
             ))
             .size(theme::FONT_SMALL)
@@ -347,7 +341,7 @@ fn header(
         }
         if !cycles.is_empty() {
             let label = ui.label(
-                egui::RichText::new(format!("⟳ {} cycle(s)", cycles.len()))
+                egui::RichText::new(format!("Cycles  {}", cycles.len()))
                     .size(theme::FONT_SMALL)
                     .color(theme::danger()),
             );
@@ -359,29 +353,9 @@ fn header(
                 .join("\n");
             label.on_hover_text(detail);
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .button("Reset")
-                .on_hover_text(
-                    "put every node back on the deterministic layout \
-                     (double-click on empty canvas does the same)",
-                )
-                .clicked()
-            {
-                *reset = true;
-            }
-            if ui.available_width() > 560.0 {
-                ui.label(
-                    egui::RichText::new(
-                        "box = one module (a folder of the repo) · \
-                         arrows crossing boxes = imports between modules (labelled ×N) · \
-                         tree faint · ⟳ = cycle · wheel zoom · drag pan · drag box move",
-                    )
-                    .size(theme::FONT_SMALL)
-                    .color(theme::text_muted()),
-                );
-            }
-        });
+        ui.weak("Arrows show imports").on_hover_text(
+            "Faint lines connect parents and children. Hover a module to follow its imports.",
+        );
     });
     theme::separator(ui);
 }
@@ -465,13 +439,17 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     );
     let cycles = repowalk_core::modules::cycles(&nodes, &edges);
     let cycle_ids = cycle_ids(&cycles);
+    let groups: BTreeMap<_, _> = cycles
+        .iter()
+        .enumerate()
+        .flat_map(|(i, group)| group.iter().map(move |id| (id, i)))
+        .collect();
     let lay = layout(&nodes, &edges);
     let parent = parent_map(&edges);
     let selected_file = match &app.selection {
         Some(Selection::File(path)) => Some(path.clone()),
         _ => None,
     };
-    let mut reset_requested = false;
 
     header(
         ui,
@@ -484,7 +462,6 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             .filter(|e| e.kind == ModuleEdgeKind::Import)
             .count(),
         &cycles,
-        &mut reset_requested,
     );
 
     // box id → position in `lay.boxes` / the placed screen-rect list below.
@@ -503,16 +480,14 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             // scrolling inside the canvas, so the plain wheel is free to zoom
             // about the cursor (nodes here sit in fixed depth columns, so a
             // scroll bar said nothing that a pan drag does not say better).
+            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
+            let mut state = interact::CanvasState::load(ui.ctx(), key);
+
+            let camera = interact::toolbar(ui, &state);
             let (rect, resp) =
                 ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
             let painter = ui.painter_at(rect);
             let origin = rect.min;
-            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
-            let mut state = interact::CanvasState::load(ui.ctx(), key);
-            if reset_requested {
-                state.reset();
-            }
-            let s = state.layer.scale;
 
             // Base depth-layer items for the interact layer; user drags/pan/
             // zoom apply strictly on top of the deterministic `layout`.
@@ -521,10 +496,11 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 .iter()
                 .map(|b| (b.id.clone(), Rect::from_min_size(b.pos, b.size)))
                 .collect();
-            let (hovered, actions) = interact::frame(&resp, &mut state, &items);
+            let (hovered, actions) = interact::frame(&resp, &mut state, &items, camera);
             if actions.double_clicked_empty {
                 state.reset();
             }
+            let s = state.layer.scale;
             let placed: Vec<Rect> = lay
                 .boxes
                 .iter()
@@ -565,17 +541,31 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 else {
                     continue;
                 };
-                let in_cycle = cycle_ids.contains(&e.from) && cycle_ids.contains(&e.to);
-                let color = if in_cycle {
+                let in_cycle = groups
+                    .get(&e.from)
+                    .is_some_and(|g| Some(g) == groups.get(&e.to));
+                let active = hovered.as_ref() == Some(&e.from) || hovered.as_ref() == Some(&e.to);
+                let color = if hovered.is_some() && !active {
+                    theme::dim_alpha(44)
+                } else if active {
+                    theme::accent()
+                } else if in_cycle {
                     theme::danger()
                 } else {
                     theme::with_alpha(theme::info(), 170)
                 };
                 let stroke = Stroke::new(if in_cycle { 1.8 } else { 1.2 }, color);
-                let pa = placed[a].center();
-                let pb = placed[b].center();
+                let Some((pa, pb)) = super::motion::ports(placed[a], placed[b]) else {
+                    continue;
+                };
                 painter.line_segment([pa, pb], stroke);
                 arrow_head(&painter, pa, pb, stroke);
+                if active && !state.is_dragging() {
+                    super::motion::signal(&painter, &[pa, pb], color);
+                }
+                if !active && (s < 0.65 || e.count < 2 || hovered.is_some()) {
+                    continue;
+                }
                 let mid = pa + (pb - pa) * 0.5;
                 painter.text(
                     mid,
@@ -623,24 +613,27 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     egui::StrokeKind::Middle,
                 );
 
-                let pad = Vec2::new(theme::space_2() * s, (theme::space_1() + 1.0) * s);
+                if s < 0.55 || !brect.intersects(rect) {
+                    continue;
+                }
+                let painter = painter.with_clip_rect(painter.clip_rect().intersect(brect));
+                let pad = Vec2::new(theme::space_2() * s, theme::space_2() * s);
                 painter.text(
                     brect.min + pad,
                     Align2::LEFT_TOP,
-                    elide(&b.id, TEXT_CHARS),
+                    elide(&b.id, if in_cycle { TEXT_CHARS - 3 } else { TEXT_CHARS }),
                     font(theme::FONT_SMALL * s, true),
                     title_color,
                 );
                 painter.text(
-                    brect.right_top()
-                        + Vec2::new(-theme::space_2() * s, (theme::space_1() + 1.0) * s),
+                    brect.right_top() + Vec2::new(-theme::space_2() * s, 28. * s),
                     Align2::RIGHT_TOP,
                     kind_label(b.kind),
                     font(theme::FONT_SMALL * s, false),
                     group_color,
                 );
                 painter.text(
-                    brect.min + Vec2::new(theme::space_2() * s, 20.0 * s),
+                    brect.min + Vec2::new(theme::space_2() * s, 28.0 * s),
                     Align2::LEFT_TOP,
                     format!("{} loc · {} sym", b.loc, b.symbols),
                     font(theme::FONT_SMALL * s, false),
@@ -648,8 +641,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 );
                 if in_cycle {
                     painter.text(
-                        brect.right_bottom()
-                            + Vec2::new(-theme::space_2() * s, -(theme::space_1() + 1.0) * s),
+                        brect.right_top() + Vec2::new(-theme::space_2() * s, theme::space_1() * s),
                         Align2::RIGHT_BOTTOM,
                         "⟳",
                         font(theme::FONT_BODY * s, false),

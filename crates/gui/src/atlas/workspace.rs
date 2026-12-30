@@ -8,6 +8,7 @@ use std::{
     path::Path,
 };
 
+pub mod history;
 const STORAGE: &str = "workspace-v1";
 #[derive(Default, Clone, Copy, PartialEq, Debug, Eq, Serialize, Deserialize)]
 pub enum Page {
@@ -21,6 +22,8 @@ pub enum Page {
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 struct Journal {
+    #[serde(default)]
+    stops: Vec<crate::text::reader::trail::Mark>,
     #[serde(default)]
     reviewed: Option<String>,
     #[serde(default)]
@@ -115,6 +118,7 @@ impl Bookmark {
 
 #[derive(Default)]
 pub struct Workspace {
+    pub(super) history: history::History,
     pub page: Page,
     pub(super) review: super::review::Review,
     projects: BTreeMap<String, Journal>,
@@ -135,8 +139,11 @@ impl Workspace {
             ..Default::default()
         }
     }
+
     pub fn preview_reset(&mut self) {
+        let tab = self.preview.tab;
         self.preview = Default::default();
+        self.preview.tab = tab;
     }
     pub fn save(&self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, STORAGE, &self.projects);
@@ -170,7 +177,7 @@ impl Workspace {
         self.inspector = state.inspector;
         if let Some(id) = state.map.resolve(&atlas.catalog) {
             state.map.apply(atlas, id);
-            atlas.previous.clear();
+            self.history = Default::default();
         } else {
             self.inspector = false;
             self.unavailable = true;
@@ -178,6 +185,7 @@ impl Workspace {
     }
 
     pub fn switch(&mut self, root: &Path) {
+        self.history = Default::default();
         self.unavailable = false;
         self.review = Default::default();
         self.root = root
@@ -190,12 +198,17 @@ impl Workspace {
         self.inspector = false;
         self.preview = Default::default();
     }
+    pub(crate) fn stops(&mut self) -> &mut Vec<crate::text::reader::trail::Mark> {
+        &mut self.journal().stops
+    }
     fn journal(&mut self) -> &mut Journal {
         self.projects.entry(self.root.clone()).or_default()
     }
 }
 
 pub fn navigation(ui: &mut Ui, app: &mut App) {
+    history::controls(ui, app);
+    ui.separator();
     for (page, label) in [
         (Page::Overview, "Overview"),
         (Page::Explore, "Explore"),
@@ -296,17 +309,17 @@ pub(super) fn start_tour(app: &mut App) {
 }
 
 fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(10.);
-    ui.label(RichText::new(title).strong().size(17.));
+    ui.add_space(t::space_3());
+    ui.label(RichText::new(title).strong().size(t::FONT_HEADING));
     ui.add_space(3.);
 }
 
 fn card(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
     egui::Frame::new()
-        .fill(t::surface_e2())
-        .stroke((1., t::border_subtle()))
-        .corner_radius(10)
-        .inner_margin(16.)
+        .fill(t::surface_e0())
+        .stroke((1., t::border_strong()))
+        .corner_radius(t::CORNER_MD)
+        .inner_margin(t::space_4())
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             body(ui);
@@ -319,13 +332,18 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
         return;
     };
     ui.label(RichText::new(name(app)).size(30.).strong());
-    ui.weak(format!(
-        "{} files    /    {} symbols    /    {} lines    /    {} entry points",
-        idx.files.len(),
-        idx.symbols.len(),
-        m.total_loc,
-        m.entrypoints.len()
-    ));
+    ui.horizontal_wrapped(|ui| {
+        for (label, count) in [
+            ("Files", idx.files.len()),
+            ("Symbols", idx.symbols.len()),
+            ("Lines", m.total_loc),
+            ("Entry points", m.entrypoints.len()),
+        ] {
+            ui.strong(count.to_string());
+            ui.colored_label(t::text_secondary(), label);
+            ui.add_space(t::space_3());
+        }
+    });
     if idx.files.is_empty() || c.nodes.len() < 2 {
         ui.label("No supported source found. Open a folder with Rust, Python, Go, JavaScript or TypeScript files.");
         if ui.button("Choose folder").clicked() {
@@ -351,11 +369,10 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
             .children
             .iter()
             .filter_map(|&id| match c.nodes[id].kind {
-                Kind::Symbol(i) => idx.symbols[i]
-                    .doc
-                    .lines()
-                    .next()
-                    .filter(|s| !s.trim().is_empty()),
+                Kind::Symbol(i) => {
+                    let doc = idx.symbols[i].doc.trim();
+                    (!doc.is_empty()).then_some(doc)
+                }
                 _ => None,
             })
             .next();
@@ -368,12 +385,19 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
                 source = Some((path.as_str(), Some(*line)));
             }
         } else if let Some(sentence) = purpose {
-            ui.label(format!(
-                "Source note     {}",
-                sentence.chars().take(180).collect::<String>()
-            ));
-        } else {
-            ui.weak("Project purpose unknown. Start with the indexed relationships below.");
+            let note = sentence
+                .split_whitespace()
+                .take(50)
+                .collect::<Vec<_>>()
+                .join(" ");
+            let end = note.find(". ").map_or(note.len(), |i| i + 1);
+            let snippet: String = note[..end].chars().take(180).collect();
+            let suffix = if snippet.ends_with(['.', '?', '!']) {
+                ""
+            } else {
+                "…"
+            };
+            ui.label(format!("{snippet}{suffix}"));
         }
         ui.weak(if m.entrypoints.is_empty() {
             "No declared entry point found. This file was selected by connectivity."
@@ -381,7 +405,14 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
             "Suggested starting file based on entry points and indexed links."
         });
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Explore dependencies").clicked() {
+            if ui
+                .add(
+                    egui::Button::new("Explore dependencies")
+                        .fill(t::surface_selected())
+                        .stroke((1., t::accent())),
+                )
+                .clicked()
+            {
                 jump(app, c.start);
             }
             if ui.button("Guided tour").clicked() {
@@ -496,12 +527,12 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
     };
     if ui.available_width() > 860. {
         ui.columns(2, |cols| {
-            components(&mut cols[0]);
-            links(&mut cols[1]);
+            card(&mut cols[0], &mut components);
+            card(&mut cols[1], &mut links);
         });
     } else {
-        components(ui);
-        links(ui);
+        card(ui, &mut components);
+        card(ui, &mut links);
     }
     section(ui, "Suggested first read");
     for (i, item) in c.tour.iter().take(4).enumerate() {
@@ -550,6 +581,14 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
 }
 
 fn saved(ui: &mut Ui, app: &mut App, idx: &Index) {
+    ui.heading("Reading trail");
+    if let Some(stop) =
+        crate::text::reader::trail::list(ui, app.workspace.stops(), idx, app.repo.as_deref())
+    {
+        stop.open(app);
+        return;
+    }
+    ui.separator();
     let c = app.atlas.catalog.clone();
     let j = app.workspace.journal();
     ui.heading("Saved maps");
@@ -690,7 +729,7 @@ mod tests {
         assert_eq!(moved.current, moved.catalog.ids["a.py:5"]);
         assert_eq!(moved.section, 5);
         assert_eq!(moved.panel, 1);
-        assert!(moved.filter.exact && w.inspector && moved.previous.is_empty());
+        assert!(moved.filter.exact && w.inspector && w.history.is_empty());
         assert_eq!(w.page, Page::Saved);
         assert_eq!(moved.camera.scale, 1.45);
         for lines in [vec![5, 30], vec![]] {

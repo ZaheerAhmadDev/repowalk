@@ -1,0 +1,20 @@
+name: Desktop packages
+on:
+  workflow_dispatch:
+  push:
+    branches: ['packages/**']
+    tags: ["desktop-v*"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, windows-2025]
+    uses: ./.github/workflows/desktop-platform.yml
+    with:
+      runner: ${{ matrix.runner }}
+  mac:
+    uses: ./.github/workflows/universal-mac.yml

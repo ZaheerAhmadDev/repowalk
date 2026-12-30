@@ -190,7 +190,6 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
         return;
     };
 
-    let mut reset_requested = false;
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(theme::space_3() as i8, 0))
         .show(ui, |ui| {
@@ -201,19 +200,6 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
                     count_dirs(&explorer::build(&idx.files)),
                     idx.files.len(),
                 ));
-                if ui
-                    .button(
-                        egui::RichText::new("Reset")
-                            .size(theme::FONT_SMALL)
-                            .color(theme::text_secondary()),
-                    )
-                    .on_hover_text(
-                        "Restore the canonical layout (double-click empty canvas also works)",
-                    )
-                    .clicked()
-                {
-                    reset_requested = true;
-                }
             });
         });
     ui.add_space(theme::space_2());
@@ -247,12 +233,12 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
 
     // No ScrollArea (B5-02): pan — dragging empty canvas — replaced scrolling
     // inside the canvas, so the plain wheel is free to zoom about the cursor.
-    let (resp, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
     let state_id = interact::canvas_key(STATE_ID, app.index.as_deref());
     let mut state = interact::CanvasState::load(ui.ctx(), state_id);
-    if reset_requested {
-        state.reset();
-    }
+
+    let camera = interact::toolbar(ui, &state);
+    let (resp, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
+
     let origin = resp.rect.min.to_vec2();
     painter.rect_filled(
         resp.rect,
@@ -262,7 +248,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
 
     let items: Vec<(String, egui::Rect)> =
         lay.boxes.iter().map(|b| (b.id.clone(), b.rect)).collect();
-    let (hovered_id, actions) = interact::frame(&resp, &mut state, &items);
+    let (hovered_id, actions) = interact::frame(&resp, &mut state, &items, camera);
     if actions.double_clicked_empty {
         state.reset();
     }
@@ -276,20 +262,48 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
         })
         .collect();
 
-    // Containment edges first (faint open lines), behind the nodes.
-    for (a, b) in &lay.edges {
-        painter.line_segment(
-            [placed[*a].center(), placed[*b].center()],
-            egui::Stroke::new(1.0, theme::with_alpha(theme::text_muted(), 60)),
-        );
+    // Route containment through the gutter, with a highlighted path
+    // for the hovered child or folder. Reversed drags still join near edges.
+    let mut related = std::collections::BTreeSet::new();
+    let focus = lay
+        .boxes
+        .iter()
+        .position(|b| Some(&b.id) == hovered_id.as_ref());
+    for &(a, b) in &lay.edges {
+        let selected = Some(a) == focus || Some(b) == focus;
+        if selected {
+            related.insert(a);
+            related.insert(b);
+        }
+        let (from, to) = if placed[a].center().x <= placed[b].center().x {
+            (placed[a].right_center(), placed[b].left_center())
+        } else {
+            (placed[a].left_center(), placed[b].right_center())
+        };
+        let mid = (from.x + to.x) * 0.5;
+        let stroke = if selected {
+            egui::Stroke::new(1.8, theme::accent())
+        } else {
+            egui::Stroke::new(1., theme::border_strong())
+        };
+        let path = [from, egui::pos2(mid, from.y), egui::pos2(mid, to.y), to];
+        painter.add(egui::Shape::line(path.to_vec(), stroke));
+        if selected && !state.is_dragging() {
+            super::motion::signal(&painter, &path, theme::accent());
+        }
     }
 
     // Nodes on top.
-    let small = egui::FontId::new(theme::FONT_SMALL, egui::FontFamily::Proportional);
+    let scale = state.layer.scale;
+    let small = egui::FontId::new(theme::FONT_SMALL * scale, egui::FontFamily::Proportional);
     for (i, b) in lay.boxes.iter().enumerate() {
         let rect = placed[i];
-        let hovered = hovered_id.as_deref() == Some(b.id.as_str());
+        if !rect.intersects(resp.rect) {
+            continue;
+        }
+        let hovered = related.contains(&i) || hovered_id.as_deref() == Some(b.id.as_str());
         let fill = match b.kind {
+            Kind::Dir => theme::surface_selected(),
             Kind::File if b.entrypoint => theme::accent_subtle(38),
             _ => theme::surface_e1(),
         };
@@ -311,13 +325,18 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
             Kind::Dir => theme::text_primary(),
             Kind::File => theme::text_secondary(),
         };
-        painter.text(
-            egui::pos2(rect.left() + 6.0, rect.center().y),
-            egui::Align2::LEFT_CENTER,
-            &b.label,
-            small.clone(),
-            color,
-        );
+        if scale < 0.56 {
+            continue;
+        }
+        painter
+            .with_clip_rect(painter.clip_rect().intersect(rect))
+            .text(
+                egui::pos2(rect.left() + 6.0 * scale, rect.center().y),
+                egui::Align2::LEFT_CENTER,
+                &b.label,
+                small.clone(),
+                color,
+            );
     }
 
     // A clicked file node opens through the one selection path; directory
@@ -342,8 +361,8 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut crate::app::App) {
             }
         }
         Some(id) => format!(
-            "folder {}/ — the files inside sit below it\ndrag to move the folder",
-            id.trim_start_matches('d')
+            "folder {}/ — hover to highlight direct children\ndrag to move the folder",
+            &id[1..]
         ),
         None => "each box = a real folder or file on disk · drag empty canvas to pan · \
                  wheel to zoom · double-click to reset"

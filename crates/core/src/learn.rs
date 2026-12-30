@@ -78,7 +78,8 @@ const STAMP_VERSION: u32 = 3;
 /// `0`), so it is a miss and the repo is re-analyzed once.
 /// Revision 4 canonicalizes mixed-language output and invalidates stale type links.
 /// Revision 5 counts bare JS/TS initializer identifiers as reads.
-pub const LEARN_REVISION: u32 = 5;
+/// Revision 6 keeps Rust receiver evidence when target definitions move.
+pub const LEARN_REVISION: u32 = 6;
 
 /// Progress event for the UI (F1). `done`/`total` are per-phase: `done` starts
 /// at 0 and ends at `total` for every phase. The four counts are running
@@ -108,6 +109,8 @@ struct Stamp {
 /// The `.repowalk/analysis-stamps.json` payload.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct StampFile {
+    #[serde(default)]
+    receivers: BTreeMap<String, Vec<crate::reader::rust::Hint>>,
     version: u32,
     /// Producer revision ([`LEARN_REVISION`]) that wrote this sidecar. Pre-revision
     /// sidecars lack the field ⇒ serde default `0`, which never matches the
@@ -216,10 +219,11 @@ pub fn learn_cancellable(
     // Stamps are only trusted when the artifact they describe actually loaded.
     // An empty `old_stamps` makes every comparison below a difference, which is
     // exactly "re-analyze every analyzable file".
-    let old_stamps: BTreeMap<String, Stamp> = match &cached {
-        Some(_) => load_stamps(root).map(|s| s.stamps).unwrap_or_default(),
-        None => BTreeMap::new(),
-    };
+    let (old_stamps, mut receivers) = cached
+        .as_ref()
+        .and_then(|_| load_stamps(root))
+        .map(|s| (s.stamps, s.receivers))
+        .unwrap_or_default();
 
     // A file is "stale" — its cached entries must be dropped — when it
     // changed, or when it is not analyzable any more (e.g. extension swap).
@@ -273,7 +277,9 @@ pub fn learn_cancellable(
             .type_edges
             .iter()
             .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit)
-            && (!stale.is_empty() || old_stamps.len() != current.len())
+            // Unanalyzable files are always stale, even on an unchanged tree.
+            // Compare file stamps to distinguish that from an actual edit.
+            && old_stamps != current
         {
             stale.extend(
                 files
@@ -299,6 +305,7 @@ pub fn learn_cancellable(
     // the current `ANALYSIS_VERSION`, and every section is filled by the full
     // re-analysis above, so the persisted artifact can never be a partially
     // filled one.
+    receivers.retain(|file, _| current.contains_key(file) && !stale.contains(file));
     let mut analysis = Analysis::new();
     if let Some(old) = cached {
         let keep = |file: &str| current.contains_key(file) && !stale.contains(file);
@@ -364,7 +371,11 @@ pub fn learn_cancellable(
             known.insert(name, id);
         }
         if lang == crate::analyze::Lang::Rust {
-            crate::analyze::rust::append(&f.path, &source, symbols, &mut analysis, &mut known);
+            let hints =
+                crate::analyze::rust::append(&f.path, &source, symbols, &mut analysis, &mut known);
+            if !hints.is_empty() {
+                receivers.insert(f.path.clone(), hints);
+            }
         } else {
             let mut local = Analysis::new();
             crate::analyze::analyze(&f.path, lang, &source, symbols, &mut local);
@@ -379,7 +390,8 @@ pub fn learn_cancellable(
     }
 
     check()?;
-    if total > 0 {
+    if total > 0 || old_stamps.len() != current.len() {
+        crate::reader::rust::rebind(&idx, &mut analysis, &receivers);
         crate::analyze::rust::sort_analysis(&mut analysis);
     }
     // ---- modules (repo-level, deterministic) ------------------------------
@@ -396,6 +408,7 @@ pub fn learn_cancellable(
     save_stamps(
         root,
         &StampFile {
+            receivers,
             version: STAMP_VERSION,
             revision: LEARN_REVISION,
             reanalyzed: total,
@@ -465,6 +478,35 @@ mod tests {
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    #[test]
+    fn field_receiver_refs_rebind_after_target_moves() {
+        let root = temp_root("field-refs");
+        std::fs::write(root.join("a.rs"),"struct Atlas { spatial: spatial::Map }\nimpl Atlas {\nfn follow(&self,n:usize){}\nfn go(&self){self.spatial.follow(1,2,3);} }").unwrap();
+        let verify = |expected: &str| {
+            let (_, analysis) = learn(&root, &|_| {}).unwrap();
+            let call = analysis
+                .uses
+                .iter()
+                .find(|u| u.kind == crate::analysis::UseKind::Call)
+                .unwrap();
+            assert_eq!(call.target, expected);
+            assert!(!analysis
+                .uses
+                .iter()
+                .any(|u| u.kind == crate::analysis::UseKind::FieldAccess && u.target == "follow"));
+        };
+        let file = root.join("spatial.rs");
+        let def = "impl Map {\nfn follow(&self,a:u8,b:u8,c:u8){} }";
+        std::fs::write(&file, def).unwrap();
+        verify("spatial.rs:2");
+        verify("spatial.rs:2");
+        std::fs::write(&file, format!("\n{def}")).unwrap();
+        verify("spatial.rs:3");
+        std::fs::write(&file, "impl Map {\nfn follow(&self,a:u8){} }").unwrap();
+        verify("follow");
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     fn write_fixture(root: &Path) {
@@ -669,6 +711,40 @@ mod tests {
         assert!(done.windows(2).all(|w| w[0] <= w[1]), "analyze monotonic");
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn unchanged_manifest_does_not_invalidate_rust_trait_edges() {
+        let root = temp_root("trait-cache");
+        std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"demo\"\n").unwrap();
+        std::fs::write(
+            root.join("lib.rs"),
+            "trait Draw { fn draw(&self); }\nstruct Point;\nimpl Draw for Point { fn draw(&self) {} }\n",
+        ).unwrap();
+        let (_, first) = learn(&root, &|_| {}).unwrap();
+        assert!(load_stamps(&root)
+            .unwrap()
+            .stamps
+            .contains_key("Cargo.toml"));
+        assert!(first
+            .type_edges
+            .iter()
+            .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit));
+        let (_, warm) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(reanalyzed(&root), 0);
+        assert_eq!(warm, first);
+        std::fs::write(
+            root.join("lib.rs"),
+            "trait Draw { fn draw(&self); }\nstruct Point;\n",
+        )
+        .unwrap();
+        let (_, edited) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(reanalyzed(&root), 1);
+        assert!(!edited
+            .type_edges
+            .iter()
+            .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit));
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

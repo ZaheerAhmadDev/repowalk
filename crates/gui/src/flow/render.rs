@@ -72,7 +72,10 @@ pub fn wrap_positions(widths: &[f32], max_w: f32) -> Vec<egui::Pos2> {
 /// Play/pause, step fwd/back, speed, loop and scrub — one fixed row above the
 /// canvas, disabled while the sequence is empty.
 pub fn transport(ui: &mut egui::Ui, flow: &mut FlowState, steps: usize) {
-    ui.horizontal(|ui| {
+    if steps == 0 {
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
         let play = if flow.playback.playing {
             "Pause"
         } else {
@@ -87,7 +90,7 @@ pub fn transport(ui: &mut egui::Ui, flow: &mut FlowState, steps: usize) {
             flow.playback.toggle_play(steps);
         }
         if ui
-            .add_enabled(steps > 0, egui::Button::new("Prev"))
+            .add_enabled(steps > 0, egui::Button::new("Previous"))
             .on_hover_text("Step back")
             .on_disabled_hover_text("No steps yet — pick the endpoints in the card above")
             .clicked()
@@ -130,19 +133,8 @@ pub fn transport(ui: &mut egui::Ui, flow: &mut FlowState, steps: usize) {
             flow.playback.playhead = frac * total;
         }
 
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let (step, _) = playback::step_pos(flow.playback.playhead, steps);
-            let text = if steps > 0 {
-                format!("step {}/{}", step + 1, steps)
-            } else {
-                "no steps".to_string()
-            };
-            ui.label(
-                egui::RichText::new(text)
-                    .size(theme::FONT_SMALL)
-                    .color(theme::text_muted()),
-            );
-        });
+        let (step, _) = playback::step_pos(flow.playback.playhead, steps);
+        ui.colored_label(theme::accent(), format!("Step {} / {}", step + 1, steps));
     });
 }
 
@@ -191,6 +183,7 @@ fn canvas_input(
     tab: FlowTab,
     sig: Option<(&str, &str)>,
     items: &[(String, egui::Rect)],
+    active: Option<&str>,
 ) -> (interact::CanvasState, egui::Rect, Option<String>) {
     let mut id = canvas_id(tab);
     if let Some((repo, indexed_at)) = sig {
@@ -200,36 +193,29 @@ fn canvas_input(
     }
     let memo = hover_memo_id(tab);
     let ctx = ui.ctx().clone();
-    let mut reset = false;
+    let mut state = interact::CanvasState::load(&ctx, id);
+    let camera = interact::toolbar(ui, &state);
 
-    // Toolbar: interaction hint (left) + Reset (right).
-    ui.horizontal(|ui| {
-        ui.label(
-            egui::RichText::new("drag items anywhere · drag empty space to pan · scroll to zoom")
-                .size(theme::FONT_SMALL)
-                .color(theme::text_muted()),
-        );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .small_button("reset view")
-                .on_hover_text("Restore the deterministic layout, pan and zoom")
-                .clicked()
-            {
-                reset = true;
-            }
-        });
-    });
-
-    let height = (ui.available_height() * 0.6).clamp(160.0, 340.0);
+    let height = (ui.available_height() * 0.55).clamp(96.0, 340.0);
     let size = egui::vec2(ui.available_width().max(120.0), height);
     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
 
     // Pan / zoom / per-item drag / click — the shared diagrams primitive.
-    let mut state = interact::CanvasState::load(&ctx, id);
-    if reset {
-        state.reset();
+    // Follow each newly reached step once. Manual panning between steps
+    // stays put, including when playback is paused.
+    if let Some(key) = active {
+        let last = id.with("last-step");
+        if ctx.data(|d| d.get_temp::<String>(last)).as_deref() != Some(key) {
+            ctx.data_mut(|d| d.insert_temp(last, key.to_owned()));
+            if let Some((_, base)) = items.iter().find(|(k, _)| k == key) {
+                let card = interact::placed_rect(*base, state.node_offset(key), state.layer);
+                if !egui::Rect::from_min_size(egui::Pos2::ZERO, size).contains_rect(card) {
+                    state.layer.pan += size * 0.5 - card.center().to_vec2();
+                }
+            }
+        }
     }
-    let (hover_key, actions) = interact::frame(&resp, &mut state, items);
+    let (hover_key, actions) = interact::frame(&resp, &mut state, items, camera);
     if actions.double_clicked_empty {
         state.reset(); // double-click on empty canvas = reset, same as the button
     }
@@ -291,8 +277,13 @@ pub fn stage_strip(
         })
         .collect();
 
-    let (state, rect, clicked) =
-        canvas_input(ui, tab, Some((&idx.repo_root, &idx.indexed_at)), &items);
+    let (state, rect, clicked) = canvas_input(
+        ui,
+        tab,
+        Some((&idx.repo_root, &idx.indexed_at)),
+        &items,
+        path.get(step).map(String::as_str),
+    );
     let layer = state.layer;
     let scale = layer.scale;
     let painter = ui.painter().with_clip_rect(rect);
@@ -505,8 +496,16 @@ pub fn wave_view(
         layer_y += last_row + CHIP_H + LAYER_GAP;
     }
 
-    let (state, rect, clicked) =
-        canvas_input(ui, tab, Some((&idx.repo_root, &idx.indexed_at)), &items);
+    let (state, rect, clicked) = canvas_input(
+        ui,
+        tab,
+        Some((&idx.repo_root, &idx.indexed_at)),
+        &items,
+        items
+            .iter()
+            .find(|(key, _)| key_of[key].0 == step)
+            .map(|(key, _)| key.as_str()),
+    );
     let layer_transform = state.layer;
     let painter = ui.painter().with_clip_rect(rect);
     // Screen rect of one placed chip (offsets + transform applied once).
@@ -670,12 +669,16 @@ pub fn step_detail(
                     4.0,
                     color,
                 );
-                ui.label(egui::RichText::new(name).size(theme::FONT_HEADING).strong());
+                ui.add_space(theme::space_3());
+                ui.add(
+                    egui::Label::new(egui::RichText::new(name).size(theme::FONT_HEADING).strong())
+                        .truncate(),
+                );
                 if let Some(k) = sym.map(|s| s.kind) {
                     ui.weak(kind_label(k));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("Open source").clicked() {
+                    if sym.is_some() && ui.small_button("Open source").clicked() {
                         open = Some(id.to_string());
                     }
                 });

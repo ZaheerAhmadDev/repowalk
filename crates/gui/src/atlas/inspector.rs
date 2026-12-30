@@ -11,7 +11,7 @@ pub(super) struct Preview {
     offsets: Vec<usize>,
     selected: Option<usize>,
     error: Option<String>,
-    tab: usize,
+    pub(super) tab: usize,
     tests_only: bool,
     markers: std::collections::HashMap<usize, usize>,
     markers_for: Option<super::Filter>,
@@ -46,10 +46,12 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
     let v = app.atlas.view(&idx);
     let mut jump = None;
     let p = &mut app.workspace.preview;
+    let mut revisit = None;
     if p.path != *path {
         *p = Preview {
             path: path.clone(),
             tab: p.tab,
+            tests_only: p.tests_only,
             ..Default::default()
         };
         if let Some(text) = app.editor_buffers.get(path) {
@@ -101,13 +103,19 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
     let width = (ui.available_width() * 0.43).max(220.);
     egui::Panel::right("inspector")
         .resizable(true)
+        .frame(
+            egui::Frame::new()
+                .fill(t::surface_e0())
+                .stroke((1., t::border_strong()))
+                .inner_margin(t::space_2()),
+        )
         .min_size(width.min(320.))
         .max_size(width)
         .default_size(width.min(420.))
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.heading("Details");
+            ui.horizontal_wrapped(|ui| {
+                ui.heading("Inspector");
                 if ui.button("Edit file").clicked() {
                     open = true;
                 }
@@ -115,11 +123,14 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
                     close = true;
                 }
             });
-            ui.add(egui::Label::new(path).truncate());
+            ui.add(egui::Label::new(path).truncate())
+                .on_hover_text(path);
+            revisit = super::workspace::history::trail(ui, &app.workspace.history, &c);
             if app.dirty_edits.contains(path) {
                 ui.colored_label(t::warning(), "Unsaved buffer · symbols reflect the index");
             }
             ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().button_padding.x = t::space_1();
                 for (i, label) in ["Source", "Summary", "Used by", "Uses", "Impact", "Run"]
                     .iter()
                     .enumerate()
@@ -193,14 +204,16 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
                     let text =
                         egui_code_editor::highlighting::highlight(ui.ctx(), &editor, &row, &syntax)
                             .0;
-                    if ui
+                    let row_action = ui
                         .add(
                             egui::Button::selectable(range.contains(&line), text)
                                 .wrap_mode(egui::TextWrapMode::Extend)
                                 .min_size(egui::vec2(ui.available_width().min(200.), h)),
                         )
-                        .clicked()
-                    {
+                        .on_hover_text("Double-click to read this line in Code");
+                    if row_action.double_clicked() {
+                        jump = Some((path, Some(line)));
+                    } else if row_action.clicked() {
                         focus = Some(
                             c.nodes[file]
                                 .children
@@ -220,6 +233,10 @@ pub fn panel(ui: &mut Ui, app: &mut App) {
                 }
             });
         });
+    if let Some(index) = revisit {
+        super::workspace::history::visit(app, index, ui.ctx());
+        return;
+    }
     if close {
         app.workspace.inspector = false;
     }

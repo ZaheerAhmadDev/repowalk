@@ -13,6 +13,7 @@ mod control;
 mod directory;
 mod files;
 mod modules;
+mod motion;
 mod types;
 
 pub mod interact;

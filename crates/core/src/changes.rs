@@ -86,6 +86,37 @@ fn git(root: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Extract just a GitHub slug from a local origin for Markdown permalinks.
+/// Do not return credentials, arbitrary hosts, query strings or branch names.
+pub fn github_slug(root: &Path) -> Option<String> {
+    let raw = String::from_utf8(
+        git(
+            root,
+            &["config", "--local", "--get", "remote.origin.url"],
+            2048,
+        )
+        .ok()?,
+    )
+    .ok()?;
+    let remote = raw.trim();
+    let path = [
+        "https://github.com/",
+        "git@github.com:",
+        "ssh://git@github.com/",
+    ]
+    .iter()
+    .find_map(|prefix| remote.strip_prefix(prefix))?
+    .trim_end_matches('/');
+    let slug = path.strip_suffix(".git").unwrap_or(path);
+    let (owner, name) = slug.split_once('/')?;
+    let safe = |s: &str| {
+        !matches!(s, "" | "." | "..")
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    };
+    (safe(owner) && safe(name)).then(|| slug.to_owned())
+}
+
 /// Optional evidence label only. A working tree can differ from this commit.
 pub fn local_head(root: &Path) -> Option<String> {
     revision(root, "HEAD")
@@ -283,6 +314,7 @@ pub fn recent_history(root: &Path, since_midnight: bool) -> Result<Vec<Commit>> 
 
 #[derive(Default, Debug)]
 pub struct Detail {
+    pub effects: Vec<crate::reader::review::Change>,
     pub symbols: Vec<(char, String)>,
     pub dependencies: Vec<(char, String)>,
     pub map: Vec<MapRow>,
@@ -434,12 +466,21 @@ impl Comparison {
                 .collect()
         };
         Ok(Detail {
+            effects: crate::reader::review::compare(&change.path, &before, &after),
             symbols: changed("Definition"),
             dependencies: changed("Import"),
             map,
             patch,
         })
     }
+}
+
+/// A recording can describe a specific snapshot only. Verify the selected
+/// buffer independently of the working tree, including unsaved edits.
+pub fn matches_revision(root: &Path, revision: &str, path: &str, text: &str) -> bool {
+    matches!(revision.len(), 40 | 64)
+        && revision.bytes().all(|c| c.is_ascii_hexdigit())
+        && source(root, Some(revision), path).is_ok_and(|blob| blob == text)
 }
 
 #[cfg(test)]

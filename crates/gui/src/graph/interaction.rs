@@ -25,15 +25,25 @@ pub fn shortest_call_path(idx: &Index, a: &str, b: &str) -> Option<Vec<String>> 
 /// emphasise a selection's neighbourhood (focus + context dimming).
 pub fn neighborhood(idx: &Index, focus: &str) -> BTreeSet<String> {
     let mut keep: BTreeSet<String> = BTreeSet::from([focus.to_string()]);
-    for e in &idx.edges {
-        let caller = repowalk_core::flow::caller_symbol(idx, &e.caller, e.line)
-            .map(|s| s.id.as_str())
-            .unwrap_or(e.caller.as_str());
-        if caller == focus {
-            keep.insert(e.callee.clone());
+    let lookup = repowalk_core::flow::CallerLookup::new(idx);
+    let paths: BTreeSet<_> = idx.files.iter().map(|f| f.path.as_str()).collect();
+    let canonical = |raw: &str| {
+        if paths.contains(raw) {
+            format!("file:{raw}")
+        } else {
+            raw.to_owned()
         }
-        if e.callee == focus {
-            keep.insert(caller.to_string());
+    };
+    let bare = focus.strip_prefix("file:").unwrap_or(focus);
+    for e in &idx.edges {
+        let caller = lookup
+            .owner(&e.caller, e.line)
+            .map_or(e.caller.as_str(), |s| s.id.as_str());
+        if caller == focus || caller == bare {
+            keep.insert(canonical(&e.callee));
+        }
+        if e.callee == focus || e.callee == bare {
+            keep.insert(canonical(caller));
         }
     }
     keep
@@ -223,12 +233,17 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
     // the cursor, flipping hover back and forth ("the graph jumps"). Keeping
     // hover out of layout fixes the loop at the source (and keeps the graph's
     // egui id — and therefore its remembered zoom/pan — stable).
-    let hovered: Option<(String, NodeInfo)> = app.graph_state.as_ref().and_then(|(_, g)| {
-        g.hovered_node().and_then(|h| g.node(h)).map(|node| {
-            let payload = node.payload();
-            (payload.id.clone(), payload.clone())
-        })
-    });
+    let connections = load_state(ui.ctx()).layout == super::filter::GraphLayout::Connections;
+    let hovered: Option<(String, NodeInfo)> = app
+        .graph_state
+        .as_ref()
+        .filter(|_| !connections)
+        .and_then(|(_, g)| {
+            g.hovered_node().and_then(|h| g.node(h)).map(|node| {
+                let payload = node.payload();
+                (payload.id.clone(), payload.clone())
+            })
+        });
 
     // Plain-language hover card at the cursor: what this node IS, where it
     // lives, and what its arrows mean.
@@ -301,6 +316,9 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
         }
     }
 
+    if connections {
+        return;
+    }
     // Focus+context dimming. A node stays lit when it matches the active search
     // OR falls in the focused neighbourhood (selection or resolved trace path).
     // No search and no focus ⇒ nothing is dimmed.
@@ -308,7 +326,16 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
         Selection::Symbol(id) => id,
         Selection::File(p) => format!("file:{p}"),
     });
-    let mut keep: Option<BTreeSet<String>> = focus.as_ref().map(|f| neighborhood(&idx, f));
+    // A file selected in Atlas or Read can be absent from a filtered or
+    // sampled overview. Dimming the entire canvas would hide all its labels.
+    let mut keep = focus
+        .as_ref()
+        .filter(|id| {
+            app.graph_state
+                .as_ref()
+                .is_some_and(|(_, g)| g.g().node_weights().any(|n| &n.payload().id == *id))
+        })
+        .map(|f| neighborhood(&idx, f));
 
     // A resolved trace highlights the PATH, not the neighbourhood: the
     // traversed edges go full-strength ACCENT (selected) and everything off
@@ -337,16 +364,17 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
                     continue;
                 };
                 let p = node.payload();
-                let search_ok = !search_active
-                    || filter::matches_search(
+                let search_ok = search_active
+                    && filter::matches_search(
                         &ui_state.search,
                         &[&p.label, &p.short, &p.id, &p.module],
                     );
-                let focus_ok = keep.as_ref().is_none_or(|k| k.contains(&p.id));
+                let focus_ok = keep.as_ref().is_some_and(|k| k.contains(&p.id));
                 (search_ok, focus_ok)
             };
             if let Some(node) = g.g_mut().node_weight_mut(idx_in_graph) {
-                node.display_mut().dimmed = !search_ok && !focus_ok;
+                node.display_mut().dimmed =
+                    (search_active || keep.is_some()) && !search_ok && !focus_ok;
             }
         }
 
@@ -371,35 +399,22 @@ pub fn handle(ui: &mut egui::Ui, app: &mut App) {
 
         // Edge dim pass (above: nodes). While a trace is resolved, edges on
         // the path light up accent; everything else fades.
-        if !trace_edges.is_empty() {
-            // StableGraph edge iteration via petgraph's visitor traits.
-            // Collect (id, endpoints, payload-ids) FIRST — the immutable
-            // borrow must be released before the mutable dim pass below.
-            use petgraph::visit::{EdgeRef as _, IntoEdgeReferences as _};
-            let edges: Vec<(_, _, Option<String>, Option<String>)> = g
-                .g()
-                .edge_references()
-                .map(|r| {
-                    (
-                        r.id(),
-                        r.source(),
-                        g.g()
-                            .node_weight(r.source())
-                            .map(|n| n.payload().id.clone()),
-                        g.g()
-                            .node_weight(r.target())
-                            .map(|n| n.payload().id.clone()),
-                    )
-                })
-                .collect();
-            for (e_idx, _, sp, tp) in edges {
-                let on_path = sp
-                    .zip(tp)
-                    .is_some_and(|(s, t)| trace_edges.contains(&(s, t)));
-                if let Some(w) = g.g_mut().edge_weight_mut(e_idx) {
-                    w.display_mut().dimmed = !on_path;
-                    w.display_mut().selected = on_path;
-                }
+        for e in g.g().edge_indices().collect::<Vec<_>>() {
+            let Some((from, to)) = g.g().edge_endpoints(e) else {
+                continue;
+            };
+            let (a, b) = (&g.g()[from], &g.g()[to]);
+            let tracing = !trace_edges.is_empty();
+            let on_path =
+                tracing && trace_edges.contains(&(a.payload().id.clone(), b.payload().id.clone()));
+            let dimmed = if tracing {
+                !on_path
+            } else {
+                a.display().dimmed || b.display().dimmed
+            };
+            if let Some(edge) = g.g_mut().edge_weight_mut(e) {
+                edge.display_mut().dimmed = dimmed;
+                edge.set_selected(on_path);
             }
         }
     }

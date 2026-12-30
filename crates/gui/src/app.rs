@@ -55,6 +55,8 @@ pub enum TracePick {
 }
 
 pub struct App {
+    pub reader: text::reader::Reader,
+    source_request: Option<String>,
     pub workspace: workspace::Workspace,
     pub atlas: crate::atlas::Atlas,
     pub repo: Option<PathBuf>,
@@ -104,6 +106,7 @@ pub struct App {
     pub show_sidebar: bool,
     pub graph_state: Option<GraphState>,
     pub flow: crate::flow::FlowState,
+    pub health: crate::health::Review,
     /// v2 analysis artifact; `None` until the first `learn` completes.
     pub analysis: Option<Arc<Analysis>>,
     pub sidebar_tab: sidebar::Tab,
@@ -236,6 +239,11 @@ impl App {
 
         let (screenshot_tx, screenshot_rx) = std::sync::mpsc::channel();
         let mut app = App {
+            reader: Default::default(),
+            source_request: std::env::args()
+                .nth(2)
+                .filter(|arg| arg == "--code")
+                .and_then(|_| std::env::args().nth(3)),
             workspace: workspace::Workspace::restore(cc),
             atlas: Default::default(),
             repo: None,
@@ -279,6 +287,7 @@ impl App {
             quick_open_regex: false,
             show_sidebar: session.show_sidebar,
             graph_state: None,
+            health: Default::default(),
             flow: Default::default(),
             analysis: None,
             sidebar_tab: sidebar::Tab::default(),
@@ -314,11 +323,25 @@ impl App {
     }
 
     pub fn browse_folder(&mut self) {
-        self.repository_open.browse();
+        self.repository_open.browse(false);
     }
 
+    pub fn browse_git_tree(&mut self) {
+        self.repository_open.browse(true);
+    }
     fn adopt_folder_pick(&mut self) {
         if let Some(path) = self.repository_open.poll_folder_pick() {
+            let path = if self.repository_open.git_tree {
+                let Some(root) = repository_open::git_root(&path) else {
+                    self.repo_input = path.to_string_lossy().into_owned();
+                    self.error=Some("No Git working tree found. Open the selected folder directly or choose a different checkout.".into());
+                    self.show_open_popup = true;
+                    return;
+                };
+                root
+            } else {
+                path
+            };
             self.repo_input = path.to_string_lossy().into_owned();
             self.start_indexing(path);
         }
@@ -342,7 +365,7 @@ impl App {
     }
 
     fn finish_open(&mut self, repo: PathBuf, learned: LearnedRepository) {
-        let resume = self.restore.is_some();
+        let resume = self.restore.is_some() || self.source_request.is_some();
         self.adopt_repository(repo, learned);
         if !resume {
             self.workspace.page = Page::Overview;
@@ -364,6 +387,7 @@ impl App {
         self.list_cursor = 0;
         self.search_focus = false;
         self.pending_close = None;
+        self.reader = Default::default();
         self.editor_buffers.clear();
         self.dirty_edits.clear();
         self.open_file = None;
@@ -374,6 +398,7 @@ impl App {
         self.graph_state = None;
         self.pending_graph_focus = None;
         self.flow = Default::default();
+        self.health = Default::default();
         let files = idx.files.len();
         self.cached_metrics = Some(Arc::new(learned.metrics));
         self.atlas = crate::atlas::Atlas::new(learned.catalog);
@@ -400,6 +425,24 @@ impl App {
                 session.restore_tabs_into(self);
                 self.show_sidebar = session.show_sidebar;
                 self.workspace.resume(&mut self.atlas);
+            }
+        }
+        if let Some(request) = self.source_request.take() {
+            let (path, line) = request
+                .rsplit_once(':')
+                .and_then(|(p, l)| l.parse::<usize>().ok().map(|n| (p, n)))
+                .unwrap_or((&request, 1));
+            if self
+                .index
+                .as_ref()
+                .is_some_and(|idx| idx.files.iter().any(|f| f.path == path))
+            {
+                self.select(Selection::File(path.into()));
+                self.set_mode(Mode::Text);
+                self.show_sidebar = false;
+                self.jump_line = Some(line);
+            } else {
+                self.error = Some(format!("Source path is outside this index · {path}"));
             }
         }
     }
@@ -530,7 +573,11 @@ impl App {
             self.show_sidebar = true;
             self.atlas.follow(self.selection.as_ref());
         }
-        let mut jump = None;
+        let mut jump = if mode == Mode::Text {
+            self.jump_line
+        } else {
+            None
+        };
         if self.mode == Mode::Atlas && matches!(mode, Mode::Text | Mode::Read) {
             if let Some(sel) = self.selection.clone() {
                 self.select(sel);
@@ -1003,8 +1050,7 @@ impl App {
     fn lenses(&mut self, ui: &mut egui::Ui) {
         for (mode, label, hint) in [
             (Mode::Atlas, "Atlas", "Explore dependencies"),
-            (Mode::Text, "Text", "Tab"),
-            (Mode::Read, "Read", "Ctrl+E"),
+            (Mode::Text, "Code", "Source and summary · Ctrl+E"),
             (Mode::Graph, "Graph", "g"),
             (Mode::Flow, "Flow", "Trace a path"),
             (
@@ -1013,7 +1059,14 @@ impl App {
                 "Control flow, types and modules",
             ),
         ] {
-            if mode_segment(ui, label, hint, self.mode == mode).clicked() {
+            if mode_segment(
+                ui,
+                label,
+                hint,
+                self.mode == mode || (mode == Mode::Text && self.mode == Mode::Read),
+            )
+            .clicked()
+            {
                 self.set_mode(mode);
             }
         }
@@ -1021,8 +1074,6 @@ impl App {
 
     fn toolbar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::space_3();
-
             let width = ui.available_width();
             let compact = width < 1020.;
             ui.spacing_mut().item_spacing.x = if compact { 2. } else { theme::space_1() };
@@ -1044,10 +1095,11 @@ impl App {
             }
             ui.separator();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .button(icons::glyph(icons::OPEN, 16.))
-                    .on_hover_text("Open repository")
-                    .clicked()
+                if (self.repo.is_none() || width < 1150.)
+                    && ui
+                        .button(icons::glyph(icons::OPEN, 16.))
+                        .on_hover_text("Open repository")
+                        .clicked()
                 {
                     self.show_open_popup = true;
                 }
@@ -1267,28 +1319,28 @@ impl App {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label(egui::RichText::new("Path to a codebase:").color(theme::text_secondary()));
+                ui.set_width(400.);
+                ui.horizontal(|ui|{
+                    if ui.button("Open Git worktree").on_hover_text("Pick any folder inside a local Git checkout. Opens its closest working tree.").clicked(){
+                        self.browse_git_tree();
+                        self.show_open_popup=false;
+                    }
+                    if ui.button("Open folder").clicked(){
+                        self.browse_folder();
+                        self.show_open_popup=false;
+                    }
+                });
+                ui.weak("Choose a local checkout or enter a folder path below.");
+                if let Some(reason)=&self.error{ui.colored_label(theme::warning(),reason);}
+
                 ui.add_space(theme::space_2());
                 let resp = ui.text_edit_singleline(&mut self.repo_input);
                 // The advertised keyboard flow (type a path, hit ↵) needs the
                 // field focused: without this, ↵ dead-ended (lost_focus never
                 // became true because focus was never given).
-                resp.request_focus();
+                if !resp.lost_focus() && !ui.ctx().egui_wants_keyboard_input(){resp.request_focus();}
                 let go = (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
                     || ui.button("Open repository").clicked();
-                ui.horizontal(|ui| {
-                    // The other way in — no pasting local paths by hand:
-                    // the native OS folder dialog.
-                    if ui
-                        .button("Browse…")
-                        .on_hover_text("pick a folder with the OS dialog")
-                        .clicked()
-                    {
-                        self.browse_folder();
-                        self.show_open_popup = false;
-                    }
-                    ui.weak("or paste a local path and hit ↵");
-                });
                 if go {
                     let path = PathBuf::from(self.repo_input.trim());
                     if !path.as_os_str().is_empty() {
@@ -1316,7 +1368,7 @@ impl App {
                     }
                 }
             });
-        self.show_open_popup = open;
+        self.show_open_popup &= open;
         if let Some(path) = chosen {
             self.repo_input = path.to_string_lossy().to_string();
             self.start_indexing(path);
@@ -1503,6 +1555,10 @@ impl App {
                             ("Ctrl+E", "Reading view for the open file"),
                             ("Ctrl+K", "Command palette"),
                             ("Ctrl+P", "Quick open a file"),
+                            (
+                                "Alt+Left / Right",
+                                "Back or forward through this repository",
+                            ),
                             ("/", "Raise the Search panel and focus it"),
                             ("j / k", "Move through sidebar lists"),
                             ("Enter", "Jump to / select"),
@@ -1614,9 +1670,9 @@ impl eframe::App for App {
                     .file_name()
                     .map(|n| n.to_string_lossy().to_string())
                     .unwrap_or_else(|| p.to_string_lossy().to_string());
-                format!("{name} — repowalk")
+                format!("{name} — RepoWalk")
             }
-            None => "repowalk".to_string(),
+            None => "RepoWalk".to_string(),
         };
         let current_title = ctx.input(|i| i.viewport().title.clone());
         if current_title.as_deref() != Some(want_title.as_str()) {
@@ -1634,6 +1690,7 @@ impl eframe::App for App {
         // Top toolbar strip (the VS Code title/menu row).
         egui::Frame::new()
             .fill(theme::surface_e0())
+            .stroke(egui::Stroke::new(1., theme::border_strong()))
             .inner_margin(egui::Margin::symmetric(
                 theme::space_3() as i8,
                 theme::space_2() as i8,
@@ -1681,9 +1738,7 @@ impl eframe::App for App {
             // The side panel itself (Ctrl+B hides it). Its cap is dynamic: the
             // panel may never claim more than ~55% of the screen, so on a small
             // window the central pane keeps a working majority.
-            if self.mode != Mode::Atlas {
-                self.workspace.preview_reset();
-            }
+
             if self.show_sidebar
                 && !(self.mode == Mode::Atlas
                     && self.workspace.inspector
@@ -1694,6 +1749,12 @@ impl eframe::App for App {
                     (screen_w * 0.55).clamp(theme::SIDEBAR_MIN + 40.0, theme::SIDEBAR_MAX);
                 egui::Panel::left("sidebar")
                     .resizable(true)
+                    .frame(
+                        egui::Frame::new()
+                            .fill(theme::surface_e0())
+                            .stroke(egui::Stroke::new(1., theme::border_strong()))
+                            .inner_margin(theme::space_2()),
+                    )
                     .default_size(theme::SIDEBAR_DEFAULT)
                     .min_size(theme::SIDEBAR_MIN)
                     .max_size(max_side)
@@ -1734,17 +1795,20 @@ impl eframe::App for App {
                     tab.diagrams = diagrams_tab;
                 }
             }
-            tabs::tab_strip(ui, self);
-            ui.allocate_ui_with_layout(
-                egui::vec2(ui.available_width(), theme::BREADCRUMB_HEIGHT),
-                egui::Layout::left_to_right(egui::Align::Center),
-                |ui| {
-                    ui.add_space(theme::space_3());
-                    tabs::breadcrumbs(ui, self);
-                },
-            );
-            theme::separator(ui);
-            ui.add_space(theme::space_1());
+            if self.tabs.len() > 1 || self.tabs.first().is_some_and(|t| t.file.is_some()) {
+                tabs::tab_strip(ui, self);
+            }
+            if matches!(mode, Mode::Read | Mode::Text) {
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width(), theme::BREADCRUMB_HEIGHT),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        ui.add_space(theme::space_3());
+                        tabs::breadcrumbs(ui, self);
+                    },
+                );
+                theme::separator(ui);
+            }
             match mode {
                 Mode::Atlas => unreachable!(),
                 Mode::Text => text::ui(ui, self),
@@ -1769,6 +1833,7 @@ impl eframe::App for App {
         quick_open::ui(ui, self);
         self.progress_overlay(ui);
         self.confirm_repository_switch(&ctx);
+        workspace::history::record(self, &ctx);
     }
 
     /// U1: persist the durable session on exit. eframe calls this on shutdown

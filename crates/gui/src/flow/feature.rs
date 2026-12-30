@@ -168,6 +168,8 @@ pub fn picker(ui: &mut egui::Ui, flow: &mut FlowState, idx: &Index) {
                 .changed()
             {
                 flow.playback.playhead = 0.0;
+                flow.detail = None;
+                flow.playback.playing = false;
             }
         });
     });
@@ -219,6 +221,8 @@ pub fn picker(ui: &mut egui::Ui, flow: &mut FlowState, idx: &Index) {
 fn set_entry(flow: &mut FlowState, id: &str) {
     if flow.feature_entry != id {
         flow.playback.playhead = 0.0;
+        flow.detail = None;
+        flow.playback.playing = false;
     }
     flow.feature_entry = id.to_string();
 }

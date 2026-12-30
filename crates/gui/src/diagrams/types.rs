@@ -24,9 +24,9 @@ use crate::theme;
 const STATE_ID: &str = "diagrams-types-interact";
 
 // ── Geometry: a fixed grid, so identical input always lays out identically ──
-const BOX_W: f32 = 200.0;
+const BOX_W: f32 = 238.0;
 const BOX_HEAD_H: f32 = 42.0;
-const LINE_H: f32 = 15.0;
+const LINE_H: f32 = 18.0;
 const GAP_X: f32 = 32.0;
 const GAP_Y: f32 = 22.0;
 const GROUP_HEAD_H: f32 = 26.0;
@@ -34,7 +34,7 @@ const GROUP_HEAD_H: f32 = 26.0;
 const FIELD_CAP: usize = 6;
 const METHOD_CAP: usize = 5;
 /// Max characters per rendered text line (painter has no clipping here).
-const TEXT_CHARS: usize = 30;
+const TEXT_CHARS: usize = 28;
 
 /// Legibility cap: draw at most this many type boxes; the header says so.
 pub const NODE_CAP: usize = 200;
@@ -102,42 +102,49 @@ pub fn layout(types: &[TypeNode], columns: usize) -> TypeLayout {
 
     let mut boxes = Vec::with_capacity(order.len());
     let mut headers = Vec::new();
-    let mut y = 0.0f32;
-    let mut width = 0.0f32;
-    let mut i = 0usize;
+    // Pack small modules side by side. A larger module occupies consecutive
+    // columns and begins below their tallest previous group.
+    let mut heights = vec![0.0_f32; columns.min(order.len())];
+    let mut width = 0.0_f32;
+    let mut i = 0;
     while i < order.len() {
         let group = group_key(&types[order[i]]);
-        headers.push((group.clone(), Pos2::new(0.0, y)));
-        y += GROUP_HEAD_H;
-        let mut col = 0usize;
-        let mut row_h = 0.0f32;
-        while i < order.len() && group_key(&types[order[i]]) == group {
-            let node = &types[order[i]];
-            let size = Vec2::new(BOX_W, box_height(node));
-            let x = col as f32 * (BOX_W + GAP_X);
-            boxes.push(TypeBox {
-                id: node.id.clone(),
-                group: group.clone(),
-                pos: Pos2::new(x, y),
-                size,
-                fields: node.fields.len(),
-                methods: node.methods.len(),
-            });
-            width = width.max(x + BOX_W);
-            row_h = row_h.max(size.y);
-            col += 1;
-            i += 1;
-            if col >= columns {
-                col = 0;
-                y += row_h + GAP_Y;
-                row_h = 0.0;
+        let count = order[i..]
+            .iter()
+            .take_while(|&&id| group_key(&types[id]) == group)
+            .count();
+        let span = count.min(columns);
+        let (column, y) = heights
+            .windows(span)
+            .enumerate()
+            .map(|(at, h)| (at, h.iter().copied().fold(0.0_f32, f32::max)))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .unwrap();
+        headers.push((group.clone(), Pos2::new(column as f32 * (BOX_W + GAP_X), y)));
+        let mut row_y = y + GROUP_HEAD_H;
+        for row in order[i..i + count].chunks(span) {
+            let mut row_h = 0.0_f32;
+            for (offset, &id) in row.iter().enumerate() {
+                let node = &types[id];
+                let size = Vec2::new(BOX_W, box_height(node));
+                let x = (column + offset) as f32 * (BOX_W + GAP_X);
+                boxes.push(TypeBox {
+                    id: node.id.clone(),
+                    group: group.clone(),
+                    pos: Pos2::new(x, row_y),
+                    size,
+                    fields: node.fields.len(),
+                    methods: node.methods.len(),
+                });
+                row_h = row_h.max(size.y);
+                width = width.max(x + BOX_W);
             }
+            row_y += row_h + GAP_Y;
         }
-        if col != 0 {
-            y += row_h + GAP_Y;
-        }
-        y += GAP_Y;
+        heights[column..column + span].fill(row_y);
+        i += count;
     }
+    let y = heights.into_iter().fold(0.0_f32, f32::max);
 
     TypeLayout {
         boxes,
@@ -271,56 +278,21 @@ fn notice(ui: &mut egui::Ui, title: &str, lines: &[String]) {
     });
 }
 
-fn header(ui: &mut egui::Ui, lay: &TypeLayout, edge_count: usize, reset: &mut bool) {
-    ui.horizontal(|ui| {
+fn header(ui: &mut egui::Ui, lay: &TypeLayout, edge_count: usize) {
+    ui.horizontal_wrapped(|ui| {
         ui.label(
-            egui::RichText::new(format!("{} type(s) · {} edge(s)", lay.total, edge_count))
+            egui::RichText::new(format!("{} types · {} relationships", lay.total, edge_count))
                 .size(theme::FONT_SMALL)
                 .color(theme::text_secondary()),
         );
         if lay.shown < lay.total {
             ui.label(
-                egui::RichText::new(format!("showing first {} (cap {NODE_CAP})", lay.shown))
+                egui::RichText::new(format!("Showing {} types", lay.shown))
                     .size(theme::FONT_SMALL)
                     .color(theme::warning()),
             );
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .button("Reset")
-                .on_hover_text(
-                    "put every type box back on the deterministic grid \
-                     (double-click on empty canvas does the same)",
-                )
-                .clicked()
-            {
-                *reset = true;
-            }
-            ui.vertical(|ui| {
-                // Dynamic: the explanatory captions are desktop furniture —
-                // on a narrow pane they get out of the way (the hover tags
-                // carry the same words).
-                if ui.available_width() > 560.0 {
-                    ui.label(
-                        egui::RichText::new(
-                            "what you see: a box = a type learned from the code · \
-                             arrows = how types relate (solid inherits · dashed impl · \
-                             field, variant labelled)",
-                        )
-                        .size(theme::FONT_SMALL)
-                        .color(theme::text_muted()),
-                    );
-                    ui.label(
-                        egui::RichText::new(
-                            "gestures: wheel zoom · drag empty space pans · \
-                             drag a box or its module name to move that module together",
-                        )
-                        .size(theme::FONT_SMALL)
-                        .color(theme::text_muted()),
-                    );
-                }
-            });
-        });
+        ui.weak("Hover a type to see its relationships").on_hover_text("Solid arrows show inheritance. Dashed arrows show implementations. Drag a type to move its module.");
     });
     theme::separator(ui);
 }
@@ -352,8 +324,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let avail = ui.available_width();
     let columns = (((avail + GAP_X) / (BOX_W + GAP_X)).floor() as usize).max(1);
     let lay = layout(&analysis.types, columns);
-    let mut reset_requested = false;
-    header(ui, &lay, analysis.type_edges.len(), &mut reset_requested);
+
+    header(ui, &lay, analysis.type_edges.len());
 
     // Borrowed lookups built once per frame (no clones of the node vec).
     let drawn: std::collections::BTreeSet<&str> = lay.boxes.iter().map(|b| b.id.as_str()).collect();
@@ -386,16 +358,14 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             // No ScrollArea (B5-02): pan — dragging empty canvas — replaced
             // scrolling inside the canvas, so the plain wheel is free to zoom
             // about the cursor (the wheel no longer has a scroll to fight).
+            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
+            let mut state = interact::CanvasState::load(ui.ctx(), key);
+
+            let camera = interact::toolbar(ui, &state);
             let (rect, resp) =
                 ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
             let painter = ui.painter_at(rect);
             let origin = rect.min;
-            let key = interact::canvas_key(STATE_ID, app.index.as_deref());
-            let mut state = interact::CanvasState::load(ui.ctx(), key);
-            if reset_requested {
-                state.reset();
-            }
-            let s = state.layer.scale;
 
             // Base items for the interact layer: module headers then type
             // boxes, in paint order. Every item belongs to its module group,
@@ -408,7 +378,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 .map(|(group, pos)| {
                     (
                         header_id(group),
-                        Rect::from_min_size(*pos, Vec2::new(lay.width, GROUP_HEAD_H)),
+                        Rect::from_min_size(*pos, Vec2::new(BOX_W, GROUP_HEAD_H)),
                     )
                 })
                 .chain(
@@ -423,10 +393,12 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 .map(|(group, _)| (header_id(group), group_id(group)))
                 .chain(lay.boxes.iter().map(|b| (b.id.clone(), group_id(&b.group))))
                 .collect();
-            let (hovered, actions) = interact::frame_with(&resp, &mut state, &items, &member_of);
+            let (hovered, actions) =
+                interact::frame_with(&resp, &mut state, &items, camera, &member_of);
             if actions.double_clicked_empty {
                 state.reset();
             }
+            let s = state.layer.scale;
             let placed: Vec<Rect> = lay
                 .boxes
                 .iter()
@@ -440,7 +412,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 })
                 .collect();
 
-            let focus = selected.as_deref();
+            let focus = hovered
+                .as_deref()
+                .filter(|id| drawn.contains(id))
+                .or_else(|| selected.as_deref().filter(|id| drawn.contains(id)));
             let is_focus = |id: &str| focus == Some(id) || hovered.as_deref() == Some(id);
             let is_nb =
                 |id: &str| focus.is_some_and(|f| adjacency.get(f).is_some_and(|v| v.contains(&id)));
@@ -450,55 +425,19 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
             // drag) carries the name with it — own + group offsets then the
             // layer transform, exactly the box placement math.
             for (group, pos) in &lay.headers {
+                if s < 0.55 {
+                    break;
+                }
                 painter.text(
                     state.layer.to_screen(
                         *pos + state.node_offset(&header_id(group))
                             + state.group_offset(&group_id(group)),
                     ) + origin.to_vec2(),
                     Align2::LEFT_TOP,
-                    elide(group, 44),
+                    elide(group, TEXT_CHARS),
                     font(theme::FONT_SMALL * s, false),
                     theme::module_color(group),
                 );
-            }
-
-            // Plain-language answers to "what am I looking at": hover a box or
-            // a module header (suppressed while the pointer is dragging).
-            if !state.is_dragging() {
-                if let Some(pos) = resp.hover_pos() {
-                    let tag = match hovered.as_deref() {
-                        Some(h) if h.starts_with("hdr:") => {
-                            let group = h.trim_start_matches("hdr:");
-                            Some((
-                                format!("module {group}"),
-                                vec![
-                                    "drag it — or any of its type boxes —".to_string(),
-                                    "to move the module together, name included".to_string(),
-                                ],
-                            ))
-                        }
-                        Some(h) => analysis.types.iter().find(|t| t.id == *h).map(|node| {
-                            (
-                                format!("{} {}", kind_label(node.kind), node.name),
-                                vec![
-                                    format!(
-                                        "{} fields · {} methods · defined at {}:{}",
-                                        node.fields.len(),
-                                        node.methods.len(),
-                                        node.file,
-                                        node.line
-                                    ),
-                                    "arrows = how it relates to other types".to_string(),
-                                    "(solid inherits · dashed impl · field, variant)".to_string(),
-                                ],
-                            )
-                        }),
-                        None => None,
-                    };
-                    if let Some((title, lines)) = tag {
-                        interact::hover_tag(&painter, pos, &title, &lines);
-                    }
-                }
             }
 
             // Edges first, so boxes sit on top. Endpoints follow dragged boxes.
@@ -517,8 +456,9 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     color = theme::accent();
                 }
                 let stroke = Stroke::new(if touches { width + 0.6 } else { width }, color);
-                let a = placed[from].center();
-                let b = placed[to].center();
+                let Some((a, b)) = super::motion::ports(placed[from], placed[to]) else {
+                    continue;
+                };
                 if dashed {
                     for seg in egui::Shape::dashed_line(&[a, b], stroke, 7.0, 5.0) {
                         painter.add(seg);
@@ -527,7 +467,12 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     painter.line_segment([a, b], stroke);
                 }
                 arrow_head(&painter, a, b, stroke);
-                if !dim {
+                if !state.is_dragging()
+                    && (hovered.as_ref() == Some(&e.from) || hovered.as_ref() == Some(&e.to))
+                {
+                    super::motion::signal(&painter, &[a, b], color);
+                }
+                if !dim && s >= 0.65 && (touches || analysis.type_edges.len() <= 24) {
                     let mid = a + (b - a) * 0.5;
                     painter.text(
                         mid - Vec2::new(0.0, 3.0),
@@ -568,6 +513,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     egui::StrokeKind::Middle,
                 );
 
+                if s < 0.55 || !brect.intersects(rect) {
+                    continue;
+                }
+                let painter = painter.with_clip_rect(painter.clip_rect().intersect(brect));
                 let Some(node) = analysis.types.iter().find(|t| t.id == b.id) else {
                     continue;
                 };
@@ -585,9 +534,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     name_color,
                 );
                 painter.text(
-                    brect.right_top()
-                        + Vec2::new(-theme::space_2() * s, (theme::space_1() + 1.0) * s),
-                    Align2::RIGHT_TOP,
+                    brect.min + Vec2::new(theme::space_2() * s, 23. * s),
+                    Align2::LEFT_TOP,
                     kind_label(node.kind),
                     font(theme::FONT_SMALL * s, false),
                     if dim {
@@ -605,7 +553,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     }
                 };
                 let x = brect.min.x + theme::space_2() * s;
-                let mut ty = brect.min.y + 20.0 * s;
+                let mut ty = brect.min.y + BOX_HEAD_H * s;
                 let line_h = LINE_H * s;
                 for f in node.fields.iter().take(FIELD_CAP) {
                     painter.text(
@@ -645,6 +593,45 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                         font(theme::FONT_SMALL * s, false),
                         theme::text_muted(),
                     );
+                }
+            }
+
+            // Plain-language answers to "what am I looking at": hover a box or
+            // a module header (suppressed while the pointer is dragging).
+            if !state.is_dragging() {
+                if let Some(pos) = resp.hover_pos() {
+                    let tag = match hovered.as_deref() {
+                        Some(h) if h.starts_with("hdr:") => {
+                            let group = h.trim_start_matches("hdr:");
+                            Some((
+                                format!("module {group}"),
+                                vec![
+                                    "drag it — or any of its type boxes —".to_string(),
+                                    "to move the module together, name included".to_string(),
+                                ],
+                            ))
+                        }
+                        Some(h) => analysis.types.iter().find(|t| t.id == *h).map(|node| {
+                            (
+                                format!("{} {}", kind_label(node.kind), node.name),
+                                vec![
+                                    format!(
+                                        "{} fields · {} methods · defined at {}:{}",
+                                        node.fields.len(),
+                                        node.methods.len(),
+                                        node.file,
+                                        node.line
+                                    ),
+                                    "arrows = how it relates to other types".to_string(),
+                                    "(solid inherits · dashed impl · field, variant)".to_string(),
+                                ],
+                            )
+                        }),
+                        None => None,
+                    };
+                    if let Some((title, lines)) = tag {
+                        interact::hover_tag(&painter, pos, &title, &lines);
+                    }
                 }
             }
 
@@ -705,6 +692,29 @@ mod tests {
         assert_eq!(first.boxes[0].id, "src/a.rs:A");
         assert_eq!(first.boxes[1].id, "src/a.rs:C");
         assert_eq!(first.boxes[2].id, "src/b.rs:B");
+    }
+
+    #[test]
+    fn small_modules_share_rows_without_overlapping() {
+        let types: Vec<_> = (0..6)
+            .map(|i| {
+                ty(
+                    "a.rs",
+                    &format!("T{i}"),
+                    TypeKind::Struct,
+                    &format!("mod{i}"),
+                )
+            })
+            .collect();
+        let grid = layout(&types, 3);
+        assert_eq!(grid.headers[0].1.y, grid.headers[2].1.y);
+        assert!(grid.height < layout(&types, 1).height);
+        for (i, b) in grid.boxes.iter().enumerate() {
+            for other in &grid.boxes[..i] {
+                assert!(!Rect::from_min_size(b.pos, b.size)
+                    .intersects(Rect::from_min_size(other.pos, other.size)));
+            }
+        }
     }
 
     #[test]
