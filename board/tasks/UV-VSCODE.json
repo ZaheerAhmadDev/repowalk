@@ -1,0 +1,13 @@
+{
+  "id": "UV-VSCODE",
+  "title": "Open indexed sources and inspect local reports from VS Code",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Use the existing GUI and CLI without shell interpolation or automatic downloads.",
+  "artifacts": [
+    "editors/vscode/package.json",
+    "editors/vscode/extension.js",
+    "editors/vscode/README.md"
+  ],
+  "verification": []
+}
