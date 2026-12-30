@@ -84,11 +84,11 @@ See [Notebook](MEMORY.md), [local history](../../crates/gui/src/atlas/review.rs)
 
 | Requirement | Evidence and remaining work |
 | --- | --- |
-| Project Memory | Notebook retains explicit reading stops and detects changed files on disk. Surface stale explanations and decisions. |
+| Project Memory | Notebook flags explicit decisions and explanations on changed or missing files. Verify stale evidence handling with users. |
 | Git history intelligence | Review lists recent commits and can compare revisions. Add evidence-based evolution summaries for the current selection. |
-| VS Code extension | [Local extension](../../editors/vscode/README.md) opens indexed lines, traces selected identifiers and shows local reports. Verify in a live host, then add range explanation and reverse navigation. |
+| VS Code extension | [Local extension](../../editors/vscode/README.md) opens indexed lines, traces selected identifiers and shows local reports. Copied Notebook stops can reopen a selected range. Verify in a live host and add range explanation. |
 | Read-only MCP server | [Snapshot server](../../integrations/mcp/README.md) serves six bounded metadata tools. A local stdio test exercises a CLI-generated Python index. Check third-party clients and extend offline analysis coverage. |
 | GitHub pull request import | CLI `review-pr` reads endpoint metadata offline. Add a desktop entry point and exact source links. |
 | CI reports | Desktop reads selected LCOV records. CLI `review-pr` accepts revision-matched test totals. Connect per-line evidence and verify provider formats. |
-| Shareable guided investigations | Local stops exist. Export an ordered redacted trail and validate source anchors on import. |
+| Shareable guided investigations | Notebook exchanges ordered, note-free anchors. Checks include version, indexed path and UTF-8 boundaries. Verify cross-platform clipboard behavior. |
 | Improved optional model integration | Model controls include prompt review and citation checks. Integrate only explicitly selected evidence and retain offline workflows. |
