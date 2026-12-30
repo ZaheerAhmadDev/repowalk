@@ -1,0 +1,13 @@
+{
+  "id": "UV-FIELD-SIX",
+  "title": "Pin source questions for six remaining benchmark projects",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Record exact source locations and verify immutable blobs without running third-party code. Keep source baselines separate from analysis accuracy.",
+  "artifacts": [
+    "docs/understand-verify/field_cases.json",
+    "docs/understand-verify/field_sources.py",
+    "docs/understand-verify/FIELD.md"
+  ],
+  "verification": []
+}
