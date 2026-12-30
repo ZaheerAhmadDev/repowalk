@@ -530,6 +530,7 @@ mod tests {
         );
         assert!(c.view(&idx, file, f).observed.is_empty());
         let overlay = repowalk_core::trace::Overlay {
+            events: vec![],
             run: "local".into(),
             test: None,
             revision: "demo".into(),

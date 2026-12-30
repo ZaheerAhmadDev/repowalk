@@ -11,6 +11,8 @@ use repowalk_core::{
 use std::{ops::Range, sync::Arc};
 
 mod details;
+mod paths;
+mod run;
 mod source;
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +22,8 @@ enum Pane {
     Values,
     Function,
     Outline,
+    Paths,
+    Run,
 }
 
 #[derive(Default, Clone)]
@@ -41,6 +45,8 @@ pub struct Reader {
     pub editing: bool,
     cached: Option<Arc<Document>>,
     report: Report,
+    verified: Option<Anchor>,
+    scenario: paths::Scenario,
     query: String,
     pending: Option<usize>,
     reveal: bool,
@@ -73,6 +79,9 @@ impl Reader {
             let byte = self.position.anchor.as_ref().unwrap().range.start;
             self.report = doc.report(src, byte);
             self.last = self.position.anchor.clone();
+        }
+        if self.position.pane == Pane::Paths {
+            self.scenario.prepare(doc, &self.report);
         }
         if self.reveal || self.restore || self.visible.is_empty() {
             let l = self.position.line;
@@ -166,6 +175,9 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     let mut action = Action::None;
     reader.header(ui, &d, src, &idx, &mut action);
     reader.prepare(&d, src);
+    if reader.position.pane == Pane::Run && !reader.position.hidden {
+        app.atlas.runtime_controls(ui,&idx);
+    }
     let small = ui.available_width() < 690.;
     if !reader.position.hidden {
         let panel = if small {

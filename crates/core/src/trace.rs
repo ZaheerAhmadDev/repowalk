@@ -27,6 +27,8 @@ pub struct Overlay {
     pub revision: String,
     pub test: Option<String>,
     pub counts: HashMap<usize, usize>,
+    /// Input order including repeats and unresolved positions.
+    pub events: Vec<Option<usize>>,
     pub unmatched: usize,
 }
 
@@ -68,6 +70,15 @@ pub fn match_trace<'a>(
         run: trace.run,
         revision: trace.revision,
         test: trace.test,
+        events: trace
+            .calls
+            .iter()
+            .map(|c| {
+                requested
+                    .get(&(c.file.as_str(), c.line, c.target.as_str()))
+                    .and_then(|(_, id)| id.filter(|i| *i != usize::MAX))
+            })
+            .collect(),
         counts: HashMap::new(),
         unmatched: 0,
     };
@@ -91,6 +102,7 @@ mod tests {
         let o = match_trace(raw, sites.into_iter()).unwrap();
         assert_eq!(o.counts, HashMap::from([(0, 2)]));
         assert_eq!(o.unmatched, 1);
+        assert_eq!(o.events, vec![Some(0), Some(0), None]);
         assert_eq!(o.test.as_deref(), Some("test_cost"));
         assert_eq!(match_trace(raw, std::iter::empty()).unwrap().unmatched, 3);
         assert!(match_trace("{}", std::iter::empty()).is_err());

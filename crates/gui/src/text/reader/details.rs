@@ -12,7 +12,7 @@ fn target_text(app: &App, s: &Symbol) -> Option<String> {
     }
     std::fs::read_to_string(path).ok()
 }
-fn excerpt(d: &Document, src: &str, site: &Site) -> String {
+pub(super) fn excerpt(d: &Document, src: &str, site: &Site) -> String {
     let line = d.line(site.range.start);
     let s = src[d.row(src, line)].trim();
     format!("L{line}  {}", s.chars().take(84).collect::<String>())
@@ -49,6 +49,8 @@ impl Reader {
                 (Pane::Line, "Line"),
                 (Pane::Values, "Values"),
                 (Pane::Function, "Function"),
+                (Pane::Paths, "What if"),
+                (Pane::Run, "Run"),
             ] {
                 ui.selectable_value(&mut self.position.pane, pane, name);
             }
@@ -58,6 +60,12 @@ impl Reader {
         let snippet = src.get(selected.clone()).unwrap_or_default();
         ScrollArea::vertical().id_salt(("code-facts",self.position.pane as u8)).show(ui,|ui|{
             if app.dirty_edits.contains(&d.path){ui.colored_label(t::warning(),"Unsaved buffer · indexed links may differ");}
+            if self.position.pane==Pane::Run{self.evidence(ui,app,d,src,idx,action);return}
+            if self.position.pane==Pane::Paths{
+                self.scenario.prepare(d,&self.report);
+                if let Some(at)=self.scenario.ui(ui,d,src,self.position.anchor.as_ref().unwrap().range.start){self.select(d,at,true);}
+                return
+            }
             if self.position.pane==Pane::Outline{
                 t::section_header(ui,"File outline");
                 ui.weak(format!("{} definitions · {} lines",self.outline.len(),d.starts.len()));
@@ -104,7 +112,7 @@ impl Reader {
                     }else{ui.weak("Select a function body for its local effects.");}
                     self.sites(ui,d,src,&self.report.effects.clone());
                 }
-                Pane::Outline=>{}
+                Pane::Run|Pane::Paths|Pane::Outline=>{}
             }
         });
     }

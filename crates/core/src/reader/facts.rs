@@ -69,7 +69,7 @@ fn exits(mut n: Node) -> bool {
             | "continue_statement"
     )
 }
-fn guards(n: Node) -> Vec<Site> {
+pub(super) fn guards(n: Node) -> Vec<Site> {
     let mut out = Vec::new();
     for child in parents(n) {
         let Some(p) = child.parent() else { break };

@@ -193,6 +193,9 @@ impl Reader {
                     res.on_hover_text("Long line clipped at 8 KiB. Edit shows the full buffer.");
                 }
                 painter.galley(pos, galley, t::text_primary());
+                if self.position.pane == Pane::Paths && !active && self.scenario.excluded(d, line) {
+                    painter.rect_filled(rect, 0., t::with_alpha(t::bg_base(), 155));
+                }
             }
         });
         self.position.scroll = out.state.offset;

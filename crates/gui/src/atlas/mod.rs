@@ -48,12 +48,17 @@ pub struct Atlas {
     impact: Option<data::Impact>,
     section: usize,
     panel: usize,
-    runtime: runtime::Runtime,
+    pub(crate) runtime: runtime::Runtime,
     pub finder: evidence::Finder,
     pub assistant: assistant::Assistant,
 }
 
 impl Atlas {
+    pub(crate) fn runtime_controls(&mut self, ui: &mut Ui, idx: &Arc<Index>) {
+        if self.runtime.controls(ui, idx, &self.catalog) {
+            self.cached = None;
+        }
+    }
     pub fn new(catalog: Catalog) -> Self {
         Self {
             current: catalog.start,
