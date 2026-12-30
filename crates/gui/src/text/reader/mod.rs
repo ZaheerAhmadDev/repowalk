@@ -61,6 +61,7 @@ pub struct Reader {
     resume: Option<trail::Mark>,
     pending: Option<usize>,
     reveal: bool,
+    pub(crate) drag_start: Option<usize>,
     peek: Option<(String, String)>,
     message: String,
     visible: Vec<usize>,
@@ -90,6 +91,13 @@ impl Reader {
         if self.last != self.position.anchor {
             let byte = self.position.anchor.as_ref().unwrap().range.start;
             self.report = doc.report(src, byte);
+            let manual = self.position.anchor.as_ref().unwrap().range.clone();
+            if !manual.is_empty() {
+                self.report
+                    .levels
+                    .retain(|r| r.start <= manual.start && r.end >= manual.end && r != &manual);
+                self.report.levels.insert(0, manual);
+            }
             self.last = self.position.anchor.clone();
         }
         if self.position.pane == Pane::Paths {
@@ -159,6 +167,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     let src = &app.editor_buffers[&path];
     if reader.cached.as_ref().is_none_or(|d| d.path != path) {
         reader.parsing = None;
+        reader.drag_start = None;
         if src.len() > 128 * 1024 {
             reader.cached = Some(Arc::new(Document::plain(&path, src)));
             let (tx, rx) = std::sync::mpsc::channel();

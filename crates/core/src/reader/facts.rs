@@ -23,6 +23,7 @@ pub struct Report {
     pub call: Option<calls::Call>,
     pub levels: Vec<Range<usize>>,
     pub syntax: String,
+    pub explanation: String,
     pub truncated: bool,
 }
 
@@ -239,6 +240,7 @@ impl Document {
             return report;
         };
         report.syntax = token.kind().replace('_', " ");
+        report.explanation = describe(self, src, &report, byte);
         report.guards = guards(token);
         let scope = parents(token).find(|n| function(*n));
         report.scope = scope.map(|n| n.byte_range());
@@ -282,6 +284,73 @@ impl Document {
         }
         report
     }
+}
+
+/// Explain the most specific operation backed by a syntax range.
+pub(super) fn describe(doc: &Document, src: &str, report: &Report, byte: usize) -> String {
+    let short = |s: &str| s.trim().chars().take(68).collect::<String>();
+    if let Some(call) = &report.call {
+        let argument = call.args.iter().position(|r| r.contains(&byte));
+        if let Some(i) = argument {
+            return format!(
+                "Passes {} as argument {} to {}.",
+                short(&src[call.args[i].clone()]),
+                i + 1,
+                call.name
+            );
+        }
+        let on = call
+            .receiver
+            .as_deref()
+            .map_or(String::new(), |r| format!(" on {}", short(r)));
+        return format!(
+            "Calls {}{} with {} argument{}.",
+            short(&call.name),
+            on,
+            call.args.len(),
+            if call.args.len() == 1 { "" } else { "s" }
+        );
+    }
+    let Some(n) = doc.node(byte) else {
+        return String::new();
+    };
+    for p in parents(n) {
+        if function(p) {
+            break;
+        }
+        let val = |key| field(p, key).map_or(String::new(), |node| short(raw(node, src)));
+        match p.kind() {
+            "assignment_expression" | "assignment" => {
+                let target = val("left");
+                let value = val("right");
+                if !target.is_empty() && !value.is_empty() {
+                    return format!("Assigns {value} to {target}.");
+                }
+            }
+            "let_declaration" | "variable_declarator" => {
+                let target = if p.kind() == "let_declaration" {
+                    val("pattern")
+                } else {
+                    val("name")
+                };
+                if !target.is_empty() {
+                    return format!("Introduces the local binding {target}.");
+                }
+            }
+            "return_statement" | "return_expression" => {
+                return "Exits the current function and returns control to the caller.".into()
+            }
+            "raise_statement" | "throw_statement" => {
+                return "Raises an exception. A matching handler may intercept it.".into()
+            }
+            "if_statement" | "if_expression" => {
+                return format!("Tests {} to select a branch.", val("condition"))
+            }
+            "block" | "statement_block" => break,
+            _ => {}
+        }
+    }
+    String::new()
 }
 
 #[cfg(test)]

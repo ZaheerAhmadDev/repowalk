@@ -86,6 +86,37 @@ fn git(root: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Extract just a GitHub slug from a local origin for Markdown permalinks.
+/// Do not return credentials, arbitrary hosts, query strings or branch names.
+pub fn github_slug(root: &Path) -> Option<String> {
+    let raw = String::from_utf8(
+        git(
+            root,
+            &["config", "--local", "--get", "remote.origin.url"],
+            2048,
+        )
+        .ok()?,
+    )
+    .ok()?;
+    let remote = raw.trim();
+    let path = [
+        "https://github.com/",
+        "git@github.com:",
+        "ssh://git@github.com/",
+    ]
+    .iter()
+    .find_map(|prefix| remote.strip_prefix(prefix))?
+    .trim_end_matches('/');
+    let slug = path.strip_suffix(".git").unwrap_or(path);
+    let (owner, name) = slug.split_once('/')?;
+    let safe = |s: &str| {
+        !matches!(s, "" | "." | "..")
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    };
+    (safe(owner) && safe(name)).then(|| slug.to_owned())
+}
+
 /// Optional evidence label only. A working tree can differ from this commit.
 pub fn local_head(root: &Path) -> Option<String> {
     revision(root, "HEAD")

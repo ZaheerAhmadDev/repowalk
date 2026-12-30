@@ -581,7 +581,9 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
 
 fn saved(ui: &mut Ui, app: &mut App, idx: &Index) {
     ui.heading("Reading trail");
-    if let Some(stop) = crate::text::reader::trail::list(ui, app.workspace.stops(), idx) {
+    if let Some(stop) =
+        crate::text::reader::trail::list(ui, app.workspace.stops(), idx, app.repo.as_deref())
+    {
         stop.open(app);
         return;
     }

@@ -206,7 +206,7 @@ impl History {
 }
 
 pub fn record(app: &mut App, ctx: &egui::Context) {
-    if app.index.is_some() {
+    if app.index.is_some() && (app.mode != Mode::Text || app.reader.drag_start.is_none()) {
         let next = Visit::capture(app, ctx);
         app.workspace.history.record(next);
     }

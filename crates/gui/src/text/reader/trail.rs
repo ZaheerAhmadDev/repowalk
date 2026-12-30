@@ -8,6 +8,8 @@ pub(crate) struct Mark {
     pub line: usize,
     end: usize,
     byte: usize,
+    #[serde(default)]
+    until: usize,
     version: u64,
     level: usize,
     pub kind: String,
@@ -37,6 +39,9 @@ impl Mark {
     pub(super) fn restore(&self, reader: &mut Reader, d: &Document, src: &str) {
         if self.file == d.path && self.version == d.version && src.is_char_boundary(self.byte) {
             reader.select(d, self.byte, true);
+            if self.until > self.byte && src.is_char_boundary(self.until) {
+                reader.position.anchor = Some(d.anchor(self.byte..self.until));
+            }
             reader.position.level = self.level;
         } else {
             reader.message =
@@ -70,13 +75,16 @@ fn url_path(path: &str) -> String {
         })
         .collect()
 }
-pub fn markdown(marks: &[Mark]) -> String {
+pub fn markdown(marks: &[Mark], github: Option<&str>) -> String {
     let mut s = String::from("# Reading trail\n\n");
     for m in marks {
         let title = clean(&m.label());
         let link = if let Some(rev) = &m.revision {
+            let prefix = github.map_or(String::new(), |slug| {
+                format!("https://github.com/{slug}/blob/{rev}/")
+            });
             format!(
-                "[{title}]({}#L{}-L{}) · commit `{rev}`",
+                "[{title}]({prefix}{}#L{}-L{}) · commit `{rev}`",
                 url_path(&m.file),
                 m.line,
                 m.end
@@ -89,14 +97,20 @@ pub fn markdown(marks: &[Mark]) -> String {
     s
 }
 
-pub fn list(ui: &mut Ui, items: &mut Vec<Mark>, idx: &Index) -> Option<Mark> {
+pub fn list(
+    ui: &mut Ui,
+    items: &mut Vec<Mark>,
+    idx: &Index,
+    root: Option<&std::path::Path>,
+) -> Option<Mark> {
     let mut open = None;
     let mut remove = None;
     let mut swap = None;
     if items.is_empty() {
         ui.weak("Save a selection from Code to build a reading trail.");
     } else if ui.button("Copy Markdown walkthrough").clicked() {
-        ui.ctx().copy_text(markdown(items));
+        let slug = root.and_then(repowalk_core::changes::github_slug);
+        ui.ctx().copy_text(markdown(items, slug.as_deref()));
     }
     for (i, m) in items.iter().enumerate() {
         ui.push_id(i, |ui| {
@@ -163,6 +177,7 @@ impl Reader {
                         line: d.line(range.start),
                         end: d.line(range.end.saturating_sub(1)).max(d.line(range.start)),
                         byte: self.position.anchor.as_ref().unwrap().range.start,
+                        until: self.position.anchor.as_ref().unwrap().range.end,
                         level: self.position.level,
                         version: d.version,
                         kind: kind.into(),
@@ -184,6 +199,7 @@ mod tests {
             line: 3,
             end: 3,
             byte: 9,
+            until: 9,
             version: 0,
             level: 3,
             kind: "Question".into(),
@@ -194,7 +210,8 @@ mod tests {
         saved.restore(&mut reader, &Document::parse("a b.rs", "x"), "x");
         assert_eq!(reader.position.line, 1);
         assert!(!reader.message.is_empty());
-        let md = markdown(&[saved]);
+        let md = markdown(&[saved], Some("org/name"));
+        assert!(md.contains("github.com/org/name/blob/deadbee/"));
         assert!(md.contains("a%20b.rs#L3-L3"));
         assert!(!md.contains("[unsafe](url)"));
     }

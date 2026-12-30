@@ -86,6 +86,8 @@ impl Reader {
             .with_theme(super::super::editor::code_theme())
             .with_numlines(false);
         let mut clicked = None;
+        let mut drag_target = None;
+        let pointer = ui.input(|i| i.pointer.latest_pos());
         ui.spacing_mut().item_spacing.y = 0.;
         let out = scroll.show_rows(ui, height, self.visible.len(), |ui, rows| {
             let w = ui.clip_rect().width();
@@ -112,7 +114,7 @@ impl Reader {
                 let galley = ui.fonts_mut(|f| f.layout_job(job));
                 let (rect, res) = ui.allocate_exact_size(
                     egui::vec2(w.max(galley.size().x + 95.), height),
-                    egui::Sense::click(),
+                    egui::Sense::click_and_drag(),
                 );
                 let pos = rect.left_center() + egui::vec2(72., -galley.size().y / 2.);
                 let accent = if active {
@@ -179,16 +181,22 @@ impl Reader {
                         t::accent_subtle(65),
                     );
                 }
-                if res.clicked() {
-                    if let Some(p) = res.interact_pointer_pos() {
-                        let col = galley.cursor_from_pos(p - pos).index;
-                        let at = if p.x < pos.x {
-                            range.start + input.len() - input.trim_start().len()
-                        } else {
-                            d.byte(src, line, col.into())
-                        };
-                        clicked = Some(at);
+                let byte_at = |p: egui::Pos2| {
+                    if p.x < pos.x {
+                        range.start + input.len() - input.trim_start().len()
+                    } else {
+                        d.byte(src, line, galley.cursor_from_pos(p - pos).index.into())
                     }
+                };
+                if res.clicked() {
+                    clicked = res.interact_pointer_pos().map(byte_at);
+                }
+                if res.drag_started() {
+                    self.drag_start = ui.input(|i| i.pointer.press_origin()).map(byte_at);
+                }
+                if let Some(p) = pointer.filter(|&p| rect.contains(p) && ui.clip_rect().contains(p))
+                {
+                    drag_target = Some(byte_at(p));
                 }
                 if let Some(fold) = self.position.folded.iter().find(|r| r.start == line + 1) {
                     painter.text(
@@ -214,6 +222,16 @@ impl Reader {
             .get((out.state.offset.y / height) as usize)
             .copied()
             .unwrap_or(1);
+        if let (Some(from), Some(to)) = (self.drag_start, drag_target) {
+            if from != to && from <= src.len() {
+                let range = from.min(to)..from.max(to);
+                self.select(d, range.start, false);
+                self.position.anchor = Some(d.anchor(range));
+            }
+        }
+        if !ui.input(|i| i.pointer.primary_down()) {
+            self.drag_start = None;
+        }
         if let Some(at) = clicked {
             self.select(d, at, false);
             if self.position.pane == Pane::Outline {

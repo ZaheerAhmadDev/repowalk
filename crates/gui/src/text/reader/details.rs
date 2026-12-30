@@ -44,18 +44,36 @@ impl Reader {
         idx: &Index,
         action: &mut Action,
     ) {
-        ui.horizontal_wrapped(|ui| {
-            for (pane, name) in [
+        for row in [
+            [
                 (Pane::Line, "Line"),
                 (Pane::Values, "Values"),
                 (Pane::Function, "Function"),
+            ],
+            [
                 (Pane::Paths, "What if"),
                 (Pane::Run, "Run"),
                 (Pane::Trail, "Trail"),
-            ] {
-                ui.selectable_value(&mut self.position.pane, pane, name);
-            }
-        });
+            ],
+        ] {
+            ui.horizontal(|ui| {
+                let size = egui::vec2(
+                    (ui.available_width() - ui.spacing().item_spacing.x * 2.) / 3.,
+                    26.,
+                );
+                for (pane, name) in row {
+                    if ui
+                        .add_sized(
+                            size,
+                            egui::Button::selectable(self.position.pane == pane, name),
+                        )
+                        .clicked()
+                    {
+                        self.position.pane = pane;
+                    }
+                }
+            });
+        }
         ui.separator();
         let selected = self.selected();
         let snippet = src.get(selected.clone()).unwrap_or_default();
@@ -83,7 +101,9 @@ impl Reader {
                 if ui.button("Pin").clicked(){self.position.pin=Some(Arc::new((format!("{} · L{}",d.path,d.line(selected.start)),snippet.chars().take(4096).collect())))}
             });
             ui.colored_label(t::accent(),format!("{}  ·  L{}–{}",if self.position.level==0{self.report.syntax.as_str()}else{"Enclosing range"},d.line(selected.start),d.line(selected.end.saturating_sub(1))));
-            ui.monospace(snippet.chars().take(160).collect::<String>());
+            if self.position.level==0&&!self.report.explanation.is_empty(){
+                ui.label(&self.report.explanation);
+            }else{ui.monospace(snippet.chars().take(160).collect::<String>());}
             if let Some(hint)=explain::syntax_hint(&d.path,snippet){ui.label(hint);}
             ui.menu_button("Ask about selection",|ui|{
                 ui.weak("Review and edit the draft before sending.");
