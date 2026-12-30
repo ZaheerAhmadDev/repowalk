@@ -1,6 +1,6 @@
 # Roadmap evidence and remaining work
 
-This is a coverage map of [section 19](PLAN.md#19-the-roadmap-i-would-actually-follow) through the [offline review checkpoint](https://github.com/hassanraza-ai/repowalk/commit/3900688f3b54122a02c4a8ed8f671234d7b313a3). Each row names what can be checked today or what still needs implementation. The [handoff](HANDOFF.md) links verification runs and the [task board](../../board/tasks) tracks ownership. A completed checkpoint can cover only part of a row.
+This is a coverage map of [section 19](PLAN.md#19-the-roadmap-i-would-actually-follow) through the [Markdown review checkpoint](https://github.com/hassanraza-ai/repowalk/commit/e1fb08ab0a9803bda55b7c2a6f7e02f333ac3a9b). Each row names what can be checked today or what still needs implementation. The [handoff](HANDOFF.md) links verification runs and the [task board](../../board/tasks) tracks ownership. A completed checkpoint can cover only part of a row.
 
 The next product priorities follow the proposal’s closing recommendation. Improve prompt review, make journey alternatives explicit and trace returned values across calls. Keep the release and study gates visible alongside these changes.
 
@@ -46,7 +46,7 @@ See the [desktop and CLI review guide](REVIEW.md).
 | New dependency identification | Review compares npm and Composer declarations, scopes and platform requirements. Extend to other manifest formats. |
 | Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Evaluate mixed instructions and link specific conflicting findings. |
 | Visual before-and-after comparisons | Before and after source and project maps are available. Test preservation of selected evidence across changed and moved code. |
-| Exportable review reports | PR JSON includes per-file added-line counts and up to 100 zero-hit locations. Bring this evidence to Markdown. |
+| Exportable review reports | PR Markdown and JSON include per-file added-line counts, up to 100 zero-hit locations, source links and evidence limits. Verify on representative provider reports. |
 
 ## Phase 3 — Feature and execution understanding
 
