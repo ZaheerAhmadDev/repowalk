@@ -72,17 +72,27 @@ pub(crate) fn find(idx: &Index, query: &str, regex: bool) -> (Vec<Hit>, bool) {
     )
 }
 
+/// Resolve fuzzy results once for the sidebar and the command palette.
+/// A file can share its spelling with a symbol ID, so check the hit kind.
+pub(crate) fn query_rows<'a>(idx: &'a Index, query: &str, regex: bool) -> (Vec<Row<'a>>, bool) {
+    let (hits, invalid) = find(idx, query, regex);
+    let rows = hits
+        .into_iter()
+        .filter_map(|hit| {
+            if hit.line == 0 {
+                return Some(Row::Hit(hit, None));
+            }
+            let symbol = idx.symbols.iter().find(|s| s.id == hit.target)?;
+            Some(Row::Hit(hit, Some(symbol)))
+        })
+        .collect();
+    (rows, invalid)
+}
+
 /// The rows in display order, shared by mouse and keyboard activation.
 pub(crate) fn rows<'a>(app: &App, idx: &'a Index) -> Vec<Row<'a>> {
     if !app.query.trim().is_empty() {
-        return find(idx, &app.query, app.search_regex)
-            .0
-            .into_iter()
-            .map(|hit| {
-                let symbol = idx.symbols.iter().find(|s| s.id == hit.target);
-                Row::Hit(hit, symbol)
-            })
-            .collect();
+        return query_rows(idx, &app.query, app.search_regex).0;
     }
 
     let fan_in: HashMap<_, _> = app
@@ -169,11 +179,10 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 
 /// Fuzzy hits: bold name left, muted `path:line` right.
 fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
-    let (_, invalid) = find(idx, &app.query, app.search_regex);
+    let (hits, invalid) = query_rows(idx, &app.query, app.search_regex);
     if invalid {
         ui.colored_label(theme::warning(), "Invalid regex. Matching literally.");
     }
-    let hits = rows(app, idx);
     if hits.is_empty() {
         ui.add_space(theme::space_2());
         muted(ui, &format!("no matches for “{}”", app.query.trim()));

@@ -28,6 +28,8 @@ Each UV task has its own [board record](../../board/tasks). The checkboxes above
 
 Open a project and press **Ctrl+K**. Search for **Go to Notebook**, **Go to Review** or another destination, then press Enter. Type **Focus search** to open the Search panel from any destination. The same action is available with **/** outside text fields. Use the arrow keys to choose a result and Escape to cancel.
 
+Type a symbol name or part of a file path in the same box. Matching commands appear first, followed by up to 20 fuzzy source matches. Use the file and line to distinguish definitions with the same name. Press Enter to open the selected source in Code. The Search panel keeps its own query and regex setting.
+
 ## Resume
 
 Check the latest task records and commits before claiming work. The reader can follow direct arguments one call at a time. Keep unknown dispatch and transformed arguments explicit when broadening the analysis. The external release, participant and governance gates remain open. Reuse existing Deep Read, Atlas and Changes analysis. Preserve unsupported and unknown cases. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
@@ -76,3 +78,4 @@ Check the latest task records and commits before claiming work. The reader can f
 - UV-ARGUMENT-TRACE checkpoint · Values offers [Trace parameter uses](SLICES.md#follow-a-value-into-a-function) for direct identifiers. Checks full target name and source version, keeps method dispatch uncertainty and uses shared Back navigation. Added headless cross-file and stale-target regressions. Verification pending.
 - UV-UNIFIED-SEARCH · in_progress · Codex Cloud. Bring indexed symbol and file results to Ctrl+K alongside existing commands. Keep sidebar queries independent.
 - UV-ARGUMENT-TRACE · done · [CI at 7eea031](https://github.com/hassanraza-ai/repowalk/actions/runs/52779404433) passed formatting, strict Clippy, build and 598 tests, 5 ignored. The headless shell traced total into amount in another file and returned with Back. Unit tests rejected stale versions, name prefixes and rest parameters.
+- UV-UNIFIED-SEARCH checkpoint · Ctrl+K now shares ranked symbol and path matches with Search. Added a keyboard test for two definitions with the same name and a file jump. Workspace verification pending.

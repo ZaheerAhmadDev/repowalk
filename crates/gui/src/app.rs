@@ -74,6 +74,7 @@ pub struct App {
     pub show_shortcuts: bool,
     pub show_command_palette: bool,
     pub palette_query: String,
+    palette_sources: Option<(String, Vec<PaletteAction>)>,
     /// Audit fix: which row the palette keyboard cursor is on (↑↓ + ↵).
     pub palette_cursor: usize,
     /// Audit fix: a tab close that needs a "discard unsaved edits?" answer.
@@ -264,6 +265,7 @@ impl App {
             show_shortcuts: false,
             show_command_palette: false,
             palette_query: String::new(),
+            palette_sources: None,
             palette_cursor: 0,
             pending_close: None,
             cached_metrics: None,
@@ -403,6 +405,7 @@ impl App {
         self.cached_metrics = Some(Arc::new(learned.metrics));
         self.atlas = crate::atlas::Atlas::new(learned.catalog);
         self.set_mode(Mode::Atlas);
+        self.palette_sources = None;
         self.index = Some(idx);
         self.sidebar_tab = sidebar::Tab::Onboard;
         let analysis = learned.analysis;
@@ -1388,13 +1391,42 @@ impl App {
         self.search_focus = tab == sidebar::Tab::Search;
     }
 
+    /// Commands depend on the current selection. Source matches only change
+    /// when the query changes or a new index is adopted.
+    fn palette_matches(&mut self) -> Vec<PaletteAction> {
+        let query = self.palette_query.trim();
+        let q = query.to_lowercase();
+        let mut actions: Vec<_> = palette_actions(self)
+            .into_iter()
+            .filter(|a| {
+                q.is_empty()
+                    || a.label.to_lowercase().contains(&q)
+                    || a.hint.to_lowercase().contains(&q)
+            })
+            .collect();
+        if let Some(index) = self.index.as_ref().filter(|_| !query.is_empty()) {
+            if self
+                .palette_sources
+                .as_ref()
+                .is_none_or(|(prev, _)| prev != query)
+            {
+                self.palette_sources = Some((query.into(), source_actions(index, query)));
+            }
+            if let Some((_, matches)) = &self.palette_sources {
+                actions.extend_from_slice(matches);
+            }
+        }
+        actions
+    }
+
     /// Ctrl+K command palette (Hick's-law overflow valve; recognition over recall).
     fn command_palette(&mut self, ctx: &egui::Context) {
         if !self.show_command_palette {
+            self.palette_sources = None;
             return;
         }
         let mut run: Option<crate::app::PaletteAction> = None;
-        let width = (ctx.viewport_rect().width() * 0.9).min(380.0);
+        let width = (ctx.viewport_rect().width() * 0.9).min(540.0);
         // A modal, not a floating Window: the backdrop blocks clicks from
         // reaching the tree/canvas behind it, so dismissing the palette never
         // also selects whatever was underneath the pointer.
@@ -1403,7 +1435,7 @@ impl App {
             .show(ctx, |ui| {
                 ui.set_width(width);
                 let edit = egui::TextEdit::singleline(&mut self.palette_query)
-                    .hint_text("type a command…");
+                    .hint_text("Search commands, symbols and files…");
                 let resp = ui.add(edit);
                 // Ctrl+K used to open a palette you had to CLICK into before
                 // you could type — keyboard-only use was impossible.
@@ -1411,15 +1443,7 @@ impl App {
                 if resp.changed() {
                     self.palette_cursor = 0;
                 }
-                let q = self.palette_query.trim().to_lowercase();
-                let actions: Vec<_> = palette_actions(self)
-                    .into_iter()
-                    .filter(|a| {
-                        q.is_empty()
-                            || a.label.to_lowercase().contains(&q)
-                            || a.hint.to_lowercase().contains(&q)
-                    })
-                    .collect();
+                let actions = self.palette_matches();
                 // ↑↓ move the keyboard cursor (consumed so they don't
                 // scroll anything else behind the window).
                 let (up, down) = ui.input_mut(|i| {
@@ -1455,7 +1479,7 @@ impl App {
                         }
                     });
                 if actions.is_empty() {
-                    ui.weak("no matching commands");
+                    ui.weak("No matching commands, symbols or files.");
                 }
                 ui.add_space(theme::space_1());
                 ui.colored_label(theme::text_muted(), "↑↓ navigate · ↵ run · esc close");
@@ -1478,6 +1502,11 @@ impl App {
             self.palette_query.clear();
             self.palette_cursor = 0;
             match action.kind {
+                PaletteKind::Source(selection) => {
+                    self.reader.editing = false;
+                    self.select(selection);
+                    self.set_mode(Mode::Text);
+                }
                 PaletteKind::ModeAtlas => self.set_mode(Mode::Atlas),
                 PaletteKind::ModeText => self.set_mode(Mode::Text),
                 PaletteKind::ModeGraph => self.set_mode(Mode::Graph),
@@ -1953,6 +1982,7 @@ fn mode_segment(ui: &mut egui::Ui, label: &str, shortcut: &str, active: bool) ->
 
 #[derive(Clone)]
 enum PaletteKind {
+    Source(Selection),
     ModeAtlas,
     ModeText,
     ModeGraph,
@@ -1983,6 +2013,28 @@ struct PaletteAction {
     label: String,
     hint: &'static str,
     kind: PaletteKind,
+}
+
+fn source_actions(idx: &Index, query: &str) -> Vec<PaletteAction> {
+    use sidebar::search::Row;
+    sidebar::search::query_rows(idx, query, false)
+        .0
+        .into_iter()
+        .map(|row| {
+            let (label, hint) = match &row {
+                Row::Hit(hit, None) => (hit.path.clone(), "File"),
+                Row::Hit(_, Some(s)) | Row::Symbol(s, _) => (
+                    format!("{} · {}:{}", s.name, s.file, s.start_line),
+                    "Symbol",
+                ),
+            };
+            PaletteAction {
+                label,
+                hint,
+                kind: PaletteKind::Source(row.selection()),
+            }
+        })
+        .collect()
 }
 
 fn palette_actions(app: &App) -> Vec<PaletteAction> {

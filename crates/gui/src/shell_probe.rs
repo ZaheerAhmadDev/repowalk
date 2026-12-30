@@ -730,6 +730,57 @@ fn command_palette_autofocuses_its_input() {
 }
 
 #[test]
+fn palette_opens_the_selected_same_named_symbol_and_paths_without_changing_search() {
+    let mut h = harness();
+    let mut idx = sample_index();
+    let mut second = idx.symbols[0].clone();
+    second.id = "src/alt.rs:3".into();
+    second.file = "src/alt.rs".into();
+    second.start_line = 3;
+    second.end_line = 3;
+    let mut file = idx.files[0].clone();
+    file.path = second.file.clone();
+    idx.files.push(file);
+    idx.symbols.push(second);
+    let app = h.state_mut();
+    app.index = Some(Arc::new(idx));
+    app.show_sidebar = false;
+    app.editor_buffers.insert(
+        "src/main.rs".into(),
+        format!("{}fn run() {{}}", "\n".repeat(9)),
+    );
+    app.editor_buffers
+        .insert("src/alt.rs".into(), "\n\nfn run() {}".into());
+    app.query = "prior search".into();
+    app.search_regex = true;
+    let search = |h: &mut Harness<'static, App>, query: &str| {
+        h.state_mut().show_command_palette = true;
+        h.run_steps(3);
+        h.query_all_by_role(accesskit::Role::TextInput)
+            .find(|n| n.is_focused())
+            .unwrap()
+            .type_text(query);
+        h.run_steps(3);
+    };
+    search(&mut h, "run");
+    assert!(h.query_by_label_contains("run · src/alt.rs:3").is_some());
+    assert!(h.query_by_label_contains("run · src/main.rs:10").is_some());
+    h.key_press(egui::Key::ArrowDown);
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert_eq!(h.state().reader.position.line, 10);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/main.rs"));
+    search(&mut h, "alt.rs");
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/alt.rs"));
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().query, "prior search");
+    assert!(h.state().search_regex);
+}
+
+#[test]
 fn palette_reaches_notebook_then_opens_search_from_it() {
     let mut h = harness();
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
