@@ -1,0 +1,20 @@
+# UNDERSTAND-VERIFY • active
+
+Work on `roadmap/understand-verify` in hassanraza-ai/repowalk, starting at 487ebd1. Fetch and fast-forward before resuming. [Original proposal](PLAN.md) stays unchanged. Section 19 sets the delivery order. Sections 1–18 and 21 define the detailed workflows and evaluation. Continue across phases, record evidence and push each checkpoint. Keep the fork and upstream separate.
+
+## Delivery ledger
+
+- [ ] 0. Ship Deep Read builds, verify framework migration, build repeatable real project checks, audit overlap, record study and governance needs.
+- [ ] 1. Six destinations, depth, onboarding, shared inspector, search, selection and history continuity.
+- [ ] 2. Local and revision review, dependencies, effects, impact, test evidence, prompt checklist, visual comparison and export.
+- [ ] 3. Feature inference with correction, framework boundaries, sequences, branching, playback and observed evidence.
+- [ ] 4. Value and control slices, object state, data lineage, schemas, types and optional trusted language servers.
+- [ ] 5. Project memory, history, editor, read-only MCP, PR and CI review, shared investigations and model context.
+
+## Resume
+
+Start with the release workflow, tests and fixed-source probes. Reuse existing Deep Read, Atlas and Changes analysis. Preserve unsupported and unknown cases. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
+
+## Log
+
+- Planning checkpoint. 21 numbered sections, six phases and balanced code fences checked. No application changes in this commit.

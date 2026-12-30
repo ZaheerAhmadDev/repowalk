@@ -1,0 +1,8 @@
+{
+  "id": "UNDERSTAND-VERIFY",
+  "title": "Understand any codebase. Follow any behavior. Verify any change.",
+  "status": "in_progress",
+  "assignee": "Codex",
+  "description": "Implement phases 0 through 5. Track checkpoints and verification in docs/understand-verify/HANDOFF.md.",
+  "artifacts": ["docs/understand-verify/PLAN.md", "docs/understand-verify/HANDOFF.md"]
+}
