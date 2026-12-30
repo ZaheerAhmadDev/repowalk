@@ -1,0 +1,13 @@
+{
+  "id": "UV-PR-LOCAL",
+  "title": "Review local pull request snapshots",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Import GitHub event or REST metadata, compare exact local revisions and export a bounded review with optional revision-matched CI totals.",
+  "artifacts": [
+    "crates/cli/src/pr.rs",
+    "crates/cli/src/main.rs",
+    "docs/understand-verify/REVIEW.md"
+  ],
+  "verification": []
+}
