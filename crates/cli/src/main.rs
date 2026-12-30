@@ -41,6 +41,9 @@ pub enum Cmd {
     },
     /// Compare local call graphs and report potential downstream impact.
     Impact {
+        /// Print target-side file links and their confidence counts.
+        #[arg(long)]
+        evidence: bool,
         #[arg(long, default_value = "HEAD")]
         base: String,
         #[arg(long)]
@@ -179,7 +182,12 @@ fn main() -> anyhow::Result<()> {
             }
             Ok(())
         }
-        Cmd::Impact { base, target, path } => {
+        Cmd::Impact {
+            evidence,
+            base,
+            target,
+            path,
+        } => {
             use repowalk_core::changes::{compare, Target};
             let c = compare(
                 &path,
@@ -190,6 +198,17 @@ fn main() -> anyhow::Result<()> {
             println!("Potential impact · {} changed paths · {} affected · {} unresolved links before / {} after",c.changes.len(),a.affected.len(),a.gaps[0],a.gaps[1]);
             for (file, changed, hops) in &a.affected {
                 println!("{file} → {changed} · {hops} hops");
+                if evidence {
+                    if *hops == 0 {
+                        println!("  Directly changed entry point");
+                    }
+                    for i in a.witness(file) {
+                        let link = &a.links[i];
+                        if let Some(after) = &link.after {
+                            println!("  {} → {} · {}", link.from, link.to, after.summary());
+                        }
+                    }
+                }
             }
             for (file, name, line) in &a.lost {
                 println!("No remaining indexed callers · {file}:{line} · {name}");
