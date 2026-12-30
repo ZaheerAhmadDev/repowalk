@@ -496,6 +496,7 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                     for (label, items) in [
                         ("Symbol changes", &d.symbols),
                         ("Import changes", &d.dependencies),
+                        ("Direct package changes", &d.packages),
                     ] {
                         if items.is_empty() {
                             continue;
@@ -510,9 +511,12 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                             }
                         });
                     }
-                    if d.symbols.is_empty() && d.dependencies.is_empty() {
+                    if d.symbols.is_empty()
+                        && d.dependencies.is_empty()
+                        && d.packages.is_empty()
+                    {
                         ui.weak(
-                            "No symbol or import changes detected. Check the diff for other edits.",
+                            "No structural changes detected. Check the diff for other edits.",
                         );
                     }
                 }

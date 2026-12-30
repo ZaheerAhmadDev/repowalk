@@ -85,6 +85,9 @@ impl Comparison {
             match self.detail(root, file) {
                 Err(err) => e.unavailable = Some(brief(&err.to_string())),
                 Ok(d) => {
+                    for (sign, name) in d.packages {
+                        e.findings.push(format!("{sign} Package {}", brief(&name)));
+                    }
                     for (sign, name) in d.dependencies {
                         e.findings.push(format!("{sign} Import {}", brief(&name)));
                     }

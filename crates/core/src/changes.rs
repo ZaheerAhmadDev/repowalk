@@ -2,6 +2,7 @@
 //! Resolve revisions before comparing. Broader snapshot inspection requires an explicit request.
 pub mod architecture;
 pub mod checklist;
+mod packages;
 use anyhow::{bail, ensure, Context, Result};
 use std::{
     collections::BTreeMap,
@@ -318,6 +319,7 @@ pub struct Detail {
     pub effects: Vec<crate::reader::review::Change>,
     pub symbols: Vec<(char, String)>,
     pub dependencies: Vec<(char, String)>,
+    pub packages: Vec<(char, String)>,
     pub map: Vec<MapRow>,
     pub patch: Vec<String>,
 }
@@ -470,6 +472,12 @@ impl Comparison {
             effects: crate::reader::review::compare(&change.path, &before, &after),
             symbols: changed("Definition"),
             dependencies: changed("Import"),
+            packages: packages::compare(
+                old_path,
+                (!matches!(change.status, 'A' | '?')).then_some(before.as_str()),
+                &change.path,
+                (change.status != 'D').then_some(after.as_str()),
+            ),
             map,
             patch,
         })
@@ -651,6 +659,23 @@ mod tests {
         assert!(disk.cycles.is_empty());
         assert_eq!(disk.nodes["y.py"].status, '-');
         assert!(disk.links.iter().any(|r| r.status == '-' && r.to == "y.py"));
+
+        let manifest = sub.join("package.json");
+        fs::write(&manifest, r#"{"dependencies":{"shipping":"1"}}"#).unwrap();
+        run(&["add", "part/package.json"]);
+        fs::write(&manifest, r#"{"dependencies":{"basket":"2"}}"#).unwrap();
+        let report = |target| {
+            compare(&sub, "HEAD", target)
+                .unwrap()
+                .checklist(&sub, "shipping")
+        };
+        let staged = report(Target::Staged);
+        let lead = staged.requirements[0].leads[0];
+        assert_eq!(staged.files[lead].path, "package.json");
+        assert!(staged.markdown().contains("+ Package shipping"));
+        let disk = report(Target::Worktree);
+        assert!(disk.requirements[0].leads.is_empty());
+        assert!(disk.markdown().contains("+ Package basket"));
         fs::remove_dir_all(root).unwrap();
     }
 }
