@@ -41,3 +41,19 @@ repowalk review-pr ../pull.json . --tests ../tests.json > ../with-tests.json
 The JSON report compares the two supplied tips directly. Changes made on the base branch since divergence can make this differ from GitHub’s merge-base view. Inspect the resolved IDs, omitted files and unavailable evidence. The metadata does not authenticate the sender or repository.
 
 The optional test file contains `revision` (the exact lowercase head SHA) and unsigned integer totals `passed`, `failed` and `skipped`. Counts for other revisions are rejected, including merge commits. Missing evidence is null. Totals are supplied by the user and do not show which changed lines were covered. Each input file is limited to 2 MiB. Inspect exported source excerpts before sharing.
+
+## Inspect a line’s history
+
+Select a source line in **Code**, then choose **Review → Line history**. RepoWalk checks the selected buffer against the current local HEAD commit and asks Git for up to 100 commits that affected the line. The dates and subjects come from local history. The results describe Git’s line tracking and may be incomplete in shallow clones or across rewrites. **From** and **To** compare whole project revisions.
+
+If the selected file differs from HEAD, inspect its working-tree changes instead. Staged changes, new files and the virtual empty line at the end of a file do not have a matching HEAD location. **History** and **Today** restore the project-wide list.
+
+## Include LCOV in a PR report
+
+```sh
+repowalk review-pr ../pull.json . --lcov ../coverage.info --coverage-revision "$TESTED_HEAD" > ../review.json
+```
+
+Supply the full lowercase commit ID from the coverage producer in `TESTED_HEAD`. A mismatch with the supplied PR head stops the export. The input is limited to 2 MiB. Paths must match repository-relative target paths among the first 80 changed files. Unmatched path records are counted. An input with no matching measurements is rejected. The revision is an assertion by the importer.
+
+Each available `review.files[].added_coverage` gives hit, zero and unmeasured counts for target-side additions. Up to 100 zero-hit line numbers appear in `zero_lines`. The remaining count is in `omitted_zero_lines`. If the patch cannot be aligned, the field is absent. No test names or LCOV contents are copied to the report.
