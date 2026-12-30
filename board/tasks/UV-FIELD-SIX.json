@@ -1,7 +1,7 @@
 {
   "id": "UV-FIELD-SIX",
   "title": "Pin source questions for six remaining benchmark projects",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Record exact source locations and verify immutable blobs without running third-party code. Keep source baselines separate from analysis accuracy.",
   "artifacts": [
@@ -9,5 +9,7 @@
     "docs/understand-verify/field_sources.py",
     "docs/understand-verify/FIELD.md"
   ],
-  "verification": []
+  "verification": [
+    "Compared full selected files at each tag and pinned SHA through GitHub. Python 3.12 checked all 20 extracted lines at their original offsets and rejected a missing fixture. Local clone runner and end-to-end RepoWalk analysis not exercised."
+  ]
 }
