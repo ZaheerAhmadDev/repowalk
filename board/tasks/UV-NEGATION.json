@@ -1,11 +1,14 @@
 {
   "id": "UV-NEGATION",
   "title": "Flag negative prompt constraints in change review",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Separate possible prohibitions from ordinary keyword leads and keep unanswered questions explicit.",
   "artifacts": [
-    "crates/core/src/changes/checklist.rs"
+    "crates/core/src/changes/checklist.rs",
+    "crates/gui/src/atlas/review/checklist.rs"
   ],
-  "verification": []
+  "verification": [
+    "GitHub Actions 52787032833 at 3798b21 passed formatting, strict Clippy, workspace build and tests (603 passed, 5 ignored)."
+  ]
 }
