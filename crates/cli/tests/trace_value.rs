@@ -18,7 +18,10 @@ fn trace_value_selects_syntax_and_disambiguates_unicode_columns() {
     let ambiguous = run("checkout.py:4", &[]);
     assert!(!ambiguous.status.success());
     assert!(String::from_utf8_lossy(&ambiguous.stderr).contains("--column"));
-    let ok = run("checkout.py:4", &["--column", "18", "--direction", "inputs"]);
+    let ok = run(
+        "checkout.py:4",
+        &["--column", "18", "--direction", "inputs"],
+    );
     assert!(ok.status.success(), "{:?}", ok.stderr);
     let json: serde_json::Value = serde_json::from_slice(&ok.stdout).unwrap();
     assert_eq!(json["lines"], serde_json::json!([1, 2, 4]));

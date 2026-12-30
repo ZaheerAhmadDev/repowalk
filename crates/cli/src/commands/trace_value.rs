@@ -24,7 +24,10 @@ pub struct Args {
 
 impl Args {
     pub fn run(self) -> Result<()> {
-        let (file, line) = self.at.rsplit_once(':').context("Expected --at file:line")?;
+        let (file, line) = self
+            .at
+            .rsplit_once(':')
+            .context("Expected --at file:line")?;
         let line = line.parse::<usize>().context("Expected a line number")?;
         ensure!(!self.name.is_empty(), "Expected an identifier");
         ensure!(Path::new(file).is_relative(), "Use a relative file path");
