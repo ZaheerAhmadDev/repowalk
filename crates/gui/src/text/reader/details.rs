@@ -73,16 +73,7 @@ impl Reader {
                 return
             }
             if self.position.pane==Pane::Outline{
-                t::section_header(ui,"File outline");
-                ui.weak(format!("{} definitions · {} lines",self.outline.len(),d.starts.len()));
-                let mut target=None;
-                for &i in &self.outline{
-                    let s=&idx.symbols[i];
-                    let active=(s.start_line..=s.end_line).contains(&self.position.line);
-                    if ui.selectable_label(active,format!("{}   {}–{}",s.name,s.start_line,s.end_line)).on_hover_text(&s.signature).clicked(){target=Some(s.start_line)}
-                }
-                if let Some(n)=target{self.line(d,src,n)}
-                if ui.button("Expand all folds").clicked(){self.position.folded.clear();self.visible.clear();}
+                self.outline_ui(ui,d,src,idx);
                 return
             }
             ui.horizontal_wrapped(|ui|{
@@ -112,6 +103,11 @@ impl Reader {
                 }
                 Pane::Values=>{
                     self.calls(ui,app,idx,src,action);
+                    if !self.report.transfers.is_empty(){
+                        t::section_header(ui,"Related assignments");
+                        ui.weak("Inputs can be transformed. Select a related value to continue.");
+                        self.sites(ui,d,src,&self.report.transfers.clone());
+                    }
                     t::section_header(ui,"Local occurrences");
                     if self.report.uses.is_empty(){ui.weak("Select an identifier to see local uses. Dynamic aliases are unverified.");}
                     self.sites(ui,d,src,&self.report.uses.clone());

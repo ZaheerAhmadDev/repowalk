@@ -8,6 +8,7 @@ pub mod calls;
 mod facts;
 pub mod paths;
 pub mod review;
+mod transfers;
 pub use facts::{Report, Site};
 pub mod rust;
 
@@ -119,6 +120,11 @@ impl Document {
             .flat_map(parents)
             .map(|n| n.byte_range())
             .collect();
+        if src.as_bytes().get(byte).is_none_or(u8::is_ascii_whitespace) {
+            let line = self.row(src, self.line(byte));
+            levels.retain(|r| r.start <= line.start && r.end >= line.end);
+            levels.insert(0, line);
+        }
         if levels.is_empty() {
             levels.push(self.row(src, self.line(byte)))
         }

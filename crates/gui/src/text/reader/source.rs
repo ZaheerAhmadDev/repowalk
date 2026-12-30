@@ -209,6 +209,11 @@ impl Reader {
             }
         });
         self.position.scroll = out.state.offset;
+        self.top_line = self
+            .visible
+            .get((out.state.offset.y / height) as usize)
+            .copied()
+            .unwrap_or(1);
         if let Some(at) = clicked {
             self.select(d, at, false);
             if self.position.pane == Pane::Outline {

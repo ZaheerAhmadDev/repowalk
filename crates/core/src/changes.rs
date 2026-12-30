@@ -444,6 +444,14 @@ impl Comparison {
     }
 }
 
+/// A recording can describe a specific snapshot only. Verify the selected
+/// buffer independently of the working tree, including unsaved edits.
+pub fn matches_revision(root: &Path, revision: &str, path: &str, text: &str) -> bool {
+    matches!(revision.len(), 40 | 64)
+        && revision.bytes().all(|c| c.is_ascii_hexdigit())
+        && source(root, Some(revision), path).is_ok_and(|blob| blob == text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -613,12 +621,4 @@ mod tests {
         assert!(disk.links.iter().any(|r| r.status == '-' && r.to == "y.py"));
         fs::remove_dir_all(root).unwrap();
     }
-}
-
-/// A recording can describe a specific snapshot only. Verify the selected
-/// buffer independently of the working tree, including unsaved edits.
-pub fn matches_revision(root: &Path, revision: &str, path: &str, text: &str) -> bool {
-    matches!(revision.len(), 40 | 64)
-        && revision.bytes().all(|c| c.is_ascii_hexdigit())
-        && source(root, Some(revision), path).is_ok_and(|blob| blob == text)
 }

@@ -13,6 +13,7 @@ use std::{ops::Range, sync::Arc};
 mod details;
 mod explain;
 pub(crate) use explain::Draft;
+mod outline;
 mod paths;
 mod run;
 mod source;
@@ -52,6 +53,9 @@ pub struct Reader {
     verified: Option<Anchor>,
     scenario: paths::Scenario,
     query: String,
+    outline_query: String,
+    filter: usize,
+    top_line: usize,
     note: String,
     resume: Option<trail::Mark>,
     pending: Option<usize>,
@@ -92,8 +96,16 @@ impl Reader {
         if self.reveal || self.restore || self.visible.is_empty() {
             let l = self.position.line;
             self.position.folded.retain(|r| !r.contains(&l));
+            self.position.folded.sort_by_key(|r| r.start);
+            let mut folds = self.position.folded.iter().peekable();
+            let mut end = 0;
             self.visible = (1..=doc.starts.len())
-                .filter(|n| !self.position.folded.iter().any(|r| r.contains(n)))
+                .filter(|&line| {
+                    while let Some(r) = folds.next_if(|r| r.start <= line) {
+                        end = end.max(r.end);
+                    }
+                    line >= end
+                })
                 .collect();
         }
     }

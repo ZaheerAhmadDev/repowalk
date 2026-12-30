@@ -19,13 +19,14 @@ pub struct Report {
     pub guards: Vec<Site>,
     pub effects: Vec<Site>,
     pub uses: Vec<Site>,
+    pub transfers: Vec<Site>,
     pub call: Option<calls::Call>,
     pub levels: Vec<Range<usize>>,
     pub syntax: String,
     pub truncated: bool,
 }
 
-fn visit<'t>(root: Node<'t>, limit: usize) -> Vec<Node<'t>> {
+pub(super) fn visit<'t>(root: Node<'t>, limit: usize) -> Vec<Node<'t>> {
     let mut nodes = Vec::new();
     let mut walk = root.walk();
     loop {
@@ -145,7 +146,7 @@ fn declaration(n: Node) -> Option<Node> {
     None
 }
 
-fn is_local(n: Node) -> bool {
+pub(super) fn is_local(n: Node) -> bool {
     n.kind() == "identifier"
         && n.parent().is_none_or(|p| {
             !["field", "attribute", "property"]
@@ -245,6 +246,7 @@ impl Document {
         let nodes = visit(root, 16000);
         report.truncated = nodes.len() >= 16000;
         report.uses = uses(&nodes, token, src);
+        report.transfers = super::transfers::links(root, &report.uses);
         for n in nodes {
             let label = match n.kind() {
                 "return_expression" | "return_statement" => "Return",
