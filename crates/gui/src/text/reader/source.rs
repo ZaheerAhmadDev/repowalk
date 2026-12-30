@@ -62,11 +62,21 @@ impl Reader {
                 )
             }
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.clear_slice();
                 self.peek = None;
                 self.position.level = 0;
             }
         }
         self.prepare(d, src);
+        if self.slice.is_some() {
+            ui.horizontal_wrapped(|ui| {
+                ui.strong(format!("Local slice · {} lines", self.visible.len()));
+                if ui.button("Show full source").clicked() {
+                    self.clear_slice();
+                }
+                ui.weak("Esc or select a line to leave the slice");
+            });
+        }
         self.prepare_rows(d);
         let height = t::row_height().max(22.);
         let mut scroll = ScrollArea::both()
@@ -98,11 +108,12 @@ impl Reader {
                 let input = &src[range.clone()];
                 let text = &input[..input.floor_char_boundary(8192)];
                 let active = line == self.position.line;
-                let guard = self
-                    .report
-                    .guards
-                    .iter()
-                    .any(|s| d.line(s.range.start) == line);
+                let guard = self.slice.as_ref().is_some_and(|s| s.guards.contains(&line))
+                    || self
+                        .report
+                        .guards
+                        .iter()
+                        .any(|s| d.line(s.range.start) == line);
                 let usage = self.position.pane == Pane::Values
                     && self
                         .report
@@ -192,14 +203,19 @@ impl Reader {
                 if res.clicked() {
                     clicked = res.interact_pointer_pos().map(byte_at);
                 }
-                if res.drag_started() {
+                if self.slice.is_none() && res.drag_started() {
                     self.drag_start = ui.input(|i| i.pointer.press_origin()).map(byte_at);
                 }
                 if let Some(p) = pointer.filter(|&p| rect.contains(p) && ui.clip_rect().contains(p))
                 {
                     drag_target = Some(byte_at(p));
                 }
-                if let Some(fold) = self.position.folded.iter().find(|r| r.start == line + 1) {
+                if let Some(fold) = self
+                    .position
+                    .folded
+                    .iter()
+                    .find(|r| self.slice.is_none() && r.start == line + 1)
+                {
                     painter.text(
                         egui::pos2(pos.x + galley.size().x + 14., rect.center().y),
                         egui::Align2::LEFT_CENTER,
@@ -234,7 +250,9 @@ impl Reader {
             self.drag_start = None;
         }
         if let Some(at) = clicked {
-            self.select(d, at, false);
+            let sliced = self.slice.is_some();
+            self.clear_slice();
+            self.select(d, at, sliced);
             if self.position.pane == Pane::Outline {
                 self.position.pane = Pane::Line
             }

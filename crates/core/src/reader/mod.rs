@@ -8,6 +8,7 @@ pub mod calls;
 mod facts;
 pub mod paths;
 pub mod review;
+pub mod slice;
 mod transfers;
 pub use facts::{Report, Site};
 pub mod rust;

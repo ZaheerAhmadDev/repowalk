@@ -138,6 +138,7 @@ impl Reader {
                     self.sites(ui,d,src,&effects);
                 }
                 Pane::Values=>{
+                    self.slice_controls(ui,d,src);
                     self.calls(ui,app,idx,src,action);
                     if !self.report.transfers.is_empty(){
                         t::section_header(ui,"Related assignments");

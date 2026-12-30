@@ -181,7 +181,7 @@ fn classify(n: Node) -> &'static str {
     "Read"
 }
 
-fn uses(nodes: &[Node], selected: Node, src: &str) -> Vec<Site> {
+pub(super) fn uses(nodes: &[Node], selected: Node, src: &str) -> Vec<Site> {
     if !is_local(selected) {
         return vec![];
     }

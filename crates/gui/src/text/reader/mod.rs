@@ -16,6 +16,7 @@ pub(crate) use explain::Draft;
 mod outline;
 mod paths;
 mod run;
+mod slice;
 mod source;
 pub(crate) mod trail;
 
@@ -51,6 +52,7 @@ pub struct Reader {
     cached: Option<Arc<Document>>,
     parsing: Option<std::sync::mpsc::Receiver<Document>>,
     report: Report,
+    slice: Option<repowalk_core::reader::slice::Slice>,
     verified: Option<Anchor>,
     scenario: paths::Scenario,
     query: String,
@@ -88,6 +90,13 @@ impl Reader {
         self.select(doc, row.start + code.len() - code.trim_start().len(), true);
     }
     fn prepare(&mut self, doc: &Document, src: &str) {
+        if self.last != self.position.anchor
+            || self.position.pane != Pane::Values
+            || self.position.hidden
+            || self.position.level != 0
+        {
+            self.clear_slice();
+        }
         if self.last != self.position.anchor {
             let byte = self.position.anchor.as_ref().unwrap().range.start;
             self.report = doc.report(src, byte);
@@ -108,6 +117,12 @@ impl Reader {
     // Moving the selection rarely changes which rows exist. Only remap rows
     // when a fold changes, a new document loads, or history restores its folds.
     fn prepare_rows(&mut self, doc: &Document) {
+        if let Some(slice) = &self.slice {
+            if self.visible.is_empty() {
+                self.visible.clone_from(&slice.lines);
+            }
+            return;
+        }
         let line = self.position.line;
         let before = self.position.folded.len();
         self.position.folded.retain(|r| !r.contains(&line));
