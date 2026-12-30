@@ -1,0 +1,12 @@
+{
+  "id": "UV-REVIEW-HITS",
+  "title": "Associate changed lines with recorded LCOV hits",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 2. Compare only added lines on the selected commit with imported coverage labeled with that exact revision. Distinguish zero from absent records, exclude working and staged trees, and show named tests when supplied.",
+  "artifacts": [
+    "docs/understand-verify/REVIEW.md",
+    "crates/core/src/changes.rs",
+    "crates/gui/src/atlas/review.rs"
+  ]
+}
