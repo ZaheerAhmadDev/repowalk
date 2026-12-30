@@ -120,6 +120,14 @@ pub fn github_slug(root: &Path) -> Option<String> {
     (safe(owner) && safe(name)).then(|| slug.to_owned())
 }
 
+/// Project directory relative to the local Git root. Preserve spaces in names.
+pub fn project_prefix(root: &Path) -> Option<String> {
+    let raw = git(root, &["rev-parse", "--show-prefix"], 8192).ok()?;
+    let prefix = std::str::from_utf8(&raw).ok()?.strip_suffix('\n')?;
+    let prefix = prefix.strip_suffix('\r').unwrap_or(prefix);
+    (prefix.is_empty() || prefix.ends_with('/')).then(|| prefix.to_owned())
+}
+
 /// Optional evidence label only. A working tree can differ from this commit.
 pub fn local_head(root: &Path) -> Option<String> {
     revision(root, "HEAD")
@@ -605,6 +613,8 @@ mod tests {
         fs::write(root.join(path), "import sys\ndef run(): return 1\n").unwrap();
         run(&["add", "."]);
         let sub = root.join("part");
+        assert_eq!(project_prefix(&sub).as_deref(), Some("part/"));
+        assert_eq!(project_prefix(&root).as_deref(), Some(""));
         let initial = compare(&sub, "HEAD", Target::Staged).unwrap();
         assert!(initial.head.is_none());
         assert_eq!(initial.architecture(&sub).unwrap().files, [0, 1]);
