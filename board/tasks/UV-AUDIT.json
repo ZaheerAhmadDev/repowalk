@@ -1,0 +1,11 @@
+{
+  "id": "UV-AUDIT",
+  "title": "Clear the blocking Rust dependency advisories",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 0. Update only the audited Cargo.lock entries and their required companions using registry versions and checksums. Recheck locked builds and Rust Audit without weakening policy.",
+  "artifacts": [
+    "Cargo.lock",
+    "docs/understand-verify/PREVIEW5.md"
+  ]
+}
