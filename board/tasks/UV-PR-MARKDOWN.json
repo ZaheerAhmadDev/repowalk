@@ -1,7 +1,7 @@
 {
   "id": "UV-PR-MARKDOWN",
   "title": "Export offline review evidence as readable Markdown",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Offer an explicit Markdown format with exact revisions, source links, test totals and added line coverage. Keep JSON default and make uncertainty visible.",
   "artifacts": [
@@ -11,5 +11,7 @@
     "integrations/smoke.py",
     "docs/understand-verify/REVIEW.md"
   ],
-  "verification": []
+  "verification": [
+    "GitHub Actions 52794054826 at e1fb08a passed 615 tests with 5 ignored. CLI smoke verified the full SHA, reported totals and omitted LCOV message. Revision fixture asserted a zero-hit line in Markdown."
+  ]
 }
