@@ -511,13 +511,8 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                             }
                         });
                     }
-                    if d.symbols.is_empty()
-                        && d.dependencies.is_empty()
-                        && d.packages.is_empty()
-                    {
-                        ui.weak(
-                            "No structural changes detected. Check the diff for other edits.",
-                        );
+                    if d.symbols.is_empty() && d.dependencies.is_empty() && d.packages.is_empty() {
+                        ui.weak("No structural changes detected. Check the diff for other edits.");
                     }
                 }
             }
