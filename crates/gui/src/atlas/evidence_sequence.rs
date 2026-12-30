@@ -37,6 +37,27 @@ fn interaction(step: &Step) -> (Lane, Option<Lane>) {
 
 pub(super) fn show(ui: &mut Ui, j: &Journey, cursor: &mut usize, reveal: bool) {
     ui.weak("Inferred from source in discovery order. Routes may be alternatives. Arrows show references, ? marks gaps. Select a row to inspect it.");
+    let mut reveal = reveal;
+    if j.routes > 1 {
+        let routes: Vec<_> = j
+            .steps
+            .iter()
+            .enumerate()
+            .filter_map(|(i, step)| (step.role == "Route").then_some(i))
+            .collect();
+        let count = routes.partition_point(|&i| i <= *cursor);
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Next route alternative").clicked() && !routes.is_empty() {
+                *cursor = routes[count % routes.len()];
+                reveal = true;
+            }
+            if let Some(active) = count.checked_sub(1) {
+                ui.weak(format!("Route {} of {}", active + 1, routes.len()));
+            } else {
+                ui.weak(format!("{} possible routes", routes.len()));
+            }
+        });
+    }
     let height = t::row_height();
     let pitch = height + ui.spacing().item_spacing.y;
     let font = TextStyle::Small.resolve(ui.style());
@@ -203,6 +224,12 @@ mod tests {
         h.run_steps(3);
         assert_eq!(h.state().0, 2);
         assert!(h.state().2.is_none());
+        h.get_by_label("Next route alternative").click();
+        h.run_steps(3);
+        assert_eq!(h.state().0, 3);
+        h.get_by_label("Next route alternative").click();
+        h.run_steps(3);
+        assert_eq!(h.state().0, 1);
         h.set_size(vec2(365., 600.));
         h.run_steps(3);
         h.get_by_label_contains("Route · POST /buy").click();
