@@ -1,0 +1,10 @@
+{
+  "id": "UV-DOWNLOAD-CHECK",
+  "title": "independent Preview 5 draft download checks",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 0. Verify bytes of the three uploaded archives against their attached SHA-256 files and published API digest records. Inspect package contents without executing or distributing a build.",
+  "artifacts": [
+    "docs/understand-verify/PREVIEW5.md"
+  ]
+}
