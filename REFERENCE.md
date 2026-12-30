@@ -32,7 +32,7 @@ docker run --rm --network none ghcr.io/hassanraza-ai/repowalk-cli:2.1.0-preview.
 
 ### Build from source
 
-Build this fork from source with [Rust 1.95 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
+Build this fork from source with [Rust 1.96 or newer](https://rustup.rs/). The GUI needs a graphical desktop session. The CLI examples below do not open a window.
 
 ```sh
 git clone https://github.com/hassanraza-ai/repowalk.git

@@ -149,7 +149,7 @@ fn canvas_id(tab: FlowTab) -> egui::Id {
         FlowTab::Waves => "waves",
         FlowTab::Feature => "feature",
     };
-    egui::Id::new("repowalk_flow_canvas").with(name)
+    egui::Id::unique("repowalk_flow_canvas").with(name)
 }
 
 /// egui-id of the hovered-item memo (drives hover-dependent repaints).

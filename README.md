@@ -56,7 +56,7 @@ flowchart LR
 
 ## Try Deep Read
 
-Take RepoWalk apart with RepoWalk. Build from `main` with [Rust 1.95+](https://rustup.rs/) on a graphical desktop.
+Take RepoWalk apart with RepoWalk. Build from `main` with [Rust 1.96+](https://rustup.rs/) on a graphical desktop.
 
 ```sh
 git clone https://github.com/hassanraza-ai/repowalk.git

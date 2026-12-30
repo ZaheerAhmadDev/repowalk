@@ -367,7 +367,7 @@ fn group_rows(rows: Vec<RowView>) -> Vec<(String, Vec<RowView>)> {
 // ── Panel ───────────────────────────────────────────────────────────────────
 
 pub fn ui(ui: &mut egui::Ui, app: &mut App) {
-    let id = egui::Id::new("notes-panel-state");
+    let id = egui::Id::unique("notes-panel-state");
     let mut state = ui
         .ctx()
         .data_mut(|d| d.get_temp::<UiState>(id))
@@ -403,7 +403,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     theme::section_header(ui, "NOTES");
     count_line(ui, &state, app.index.as_deref());
     if let Some(err) = &state.error {
-        ui.colored_label(theme::danger(), format!("✕ {err}"));
+        ui.colored_label(theme::danger(), format!("Error: {err}"));
     } else if let Some(note) = &state.notice {
         ui.colored_label(theme::success(), note);
     }

@@ -200,12 +200,12 @@ impl Maps {
                         draw(&painter, card, path, &sub, ink, z);
                         let hit = ui.interact(
                             card.intersect(rect),
-                            ui.id().with(("rev-card", side, i)),
+                            ui.scope_id().with(("rev-card", side, i)),
                             Sense::click(),
                         );
                         hit.widget_info(|| {
                             WidgetInfo::labeled(
-                                WidgetType::Button,
+                                Role::Button,
                                 true,
                                 format!(
                                     "Focus {} {path} · {sub}",

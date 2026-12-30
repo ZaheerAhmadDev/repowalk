@@ -217,10 +217,10 @@ impl Reader {
                 }
             }
         });
-        self.position.scroll = out.state.offset;
+        self.position.scroll = out.state.clamped_offset();
         self.top_line = self
             .visible
-            .get((out.state.offset.y / height) as usize)
+            .get((self.position.scroll.y / height) as usize)
             .copied()
             .unwrap_or(1);
         if let (Some(from), Some(to)) = (self.drag_start, drag_target) {

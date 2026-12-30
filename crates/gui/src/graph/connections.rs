@@ -191,7 +191,7 @@ fn card(ui: &mut egui::Ui, r: Rect, n: &Node, link: Option<&Link>, color: Color3
         let galley = clip.layout_job(job);
         clip.galley(pos2(left, y + dy - galley.size().y / 2.), galley, c);
     }
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &n.label));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &n.label));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(format!("{}\n{}\n{tag}", n.label, n.id))
         .clicked()
@@ -413,7 +413,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App, state: &mut GraphUiState) {
             if matches!(app.trace_pick, TracePick::None) {
                 explorer.visit(id);
             }
-            ui.data_mut(|d| d.insert_temp(egui::Id::new("graph-node-clicked"), id.clone()));
+            ui.data_mut(|d| d.insert_temp(egui::Id::unique("graph-node-clicked"), id.clone()));
         }
         ui.ctx().request_repaint();
     }

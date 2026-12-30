@@ -288,6 +288,7 @@ pub fn explore_tools(ui: &mut Ui, app: &mut App) {
 
 pub(super) fn jump(app: &mut App, id: usize) {
     app.selection = None;
+    app.workspace.page = Page::Explore;
     app.set_mode(Mode::Atlas);
     app.atlas.go(id);
     app.atlas.panel = 0;
@@ -622,10 +623,9 @@ fn saved(ui: &mut Ui, app: &mut App, idx: &Index) {
             } else {
                 &m.path
             };
-            if ui
-                .add_enabled(id.is_some(), egui::Button::new(label))
-                .clicked()
-            {
+            let button = ui.add_enabled(id.is_some(), egui::Button::new(label));
+            button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+            if button.clicked() {
                 open = id.map(|id| (id, m.clone()));
             }
             if let Some(s) = &m.symbol {

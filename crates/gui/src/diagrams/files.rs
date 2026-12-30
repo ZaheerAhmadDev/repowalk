@@ -354,7 +354,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let lay = layout(&idx.files, &symbols);
     // The Deep toggle lives in egui temp state (same as the control-view
     // filter): a per-view switch, surviving frames.
-    let deep_id = egui::Id::new("diagrams-files-deep");
+    let deep_id = egui::Id::unique("diagrams-files-deep");
     let mut deep = ui
         .ctx()
         .data_mut(|d| *d.get_temp_mut_or_default::<bool>(deep_id));

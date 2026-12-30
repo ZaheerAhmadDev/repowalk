@@ -171,7 +171,7 @@ fn dir_ui(ui: &mut egui::Ui, app: &mut App, dir: &DirNode, depth: usize) {
 
     let state = egui::collapsing_header::CollapsingState::load_with_default_open(
         ui.ctx(),
-        egui::Id::new(("text-tree-dir", dir.full.clone())),
+        egui::Id::unique(("text-tree-dir", dir.full.clone())),
         default_open,
     );
     // Folders are shapes, files are type chips: the open/closed glyph tells you
@@ -225,7 +225,7 @@ fn file_row(ui: &mut egui::Ui, app: &mut App, row: &FileRow) {
         } else {
             egui::Color32::TRANSPARENT
         };
-        ui.colored_label(marker, "▶");
+        ui.colored_label(marker, ">");
         crate::icons::file_mark(ui, &row.path, 14.0);
         ui.label(egui::RichText::new(&row.name).color(if selected {
             theme::text_primary()

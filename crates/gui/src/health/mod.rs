@@ -199,7 +199,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let repo = app.repo.clone();
 
     let key = CacheKey::of(&idx, analysis.as_ref());
-    let cache_id = egui::Id::new("health-v2-cache");
+    let cache_id = egui::Id::unique("health-v2-cache");
     let cache: Cache = match ui.ctx().data_mut(|d| d.get_temp::<Cache>(cache_id)) {
         Some(c) if c.key == key => c,
         _ => {

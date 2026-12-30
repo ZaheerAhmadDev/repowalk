@@ -370,7 +370,7 @@ struct NavFlags {
 }
 
 fn nav_flags_id() -> egui::Id {
-    egui::Id::new("repowalk_graph_nav_flags")
+    egui::Id::unique("repowalk_graph_nav_flags")
 }
 
 fn load_nav_flags(ui: &egui::Ui) -> NavFlags {
@@ -385,7 +385,7 @@ fn save_nav_flags(ui: &egui::Ui, flags: NavFlags) {
 
 /// U3: key + seconds for the search-focus ring (id, layout, start time).
 fn pulse_key() -> egui::Id {
-    egui::Id::new("graph-focus-pulse")
+    egui::Id::unique("graph-focus-pulse")
 }
 
 /// Whether the search-focus ring is still animating (drives `request_repaint`).
@@ -492,13 +492,7 @@ fn frame_positions(
     let room = canvas / (1.0 + PADDING) - extra_min - extra_max;
     // A column (or row) of stacked nodes has no span on one axis; keep design
     // scale for that axis instead of dividing by zero.
-    let fits = |room: f32, span: f32| {
-        if room > 0.0 && span > 0.0 {
-            Some(room / span)
-        } else {
-            None
-        }
-    };
+    let fits = |room: f32, span: f32| (room > 0.0 && span > 0.0).then_some(room / span);
     let scale = match (fits(room.x, span.x), fits(room.y, span.y)) {
         (Some(x), Some(y)) => x.min(y),
         (Some(x), None) => x,
@@ -638,7 +632,7 @@ fn normalize_positions(ui: &mut egui::Ui, g: &mut WalkGraph, canvas: egui::Vec2,
 }
 
 fn framed_size_id(id: &str) -> egui::Id {
-    egui::Id::new(("repowalk_graph_framed", id))
+    egui::Id::unique(("repowalk_graph_framed", id))
 }
 
 fn framed_size(ui: &egui::Ui, id: &str) -> Option<egui::Vec2> {
@@ -805,7 +799,7 @@ pub type WalkGraph = Graph<NodeInfo, EdgeInfo, Directed, DefaultIx, WalkNodeShap
 // ── Persistent view state (egui temp memory) ────────────────────────────────
 
 fn state_id() -> egui::Id {
-    egui::Id::new("repowalk_graph_ui_state")
+    egui::Id::unique("repowalk_graph_ui_state")
 }
 
 /// Load the remembered filter/cluster state for this graph view.
@@ -1544,7 +1538,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                 // Handed to `interaction::handle` next frame (it runs before
                 // the widget, so this frame's click lands one frame later).
                 ui.ctx()
-                    .data_mut(|d| d.insert_temp(egui::Id::new("graph-node-clicked"), id));
+                    .data_mut(|d| d.insert_temp(egui::Id::unique("graph-node-clicked"), id));
             }
         });
 }

@@ -128,12 +128,12 @@ impl Cards<'_> {
         let response = ui
             .interact(
                 clipped(rect),
-                ui.id().with(("atlas-node", column, key)),
+                ui.scope_id().with(("atlas-node", column, key)),
                 Sense::click(),
             )
             .on_hover_text(format!("{}\n{}", n.label, n.key))
             .on_hover_cursor(CursorIcon::PointingHand);
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &n.label));
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &n.label));
         let hot = response.hovered() || response.has_focus();
         if col == 1 || hot {
             p.rect_filled(rect.expand(4.), 11, t::with_alpha(color, 26));
@@ -225,10 +225,10 @@ impl Cards<'_> {
             format!("Open evidence {} to {}", c.nodes[from].key, c.nodes[to].key)
         };
         let button = ui
-            .interact(hit, ui.id().with(("edge", from, to)), Sense::click())
+            .interact(hit, ui.scope_id().with(("edge", from, to)), Sense::click())
             .on_hover_text("Open supporting source")
             .on_hover_cursor(CursorIcon::PointingHand);
-        button.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
+        button.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
         let active = button.hovered() || button.has_focus();
         let emphasis = if t::reduced_motion() {
             if active {
@@ -460,7 +460,7 @@ pub fn overview(ui: &mut Ui, c: &Catalog) -> Option<usize> {
             FontId::monospace(t::FONT_SMALL),
             t::text_secondary(),
         );
-        resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &n.label));
+        resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, &n.label));
         if resp.clicked() {
             next = Some(key);
         }

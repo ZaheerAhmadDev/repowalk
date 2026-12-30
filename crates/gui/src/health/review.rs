@@ -377,11 +377,7 @@ pub(super) fn show(ui: &mut Ui, app: &mut App, cache: &Cache, idx: &Index) -> bo
                     );
                 }
                 response.widget_info(|| {
-                    egui::WidgetInfo::labeled(
-                        egui::WidgetType::Button,
-                        r.location.is_some(),
-                        &r.title,
-                    )
+                    egui::WidgetInfo::labeled(egui::Role::Button, r.location.is_some(), &r.title)
                 });
                 if response.clicked() {
                     open = r.location.clone();
