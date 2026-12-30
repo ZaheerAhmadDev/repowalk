@@ -1,0 +1,11 @@
+{
+  "id": "UV-CHOICES",
+  "title": "Choose alternative route registrations in possible sequences",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Jump between indexed route alternatives without changing the original sequence or recorded evidence.",
+  "artifacts": [
+    "crates/gui/src/atlas/evidence_sequence.rs"
+  ],
+  "verification": []
+}
