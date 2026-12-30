@@ -57,6 +57,7 @@ pub(super) struct Review {
     filtered: bool,
     hunk: Option<usize>,
     show_history: bool,
+    line_scope: Option<(String, usize, u64)>,
     since_midnight: bool,
     loading_history: Option<Response<Vec<changes::Commit>>>,
     history: Option<Result<Vec<changes::Commit>, String>>,
@@ -64,6 +65,7 @@ pub(super) struct Review {
 
 impl Review {
     pub(super) fn open_history(&mut self, since_midnight: bool) {
+        self.line_scope = None;
         self.since_midnight = since_midnight;
         self.loading_history = None;
         self.history = None;
@@ -125,7 +127,11 @@ fn timeline(ui: &mut Ui, state: &mut Review, root: &std::path::Path) -> bool {
     if state.history.is_none() && state.loading_history.is_none() {
         let dir = root.to_owned();
         let since = state.since_midnight;
-        state.loading_history = Some(job(ui, move || changes::recent_history(&dir, since)));
+        let scope = state.line_scope.clone();
+        state.loading_history = Some(job(ui, move || match scope {
+            Some((path, line, stamp)) => changes::line_history(&dir, &path, line, stamp),
+            None => changes::recent_history(&dir, since),
+        }));
     }
     if let Some(result) = poll(&mut state.loading_history) {
         state.history = Some(result);
@@ -142,6 +148,10 @@ fn timeline(ui: &mut Ui, state: &mut Review, root: &std::path::Path) -> bool {
                 ui.weak(e);
             }
             Some(Ok(items)) => {
+                if let Some((path, line, _)) = &state.line_scope {
+                    ui.strong(format!("{path} · L{line} at HEAD"));
+                    ui.weak(format!("{} commits returned by Git line history. From and To compare the entire project.",items.len()));
+                }
                 if state.since_midnight {ui.strong("Commits since local midnight");ui.weak("Uncommitted work has no commit time. Review it separately under Working tree.");}
                 if items.is_empty(){ui.weak("No matching commits.");}
                 else {ui.weak("Select a baseline or target to compare commits affecting this project.");}
@@ -282,6 +292,19 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         }
         if ui.button("History").clicked() {
             state.open_history(false);
+        }
+        if let Some(anchor) = app.reader.position.anchor.as_ref() {
+            let line = app.reader.position.line;
+            let current = app.open_file.as_ref() == Some(&anchor.path);
+            if current
+                && ui
+                    .button("Line history")
+                    .on_hover_text(format!("{} · L{line} at HEAD", anchor.path))
+                    .clicked()
+            {
+                state.open_history(false);
+                state.line_scope = Some((anchor.path.clone(), line, anchor.version));
+            }
         }
         if ui.button("Today").clicked() {
             state.open_history(true);
