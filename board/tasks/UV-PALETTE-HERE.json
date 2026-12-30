@@ -1,0 +1,13 @@
+{
+  "id": "UV-PALETTE-HERE",
+  "title": "Search symbols in the open file from Ctrl+K",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Scope the palette before truncating global results. Preserve ordinary queries, search settings and keyboard navigation.",
+  "artifacts": [
+    "crates/gui/src/app.rs",
+    "crates/gui/src/shell_probe.rs",
+    "docs/understand-verify/HANDOFF.md"
+  ],
+  "verification": []
+}
