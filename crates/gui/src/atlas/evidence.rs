@@ -313,7 +313,7 @@ fn show_journey(
         ));
         back = ui.button("Back to results").clicked();
     });
-    ui.weak("Matched by literal path. HTTP methods, deployment boundaries and execution order are unverified. Use the selected step’s source link to open Code.");
+    ui.weak("Matched by literal path. Method counts describe source sites. Deployment boundaries and runtime order remain unknown.");
     let previous = (*cursor, *sequence);
     if !j.steps.is_empty() {
         ui.horizontal_wrapped(|ui| {
@@ -337,6 +337,13 @@ fn show_journey(
             {
                 *cursor += 1;
             }
+            let controls = [("Decision", "Next decision"), ("Exception", "Next exception")];
+            for (role, label) in controls {
+                let next = (*cursor + 1..j.steps.len()).find(|&i| j.steps[i].role == role);
+                if let Some(i) = next.filter(|_| ui.button(label).clicked()) {
+                    *cursor = i;
+                }
+            }
             ui.strong(format!("Evidence {} of {}", *cursor + 1, j.steps.len()));
         });
         // Keep the source link on its own line. A link split across the end
@@ -350,6 +357,11 @@ fn show_journey(
             *action = Some(Action::Source(path.clone(), step.line));
         }
         ui.colored_label(t::accent(), &step.detail);
+        if step.role == "Decision" {
+            ui.weak("Open Code to inspect the condition. No branch is assumed.");
+        } else if step.role == "Exception" {
+            ui.weak("This exception may be caught. It does not establish a failed request.");
+        }
     }
     if j.routes == 0 {
         ui.colored_label(
