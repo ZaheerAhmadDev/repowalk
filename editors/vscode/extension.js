@@ -18,6 +18,7 @@ async function invoke (command) {
   const selection = editor.selection
   const range = selection.isEmpty ? doc.getWordRangeAtPosition(selection.active) : selection
   const symbol = range && doc.getText(range)
+  const version = doc.version
   const gui = command === 'repowalk.open'
   const exe = vscode.workspace.getConfiguration('repowalk').get(gui ? 'gui' : 'cli')
   if (!exe || !path.isAbsolute(exe)) throw new Error('Configure the absolute RepoWalk executable path in user settings.')
@@ -26,6 +27,7 @@ async function invoke (command) {
   if (!relative || path.isAbsolute(relative) || relative.split(path.sep)[0] === '..') {
     throw new Error('The file resolves outside the workspace.')
   }
+  if (doc.isDirty || doc.version !== version) throw new Error('The document changed. Select the value again.')
   if (gui) {
     const source = relative.split(path.sep).join('/') + ':' + (selection.active.line + 1)
     await new Promise((resolve, reject) => {
@@ -40,9 +42,18 @@ async function invoke (command) {
     if (!symbol || !/^[\p{L}_$][\p{L}\p{N}_$]{0,199}$/u.test(symbol)) {
       throw new Error('Select a single identifier or place the cursor on one.')
     }
-    args = command === 'repowalk.flow'
-      ? ['flow', '--from', symbol, '--md', root]
-      : ['explain', symbol, root]
+    if (command === 'repowalk.trace') {
+      // VS Code columns count UTF-16 units. The CLI counts Unicode scalar values.
+      const { line, character } = range.start
+      const prefix = doc.lineAt(line).text.slice(0, character)
+      const column = Array.from(prefix).length + 1
+      const source = relative.split(path.sep).join('/') + ':' + (line + 1)
+      args = ['trace-value', symbol, '--at=' + source, '--column', String(column), root]
+    } else if (command === 'repowalk.flow') {
+      args = ['flow', '--from', symbol, '--md', root]
+    } else {
+      args = ['explain', symbol, root]
+    }
   }
   const { stdout } = await run(exe, args, { cwd: root, timeout: 60000, maxBuffer: 4194304 })
   const report = await vscode.workspace.openTextDocument({ content: stdout, language: 'plaintext' })
