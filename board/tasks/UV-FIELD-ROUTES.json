@@ -1,0 +1,11 @@
+{
+  "id": "UV-FIELD-ROUTES",
+  "title": "pinned Express and FastAPI field checks",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 0 and section 18. Extend real-project verification with Express middleware and FastAPI decorator examples. Keep ambiguous callbacks explicit. Run the existing Flask and RepoWalk probes alongside the new route checks.",
+  "artifacts": [
+    "crates/core/examples/field_check.rs",
+    "docs/understand-verify/FIELD.md"
+  ]
+}
