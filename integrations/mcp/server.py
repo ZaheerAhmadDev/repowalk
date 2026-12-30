@@ -65,10 +65,32 @@ def query(index, name, args):
         if not locations.get(value):
             raise ValueError
         outgoing = name == "get_execution_path"
-        for edge in index["edges"]:
-            if edge["kind"] != "Call" or edge["caller" if outgoing else "callee"] != value:
+        names = {}
+        for item in locations.values():
+            if item:
+                names.setdefault((item["file"], item["name"]), []).append(item)
+        sites = index.get("call_sites", [])
+        for pos, edge in enumerate(index["edges"]):
+            if edge["kind"] != "Call" or edge["confidence"] not in ("Exact", "NameOnly"):
                 continue
-            other = locations.get(edge["callee" if outgoing else "caller"])
+            caller = edge["caller"]
+            if caller not in locations:
+                # The index stores resolved calls in call-site order before imports.
+                # Some parsers record an enclosing name instead of a stable ID.
+                if pos >= len(sites):
+                    continue
+                site = sites[pos]
+                line = edge["line"]
+                if site["line"] != line or site["enclosing"] != caller:
+                    continue
+                candidates = names.get((site["file"], caller), [])
+                matches = [s for s in candidates if s["start_line"] <= line <= s["end_line"]]
+                if len(matches) != 1:
+                    continue
+                caller = matches[0]["id"]
+            if (caller if outgoing else edge["callee"]) != value:
+                continue
+            other = locations.get(edge["callee"] if outgoing else caller)
             if not other:
                 continue
             if name == "find_related_tests" and "test" not in other["file"].lower():
