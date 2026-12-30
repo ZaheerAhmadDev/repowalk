@@ -50,6 +50,73 @@ pub fn receiver(call: Node, src: &str, fields: &Fields) -> Option<String> {
     fields.get(&(name.to_string(), key.to_string()))?.clone()
 }
 
+/// Incremental analysis must rebind unchanged callers when definitions move.
+/// The private stamp file owns the receiver evidence, independent of Index.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Hint {
+    pub line: usize,
+    pub column: usize,
+    pub owner: String,
+    pub method: String,
+    pub args: usize,
+}
+
+pub(crate) fn rebind(
+    idx: &crate::model::Index,
+    analysis: &mut crate::analysis::Analysis,
+    hints: &BTreeMap<String, Vec<Hint>>,
+) {
+    use crate::model::{Symbol, SymbolKind};
+    let mut methods: BTreeMap<(&str, &str), Vec<&Symbol>> = BTreeMap::new();
+    for s in idx
+        .symbols
+        .iter()
+        .filter(|s| s.kind == SymbolKind::Method && s.file.ends_with(".rs"))
+    {
+        if let Some(owner) = &s.container {
+            methods.entry((owner, &s.name)).or_default().push(s)
+        }
+    }
+    let mut arities = BTreeMap::new();
+    for usage in analysis
+        .uses
+        .iter_mut()
+        .filter(|u| u.kind == crate::analysis::UseKind::Call)
+    {
+        let Some(file) = hints.get(&usage.file) else {
+            continue;
+        };
+        let Ok(i) = file.binary_search_by_key(&(usage.line, usage.col), |h| (h.line, h.column))
+        else {
+            continue;
+        };
+        let h = &file[i];
+        let mut matches = methods
+            .get(&(h.owner.as_str(), h.method.as_str()))
+            .into_iter()
+            .flatten()
+            .filter(|s| {
+                let arity = arities.entry(s.signature.as_str()).or_insert_with(|| {
+                    let text = format!("{} {{}}", s.signature.trim_end_matches(';'));
+                    let tree = crate::syntax::parse_rust(&text)?;
+                    let root = tree.root_node();
+                    let f = root.named_child(0)?;
+                    let params = field(f, "parameters")?;
+                    if params.has_error() || !children(params).any(|n| n.kind() == "self_parameter")
+                    {
+                        return None;
+                    }
+                    Some(children(params).filter(|n| n.kind() == "parameter").count())
+                });
+                *arity == Some(h.args)
+            });
+        usage.target = match (matches.next(), matches.next()) {
+            (Some(s), None) => s.id.clone(),
+            _ => h.method.clone(),
+        };
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::{model::*, parse_rust, resolve};
