@@ -23,6 +23,16 @@ pub enum Cmd {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
+    /// Compare local pull request tips and export a JSON review.
+    ReviewPr {
+        /// GitHub pull request or event JSON file.
+        metadata: PathBuf,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Optional revision-matched test counts.
+        #[arg(long)]
+        tests: Option<PathBuf>,
+    },
     /// Check changed paths and effects against one requirement per line.
     Review {
         #[arg(long, default_value = "HEAD")]
@@ -151,11 +161,17 @@ pub enum Cmd {
 
 mod commands;
 mod json;
+mod pr;
 mod render;
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse().cmd {
         Cmd::TraceValue(args) => args.run(),
+        Cmd::ReviewPr {
+            metadata,
+            path,
+            tests,
+        } => pr::run(&path, &metadata, tests.as_deref()),
         Cmd::Review {
             base,
             target,
