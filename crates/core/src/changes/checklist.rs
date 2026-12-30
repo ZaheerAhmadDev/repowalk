@@ -32,8 +32,10 @@ fn possible_prohibition(request: &str) -> bool {
     normalized
         .split(|c: char| !c.is_alphabetic() && c != '\'')
         .any(|word| {
-            matches!(word, "no" | "not" | "never" | "avoid" | "without" | "cannot")
-                || word.ends_with("n't")
+            matches!(
+                word,
+                "no" | "not" | "never" | "avoid" | "without" | "cannot"
+            ) || word.ends_with("n't")
         })
 }
 fn words(s: &str) -> BTreeSet<String> {
