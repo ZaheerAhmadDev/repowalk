@@ -675,9 +675,9 @@ mod tests {
         let rev = revision(&sub, "HEAD").unwrap();
         let diff = compare(&sub, "HEAD^", Target::Revision(rev.clone())).unwrap();
         let data = "SF:x.py\nDA:1,2\nDA:2,0\nend_of_record\nSF:../x.py\nDA:2,9\nend_of_record";
-        let run = crate::coverage::lcov_for_review(data, &diff).unwrap();
-        assert_eq!(run.unmatched, 1);
-        let review = diff.checklist_with_coverage(&sub, "", Some((&run, &rev)));
+        let measured = crate::coverage::lcov_for_review(data, &diff).unwrap();
+        assert_eq!(measured.unmatched, 1);
+        let review = diff.checklist_with_coverage(&sub, "", Some((&measured, &rev)));
         let counts = |path: &str| {
             review
                 .files
@@ -691,7 +691,7 @@ mod tests {
         assert_eq!(counts("x.py").hit, 1);
         assert_eq!(counts("x.py").zero_lines, [2]);
         assert_eq!(counts("y.py").unmeasured, 1);
-        let stale = diff.checklist_with_coverage(&sub, "", Some((&run, &first)));
+        let stale = diff.checklist_with_coverage(&sub, "", Some((&measured, &first)));
         assert!(stale.files.iter().all(|f| f.added_coverage.is_none()));
         fs::write(sub.join("x.py"), "import y\ndef run(): return 3\n").unwrap();
         fs::write(sub.join("y.py"), "import x\ndef cost(): return 1\n").unwrap();
