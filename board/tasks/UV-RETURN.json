@@ -1,7 +1,7 @@
 {
   "id": "UV-RETURN",
   "title": "Trace the inputs of a directly returned identifier",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Follow an unambiguous call to a simple returned value and preserve navigation back to the call.",
   "artifacts": [
@@ -10,5 +10,7 @@
     "crates/gui/src/text/reader/mod.rs",
     "crates/gui/src/text/reader/slice.rs"
   ],
-  "verification": []
+  "verification": [
+    "GitHub Actions 52787032833 at 3798b21 passed formatting, strict Clippy, workspace build and tests (603 passed, 5 ignored)."
+  ]
 }
