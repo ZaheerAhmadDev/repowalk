@@ -2,7 +2,9 @@
 
 In **Code → Trail**, save an **Understood**, **Question** or **Come back** stop. The Notebook counts those explicit choices. Repeated stops count separately. Visiting a file never sets a reading status.
 
-In **Notebook**, choose **Check saved files on disk**. The check compares the version of each saved buffer against the current file on disk. It runs in the background and keeps the results only in memory for the open project. Recheck after making changes.
+Write a note before choosing **Decision** or **Explanation** in **Code → Trail**. These labels record your own reasoning at the selected source location. No explanation is generated automatically.
+
+In **Notebook**, choose **Check saved files on disk**. The check compares the version of each saved buffer against the current file on disk. It runs in the background and keeps the results only in memory for the open project. Recheck after making changes. A warning counts decisions and explanations attached to changed or missing files. Review the note against the current source before relying on it. A file change alone does not prove the reasoning is obsolete. Unreadable or unchecked files remain unknown.
 
 - **File changed** means that at least some content in the file differs. The selected lines may still be intact. Open the stop to review the original location.
 - **Missing on disk** means that the path no longer resolves. **Missing from the index** refers to the most recent indexing pass.
