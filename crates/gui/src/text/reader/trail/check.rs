@@ -136,7 +136,10 @@ impl Check {
     pub(super) fn status(&self, ui: &mut Ui, mark: &Mark) {
         if let Some(snapshot) = &self.snapshot {
             if needs_review(mark, snapshot) {
-                ui.colored_label(t::warning(), "Recheck this note against the current source.");
+                ui.colored_label(
+                    t::warning(),
+                    "Recheck this note against the current source.",
+                );
             }
             match snapshot.get(&mark.file) {
                 Some(Disk::Version(v)) if *v == mark.version => {
