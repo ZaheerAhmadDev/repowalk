@@ -7,3 +7,10 @@ Expand a group. Open the source link or choose **Follow journey**. Step through 
 Use **Assign feature** to give a path a local name, assign the same name to multiple paths to merge groups, or assign a different name to split a path out. **Reset group** restores the inferred name. This changes local desktop preferences only. Reopen the explorer after edits to refresh the scan.
 
 The CLI uses the inferred names. Run `repowalk feature checkout .` or `repowalk feature "" .` for all literal paths. If no routes match, search for a symbol or look for dynamic registration. Source files larger than 2 MiB and unsupported syntax can leave gaps.
+
+## Framework examples
+
+- In Python, a direct `path("buy/", pay, name="checkout")` in a `urlpatterns` list or tuple suggests `/buy/`. Only the view argument is a handler candidate. Imported references such as `views.pay`, nested includes and dynamic expressions stay unresolved. Prefixes from parent URL configurations are unknown.
+- In Go, `http.HandleFunc("POST /buy/", Pay)` retains the verb and groups with requests for `/buy/`. A matching path alone does not establish that the method, host or deployment matches. Host-qualified patterns and query strings are excluded.
+
+The journey follows a callback only when the registering file has a unique definition for that name. The scanner never imports the application or starts its server.

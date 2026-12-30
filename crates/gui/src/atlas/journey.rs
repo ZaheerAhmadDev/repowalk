@@ -237,6 +237,26 @@ impl Journey {
 mod tests {
     use super::*;
     #[test]
+    fn django_view_is_the_handler_even_with_named_route_metadata() {
+        let root = std::env::temp_dir().join(format!("repowalk-django-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let urls = "from django.urls import path\ndef pay(request):\n    return 1\n\
+                    urlpatterns = [path('buy/', pay, name='checkout'), path('buy/', views.pay)]";
+        std::fs::write(root.join("urls.py"), urls).unwrap();
+        std::fs::write(root.join("client.js"), "fetch('/buy/');").unwrap();
+        let idx = repowalk_core::pipeline::build_index(&root, &|_| {}).unwrap();
+        let c = Catalog::build(&idx);
+        let inv = repowalk_core::discover::scan(&root, &idx, || false).unwrap();
+        let j = Journey::build("fetch  /buy/", &c, &idx, &inv);
+        assert_eq!((j.routes, j.requests), (2, 1));
+        let handlers: Vec<_> = j.steps.iter().filter(|s| s.role == "Handler").collect();
+        assert_eq!(handlers.len(), 1);
+        assert_eq!(handlers[0].line, 2);
+        assert!(j.steps.iter().any(|s| s.role == "Gap"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn request_to_storage_retains_routes_and_stops_at_unresolved_callbacks() {
         let root = std::env::temp_dir().join(format!("repowalk-journey-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();

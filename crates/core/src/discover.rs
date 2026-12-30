@@ -75,7 +75,32 @@ fn query(function: &str) -> Option<String> {
     }
 }
 
-fn signal(n: Node<'_>, src: &str) -> Option<(&'static str, String)> {
+fn route_path(value: &str) -> bool {
+    value.starts_with('/')
+        && !value.starts_with("//")
+        && value.len() <= 160
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"-_/.:{}".contains(&c))
+}
+
+fn django_pattern(call: Node, src: &str) -> bool {
+    let Some(list) = call.parent() else {
+        return false;
+    };
+    if !matches!(list.kind(), "list" | "tuple") {
+        return false;
+    }
+    let Some(assignment) = list.parent().filter(|a| a.kind() == "assignment") else {
+        return false;
+    };
+    assignment
+        .child_by_field_name("left")
+        .and_then(|n| src.get(n.byte_range()))
+        == Some("urlpatterns")
+}
+
+fn signal(n: Node<'_>, src: &str, lang: &str) -> Option<(&'static str, String)> {
     let text = |n: Node<'_>| src.get(n.byte_range());
     let (func, value) = match n.kind() {
         "jsx_attribute" => {
@@ -137,6 +162,20 @@ fn signal(n: Node<'_>, src: &str) -> Option<(&'static str, String)> {
         }
         _ => return None,
     };
+    if lang == "python" && func == "path" && django_pattern(n, src) {
+        let path = format!("/{value}");
+        return route_path(&path).then(|| ("Route", format!("path  {path}")));
+    }
+    if lang == "go" && func == "http.HandleFunc" {
+        if let Some((method, path)) = value.split_once(' ') {
+            let known = matches!(
+                method,
+                "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS"
+            );
+            return (known && route_path(path))
+                .then(|| ("Route", format!("{func} {method}  {path}")));
+        }
+    }
     let kind = match func {
         "os.getenv" | "os.environ.get" | "os.Getenv" | "os.LookupEnv" | "env::var"
         | "std::env::var" => "Environment",
@@ -158,13 +197,7 @@ fn signal(n: Node<'_>, src: &str) -> Option<(&'static str, String)> {
         }
     };
     if matches!(kind, "Request" | "Route") {
-        if value.starts_with('/')
-            && !value.starts_with("//")
-            && value.len() <= 160
-            && value
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"-_/.:{}".contains(&c))
-        {
+        if route_path(value) {
             return Some((kind, format!("{func}  {value}")));
         }
         return None;
@@ -195,11 +228,12 @@ fn callbacks(node: Node<'_>, src: &str) -> Vec<String> {
     let Some(args) = node.child_by_field_name("arguments") else {
         return vec![];
     };
+    let django = node.kind() == "call" && django_pattern(node, src);
     let mut cursor = args.walk();
     args.named_children(&mut cursor)
         .filter(|n| !n.is_extra())
         .skip(1)
-        .take(32)
+        .take(if django { 1 } else { 32 })
         .map(|n| ident(n).unwrap_or_default())
         .collect()
 }
@@ -225,7 +259,7 @@ pub(crate) fn collect(
     let mut cursor = tree.walk();
     loop {
         let n = cursor.node();
-        if let Some((kind, name)) = signal(n, src) {
+        if let Some((kind, name)) = signal(n, src, lang) {
             out.push(Signal {
                 file,
                 line: n.start_position().row + 1,
@@ -298,6 +332,37 @@ pub fn scan(root: &Path, idx: &Index, cancelled: impl Fn() -> bool) -> std::io::
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn urlpatterns_and_method_patterns_keep_only_literal_paths_and_handlers() {
+        let mut out = vec![];
+        let django = r#"from django.urls import path
+other = [path("unrelated", ignore)]
+urlpatterns = [
+    path("buy/", pay, name="SECRET"),
+    path("account/", views.account),
+    path(dynamic, ignore),
+    path("bad?token=SECRET", ignore),
+]
+"#;
+        let go = r#"package api
+func register() {
+    http.HandleFunc("POST /buy/", Pay)
+    http.HandleFunc("/status", Status)
+    http.HandleFunc("GET host.invalid/private", Ignore)
+    http.HandleFunc("GET /bad?token=SECRET", Ignore)
+}
+"#;
+        assert!(collect(0, "urls.py", "python", django, &mut out));
+        assert!(collect(1, "api.go", "go", go, &mut out));
+        assert_eq!(out.len(), 4);
+        assert_eq!(out[0].name, "path  /buy/");
+        assert_eq!(out[0].callbacks, ["pay"]);
+        assert_eq!(out[1].callbacks, [""]);
+        assert_eq!(out[2].name, "http.HandleFunc POST  /buy/");
+        assert_eq!(out[2].callbacks, ["Pay"]);
+        assert_eq!(out[3].name, "http.HandleFunc  /status");
+    }
+
     #[test]
     fn named_events_and_orm_operations_discard_arguments() {
         let mut out = vec![];
