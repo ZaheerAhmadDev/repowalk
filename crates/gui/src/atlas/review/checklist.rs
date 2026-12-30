@@ -46,7 +46,10 @@ impl Checklist {
                 };
                 for r in &report.requirements{
                     ui.strong(&r.request);
-                    if r.leads.is_empty(){ui.weak("No matching change found. Check manually.");}
+                    if r.possible_prohibition{
+                        ui.label("Possible prohibition. Check additions and removals for conflicts.");
+                    }
+                    if r.leads.is_empty(){ui.weak("No keyword match. Inspect the full patch and check behavior manually.");}
                     for &i in &r.leads{link(ui,i);}
                 }
                 let mut outside=(0..report.files.len()).filter(|&i|!report.linked(i)).peekable();
