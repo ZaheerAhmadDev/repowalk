@@ -22,7 +22,7 @@ fn interaction(step: &Step) -> (Lane, Option<Lane>) {
         "Request" => (Client, Some(Http)),
         "Route" => (Http, Some(Router)),
         "Handler" | "Middleware?" => (Router, Some(Code)),
-        "Call" => (Code, Some(Code)),
+        "Call" | "Decision" | "Exception" => (Code, Some(Code)),
         "Storage" | "Query" | "Environment" | "Flag" | "Config" => (Code, Some(Data)),
         _ => (
             match step.depth {
@@ -206,6 +206,8 @@ mod tests {
                 step("Gap", "missing callback", 1, 3, 1),
                 step("Route", "POST /buy", 1, 8, 0),
                 step("Handler", "pay", 1, 15, 1),
+                step("Decision", "if", 1, 16, 2),
+                step("Exception", "throw", 1, 17, 2),
             ],
             limited: false,
         };
@@ -220,6 +222,13 @@ mod tests {
             );
         h.get_by_label("Possible sequence").click();
         h.run_steps(3);
+        h.get_by_label("Next decision").click();
+        h.run_steps(3);
+        assert_eq!(h.state().0, 5);
+        h.get_by_label("Next exception").click();
+        h.run_steps(3);
+        assert_eq!(h.state().0, 6);
+        assert!(h.state().2.is_none());
         h.get_by_label_contains("Router → ? · Gap").click();
         h.run_steps(3);
         assert_eq!(h.state().0, 2);
