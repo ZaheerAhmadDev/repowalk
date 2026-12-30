@@ -14,3 +14,11 @@ The CLI uses the inferred names. Run `repowalk feature checkout .` or `repowalk 
 - In Go, `http.HandleFunc("POST /buy/", Pay)` retains the verb and groups with requests for `/buy/`. A matching path alone does not establish that the method, host or deployment matches. Host-qualified patterns and query strings are excluded.
 
 The journey follows a callback only when the registering file has a unique definition for that name. The scanner never imports the application or starts its server.
+
+## Read a possible sequence
+
+In **Follow journey**, choose **Possible sequence**. Each row shows one interaction inferred from source. Read the arrow across the Client, HTTP, Router, Code and Data lanes. A loop stays within a lane. A question mark means the destination is unresolved. At narrow widths, the text beside each step carries the same information.
+
+Select an arrow or its label to inspect the step. **Previous step** and **Next step** follow discovery order. The source link above the diagram opens the corresponding file and line. Switching to **Evidence list** keeps your position.
+
+A path can have several requests and candidate routes. Rows next to each other may be alternatives. For example, GET and POST handlers can share a URL. Arrows describe references and do not establish data flow, execution order or an observed request.

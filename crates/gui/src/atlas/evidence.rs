@@ -2,6 +2,8 @@
 //! request. Snapshot and cancellation belong to the current repository.
 #[path = "evidence_features.rs"]
 mod features;
+#[path = "evidence_sequence.rs"]
+mod sequence;
 use super::{questions::Intent, t, App, Index, Mode, Selection};
 use eframe::egui::{self, ScrollArea};
 use repowalk_core::{
@@ -120,6 +122,7 @@ struct Results {
 pub struct Finder {
     features: features::Browser,
     step: usize,
+    sequence: bool,
     pub open: bool,
     query: String,
     results: Option<Results>,
@@ -293,6 +296,7 @@ fn show_journey(
     ui: &mut egui::Ui,
     j: &super::journey::Journey,
     cursor: &mut usize,
+    sequence: &mut bool,
     idx: &Index,
     action: &mut Option<Action>,
 ) -> bool {
@@ -306,8 +310,13 @@ fn show_journey(
         ));
         back = ui.button("Back to results").clicked();
     });
-    ui.weak("Matched by literal path. HTTP methods, deployment boundaries and execution order are unverified. Select any step for source.");
+    ui.weak("Matched by literal path. HTTP methods, deployment boundaries and execution order are unverified. Use the selected step’s source link to open Code.");
+    let previous = (*cursor, *sequence);
     if !j.steps.is_empty() {
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(sequence, false, "Evidence list");
+            ui.selectable_value(sequence, true, "Possible sequence");
+        });
         *cursor = (*cursor).min(j.steps.len() - 1);
         ui.horizontal_wrapped(|ui| {
             if ui
@@ -323,18 +332,18 @@ fn show_journey(
                 *cursor += 1;
             }
             ui.strong(format!("Evidence {} of {}", *cursor + 1, j.steps.len()));
-            let step = &j.steps[*cursor];
-            if ui
-                .link(format!(
-                    "{} · {}:{}",
-                    step.role, idx.files[step.file].path, step.line
-                ))
-                .clicked()
-            {
-                *action = Some(Action::Source(idx.files[step.file].path.clone(), step.line));
-            }
         });
-        ui.colored_label(t::accent(), &j.steps[*cursor].detail);
+        // Keep the source link on its own line. A link split across the end
+        // and start of two control rows has a non-clickable center.
+        let step = &j.steps[*cursor];
+        let path = &idx.files[step.file].path;
+        if ui
+            .link(format!("{} · {path}:{}", step.role, step.line))
+            .clicked()
+        {
+            *action = Some(Action::Source(path.clone(), step.line));
+        }
+        ui.colored_label(t::accent(), &step.detail);
     }
     if j.routes == 0 {
         ui.colored_label(
@@ -344,6 +353,10 @@ fn show_journey(
     }
     if j.limited {
         ui.weak("Showing up to four call levels and 160 steps.");
+    }
+    if *sequence {
+        sequence::show(ui, j, cursor, previous != (*cursor, *sequence));
+        return back;
     }
     ScrollArea::vertical()
         .id_salt(("journey", &j.path))
@@ -454,7 +467,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             ui.weak(format!("{} files scanned · {} skipped · {} inferred references{} · disk may differ from the index",inv.scanned,inv.skipped,inv.signals.len(),if inv.truncated{" (limit reached)"}else{""}));
         }
         if let Some(j)=&f.journey{
-            let back=show_journey(ui,j,&mut f.step,&idx,&mut action);
+            let back=show_journey(ui,j,&mut f.step,&mut f.sequence,&idx,&mut action);
             if back{f.journey=None;}
             return;
         }
