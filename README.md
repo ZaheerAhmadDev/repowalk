@@ -2,7 +2,7 @@
 
 **Follow the code. See the impact.** Open a repository on your desktop, trace a call to its source and check what a change touches. The map works offline without an account or API key.
 
-[Interactive site](https://hassanraza-ai.github.io/repowalk/) · [Download](#quick-start) · [Docker](#cli-for-docker) · [Graph guide](docs/desktop-walkthrough.md) · [Checkout lab](docs/checkout-lab.md) · [Gallery](#repowalk-in-pictures) · [Walkthrough](#a-first-walkthrough) · [Architecture](docs/architecture.md) · [Upstream](https://github.com/ZaheerAhmadDev/repowalk)
+[Interactive site](https://hassanraza-ai.github.io/repowalk/) · [Download](#quick-start) · [Docker](#cli-for-docker) · [Deep Read development guide](docs/deep-read/README.md) · [Graph guide](docs/desktop-walkthrough.md) · [Checkout lab](docs/checkout-lab.md) · [Gallery](#repowalk-in-pictures) · [Walkthrough](#a-first-walkthrough) · [Architecture](docs/architecture.md) · [Upstream](https://github.com/ZaheerAhmadDev/repowalk)
 
 ## Quick start
 
