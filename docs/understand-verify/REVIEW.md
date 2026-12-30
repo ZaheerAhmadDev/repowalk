@@ -26,3 +26,16 @@ In desktop **Review**, choose **Commit or branch** and compare a baseline agains
 The summary covers all additions in the file, including replacements, even if the patch view shows one hunk. A line with a positive count from any test counts once as hit. A line measured only at zero is separate from a line with no measurements. Unmeasured lines can include comments, non-executable lines and paths or lines absent from the local index. The detail shows up to 100 measurements.
 
 The revision is supplied by the person importing the report. RepoWalk requires an exact match to the resolved target Git commit and uses the target file path. It does not apply hits to the working tree, staging area or another commit. Hits do not prove a requirement was met or a branch was exercised. No tests run during import. The CLI checklist export remains independent of the desktop import.
+
+## Review a pull request offline
+
+Save a GitHub pull request REST object or an event containing `pull_request` outside the checkout. Both `base.sha` and `head.sha` must be full 40-digit hexadecimal commit IDs available in the local repository. The command does not fetch branches, check out files or execute tests.
+
+```sh
+repowalk review-pr ../pull.json . > ../review.json
+repowalk review-pr ../pull.json . --tests ../tests.json > ../with-tests.json
+```
+
+The JSON report compares the two supplied tips directly. Changes made on the base branch since divergence can make this differ from GitHub’s merge-base view. Inspect the resolved IDs, omitted files and unavailable evidence. The metadata does not authenticate the sender or repository.
+
+The optional test file contains `revision` (the exact lowercase head SHA) and unsigned integer totals `passed`, `failed` and `skipped`. Counts for other revisions are rejected, including merge commits. Missing evidence is null. Totals are supplied by the user and do not show which changed lines were covered. Each input file is limited to 2 MiB. Inspect exported source excerpts before sharing.
