@@ -1,0 +1,15 @@
+{
+  "id": "UV-LCOV-REPORT",
+  "title": "Report revision-bound line coverage for local PR reviews",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Attach added-line hit, zero and unmeasured counts to the same selected target diff. Reject mismatched coverage revisions and preserve unknown patch evidence.",
+  "artifacts": [
+    "crates/core/src/coverage.rs",
+    "crates/core/src/changes/checklist.rs",
+    "crates/cli/src/pr.rs",
+    "crates/cli/src/main.rs",
+    "docs/understand-verify/REVIEW.md"
+  ],
+  "verification": []
+}
