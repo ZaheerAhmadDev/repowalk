@@ -33,3 +33,18 @@ The diagnostic fixture generates 4,000 Rust functions occupying 24,000 lines. It
 ## Manual acceptance study
 
 Run the same unfamiliar, locally available change in the baseline and current versions. Alternate the starting version across five developers. Give them no source locations in advance. Ask each person to locate the write, explain a skipped call, follow a renamed amount, identify a branch with missing execution evidence and return to their starting expression. Record time, wrong jumps, lost positions and success per task. Keep actual usability findings separate from automated tests. This study needs human participants and has not been performed.
+
+## Full source reference check
+
+Reproduce the integration check in a scratch directory. The CLI writes local analysis data alongside the copied sources. Adjust the two definition line numbers if the methods move.
+
+```sh
+sample=$(mktemp -d)
+git archive 48fef6b crates | tar -x -C "$sample"
+cargo build --locked -p repowalk-cli
+target/debug/repowalk refs crates/gui/src/atlas/mod.rs:111 "$sample"
+target/debug/repowalk refs crates/gui/src/atlas/spatial.rs:34 "$sample"
+python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["reanalyzed"])' "$sample/.repowalk/analysis-stamps.json"
+```
+
+The three-argument call at `atlas/mod.rs:93` resolved to `Map::follow`. Only the single-argument call in `app.rs` resolved to `Atlas::follow`. Nine name-only candidates remained separate. With 164 files including 158 Rust sources, the unchanged sample required zero files to be reanalyzed on both repeat queries. Each CLI invocation still loads the repository and computes repository-level results.

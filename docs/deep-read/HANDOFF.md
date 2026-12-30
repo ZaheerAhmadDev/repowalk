@@ -4,17 +4,27 @@ Branch `feature/deep-read` on `hassanraza-ai/repowalk`. Baseline 5190f7a. Read [
 
 ## Delivery checklist
 
-- [ ] 1 · Rust receiver and arity regression, revision-aware spans, Unicode and CRLF, navigation round trip with editor and map state.
-- [ ] 2 · Unified Code view, file tree and outline, virtualized source, scope, selection levels, fold, peek, pin, back, search, edit, existing actions and entry points.
-- [ ] 3 · Argument mapping and value traces, reads and writes, effects, branch and exit navigation, uncertainty. Check Rust, JS, TS, Python fixtures.
-- [ ] 4 · What-if assumptions, alternative paths, coverage and ordered recording import, revision checks and comparison.
-- [ ] 5 · Hunk review, test context, bookmarks and questions, saved trail, resumption and export.
-- [ ] 6 · Local and opt-in external explanations with source preview, performance measurement, language support matrix, docs, visual and keyboard QA.
+- [x] 1 · Rust receiver and arity regression, revision-aware spans, Unicode and CRLF, navigation round trip with editor and map state.
+- [x] 2 · Unified Code view, file tree and outline, virtualized source, scope, selection levels, fold, peek, pin, back, search, edit, existing actions and entry points.
+- [x] 3 · Argument mapping and value traces, reads and writes, effects, branch and exit navigation, uncertainty. Check Rust, JS, TS, Python fixtures.
+- [x] 4 · What-if assumptions, alternative paths, coverage and ordered recording import, revision checks and comparison.
+- [x] 5 · Hunk review, test context, bookmarks and questions, saved trail, resumption and export.
+- [x] 6 · Local and opt-in external explanations with source preview, performance measurement, language support matrix, docs, visual and keyboard QA.
 - [ ] Final · Workspace tests, formatting, lint, real walkthrough, report limitations and external usability study separately.
 
-## Resume
+## Reproduce the current build
 
-Start at crates/core/src/resolve.rs. Reproduce the incorrect exact edge for Atlas::go line 88. Preserve serialized analysis contracts. Run cargo test --locked -p repowalk-core, then cargo test --locked -p repowalk-gui for integration. Keep model access optional and use existing provider boundaries. Never execute a repository being inspected.
+- Read [the walkthrough](README.md) and [validation protocol](VALIDATION.md). Use the argument after the repository path, for example `cargo run -p repowalk-gui --locked -- . --code crates/gui/src/atlas/mod.rs:93`.
+- Run `cargo test -p repowalk-gui --locked deep_read` for the shell probes, then use the full gates in VALIDATION.md.
+- The parser and reader live in `crates/core/src/reader` and `crates/gui/src/text/reader`. The independent Rust use collector is in `crates/core/src/analyze/rust.rs`. Its private incremental receiver cache is in `learn.rs`. Shared history and the per-project journal live in `crates/gui/src/atlas/workspace` and its sibling module.
+- Keep provider access explicitly opt-in. Source-only inspection never runs the selected repository. Compare runtime evidence only with the recorded revision.
+- Preserve the original study for reference. Its five hand-authored examples illustrate possible behavior. The app computes conditional paths from source and requires separate recordings for observed execution.
+
+## Validation boundaries
+
+- End-to-end usability with five people requires a separate user study. No human results are assumed. CPU timing is measured separately from display latency.
+- Analysis is bounded. Direct positional calls and local assignments have the strongest evidence. Dynamic dispatch, aliases through arbitrary containers, macros and callback implementations can remain unresolved. Navigation can always fall back to source.
+- The release and GitHub Pages still describe Preview 4. This feature branch is for review. No merge, new packages or deployment are part of this task.
 
 ## Checkpoints
 
@@ -29,3 +39,4 @@ Start at crates/core/src/resolve.rs. Reproduce the incorrect exact edge for Atla
 - Reader polish. Added drag selection, plain-language operation summaries, GitHub commit links for verified stops and balanced detail tabs. The locked workspace suite passed 574 tests with four opt-in checks ignored. Strict Clippy passed. A separate CLI check uncovered an independent Rust resolver in the analysis pass. Next reconcile its method targets and test moved declarations on a warm cache.
 - Documentation checkpoint. Added the native desktop screenshot, guide, validation procedure and project development skill. The screenshot is the application running against the two Atlas files. The original line 88 example moved to line 93 in this branch. Use the statement text when comparing revisions.
 - CLI reconciliation. Rust Analysis now records method token coordinates and caches receiver and argument evidence outside the frozen Index. Warm learns rebind unchanged callers against current definitions and reject incompatible signatures. Prevented double-counting the method as a field. The core library passed 227 tests including relocation, arity mismatch and the updated callback case. Verify both refs queries with a rebuilt CLI and rerun workspace gates.
+- Warm-cache correction. The rebuilt CLI resolved the original call only under `spatial.rs:34` in both the focused example and a copy of RepoWalk’s crates. Repeated queries exposed full Rust reanalysis whenever an unchanged manifest coexisted with trait implementations. Changed the invalidation check to compare file stamps. The regression test verifies reuse and invalidation on a subsequent edit. Both CLI queries now report zero files reanalyzed on the unchanged 164-file checkout. Next record desktop frame timings and final workspace checks.

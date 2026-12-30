@@ -276,7 +276,9 @@ pub fn learn_cancellable(
             .type_edges
             .iter()
             .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit)
-            && (!stale.is_empty() || old_stamps.len() != current.len())
+            // Unanalyzable files are always stale, even on an unchanged tree.
+            // Compare file stamps to distinguish that from an actual edit.
+            && old_stamps != current
         {
             stale.extend(
                 files
@@ -708,6 +710,40 @@ mod tests {
         assert!(done.windows(2).all(|w| w[0] <= w[1]), "analyze monotonic");
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn unchanged_manifest_does_not_invalidate_rust_trait_edges() {
+        let root = temp_root("trait-cache");
+        std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"demo\"\n").unwrap();
+        std::fs::write(
+            root.join("lib.rs"),
+            "trait Draw { fn draw(&self); }\nstruct Point;\nimpl Draw for Point { fn draw(&self) {} }\n",
+        ).unwrap();
+        let (_, first) = learn(&root, &|_| {}).unwrap();
+        assert!(load_stamps(&root)
+            .unwrap()
+            .stamps
+            .contains_key("Cargo.toml"));
+        assert!(first
+            .type_edges
+            .iter()
+            .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit));
+        let (_, warm) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(reanalyzed(&root), 0);
+        assert_eq!(warm, first);
+        std::fs::write(
+            root.join("lib.rs"),
+            "trait Draw { fn draw(&self); }\nstruct Point;\n",
+        )
+        .unwrap();
+        let (_, edited) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(reanalyzed(&root), 1);
+        assert!(!edited
+            .type_edges
+            .iter()
+            .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit));
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
