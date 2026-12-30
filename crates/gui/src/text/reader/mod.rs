@@ -103,9 +103,19 @@ impl Reader {
         if self.position.pane == Pane::Paths {
             self.scenario.prepare(doc, &self.report);
         }
-        if self.reveal || self.restore || self.visible.is_empty() {
-            let l = self.position.line;
-            self.position.folded.retain(|r| !r.contains(&l));
+    }
+
+    // Moving the selection rarely changes which rows exist. Only remap rows
+    // when a fold changes, a new document loads, or history restores its folds.
+    fn prepare_rows(&mut self, doc: &Document) {
+        let line = self.position.line;
+        let before = self.position.folded.len();
+        self.position.folded.retain(|r| !r.contains(&line));
+        if self.restore || self.visible.is_empty() || self.position.folded.len() != before {
+            if self.position.folded.is_empty() {
+                self.visible = (1..=doc.starts.len()).collect();
+                return;
+            }
             self.position.folded.sort_by_key(|r| r.start);
             let mut folds = self.position.folded.iter().peekable();
             let mut end = 0;

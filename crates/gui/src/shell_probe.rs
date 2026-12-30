@@ -1980,3 +1980,73 @@ fn deep_read_maps_atlas_arguments_and_restores_the_call() {
     h.run_steps(3);
     assert_eq!(h.state_mut().workspace.stops().len(), 1);
 }
+
+/// Exercise the actual Code workspace without GPU presentation. Record latency
+/// outside normal CI so load on the executor cannot make correctness tests flaky.
+#[test]
+#[ignore = "opt-in Deep Read desktop profiling"]
+fn deep_read_frame_profile() {
+    use repowalk_core::{model::FileEntry, parse_rust};
+    use std::time::{Duration, Instant};
+    let root = std::env::temp_dir().join(format!("repowalk-frames-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    let path = "amounts.rs";
+    let mut src = String::new();
+    for i in 0..4000 {
+        src.push_str(&format!("fn f{i}(x: usize) {{\n    if x > 1 {{\n        review_amount(x);\n    }}\n    // end\n}}\n"));
+    }
+    let definition = "fn review_amount(x: usize) {\n    let _ = x;\n}";
+    let mut idx = Index::new(".");
+    for (file, text) in [(path, src.as_str()), ("review.rs", definition)] {
+        std::fs::write(root.join(file), text).unwrap();
+        let (symbols, calls, _) = parse_rust::extract(text, file);
+        idx.symbols.extend(symbols);
+        idx.call_sites.extend(calls);
+        idx.files.push(FileEntry {
+            path: file.into(),
+            lang: "rust".into(),
+            lines: text.lines().count(),
+            mtime: 0,
+            is_entrypoint: false,
+        });
+    }
+    let mut h = harness();
+    let app = h.state_mut();
+    app.index = Some(Arc::new(idx));
+    app.repo = Some(root.clone());
+    app.show_sidebar = false;
+    let start = Instant::now();
+    app.goto_file(path.into(), Some(3), Some(Selection::File(path.into())));
+    h.step();
+    let first = start.elapsed();
+    assert_eq!(h.state().reader.position.line, 3);
+    while h.query_by_label("Peek").is_none() {
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "no indexed target"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+        h.step();
+    }
+    let ready = start.elapsed();
+    let mut jumps = Vec::new();
+    let mut peeks = Vec::new();
+    for i in 1..=100 {
+        let line = (i * 997 % 4000) * 6 + 3;
+        let start = Instant::now();
+        h.state_mut().jump_line = Some(line);
+        h.step();
+        jumps.push(start.elapsed());
+        assert_eq!(h.state().reader.position.line, line);
+        assert!(h.query_by_label(definition).is_none());
+        let start = Instant::now();
+        h.get_by_label("Peek").click_accesskit();
+        h.step();
+        peeks.push(start.elapsed());
+        assert!(h.query_by_label(definition).is_some());
+    }
+    jumps.sort_unstable();
+    peeks.sort_unstable();
+    println!("24,000 lines · first frame {first:?} · target ready {ready:?} · 100 jumps p95 {:?} · 100 cross-file peeks p95 {:?}", jumps[94], peeks[94]);
+    std::fs::remove_dir_all(root).unwrap();
+}

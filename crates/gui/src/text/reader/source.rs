@@ -67,6 +67,7 @@ impl Reader {
             }
         }
         self.prepare(d, src);
+        self.prepare_rows(d);
         let height = t::row_height().max(22.);
         let mut scroll = ScrollArea::both()
             .id_salt(("deep-code", &d.path))

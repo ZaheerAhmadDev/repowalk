@@ -14,3 +14,4 @@ Read docs/deep-read/HANDOFF.md for the tested checkpoint. The implementation liv
 - A conditional path describes possible effects in source order. Ordered input events belong to a recording. A line hit is separate evidence. Keep these views labeled.
 - Reproduce the example with the field call in Atlas::go. Check the different meanings of id across Map::follow and Map::link, a skipped inner branch, and Back.
 - Run cargo test --locked -p repowalk-core reader:: and cargo test --locked -p repowalk-gui deep_read. Recheck the benchmark with cargo run --locked -p repowalk-core --example bench_reader.
+- Before making latency claims, run cargo test --release --locked -p repowalk-gui deep_read_frame_profile -- --ignored --nocapture. Report the build profile, sample size and timing boundaries. A syntax lookup alone does not measure a desktop jump.

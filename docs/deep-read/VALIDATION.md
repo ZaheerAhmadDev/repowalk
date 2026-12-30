@@ -10,6 +10,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo test --locked -p repowalk-gui deep_read
 cargo run --locked -p repowalk-core --example bench_reader
+cargo test --release --locked -p repowalk-gui deep_read_frame_profile -- --ignored --nocapture
 ```
 
 The Deep Read desktop probes use the real eframe application. One test navigates ten stops, goes back through all ten and then forward while retaining unsaved text. The other builds an index from RepoWalk’s own Atlas and spatial map sources, follows a selected argument to its parameter, returns, opens the scenario panel and saves the original selection.
@@ -29,6 +30,12 @@ The Deep Read desktop probes use the real eframe application. One test navigates
 ## Measurement
 
 The diagnostic fixture generates 4,000 Rust functions occupying 24,000 lines. It collects 300 distributed selections and parameter lookups in one process. On an AMD EPYC 9V74 cloud machine with a four-core CPU quota, a development build took roughly 336 ms to build the source tree. Warm selection p95 was 1.29 ms and warm parameter lookup p95 was 18.4 microseconds in the initial run. These measurements exclude disk reads, GUI presentation and cold cross-file navigation. A file larger than 128 KiB can present plain lines while its syntax tree is being built.
+
+### Desktop frame test
+
+The optional test opens a generated 24,000-line Rust source in the actual Code workspace using a 1280 × 800 headless eframe harness. The index includes 4,000 functions in that file and a definition in another file. Index preparation happens before timing. File open starts without an editor buffer and ends at the first app frame. The OS may cache file contents. Background parsing can finish after that frame. A separate timer stops when the definition becomes available.
+
+Every jump selects a distributed call line, checks the position and confirms that the previous preview closed. Every Peek uses the accessibility action and checks the new preview body against the other file. The times include the app's frame processing and accessibility tree. They exclude GPU presentation, physical input devices and application startup. The peak memory figure covers the test process including fixture construction.
 
 ## Manual acceptance study
 
