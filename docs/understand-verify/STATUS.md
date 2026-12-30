@@ -46,7 +46,7 @@ See the [desktop and CLI review guide](REVIEW.md).
 | New dependency identification | Review compares npm and Composer declarations, scopes and platform requirements. Extend to other manifest formats. |
 | Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Evaluate mixed instructions and link specific conflicting findings. |
 | Visual before-and-after comparisons | Before and after source and project maps are available. Test preservation of selected evidence across changed and moved code. |
-| Exportable review reports | Markdown and JSON reports exist. Carry revision-matched test evidence into export with its limitations. |
+| Exportable review reports | PR JSON includes per-file added-line counts and up to 100 zero-hit locations. Bring this evidence to Markdown. |
 
 ## Phase 3 — Feature and execution understanding
 
@@ -56,7 +56,7 @@ See [Feature Explorer](FEATURES.md) and the [local path evaluator](../../crates/
 | --- | --- |
 | Framework-aware route discovery | Literal registrations include Django and Go. Resolve supported prefixes and keep dynamic callbacks uncertain. |
 | Feature Explorer | Local group corrections persist. Extend grouping beyond literal paths with inspectable evidence. |
-| Frontend-to-backend connections | Requests and routes share a literal path. Distinguish HTTP methods and service boundaries before claiming stronger matches. |
+| Frontend-to-backend connections | Routes distinguish same, different and unknown explicit request methods. Service and deployment boundaries remain uncertain. |
 | Interactive sequence diagrams | The selectable diagram shares source links and a cursor with the evidence list. Add expansion of individual call details. |
 | Conditional path exploration | Possible sequences can cycle through route registrations. Apply local guard assumptions to individual journey choices. |
 | Execution playback | Previous and next currently traverse evidence order. Add decision pauses and success or failure path controls. |
@@ -85,10 +85,10 @@ See [Notebook](MEMORY.md), [local history](../../crates/gui/src/atlas/review.rs)
 | Requirement | Evidence and remaining work |
 | --- | --- |
 | Project Memory | Notebook flags explicit decisions and explanations on changed or missing files. Verify stale evidence handling with users. |
-| Git history intelligence | Review lists recent commits and can compare revisions. Add evidence-based evolution summaries for the current selection. |
+| Git history intelligence | Review follows the selected Code line at a matching HEAD buffer. Add summaries of churn and co-changing files. |
 | VS Code extension | [Local extension](../../editors/vscode/README.md) opens indexed lines, traces selected identifiers and shows local reports. Copied Notebook stops can reopen a selected range. Verify in a live host and add range explanation. |
 | Read-only MCP server | [Snapshot server](../../integrations/mcp/README.md) serves six bounded metadata tools. A local stdio test exercises a CLI-generated Python index. Check third-party clients and extend offline analysis coverage. |
-| GitHub pull request import | CLI `review-pr` reads endpoint metadata offline. Add a desktop entry point and exact source links. |
-| CI reports | Desktop reads selected LCOV records. CLI `review-pr` accepts revision-matched test totals. Connect per-line evidence and verify provider formats. |
+| GitHub pull request import | CLI `review-pr` reads endpoint metadata offline and exports exact blob links. Add a desktop entry point. |
+| CI reports | Desktop reads selected LCOV records. CLI `review-pr` accepts revision-matched test totals and LCOV. Verify provider-specific formats. |
 | Shareable guided investigations | Notebook exchanges ordered, note-free anchors. Checks include version, indexed path and UTF-8 boundaries. Verify cross-platform clipboard behavior. |
 | Improved optional model integration | Model controls include prompt review and citation checks. Integrate only explicitly selected evidence and retain offline workflows. |
