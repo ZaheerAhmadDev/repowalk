@@ -24,6 +24,38 @@ fn endpoints(event: &Value) -> Result<(&str, &str)> {
     Ok((sha("base")?, sha("head")?))
 }
 
+fn link(endpoint: &Value, prefix: &str, path: &str) -> Option<String> {
+    let slug = endpoint["repo"]["full_name"].as_str()?;
+    let (owner, repo) = slug.split_once('/')?;
+    for part in [owner, repo] {
+        if matches!(part, "" | "." | "..")
+            || !part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+        {
+            return None;
+        }
+    }
+    let sha = endpoint["sha"].as_str()?;
+    if sha.len() != 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let name = format!("{prefix}{path}");
+    if name.split('/').any(|p| matches!(p, "" | "." | "..")) {
+        return None;
+    }
+    let mut url = format!("https://github.com/{slug}/blob/{sha}/");
+    for b in name.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~/".contains(&b) {
+            url.push(char::from(b));
+        } else {
+            use std::fmt::Write;
+            write!(url, "%{b:02X}").ok()?;
+        }
+    }
+    Some(url)
+}
+
 fn totals(run: Value, target: &str) -> Result<Value> {
     ensure!(
         run["revision"].as_str() == Some(target),
@@ -66,9 +98,29 @@ pub fn run(
     };
     let run = coverage.as_ref().map(|c| (c, head.as_str()));
     let review = comparison.checklist_with_coverage(root, "", run);
+    let pr = event.get("pull_request").unwrap_or(&event);
+    let prefix = repowalk_core::changes::project_prefix(root);
+    let links: Vec<_> = comparison
+        .changes
+        .iter()
+        .take(review.files.len())
+        .map(|change| {
+            let previous = change.previous.as_deref().unwrap_or(&change.path);
+            let before = prefix
+                .as_deref()
+                .filter(|_| change.status != 'A')
+                .and_then(|dir| link(&pr["base"], dir, previous));
+            let after = prefix
+                .as_deref()
+                .filter(|_| change.status != 'D')
+                .and_then(|dir| link(&pr["head"], dir, &change.path));
+            json!({"path": change.path, "before": before, "after": after})
+        })
+        .collect();
     let report = json!({
         "schema": 1,
-        "pull_request": event.get("pull_request").unwrap_or(&event)["number"].as_u64(),
+        "pull_request": pr["number"].as_u64(),
+        "source_links": links,
         "comparison": "base tip to head tip, not a merge-base diff",
         "review": review,
         "reported_tests": tests,
@@ -86,6 +138,21 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn links_require_a_safe_slug_and_encode_git_paths() {
+        let sha = "a".repeat(40);
+        let mut end = json!({"sha":sha,"repo":{"full_name":"owner/fork"}});
+        let url = link(&end, "src/", "a #π.py").unwrap();
+        let expected = format!("https://github.com/owner/fork/blob/{sha}/src/a%20%23%CF%80.py");
+        assert_eq!(url, expected);
+        assert!(link(&end, "", "../a").is_none());
+        for name in ["../repo", "owner/repo/path", "owner/repo?x", "user@site/a"] {
+            end["repo"]["full_name"] = json!(name);
+            assert!(link(&end, "", "a").is_none());
+        }
+        assert!(link(&Value::Null, "", "a").is_none());
+    }
 
     #[test]
     fn imports_full_revisions_only() {
