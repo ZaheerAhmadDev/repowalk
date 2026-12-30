@@ -309,7 +309,12 @@ impl Reader {
                             "Select a plain identifier in a unique positional call",
                         )
                         .clicked();
-                if pair || trace {
+                let returned = self.position.pane == Pane::Values
+                    && ui
+                        .add_enabled(can_pair, egui::Button::new("Trace return inputs"))
+                        .on_hover_text("Inspect the inputs of a single directly returned name")
+                        .clicked();
+                if pair || trace || returned {
                     let Some(text) = target_text(app, s) else {
                         self.message = "Unable to load the target".into();
                         return;
@@ -321,6 +326,29 @@ impl Reader {
                             && p.len() == call.args.len()
                             && (call.receiver.is_none() || call.owner.is_some())
                     }) {
+                        if returned {
+                            let Some(span) = other.returned_name(&text, s.start_line, &s.name) else {
+                                self.message = "No single direct return found. Inspect the source.".into();
+                                return;
+                            };
+                            let origin = format!(
+                                "{} · L{} ← {} returns {}",
+                                self.position.anchor.as_ref().unwrap().path,
+                                self.position.line,
+                                call.name,
+                                &text[span.clone()]
+                            );
+                            let inputs = other.local_slice(&text, span.start, Direction::Inputs);
+                            *action = Action::Open(
+                                s.file.clone(),
+                                other.line(span.start),
+                                Some(ArgumentJump {
+                                    parameter: other.anchor(span),
+                                    trace: Some((origin, Direction::Inputs, inputs)),
+                                }),
+                            );
+                            return;
+                        }
                         let pairs = call
                             .args
                             .iter()
@@ -345,7 +373,7 @@ impl Reader {
                                     p.span.start,
                                     repowalk_core::reader::slice::Direction::Outputs,
                                 );
-                                (origin, uses)
+                                (origin, Direction::Outputs, uses)
                             });
                             self.position.pane = Pane::Values;
                             *action = Action::Open(
