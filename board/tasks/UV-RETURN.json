@@ -1,0 +1,14 @@
+{
+  "id": "UV-RETURN",
+  "title": "Trace the inputs of a directly returned identifier",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Follow an unambiguous call to a simple returned value and preserve navigation back to the call.",
+  "artifacts": [
+    "crates/core/src/reader/calls.rs",
+    "crates/gui/src/text/reader/details.rs",
+    "crates/gui/src/text/reader/mod.rs",
+    "crates/gui/src/text/reader/slice.rs"
+  ],
+  "verification": []
+}
