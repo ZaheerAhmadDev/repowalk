@@ -1,8 +1,21 @@
 {
   "id": "UV-UNIFIED-SEARCH",
   "title": "Find indexed symbols and paths from the command palette",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Phase 1. Reuse Search rankings and Code navigation from Ctrl+K. Preserve existing command shortcuts and disambiguate same-named results by file and line.",
-  "artifacts": ["crates/gui/src/app.rs", "crates/gui/src/shell_probe.rs"]
+  "artifacts": [
+    "crates/gui/src/app.rs",
+    "crates/gui/src/shell_probe.rs",
+    "crates/gui/src/sidebar/search.rs",
+    "skills/repowalk/palette-navigation/SKILL.md",
+    "docs/understand-verify/HANDOFF.md"
+  ],
+  "verification": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked",
+    "cargo test --workspace --locked",
+    "GitHub Actions 52780320838 at aec6204, 599 passed and 5 ignored"
+  ]
 }

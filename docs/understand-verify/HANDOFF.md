@@ -18,7 +18,7 @@ Each UV task has its own [board record](../../board/tasks). The checkboxes above
 | Phase | Verified checkpoints | Remaining examples |
 | --- | --- | --- |
 | 0 | [Draft assets](PREVIEW5.md), patched source audit, [field checks](FIELD.md) | Rebuild from patched source, independently test downloads, broaden real-project probes, conduct participant study and agree governance |
-| 1 | Six destinations, depth, Ctrl+K destinations and sidebar visibility | Shared inspector actions, contextual search and onboarding across lenses |
+| 1 | Six destinations, depth, [Ctrl+K commands, symbols and paths](#using-the-command-palette) and sidebar visibility | Shared inspector actions, contextual search and onboarding across lenses |
 | 2 | [Review and impact](REVIEW.md), direct package.json dependencies and [revision-matched line hits](REVIEW.md#compare-added-lines-with-recorded-test-hits) | Broaden manifest coverage, improve prompt matching and carry selected evidence into export |
 | 3 | [Feature group corrections and literal journeys](FEATURES.md), Django and Go adapters | Branch choices, visual sequences and recorded-run comparisons |
 | 4 | [Local slices](SLICES.md), guard context, trace-value CLI, direct member operations, [slice comparison](SLICES.md#compare-two-slices) and [direct argument tracing](SLICES.md#follow-a-value-into-a-function) | Trace return values, inspect lifecycles, schemas, lineage and type evidence |
@@ -80,3 +80,4 @@ Check the latest task records and commits before claiming work. The reader can f
 - UV-ARGUMENT-TRACE · done · [CI at 7eea031](https://github.com/hassanraza-ai/repowalk/actions/runs/52779404433) passed formatting, strict Clippy, build and 598 tests, 5 ignored. The headless shell traced total into amount in another file and returned with Back. Unit tests rejected stale versions, name prefixes and rest parameters.
 - UV-UNIFIED-SEARCH checkpoint · Ctrl+K now shares ranked symbol and path matches with Search. Added a keyboard test for two definitions with the same name and a file jump. Workspace verification pending.
 - UV-SEQUENCE · in_progress · Codex Cloud. Phase 3. Show a possible sequence in Feature Explorer with selectable steps, explicit gaps and source jumps. Preserve the evidence list and avoid assuming a runtime order.
+- UV-UNIFIED-SEARCH · done · [CI at aec6204](https://github.com/hassanraza-ai/repowalk/actions/runs/52780320838) passed formatting, strict Clippy, build and 599 workspace tests, 5 ignored. The headless keyboard test selected a duplicate definition by path and line, opened a file and preserved the separate regex query. The same eight palette-related tests passed locally.
