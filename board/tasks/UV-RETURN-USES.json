@@ -1,0 +1,15 @@
+{
+  "id": "UV-RETURN-USES",
+  "title": "Trace a returned value to its direct caller binding",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "From the input slice of a simple return, open uses of its exact direct binding in the caller. Recheck both documents and reject transformed expressions and destructuring.",
+  "artifacts": [
+    "crates/core/src/reader/calls.rs",
+    "crates/gui/src/text/reader/mod.rs",
+    "crates/gui/src/text/reader/slice.rs",
+    "crates/gui/src/text/reader/details.rs",
+    "crates/gui/src/shell_probe.rs"
+  ],
+  "verification": []
+}
