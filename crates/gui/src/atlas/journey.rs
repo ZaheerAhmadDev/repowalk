@@ -40,6 +40,34 @@ fn enclosing(c: &Catalog, idx: &Index, site: &Signal) -> Option<usize> {
         .min_by_key(|&id| c.nodes[id].lines)
 }
 
+fn method(signal: &str) -> Option<&'static str> {
+    let (label, _) = signal.split_once("  ")?;
+    match label.rsplit(['.', ' ']).next()? {
+        "get" | "GET" => Some("GET"),
+        "post" | "POST" => Some("POST"),
+        "put" | "PUT" => Some("PUT"),
+        "patch" | "PATCH" => Some("PATCH"),
+        "delete" | "DELETE" => Some("DELETE"),
+        "head" | "HEAD" => Some("HEAD"),
+        "options" | "OPTIONS" => Some("OPTIONS"),
+        _ => None,
+    }
+}
+
+fn route_detail(name: &str, requests: &[Option<&str>]) -> String {
+    if requests.is_empty() {
+        return name.to_owned();
+    }
+    let Some(verb) = method(name) else {
+        return format!("{name} · route method unknown");
+    };
+    let known = requests.iter().flatten().count();
+    let same = requests.iter().filter(|m| **m == Some(verb)).count();
+    let different = known - same;
+    let unknown = requests.len() - known;
+    format!("{name} · request methods · {same} same, {different} different, {unknown} unknown")
+}
+
 impl Journey {
     pub fn build(name: &str, c: &Catalog, idx: &Index, inventory: &Inventory) -> Self {
         let path = name.split_once("  ").map_or(name, |(_, path)| path);
@@ -47,6 +75,7 @@ impl Journey {
             path: path.to_owned(),
             ..Default::default()
         };
+        let mut methods = Vec::new();
         let matching = |s: &&Signal| s.name.split_once("  ").is_some_and(|(_, url)| url == path);
         for site in inventory
             .signals
@@ -55,6 +84,7 @@ impl Journey {
             .filter(|s| s.kind == "Request")
         {
             result.requests += 1;
+            methods.push(method(&site.name));
             if result.full() {
                 break;
             }
@@ -107,7 +137,7 @@ impl Journey {
                 break;
             }
             result.routes += 1;
-            result.at(site, "Route", site.name.clone(), 0);
+            result.at(site, "Route", route_detail(&site.name, &methods), 0);
             let file = c.ids[&idx.files[site.file].path];
             if site.callbacks.is_empty() {
                 result.at(site, "Gap", "No named callback recovered".into(), 1);
@@ -242,6 +272,21 @@ impl Journey {
 mod tests {
     use super::*;
     #[test]
+    fn compares_explicit_methods_without_assuming_fetch_or_dispatch() {
+        let methods = [
+            method("axios.patch  /buy"),
+            method("axios.get  /buy"),
+            method("fetch  /buy"),
+        ];
+        let detail = route_detail("http.HandleFunc PATCH  /buy", &methods);
+        assert!(detail.ends_with("1 same, 1 different, 1 unknown"));
+        let other = route_detail("router.post  /buy", &methods);
+        assert!(other.ends_with("0 same, 2 different, 1 unknown"));
+        assert!(route_detail("path  /buy", &methods).ends_with("route method unknown"));
+        assert_eq!(route_detail("app.post  /buy", &[]), "app.post  /buy");
+    }
+
+    #[test]
     fn django_view_is_the_handler_even_with_named_route_metadata() {
         let root = std::env::temp_dir().join(format!("repowalk-django-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
@@ -266,14 +311,16 @@ mod tests {
         let root = std::env::temp_dir().join(format!("repowalk-journey-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("api.py"),"@app.post('/buy')\ndef pay():\n    save()\n\ndef save():\n    db.table('orders')\n    pay()\n").unwrap();
-        std::fs::write(root.join("client.ts"),"button.addEventListener('click',buy);\nfunction buy(){ fetch('/buy'); }\nrouter.post('/buy', missing); router.get('/other',skip);").unwrap();
+        std::fs::write(root.join("client.ts"),"button.addEventListener('click',buy);\nfunction buy(){ fetch('/buy'); axios.patch('/buy'); }\nrouter.post('/buy', missing); router.get('/other',skip);").unwrap();
         let idx = repowalk_core::pipeline::build_index(&root, &|_| {}).unwrap();
         let c = Catalog::build(&idx);
         let inv = repowalk_core::discover::scan(&root, &idx, || false).unwrap();
         let j = Journey::build("fetch  /buy", &c, &idx, &inv);
         assert_eq!(j.path, "/buy");
         assert_eq!(j.steps[0].role, "UI event");
-        assert_eq!((j.routes, j.requests), (2, 1));
+        assert_eq!((j.routes, j.requests), (2, 2));
+        let route = j.steps.iter().find(|s| s.role == "Route").unwrap();
+        assert!(route.detail.ends_with("0 same, 1 different, 1 unknown"));
         assert!(j.steps.iter().any(|s| s.role == "Storage" && s.line == 6));
         assert!(j
             .steps
