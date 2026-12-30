@@ -1,0 +1,13 @@
+{
+  "id": "UV-LINE-HISTORY",
+  "title": "Inspect local Git history for a selected Code line",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Resolve HEAD once and check the exact reader buffer stamp before requesting bounded Git line history. Keep whole-project review separate.",
+  "artifacts": [
+    "crates/core/src/changes.rs",
+    "crates/gui/src/atlas/review.rs",
+    "docs/understand-verify/REVIEW.md"
+  ],
+  "verification": []
+}
