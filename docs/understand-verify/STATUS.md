@@ -44,7 +44,7 @@ See the [desktop and CLI review guide](REVIEW.md).
 | Behavioral change detection | Changed guards and calls are surfaced. Expand regression cases for early returns and exception paths. |
 | Change impact | Impact identifies potential callers. Separate exact and tentative matches in exported findings. |
 | New dependency identification | Direct package.json changes are covered. Add other manifests and keep ambiguous specifications explicit. |
-| Review against an original prompt | The checklist matches local words. Improve negation and unmatched requirement handling without claiming semantic compliance. |
+| Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Evaluate mixed instructions and link specific conflicting findings. |
 | Visual before-and-after comparisons | Before and after source and project maps are available. Test preservation of selected evidence across changed and moved code. |
 | Exportable review reports | Markdown and JSON reports exist. Carry revision-matched test evidence into export with its limitations. |
 
@@ -58,7 +58,7 @@ See [Feature Explorer](FEATURES.md) and the [local path evaluator](../../crates/
 | Feature Explorer | Local group corrections persist. Extend grouping beyond literal paths with inspectable evidence. |
 | Frontend-to-backend connections | Requests and routes share a literal path. Distinguish HTTP methods and service boundaries before claiming stronger matches. |
 | Interactive sequence diagrams | The selectable diagram shares source links and a cursor with the evidence list. Add expansion of individual call details. |
-| Conditional path exploration | The reader evaluates local guard assumptions. Apply them to individual journey choices and keep alternatives visible. |
+| Conditional path exploration | Possible sequences can cycle through route registrations. Apply local guard assumptions to individual journey choices. |
 | Execution playback | Previous and next currently traverse evidence order. Add decision pauses and success or failure path controls. |
 | Recorded execution integration | Imported events can select unique steps at a matching revision. Compare runs without merging observed order into static discovery order. |
 | Failure-path discovery | Gaps expose unresolved links. Identify actual error returns and exception paths separately from gaps. |
@@ -70,7 +70,7 @@ See [slices and state](SLICES.md) and [existing transfer analysis](../../crates/
 | Requirement | Evidence and remaining work |
 | --- | --- |
 | Program slicing | Local inputs, uses, guards, two-slice comparison and CLI are available. Extend precision for aliases and control dependencies. |
-| Cross-function value tracing | Direct positional identifiers can follow one argument into a parameter. Trace the corresponding return value back to its consumer. |
+| Cross-function value tracing | Values can follow a direct argument or inspect the inputs of a simple returned name. Connect the returned expression to subsequent uses in the caller. |
 | State transitions | Direct field writes and updates appear in source order. Show transitions and their conditions across methods. |
 | Object lifecycle inspection | Member operations provide evidence. Link construction, mutation, escape and disposal for a single object. |
 | Data lineage | Existing transfer analysis includes transformed inputs and storage. Connect it to the reader with source-backed explanations. |
