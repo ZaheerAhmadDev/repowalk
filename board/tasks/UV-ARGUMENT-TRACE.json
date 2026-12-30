@@ -1,0 +1,8 @@
+{
+  "id": "UV-ARGUMENT-TRACE",
+  "title": "Trace an argument through a direct call into its parameter uses",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 4. Follow one direct positional identifier to a unique callee and slice its parameter uses. Keep source version and return navigation intact and reject ambiguous mappings.",
+  "artifacts": ["docs/understand-verify/SLICES.md"]
+}

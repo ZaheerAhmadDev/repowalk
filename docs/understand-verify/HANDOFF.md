@@ -71,3 +71,4 @@ Check the latest task records and commits before claiming work. The next local r
 - UV-STATE · done · [CI at 62ae656](https://github.com/hassanraza-ai/repowalk/actions/runs/52777505251) passed fmt, strict Clippy, build and 593 workspace tests, 5 ignored. Tested nested receiver writes, separate index keys, compound updates and unknown method effects in Rust, Python and TypeScript. These are syntax roles, not runtime observations.
 - UV-COMPARE-SLICES · in_progress · Codex Cloud. Compare two local slices without carrying evidence across file or revision changes.
 - UV-COMPARE-SLICES checkpoint · [Compare two slices](SLICES.md#compare-two-slices) in Values, jump to matching lines and return to the exact first selection. Added reader and headless shell regressions. Verification pending.
+- UV-ARGUMENT-TRACE · in_progress · Codex Cloud. Follow a selected argument through one explicit call boundary to its parameter uses. Reuse existing source navigation.
