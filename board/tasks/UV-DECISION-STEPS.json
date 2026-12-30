@@ -1,0 +1,15 @@
+{
+  "id": "UV-DECISION-STEPS",
+  "title": "Stop at source decisions and explicit exceptions in feature journeys",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Add navigation to syntactic conditionals and explicit throws or raises in reached functions. Keep these separate from unknown links and recorded outcomes.",
+  "artifacts": [
+    "crates/core/src/discover.rs",
+    "crates/gui/src/atlas/journey.rs",
+    "crates/gui/src/atlas/evidence.rs",
+    "crates/gui/src/atlas/evidence_sequence.rs",
+    "docs/understand-verify/FEATURES.md"
+  ],
+  "verification": []
+}
