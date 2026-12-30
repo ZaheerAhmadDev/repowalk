@@ -97,11 +97,13 @@ impl Check {
         if let Some(snapshot) = &self.snapshot {
             let changed = items
                 .iter()
-                .filter(|m| {
-                    matches!(snapshot.get(&m.file), Some(Disk::Version(v)) if *v != m.version)
-                })
+                .filter(
+                    |m| matches!(snapshot.get(&m.file), Some(Disk::Version(v)) if *v != m.version),
+                )
                 .count();
-            ui.weak(format!("Last disk check · {changed} stops in changed files"));
+            ui.weak(format!(
+                "Last disk check · {changed} stops in changed files"
+            ));
         }
     }
 
