@@ -1,7 +1,7 @@
 {
   "id": "UV-HTTP",
   "title": "Distinguish HTTP methods on same-path journey alternatives",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Compare explicit request methods with route declarations. Preserve unknown fetch options and ambiguous same-path handlers without claiming runtime matches.",
   "artifacts": [
@@ -9,5 +9,7 @@
     "crates/core/src/discover.rs",
     "docs/understand-verify/FEATURES.md"
   ],
-  "verification": []
+  "verification": [
+    "GitHub Actions 52792737656 at 3ead218 passed formatting, strict Clippy, build and 613 tests with 5 ignored. Compared explicit Axios and Go methods, unknown fetch, generic paths and multiple POST handlers in a scanned project."
+  ]
 }
