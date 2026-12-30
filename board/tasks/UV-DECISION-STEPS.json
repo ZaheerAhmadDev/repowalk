@@ -1,7 +1,7 @@
 {
   "id": "UV-DECISION-STEPS",
   "title": "Stop at source decisions and explicit exceptions in feature journeys",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Add navigation to syntactic conditionals and explicit throws or raises in reached functions. Keep these separate from unknown links and recorded outcomes.",
   "artifacts": [
@@ -11,5 +11,7 @@
     "crates/gui/src/atlas/evidence_sequence.rs",
     "docs/understand-verify/FEATURES.md"
   ],
-  "verification": []
+  "verification": [
+    "CI 52793684183 at dacdefb passed 615 tests, 5 ignored. Verified private expression omission, Python condition and exception discovery, and headless navigation in the sequence view."
+  ]
 }
