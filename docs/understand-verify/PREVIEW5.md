@@ -13,3 +13,7 @@ Each attachment job ran `sha256sum --check ./*.sha256` and reported `OK` for its
 The [universal Mac job](https://github.com/hassanraza-ai/repowalk/actions/runs/52763064187/job/163323876436) also checked both architectures and the extracted app and CLI. This check covers the build and attachment records. Independent downloads, interactive desktop tests and publication remain separate. The draft predates subsequent roadmap work.
 
 Before publication, review the current dependency audit, verify downloaded archives against their checksum files and smoke-test each platform. Recheck the source and hashes if any archive is replaced.
+
+## Rebuild required before distribution
+
+The tagged archives predate the [roadmap lockfile update](https://github.com/hassanraza-ai/repowalk/commit/489b9fdcc0bed3e355d924c3e51adf0d0d7d50b1) for [zbus](https://github.com/RustSec/advisory-db/blob/main/crates/zbus/RUSTSEC-2026-0740.md) and [zvariant](https://github.com/RustSec/advisory-db/blob/main/crates/zvariant/RUSTSEC-2026-0741.md). [Rust Audit](https://github.com/hassanraza-ai/repowalk/actions/runs/52774599440) passed on the updated source with the existing policy. Rebuild from a reviewed, patched revision and repeat verification before distributing binaries. These new checks do not apply retroactively to the archived build.

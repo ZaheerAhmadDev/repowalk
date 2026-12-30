@@ -1,12 +1,22 @@
 {
   "id": "UV-TRACE-VALUE",
   "title": "Expose local slices through trace-value",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Use the same local slicing query for one explicitly selected identifier in a repository file. Provide deterministic human and JSON output and a real CLI integration test.",
   "artifacts": [
     "crates/cli/src/commands/trace_value.rs",
     "crates/cli/tests/trace_value.rs",
-    "docs/understand-verify/SLICES.md"
+    "docs/understand-verify/SLICES.md",
+    "crates/core/src/reader/slice.rs",
+    "crates/cli/src/main.rs",
+    "crates/cli/src/commands/mod.rs",
+    "docs/understand-verify/HANDOFF.md"
+  ],
+  "verification": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked --verbose",
+    "cargo test --workspace --locked --verbose"
   ]
 }
