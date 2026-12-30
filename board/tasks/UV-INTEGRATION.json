@@ -1,0 +1,12 @@
+{
+  "id": "UV-INTEGRATION",
+  "title": "Exercise CLI, MCP and PR review across process boundaries",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Run a local client against an actual generated snapshot. Check revision binding and stale reports against Git HEAD.",
+  "artifacts": [
+    "crates/cli/tests/integrations.rs",
+    "integrations/smoke.py"
+  ],
+  "verification": []
+}
