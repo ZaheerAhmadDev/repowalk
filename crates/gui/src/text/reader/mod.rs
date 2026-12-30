@@ -6,7 +6,7 @@ use crate::{
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use repowalk_core::{
     model::{Index, Symbol},
-    reader::{Anchor, Document, Report},
+    reader::{slice::Direction, Anchor, Document, Report},
 };
 use std::{ops::Range, sync::Arc};
 
@@ -275,12 +275,8 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         reader.line(&d, src, line);
     }
     reader.prepare(&d, src);
-    if let Some((origin, evidence)) = trace {
-        reader.apply_slice(
-            repowalk_core::reader::slice::Direction::Outputs,
-            evidence,
-            Some(origin),
-        );
+    if let Some((origin, direction, evidence)) = trace {
+        reader.apply_slice(direction, evidence, Some(origin));
     }
     let before = reader.position.anchor.clone();
     let mut action = Action::None;
@@ -350,7 +346,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
 /// A target byte is meaningful only in the exact buffer used to pair the call.
 struct ArgumentJump {
     parameter: Anchor,
-    trace: Option<(String, repowalk_core::reader::slice::Slice)>,
+    trace: Option<(String, Direction, repowalk_core::reader::slice::Slice)>,
 }
 
 enum Action {
