@@ -1,0 +1,8 @@
+{
+  "id": "UV-COMPARE-SLICES",
+  "title": "Compare local slices in the same source revision",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Phase 4. Keep a first slice while selecting a second, expose shared and differing lines, and clear the baseline on source or file changes.",
+  "artifacts": ["docs/understand-verify/SLICES.md"]
+}
