@@ -38,3 +38,9 @@ A missing or different indexed Git revision disables comparison. The run label a
 ## Inspect another registration
 
 When several routes share a URL, choose **Next route alternative** in **Possible sequence**. The selection jumps to the next route registration in discovery order and wraps to the first. Inspect the method and source before following a handler. The counter groups steps under the preceding route. This navigation does not choose a runtime branch or filter recorded events.
+
+## Compare requests by HTTP method
+
+Select a route in **Follow journey**. When the same literal path has client requests, the detail compares explicit HTTP methods. For example, a POST registration alongside `axios.post`, `axios.get` and `fetch` shows one same, one different and one unknown. The counts refer to source sites, not traffic.
+
+The scanner recognizes Axios GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS helpers. A plain `fetch` has unknown method here because options are not evaluated. Generic route registrations and Django paths without an explicit method remain unknown. Matching methods do not establish a shared host or a runtime connection. Different methods remain visible because framework fallbacks, middleware and proxies can change dispatch.
