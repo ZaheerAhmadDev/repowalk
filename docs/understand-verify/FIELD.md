@@ -43,3 +43,18 @@ The example reads two pinned blobs into a fresh temporary directory, indexes onl
 | Do two FastAPI routes with one dependency share a handler? | [The decorators on lines 14 and 19](https://github.com/fastapi/fastapi/blob/628c34e0cae200564d191c95d7edea78c88c4b5e/docs_src/dependencies/tutorial001.py#L14-L21) map to `read_items` on line 15 and `read_users` on line 20 respectively. | `common_parameters` is a dependency. Neither decorator identifies it as the handler. Runtime injection is outside this check. |
 
 The four-project probe passed in the cloud on 2026-12-30. It verified the two original reader answers, four route sites, four unique local definitions and three intentionally unresolved callback positions. The two-file Express and FastAPI index, scan and assertions took 84.5 ms in one debug run. This timing excludes checkout, blob reads and setup. It covers selected files only and provides no estimate of full-project indexing or human navigation time.
+
+## Six additional source baselines
+
+Place local clones named `ripgrep`, `django`, `react`, `next.js`, `excalidraw` and `prometheus` under one directory. Each must contain the pinned revision in [the manifest](field_cases.json). Run `python3 -B docs/understand-verify/field_sources.py /path/to/clones`. The [script](field_sources.py) reads Git objects and stops on a mismatch.
+
+| Project | Question | Evidence |
+| --- | --- | --- |
+| ripgrep 14.1.1 | Where does main send the parsed arguments? | [Lines 43, 44, 77](https://github.com/BurntSushi/ripgrep/blob/4649aa9700619f94cf9c66876e9549d83420e16c/crates/core/main.rs#L43) |
+| django 5.1 | Do both response paths call the middleware chain? | [Lines 136, 140, 152, 162](https://github.com/django/django/blob/373cb3037fe4e67adbac9ac43340391e859aa957/django/core/handlers/base.py#L136) |
+| react v18.3.1 | Does useState delegate to the dispatcher? | [Lines 80, 84](https://github.com/react/react/blob/f1338f8080abd1386454a10bbf93d67bfe37ce85/packages/react/src/ReactHooks.js#L80) |
+| next.js v14.2.0 | Which handler returns the people collection? | [Lines 5, 9](https://github.com/vercel/next.js/blob/774563f2b994ae9686b8ec68b506a6ef3d7c9756/examples/api-routes/pages/api/people/index.ts#L5) |
+| excalidraw v0.17.6 | Which two bindings lead to the canvas pointer-down handler? | [Lines 1147, 1336, 4593](https://github.com/excalidraw/excalidraw/blob/0dbd2a39319d41fda37b2945dea0dcbd58d6a564/src/components/App.tsx#L1147) |
+| prometheus v2.53.0 | How does the HTTP server deliver errors and respond to cancellation? | [Lines 585, 622, 623, 627, 629, 630](https://github.com/prometheus/prometheus/blob/4c35b9250afefede41c5f5acd76191f90f625898/web/web.go#L585) |
+
+Each tag and commit returned identical text for the selected file. The source checks establish expected answers for later navigation tests. They do not exercise RepoWalk indexing, prove runtime behavior or measure whole-project performance. The Next.js example covers a backend endpoint only.
