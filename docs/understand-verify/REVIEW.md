@@ -57,3 +57,9 @@ repowalk review-pr ../pull.json . --lcov ../coverage.info --coverage-revision "$
 Supply the full lowercase commit ID from the coverage producer in `TESTED_HEAD`. A mismatch with the supplied PR head stops the export. The input is limited to 2 MiB. Paths must match repository-relative target paths among the first 80 changed files. Unmatched path records are counted. An input with no matching measurements is rejected. The revision is an assertion by the importer.
 
 Each available `review.files[].added_coverage` gives hit, zero and unmeasured counts for target-side additions. Up to 100 zero-hit line numbers appear in `zero_lines`. The remaining count is in `omitted_zero_lines`. If the patch cannot be aligned, the field is absent. No test names or LCOV contents are copied to the report.
+
+## Open the original source
+
+The offline PR report includes `source_links` in file order. Each entry provides the project-relative path and GitHub links at the exact base and head revisions. For a rename, the base link uses the previous path. Additions have no base link and deletions have no head link. Missing repository metadata or a missing Git prefix leaves the corresponding link null.
+
+Links use the supplied `base.repo.full_name` and `head.repo.full_name` from the PR metadata. A fork can therefore point to a different owner. RepoWalk validates path syntax but does not authenticate the metadata or contact GitHub. Check the named repositories and private paths before sharing.
