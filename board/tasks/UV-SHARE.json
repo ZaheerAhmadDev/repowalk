@@ -1,0 +1,13 @@
+{
+  "id": "UV-SHARE",
+  "title": "Exchange ordered reading stops without notes or code",
+  "status": "in_progress",
+  "assignee": "Codex Cloud",
+  "description": "Export a bounded plain-text list of relative locations and version stamps. Validate against indexed files in the active repository before appending any stop.",
+  "artifacts": [
+    "crates/gui/src/text/reader/trail/share.rs",
+    "crates/gui/src/text/reader/trail.rs",
+    "docs/understand-verify/MEMORY.md"
+  ],
+  "verification": []
+}
