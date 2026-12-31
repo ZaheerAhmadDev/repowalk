@@ -1,19 +1,19 @@
-# UNDERSTAND-VERIFY • source delivered, validation open
+# UNDERSTAND-VERIFY • implementation and validation in progress
 
 Work on `roadmap/understand-verify` in hassanraza-ai/repowalk, starting at 487ebd1. Fetch and fast-forward before resuming. [Original proposal](PLAN.md) stays unchanged. Section 19 sets the delivery order. Sections 1–18 and 21 define the detailed workflows and evaluation. Continue across phases, record evidence and push each checkpoint. Keep the fork and upstream separate.
 
 ## Delivery ledger
 
-The implementation checkpoint covers all six phases. The boxes track **source delivery**, with human, platform and field acceptance tracked separately in STATUS.md. The original proposal remains unchanged. The current public binaries predate the latest source changes.
+The previous checkpoint marked all six phases delivered based on feature presence. Reopened for acceptance against the detailed plan and outstanding agent work. A phase stays open while evidence is missing. See the checkpoint index for implemented features.
 
 The [requirement map](STATUS.md) tracks evidence and open work for all 47 items in section 19. Update the affected row when the evidence changes.
 
-- [x] 0. Ship Deep Read builds, verify framework migration, build repeatable real project checks, audit overlap, record study and governance needs.
-- [x] 1. Six destinations, depth, onboarding, shared inspector, search, selection and history continuity.
-- [x] 2. Local and revision review, dependencies, effects, impact, test evidence, prompt checklist, visual comparison and export.
-- [x] 3. Feature inference with correction, framework boundaries, sequences, branching, playback and observed evidence.
-- [x] 4. Value and control slices, object state, data lineage, schemas, types and optional trusted language servers.
-- [x] 5. Project memory, history, editor, read-only MCP, PR and CI review, shared investigations and model context.
+- [ ] 0. Ship Deep Read builds, verify framework migration, build repeatable real project checks, audit overlap, record study and governance needs.
+- [ ] 1. Six destinations, depth, onboarding, shared inspector, search, selection and history continuity.
+- [ ] 2. Local and revision review, dependencies, effects, impact, test evidence, prompt checklist, visual comparison and export.
+- [ ] 3. Feature inference with correction, framework boundaries, sequences, branching, playback and observed evidence.
+- [ ] 4. Value and control slices, object state, data lineage, schemas, types and optional trusted language servers.
+- [ ] 5. Project memory, history, editor, read-only MCP, PR and CI review, shared investigations and model context.
 
 ## Checkpoint index
 
@@ -202,3 +202,6 @@ The Atlas rerun passed with 192 indexed files and 100 navigation frames. Debug n
 - UV-STREAM-ANALYSIS kept [the synthetic cache bytes](CACHE-WRITE.md) identical and reduced the save probe’s peak RSS from 343,620 to 118,448 KiB.
 
 At 34f7d29 formatting and strict workspace Clippy passed. The locked workspace suite passed 646 tests with five ignored. The original 20-repeat field run still uses the earlier binary.
+
+### Reopened delivery
+After 011f037, the shared branch gained streamed cache writes, file-scoped find, measurements and an active warm-cache investigation. UV-FIELD-CI, UV-FIELD-MEASURE, UV-FIELD-RUNNER and UV-WARM-CACHE are separate active efforts. This pass owns changed-line branch evidence, review gaps and reconciliation. Keep open work visible even where section 19 has a corresponding UI.

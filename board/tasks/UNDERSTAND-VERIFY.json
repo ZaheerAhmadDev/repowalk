@@ -1,9 +1,9 @@
 {
   "id": "UNDERSTAND-VERIFY",
   "title": "Understand any codebase. Follow any behavior. Verify any change.",
-  "status": "done",
+  "status": "in_progress",
   "assignee": "Codex",
-  "description": "Source implementation across phases 0–5 and the published Deep Read preview. STATUS.md tracks remaining field, native and participant validation independently. See UV-FIELD-MEASURE, UV-FIELD-CI, UV-SCRIPT-NAMES and UV-STREAM-ANALYSIS for parallel work.",
+  "description": "Reconcile detailed plan requirements with active tasks. Own LCOV branch evidence, change review and user-facing acceptance ledger. Leave field measurements, warm-cache and hosted runners to active owners.",
   "artifacts": [
     "docs/understand-verify/PLAN.md",
     "docs/understand-verify/HANDOFF.md",
