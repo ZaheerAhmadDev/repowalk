@@ -1,0 +1,55 @@
+name: RepoWalk field checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [roadmap/understand-verify]
+    paths:
+      - .github/workflows/repowalk-field.yml
+
+permissions:
+  contents: read
+
+jobs:
+  field:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check runner and build CLI
+        run: |
+          python3 -B benchmarks/field/test_run.py
+          cargo build --locked --release -p repowalk-cli
+      - name: Fetch public snapshots without checking out project code
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          python3 -I -B - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "field"
+          root.mkdir()
+          for case in json.loads(Path("benchmarks/field/targets.json").read_text()):
+              repo, sha = case["repo"], case["sha"]
+              if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9._-]*", repo):
+                  raise ValueError("Invalid repository name")
+              if not re.fullmatch(r"[0-9a-f]{40}", sha):
+                  raise ValueError("Invalid snapshot ID")
+              dest = root / repo.split("/")[1]
+              subprocess.run(["git", "init", "--quiet", "--bare", dest], check=True)
+              url = f"https://github.com/{repo}.git"
+              fetch = ["git", "-C", dest, "fetch", "--no-tags", "--depth=1", url, sha]
+              if subprocess.run(fetch, timeout=180).returncode:
+                  print(f"Unavailable snapshot for {repo}")
+          PY
+      - name: Measure cold and warm runs
+        run: |
+          lscpu | grep 'Model name'
+          python3 -I -B benchmarks/field/run.py "$RUNNER_TEMP/field" \
+            --cli target/release/repowalk --repeat 5
