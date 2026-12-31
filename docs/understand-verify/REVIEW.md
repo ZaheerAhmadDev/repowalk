@@ -66,3 +66,9 @@ Each available `review.files[].added_coverage` gives hit, zero and unmeasured co
 The offline PR report includes `source_links` in file order. Each entry provides the project-relative path and GitHub links at the exact base and head revisions. For a rename, the base link uses the previous path. Additions have no base link and deletions have no head link. Missing repository metadata or a missing Git prefix leaves the corresponding link null.
 
 Links use the supplied `base.repo.full_name` and `head.repo.full_name` from the PR metadata. A fork can therefore point to a different owner. RepoWalk validates path syntax but does not authenticate the metadata or contact GitHub. Check the named repositories and private paths before sharing.
+
+## Which files change together?
+
+In Review, open **History** or **Today**, then expand **Frequently changed files**. The top 30 paths rank by commits touching the file, with lines added plus removed breaking ties. Expand a file to see the leading author’s commit count and up to five paths that changed alongside it in at least two commits. Counts use author email without displaying addresses. Multiple addresses can represent one person, and shared commits can bundle unrelated changes.
+
+The summary reads up to 100 non-merge commits from the newest displayed revision in the current project. It counts a rename as removal and addition. Binary changes count toward frequency only. Output over 4 MiB produces an error instead of a partial ranking.

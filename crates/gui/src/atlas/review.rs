@@ -1,5 +1,6 @@
 //! Explicit, local change review. Side-by-side facts are read from Git.
 //! Navigation always opens the independently indexed working tree.
+mod activity;
 mod checklist;
 mod project;
 mod projects;
@@ -38,6 +39,7 @@ fn poll<T>(rx: &mut Option<Response<T>>) -> Option<Result<T, String>> {
 #[derive(Default)]
 pub(super) struct Review {
     checklist: checklist::Checklist,
+    activity: activity::Panel,
     project: project::Project,
     timeline: projects::Timeline,
     pub(super) services: projects::Services,
@@ -67,6 +69,7 @@ impl Review {
     pub(super) fn open_history(&mut self, since_midnight: bool) {
         self.line_scope = None;
         self.since_midnight = since_midnight;
+        self.activity = Default::default();
         self.loading_history = None;
         self.history = None;
         self.show_history = true;
@@ -153,6 +156,7 @@ fn timeline(ui: &mut Ui, state: &mut Review, root: &std::path::Path) -> bool {
                     ui.weak(format!("{} commits returned by Git line history. From and To compare the entire project.",items.len()));
                 }
                 if state.since_midnight {ui.strong("Commits since local midnight");ui.weak("Uncommitted work has no commit time. Review it separately under Working tree.");}
+                if state.line_scope.is_none() { if let Some(first)=items.first(){state.activity.show(ui,root,&first.id,state.since_midnight);} }
                 if items.is_empty(){ui.weak("No matching commits.");}
                 else {ui.weak("Select a baseline or target to compare commits affecting this project.");}
                 ScrollArea::vertical().max_height(390.).show_rows(

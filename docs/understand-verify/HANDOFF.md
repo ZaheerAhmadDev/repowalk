@@ -129,3 +129,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Review now separates simple mixed instructions and gives the specific matching finding per changed file in desktop, Markdown and JSON. See REVIEW.md. All three checklist tests passed with cargo test --locked --workspace checklist. Preview 6 package workflow 52900500282 is running on 5779d34.
 
 - Journey registration selection now scopes the diagram, list and decision controls while retaining the original event indices. The sequence_keeps GUI test passed including keyboard-accessible naming, narrow layout, hidden alternatives and exact source navigation. Next focus is local history summaries.
+
+- History and Today now show frequency, churn, co-change and author concentration offline. Verified 13 change tests (including the real Git subproject fixture) and strict locked workspace Clippy. Preview 6 Rust Audit passed. Continue with the four remaining MCP tools and package checks.

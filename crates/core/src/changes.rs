@@ -1,5 +1,6 @@
 //! Read-only local Git comparisons. Never switch branches or write a tree.
 //! Resolve revisions before comparing. Broader snapshot inspection requires an explicit request.
+pub mod activity;
 pub mod architecture;
 pub mod checklist;
 pub mod hits;
@@ -655,6 +656,13 @@ mod tests {
             vec![('-', "sys".into()), ('+', "os".into())]
         );
         let log = history(&sub).unwrap();
+        let activity = activity::read(&sub, &log[0].id, false).unwrap();
+        assert_eq!(activity.commits, 2);
+        assert!(activity
+            .files
+            .iter()
+            .any(|f| f.path == "x.py" && f.added == 2));
+        assert!(activity::read(&sub, "--all", false).is_err());
         assert_eq!(log.len(), 2);
         assert_eq!(log[1].id, first);
         assert_eq!(log[0].subject, "two");
