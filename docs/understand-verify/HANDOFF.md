@@ -30,7 +30,7 @@ Each UV task has its own [board record](../../board/tasks). See the board for ac
 | 0 | [Published Preview 6](PREVIEW6.md), patched dependency audit, native Linux startup and [field checks](FIELD.md) | Participant research, native input beyond Linux and maintainer agreement |
 | 1 | Six destinations, depth, [contextual Ctrl+K](#using-the-command-palette), shared selection inspector and pin comparison | Screen-reader and onboarding trials |
 | 2 | [Review and impact](REVIEW.md), compound prompt clauses, npm, Composer and Python requirements, PR impact exports and added-line coverage | Additional manifest and CI formats |
-| 3 | [Feature Explorer](FEATURES.md), same-file mounts, grouped handlers, route filtering, branch assumptions, HTTP outcomes and two-run count changes | Dynamic, nested and cross-service registrations need further adapters |
+| 3 | [Feature Explorer](FEATURES.md), up to two literal same-file mounts, grouped handlers, route filtering, branch assumptions, HTTP outcomes and two-run count changes | Dynamic registrations, deeper nesting and cross-service links need further adapters |
 | 4 | [Local slices](SLICES.md), return uses, lifecycle, lineage, [SQL schema](FEATURES.md#inspect-a-sql-schema) and VS Code language providers | Runtime dispatch and complex aliases remain uncertain |
 | 5 | [Project memory](MEMORY.md), Git activity, [editor](../../editors/vscode/README.md), [ten MCP tools](../../integrations/mcp/README.md), PR and CI reports, guided trails and model scope | Further editor hosts and user trials of the verified Linux transfer |
 

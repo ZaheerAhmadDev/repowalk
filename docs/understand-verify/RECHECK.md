@@ -39,3 +39,27 @@ python3 -I -B verify_acceptance.py field-revision9.json acceptance-linux.json
 ```
 
 The audit compares the section 19 headings and 47 requirement names in order, verifies local evidence paths, checks pins and snapshot sizes, compares ranks and counts to the hosted baseline and recomputes medians and nearest-rank p95 values. It cannot establish participant outcomes or reproduce memory peaks from the timing samples. A stable top-20 rank tests one known question per project. It does not guarantee the first result is correct. The read-only MCP adapter has its own 128 MiB snapshot limit and will refuse the full Next.js index.
+
+## Desktop navigation at four sizes
+
+The [indexed desktop probe](../../crates/gui/src/desktop_scale_probe.rs) opened five files per size, made 100 line jumps and checked 100 definition previews against source in a headless desktop. The shell and reader as of c09702c plus the [file tree change](https://github.com/hassanraza-ai/repowalk/commit/fb291b488a44e896eb6cc2c45f182188b95767e1) passed all 400 jumps and 400 previews. The graph focus correction in that commit came after the timing run. It is separate from this Code probe.
+
+| Lines | Files | Open median ms | Slowest open ms | Line jump p95 ms | Peek p95 ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 10 | 61.2 | 708.7 | 54.8 | 26.3 |
+| 100,000 | 100 | 44.9 | 255.0 | 51.9 | 38.4 |
+| 1,000,000 | 1,000 | 76.0 | 285.1 | 45.4 | 65.4 |
+| 5,000,000 | 5,000 | 88.0 | 346.1 | 46.4 | 46.9 |
+
+These are unoptimized Linux test binaries with debug symbols disabled. The five-million-line probe reused a generated index from the earlier run. The other sizes built fresh indexes. All navigation timers start after indexing. Builds, tests and another scale run shared this machine, so timing varies. In particular, the slowest opens exceeded 100 ms at every size. The 10k and 100k p95 jumps exceeded the 50 ms target. This fixture has one flat directory of synthetic Python modules. It cannot establish native startup or 60 FPS on real hardware.
+
+To reproduce, run `CARGO_PROFILE_DEV_DEBUG=0 cargo test --workspace --locked --no-run` and locate the printed repowalk_gui test binary. Run the following with its path.
+
+```sh
+for size in 10000 100000 1000000 5000000
+do
+  python3 -B benchmarks/field/desktop.py --test-bin "$GUI_TEST_BIN" --lines "$size"
+done
+```
+
+The earlier million-line diagnostic spent 399.3 ms at p95 for jumps and 398.4 ms at p95 for previews. That prompted the file list change. The new tree caches file grouping per index and lays out only the visible file names with a one-row margin. The regression test uses a real wheel event and clicks the final name in a 250-file tree. These runs used different levels of concurrent load, so they cannot establish an isolated speedup.
