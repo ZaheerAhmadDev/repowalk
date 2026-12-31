@@ -169,8 +169,7 @@ impl Browser {
                                     target.name.eq_ignore_ascii_case(&link.table)
                                 });
                             let resolved = candidates.next().filter(|(_, target)| {
-                                candidates.next().is_none()
-                                    && has_columns(target, link)
+                                candidates.next().is_none() && has_columns(target, link)
                             });
                             egui::Frame::group(ui.style()).show(ui, |ui| {
                                 let label = format!(
