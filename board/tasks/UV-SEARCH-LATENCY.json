@@ -1,12 +1,17 @@
 {
   "id": "UV-SEARCH-LATENCY",
   "title": "Bound ranked search memory and measure large-index lookup latency",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · field benchmarks",
   "description": "Resident-index latency and stability measurements only while concurrent ranking work proceeds. No edits to search.rs during ranking changes. Reserve the core search_latency example and hosted field workflow.",
   "artifacts": [
     "crates/core/examples/search_latency.rs",
-    ".github/workflows/repowalk-field.yml"
+    ".github/workflows/repowalk-field.yml",
+    "benchmarks/field/results/d7599860/README.md",
+    "benchmarks/field/results/d7599860/samples.json"
   ],
-  "verification": []
+  "verification": [
+    "Hosted field run 52910233506 at d7599860 passed 10/10 original top-20 checks (FastAPI 8, Prometheus 16), 20/20 scale probes and five 21-sample in-memory searches. CI 52910233353 passed.",
+    "Median normalize search over 500k symbols 223.507 ms versus 4.028 ms for the last file. Ranking changes came from the concurrent agent."
+  ]
 }
