@@ -5,6 +5,7 @@ on:
   push:
     branches: [roadmap/understand-verify]
     paths:
+      - crates/gui/src/text/reader/mod.rs
       - .github/workflows/repowalk-native-palette.yml
       - benchmarks/clipboard/native-palette.sh
       - benchmarks/clipboard/check-accessibility.py
