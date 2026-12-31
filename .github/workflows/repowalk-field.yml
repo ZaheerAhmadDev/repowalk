@@ -24,6 +24,7 @@ jobs:
           persist-credentials: false
       - name: Check runner and build CLI
         run: |
+          grep '^pub const LEARN_REVISION:' crates/core/src/learn.rs
           python3 -B benchmarks/field/test_run.py
           python3 -B benchmarks/field/test_scale.py
           cargo build --locked --release -p repowalk-cli
