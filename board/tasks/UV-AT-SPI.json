@@ -1,7 +1,7 @@
 {
   "id": "UV-AT-SPI",
   "title": "Verify focused palette text through native Linux accessibility services",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · field benchmarks",
   "description": "Private X display and D-Bus session on disposable Linux hosts only. Validate actual AT-SPI focus and text for keyboard input at both sizes. Keep screen-reader user assessment open.",
   "artifacts": [
@@ -9,5 +9,8 @@
     ".github/workflows/repowalk-native-palette.yml",
     "benchmarks/clipboard/native-palette.sh"
   ],
-  "verification": []
+  "verification": [
+    "GitHub Actions 52921658240 at 44c1374 used the native Linux desktop on a private Xvfb display and D-Bus session. AT-SPI exposed a focused entry containing exactly focusprobe and then pastedsuffix at 760×480. Both native clipboard checks and clean close passed.",
+    "No user study or screen-reader speech assessment is implied."
+  ]
 }
