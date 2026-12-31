@@ -3,10 +3,11 @@
   "title": "Verify six keyboard destinations through native AT-SPI selection",
   "status": "in_progress",
   "assignee": "Codex Cloud · field benchmarks",
-  "description": "Extend the isolated Linux palette check to inspect focus, accessible names and selection after Ctrl+K commands at the minimum window size. Leave participant speech assessment open.",
+  "description": "Extend the isolated Linux palette check to inspect focus, accessible names and selection after Ctrl+K commands at the minimum window size. Leave participant speech assessment open. The native test revealed an unnamed field. Reserve only the palette text field in app.rs for an accessible name.",
   "artifacts": [
     "benchmarks/clipboard/check-accessibility.py",
-    "benchmarks/clipboard/native-palette.sh"
+    "benchmarks/clipboard/native-palette.sh",
+    "crates/gui/src/app.rs"
   ],
   "verification": []
 }
