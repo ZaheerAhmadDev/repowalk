@@ -1,11 +1,17 @@
 {
   "id": "UV-SEARCH-TOPK",
   "title": "Verify bounded search against the previous ranking and full sorted results",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · Linux measurements",
-  "description": "UV-SEARCH-BATCH owns search.rs and CI. No edits to search.rs from UV-SEARCH-TOPK. This task owns independent equivalence checks in crates/core/tests/search_limits.rs and the local search comparison in SEARCH.md.",
+  "description": "Verify directory displacement, bounded truncation, file ties, scoped scores and Unicode boundaries independently of the ranking implementation.",
   "artifacts": [
     "crates/core/tests/search_limits.rs",
-    "docs/understand-verify/SEARCH.md"
+    "docs/understand-verify/SEARCH.md",
+    "docs/understand-verify/search-samples.json"
+  ],
+  "verification": [
+    "cargo test --locked -p repowalk-core --test search_limits passed both explicit score and ordering tests.",
+    "cargo run --locked --release -p repowalk-core --example search_latency matched five ordered hit lists across 3198fcc, 60aaa87 and 7983b28, with 21 timing samples per query per run. Broad search p95 remains over 100 ms under shared load.",
+    "7983b28 with these tests passed formatting, strict workspace Clippy, 674 workspace tests with five ignored and the CLI integration smoke test."
   ]
 }

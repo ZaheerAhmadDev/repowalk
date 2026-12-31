@@ -281,3 +281,7 @@ Workspace verification passed 674 tests with five opt-in profiles omitted. Both 
 ### Pinned line checks and search labels
 
 Ten [single-file body-line checks](../../benchmarks/locations/README.md) matched their exact declaration name, file and starting line. The six field source questions also retained all 20 original anchors. The MCP smoke check now sends a real review export through the bundled adapter and checks the returned commits, path and status without source text. Regex results retain the matched declaration like fuzzy results, including two names sharing one file and line. UV-SEARCH-TOPK's independent cross-batch and Unicode score tests passed on the combined source.
+
+### Search result equivalence
+
+UV-SEARCH-TOPK added two independent regressions and [compared ordered results](SEARCH.md#bounded-search-verification) across three search implementations. All five queries matched. The broad query still exceeded 100 ms at p95 on the shared Linux host. At 7983b28 with the new tests, 674 workspace tests passed and five were ignored. Formatting, strict Clippy and CLI smoke passed.

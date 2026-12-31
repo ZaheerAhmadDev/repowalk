@@ -57,3 +57,19 @@ Eight of ten original targets appeared in the first 20. FastAPI and Prometheus n
 Unscoped search gives a quarter point to the highest-scoring declaration in each direct parent directory whose name matches the query verbatim. Equal scores favor the earlier target ID. This happens before truncation. The bonus depends on case, while ordinary matching remains case-insensitive. Other declarations still compete for places. File-scoped queries skip the bonus.
 
 With the original questions, limits and expected locations unchanged, the [revision 9 field check](FIELD-RESULTS.md#revision-9-under-4-gib) moved FastAPI from rank 31 to 8 and Prometheus from 43 to 16. All ten unscoped targets stayed in the first 20 on each of three repetitions. No project-specific rule or file filter was used.
+
+## Bounded search verification
+
+Run `cargo run --locked --release -p repowalk-core --example search_latency` at each revision. The example generates 500,000 symbols in 5,000 files, warms each query once, then measures 21 calls with a limit of 20. The file scope is `src/group_099/unit_4999.rs`. All five queries returned the same ordered targets, paths, lines and scores in every build. The [samples](search-samples.json) retain each shared result list once and the sorted microseconds in run order.
+
+Each cell shows median / p95 in milliseconds, the 11th and 20th ordered observations. The first two columns compare full sorting with batching. The next three used the same 7983b28 executable. A local build ran during the first two of those runs. The last ran with the field check still active and compilation stopped. This Linux host had a four-CPU quota. Variation is substantial. The broad `normalize` query still exceeded the proposed 100 ms budget at p95 in all three runs. The example times the resident ranker alone, excluding keystrokes and painting.
+
+| Query | Scope | Hits | 3198fcc | 60aaa87 | 7983b28 A | 7983b28 B | 7983b28 C |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `n` | all | 20 | 448.46 / 948.22 | 98.03 / 180.20 | 57.07 / 74.57 | 74.08 / 82.08 | 47.40 / 148.12 |
+| `normalize` | all | 20 | 536.06 / 1236.54 | 71.92 / 232.61 | 102.25 / 212.33 | 102.30 / 142.30 | 89.59 / 216.79 |
+| `normalize_4999_99` | all | 1 | 142.31 / 187.57 | 56.36 / 63.70 | 48.82 / 95.07 | 62.58 / 160.56 | 52.83 / 109.07 |
+| `normalize` | file | 20 | 13.48 / 30.84 | 13.93 / 23.43 | 22.31 / 81.58 | 16.39 / 24.58 | 13.48 / 18.13 |
+| `absent` | all | 0 | 146.12 / 257.25 | 57.64 / 128.34 | 57.98 / 90.72 | 37.05 / 62.78 | 35.51 / 42.48 |
+
+The [independent regression](../../crates/core/tests/search_limits.rs) checks explicit expected hits. A better declaration arrives after 240 weaker matches and displaces the earlier directory winner. The old winner must stay eligible at its original score. The test also reverses traversal, checks a file tie and verifies scoped scoring. A second test covers accented case folding, word boundaries and adjacent matches. Run `cargo test --locked -p repowalk-core --test search_limits`.
