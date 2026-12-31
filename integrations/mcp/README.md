@@ -1,6 +1,15 @@
 # RepoWalk snapshot MCP server
 
-Use Python 3.10 or later. Run `repowalk learn /absolute/project` separately to create a trusted local index. Configure a local MCP client for stdio with the executable `python3` and arguments `-I`, `-B`, the absolute path to `server.py`, and the absolute project root. The server speaks protocol 2025-06-18. Only connect clients authorized to receive project names, symbols, paths and graph metadata. Do not forward private project metadata to remote services without permission.
+Build the CLI from this branch and install Python 3.10 or later. Create a trusted local index separately, then configure the second command as the stdio server in your MCP client.
+
+```sh
+repowalk learn /absolute/project
+repowalk serve --mcp /absolute/project
+```
+
+The root defaults to the current directory. Choose an absolute physical path when the client may start elsewhere. The CLI embeds the adapter and invokes Python in isolated mode without site hooks. It looks for `python3` on Unix and `python` on Windows. Use `--python /absolute/path/to/python` to select a trusted interpreter. The minimal CLI container has no Python runtime. The released Preview 6 CLI predates this launcher. For standalone use, run `python3 -I -B /absolute/path/to/server.py /absolute/project`.
+
+The server speaks protocol 2025-06-18. Only connect clients authorized to receive project names, symbols, paths and graph metadata. Do not forward private project metadata to remote services without permission.
 
 The process opens only the existing schema 1 index under that root at startup. It refuses a redirected cache path, another recorded root or an index larger than 128 MiB. Regenerate the index and restart after edits. Use a trusted checkout without concurrent cache changes. An index may contain inaccurate or misleading text.
 
@@ -23,7 +32,7 @@ To add reports, run the following locally in the same checkout as the index. Kee
 ```sh
 repowalk trace-value price --at shop.py:2 --json > ../price.json
 repowalk review --base HEAD~1 --target HEAD --format json > ../review.json
-python3 -I -B /absolute/path/to/server.py "$PWD" --trace ../price.json --review ../review.json
+repowalk serve --mcp "$PWD" --trace ../price.json --review ../review.json
 ```
 
 Call `trace_value` with `name` set to `price` or `compare_revisions` with no arguments. No client may choose report paths. The operator can supply up to 25 trace files and one comparison, each at most 4 MiB. Only the first 100 line and guard numbers per trace are retained. Comparisons return commit IDs, paths, status and finding counts. Only load trusted exports from this project. A matching path does not verify the checkout or revision. Regenerate stale exports and restart.

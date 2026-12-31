@@ -14,6 +14,8 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
+    /// Serve a read-only snapshot to a local MCP client over stdio.
+    Serve(commands::serve::Args),
     /// Inspect explicit table relationships in one SQL file without executing it.
     Schema { file: std::path::PathBuf },
     /// Explain the selected range and list effects from the local syntax tree.
@@ -82,8 +84,12 @@ pub enum Cmd {
     Learn { path: PathBuf },
     /// Numbered reading order with why-lines
     Tour { path: PathBuf },
-    /// Explain a symbol: signature, docs, callers, callees
-    Explain { symbol: String, path: PathBuf },
+    /// Explain a symbol or the declaration containing a repository-relative file:line.
+    Explain {
+        symbol: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
     /// Ranked fuzzy hits: path:line  name  score
     Find {
         query: String,
@@ -184,6 +190,7 @@ mod render;
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse().cmd {
+        Cmd::Serve(args) => args.run(),
         Cmd::Schema { file } => {
             let s = repowalk_core::schema::read(&file)?;
             println!(

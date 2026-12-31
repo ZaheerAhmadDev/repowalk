@@ -21,6 +21,9 @@ def snapshot(folder):
         "def subtotal(price):\n    return price\n\ndef checkout():\n    return subtotal(5)\n",
         encoding="utf-8",
     )
+    card = subprocess.check_output([CLI, "explain", "shop.py:2"], cwd=folder,
+                                   text=True, timeout=60)
+    assert "subtotal" in card and "shop.py:1" in card
     execute(CLI, "learn", folder)
     cache = folder / ".repowalk" / "index.json"
     before = cache.read_bytes()
@@ -48,6 +51,15 @@ def snapshot(folder):
     wire = "".join(json.dumps(dict(r, jsonrpc="2.0")) + "\n" for r in requests)
     server = HERE / "mcp" / "server.py"
     result = execute(sys.executable, "-I", "-B", server, folder, "--trace", trace, data=wire)
+    launched = execute(CLI, "serve", "--mcp", folder, "--trace", trace,
+                       "--python", sys.executable, data=wire)
+    assert launched.stdout == result.stdout
+    assert execute(CLI, "serve", folder, data=wire, check=False).returncode != 0
+    absent = folder / "absent"
+    absent.mkdir()
+    failed = execute(CLI, "serve", "--mcp", absent, "--python", sys.executable,
+                     data=wire, check=False)
+    assert failed.returncode != 0 and not failed.stdout and not list(absent.iterdir())
     replies = list(map(json.loads, result.stdout.splitlines()))
     assert [item["id"] for item in replies] == list(range(1, 9))
     assert replies[0]["result"]["protocolVersion"] == "2025-06-18"

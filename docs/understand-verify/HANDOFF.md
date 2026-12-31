@@ -271,3 +271,9 @@ Preserved UV-SEARCH-BATCH bounded selection and UV-SEARCH-DIVERSITY's best exact
 
 - UV-SCRIPT-MEMORY verified [revision 9](CACHE-WRITE.md#revision-9-and-warm-reloads) on the minified fixture and all ten pinned projects. Next.js completed cold and warm under the previous 4 GiB failure limit.
 - UV-SEARCH-DIVERSITY verified [directory ranking](SEARCH.md#directory-ranking). All 30 unscoped lookups passed. The [raw observations](field-revision9.json) agree with hosted ranks and index counts.
+
+### CLI examples and snapshot identity
+
+The section 13 examples work from the project directory. [Explain](../../REFERENCE.md#cli) accepts body lines and names tied declarations. [Serve](../../integrations/mcp/README.md) starts the existing read-only MCP server without a separate script install. Python 3.10+ remains a prerequisite. A real fixture exposed a relative-root cache mismatch after using explain. Index construction records an absolute root and rejects stale root metadata on reuse. The smoke test now opens a body line before learning and checks identical standalone and embedded responses, missing-index refusal and unchanged index bytes. The Python SDK initialized the CLI launcher, listed ten tools and retrieved the fixture definition.
+
+Workspace verification passed 674 tests with five opt-in profiles omitted. Both root-binding and generic cache round-trip regressions passed. Formatting, strict Clippy, local CLI smoke, live Python MCP client, coverage.py, five VS Code checks and 24 Python tests passed.

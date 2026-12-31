@@ -231,6 +231,7 @@ A small terminal twin of the GUI — the same core, the same numbers:
 repowalk map ./repo                  # metrics, tree, and health in one screen
 repowalk tour ./repo                 # numbered reading order with why-lines
 repowalk explain build_index ./repo  # signature, docs, callers, callees
+repowalk explain src/checkout.py:84  # containing declaration in the current project
 repowalk find "index json" ./repo    # ranked fuzzy hits: path:line  name  score
 repowalk find "index json" ./repo --json   # the same ranked hits as JSON
 repowalk flow A B ./repo             # A→B trace with hop confidence (--from S --depth N, --md)
@@ -245,6 +246,8 @@ repowalk refs index.json ./repo --json
 ```
 
 `report` also runs the guardrails in `rules.json` and **exits non-zero** when a rule at `Error` severity fires, so it drops straight into CI.
+
+On this development branch, `explain` accepts a repository-relative path with a one-based line. An exact declaration ID takes priority. Inside a function, RepoWalk chooses the smallest enclosing declaration and reports ties. For a range, use `repowalk explain-selection --at src/checkout.py:84 --end 86:10`. To query a saved local index from a client, see [serve --mcp](integrations/mcp/README.md).
 
 Or install the terminal command with `cargo install --path crates/cli`. Run `repowalk --help` for `report`, `explain`, `flow`, `refs`, `variables`, and `complexity`.
 

@@ -10,12 +10,11 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 CLI = Path(sys.argv[1]).resolve(strict=True)
-SERVER = Path(__file__).resolve().parent / "mcp" / "server.py"
 
 
 async def check_client(root):
     params = StdioServerParameters(
-        command=sys.executable, args=["-I", "-B", str(SERVER), str(root)]
+        command=str(CLI), args=["serve", "--mcp", str(root), "--python", sys.executable]
     )
     async with stdio_client(params) as streams:
         async with ClientSession(*streams) as client:

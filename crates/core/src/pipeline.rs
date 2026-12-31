@@ -103,7 +103,13 @@ fn build_index_report_from_files(
     let total = files.len();
     let unsupported = unsupported_languages(&files);
     let mut reused = BTreeMap::<String, ParsedFile>::new();
-    if let Some((index, unchanged)) = crate::store::reusable(root, &files) {
+    // A relative CLI invocation must still produce a root-bound snapshot.
+    // Ignore stale metadata from another location, even if file stamps match.
+    let absolute = std::path::absolute(root)?;
+    let recorded_root = absolute.to_string_lossy();
+    if let Some((index, unchanged)) =
+        crate::store::reusable(root, &files).filter(|(idx, _)| idx.repo_root == recorded_root)
+    {
         if unchanged.len() == total && index.files.len() == total {
             progress("parse", total, total);
             progress("resolve", total, total);
@@ -129,7 +135,7 @@ fn build_index_report_from_files(
         }
     }
 
-    let mut idx = Index::new(root.to_string_lossy());
+    let mut idx = Index::new(recorded_root);
     idx.files = files;
     progress("parse", 0, total);
     let changed: Vec<_> = idx
@@ -524,6 +530,24 @@ mod tests {
 
         assert!(!idx.indexed_at.is_empty());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn legacy_relative_snapshot_is_rebuilt_before_serving() {
+        let root = temp_root("legacy-root");
+        write_sample(&root);
+        let mut idx = build_index(&root, &|_| {}).unwrap();
+        idx.repo_root = ".".into();
+        idx.symbols.clear();
+        crate::store::save(&root, &idx).unwrap();
+        let fresh = build_index(&root, &|_| {}).unwrap();
+        assert!(!fresh.symbols.is_empty());
+        assert_eq!(fresh.repo_root, root.to_string_lossy());
+        assert_eq!(
+            crate::store::load(&root).unwrap().repo_root,
+            fresh.repo_root
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

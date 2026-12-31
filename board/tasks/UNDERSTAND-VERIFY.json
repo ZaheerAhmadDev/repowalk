@@ -3,7 +3,7 @@
   "title": "Understand any codebase. Follow any behavior. Verify any change.",
   "status": "in_progress",
   "assignee": "Codex",
-  "description": "Reconcile detailed plan requirements with active tasks. Own LCOV branch evidence, change review and user-facing acceptance ledger. Leave field measurements, warm-cache and hosted runners to active owners.",
+  "description": "Reconcile section 19 evidence with parallel agents. Own acceptance ledger, branch coverage, prompt and change review, shared search rendering, CLI examples and project checks.",
   "artifacts": [
     "docs/understand-verify/PLAN.md",
     "docs/understand-verify/HANDOFF.md",
@@ -13,12 +13,15 @@
     "docs/understand-verify/FEATURES.md",
     "docs/understand-verify/REVIEW.md",
     "docs/understand-verify/SLICES.md",
-    "docs/understand-verify/MEMORY.md"
+    "docs/understand-verify/MEMORY.md",
+    "benchmarks/search/README.md",
+    "integrations/mcp/README.md",
+    "crates/cli/src/commands/serve.rs"
   ],
   "verification": [
     "cargo fmt --all --check",
     "cargo clippy --workspace --all-targets --locked -- -D warnings",
-    "cargo test --workspace --locked (644 passed, 5 ignored at 906b1dd)",
+    "cargo test --workspace --locked (674 passed, five opt-in tests ignored)",
     "node --test editors/vscode/*.test.js",
     "python3 -I -B integrations/smoke.py target/debug/repowalk",
     "python -I -B integrations/providers.py target/debug/repowalk",
