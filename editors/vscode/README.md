@@ -29,3 +29,21 @@ Select a range in a saved function and run **RepoWalk: Explain Selected Code**. 
 **RepoWalk: Inspect with Installed Language Providers** asks which lookup to run for the current project each time. Choose definitions, type definitions, implementations, references or signature help (including overloads). A provider can be backed by an installed language server. Only choose a provider action if you trust the workspace, installed extensions and their network behavior. Cancel to make no request.
 
 The command checks up to 100 results and only opens local project files up to 2 MiB. Provider results are separate from the parser index. The other commands still work without a language server.
+
+### Live TypeScript check
+
+The optional host test uses the bundled TypeScript extension, opens a real definition and invokes **Explain Selected Code** with the local CLI. Only the two picker choices are scripted. On Linux, build the CLI, then use a disposable profile and project on a desktop or Xvfb display. The example runs only the four generated lines through static analysis. The isolated test process treats its new fixture as trusted. Do not substitute an existing project or user profile.
+
+```bash
+cargo build --locked -p repowalk-cli
+work=$(mktemp -d)
+mkdir -p "$work/project" "$work/profile/User" "$work/extensions"
+printf 'function twice(x: number) {\n  return x * 2\n}\nconst output = twice(21)\n' > "$work/project/sample.ts"
+node -p 'JSON.stringify({"repowalk.cli":require("path").resolve("target/debug/repowalk")})' > "$work/profile/User/settings.json"
+code --disable-workspace-trust --skip-welcome --skip-release-notes \
+  --user-data-dir="$work/profile" --extensions-dir="$work/extensions" \
+  --extensionDevelopmentPath="$PWD/editors/vscode" \
+  --extensionTestsPath="$PWD/editors/vscode/host.js" "$work/project"
+```
+
+Look for `RepoWalk live definition and selection passed` in the extension test log. A process exit alone is insufficient. Normal use still requires workspace trust and explicit provider selection.

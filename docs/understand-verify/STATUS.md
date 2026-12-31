@@ -76,7 +76,7 @@ See [slices and state](SLICES.md) and [existing transfer analysis](../../crates/
 | Data lineage | Trace indexed value links exact saved uses to assignment, argument, return and storage evidence. Previous value retains up to 100 hops. |
 | Database structure visualization | Open SQL schema and CLI schema inspect one DDL file. Foreign key navigation includes Back, source lines and unresolved targets. Composite keys and migrations remain unsupported. |
 | Enhanced type resolution | Receiver checks and local definitions support some jumps. Sibling tests cover TS implements, overloads and union uncertainty, plus Python self and decorated methods. |
-| Optional language-server integration | VS Code offers per-invocation installed providers for definitions, types, references, implementations and overloads in trusted projects. Parser tools remain independent. Live server validation remains. |
+| Optional language-server integration | VS Code offers per-invocation installed providers for definitions, types, references, implementations and overloads in trusted projects. Parser tools remain independent. Verified the bundled TypeScript definition provider in VS Code 1.151.1 on Linux. |
 
 ## Phase 5 — Project intelligence and integrations
 
@@ -86,7 +86,7 @@ See [Notebook](MEMORY.md), [local history](../../crates/gui/src/atlas/review.rs)
 | --- | --- |
 | Project Memory | Notebook flags explicit decisions and explanations on changed or missing files. Verify stale evidence handling with users. |
 | Git history intelligence | Review follows the selected Code line at a matching HEAD buffer. History and Today rank frequent paths by touches and churn and show co-changes and author concentration. |
-| VS Code extension | [Local extension](../../editors/vscode/README.md) opens indexed lines, traces selected identifiers and shows local reports. Copied Notebook stops can reopen a selected range. Explain Selected Code supports multiline ranges. Verify in a live host. |
+| VS Code extension | [Local extension](../../editors/vscode/README.md) opens indexed lines, traces selected identifiers and shows local reports. Copied Notebook stops can reopen a selected range. Explain Selected Code supports multiline ranges. Verified the selection command in a live Linux extension host. |
 | Read-only MCP server | [Snapshot server](../../integrations/mcp/README.md) serves all ten tools. A local stdio test uses an actual index and value export. Feature lookup uses paths and names. Python MCP SDK 2.4.1 verified initialization, ten tools and definition lookup. |
 | GitHub pull request import | CLI `review-pr` reads endpoint metadata offline and exports exact blob links. Desktop Import PR accepts a local GitHub event or PR file through the same parser. |
 | CI reports | Desktop reads selected LCOV records. CLI `review-pr` accepts revision-matched test totals and LCOV. Verified coverage.py 7.18.1 LCOV line records including a zero-hit return. |

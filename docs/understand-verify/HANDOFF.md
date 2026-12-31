@@ -24,7 +24,7 @@ Each UV task has its own [board record](../../board/tasks). The checkboxes above
 | 2 | [Review and impact](REVIEW.md), compound prompt clauses, npm, Composer and Python requirements, PR impact exports and added-line coverage | Additional manifest and CI formats |
 | 3 | [Feature Explorer](FEATURES.md), same-file mounts, grouped handlers, route filtering, branch assumptions, HTTP outcomes and two-run count changes | Dynamic, nested and cross-service registrations need further adapters |
 | 4 | [Local slices](SLICES.md), return uses, lifecycle, lineage, [SQL schema](FEATURES.md#inspect-a-sql-schema) and VS Code language providers | Runtime dispatch and complex aliases remain uncertain |
-| 5 | [Project memory](MEMORY.md), Git activity, [editor](../../editors/vscode/README.md), [ten MCP tools](../../integrations/mcp/README.md), PR and CI reports, guided trails and model scope | Live VS Code host and cross-platform clipboard validation |
+| 5 | [Project memory](MEMORY.md), Git activity, [editor](../../editors/vscode/README.md), [ten MCP tools](../../integrations/mcp/README.md), PR and CI reports, guided trails and model scope | Cross-platform clipboard validation and additional editor hosts |
 
 ### Using the command palette
 
@@ -176,3 +176,6 @@ The [provider check](REVIEW.md#reproduce-the-provider-checks) passed with covera
 
 ### Minimum desktop and package recovery
 All six destinations were reachable by mouse in a loaded project at the supported minimum of 760×480. The [Linux recovery drill](PREVIEW6.md#recovery-check) rejected a damaged copy before extraction. Both tests used disposable data.
+
+### Live VS Code check
+[The host test](../../editors/vscode/README.md#live-typescript-check) passed on Linux using VS Code 1.151.1, Xvfb, a fresh profile and a generated trusted sample. The TypeScript provider jumped from line 4 to line 1. The extension used the local CLI to explain the selected expression on line 2. The first run without trust did not permit provider inspection. The product continues to require trust.
