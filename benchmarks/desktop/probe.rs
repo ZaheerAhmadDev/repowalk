@@ -15,7 +15,7 @@ impl eframe::App for DesktopProbe {
             ctrl,
             ..Default::default()
         };
-        input.modifiers = modifiers;
+        input.events.push(egui::Event::ModifiersChanged(modifiers));
         let key = match self.step {
             1 | 2 | 9 | 10 => Some(egui::Key::K),
             5 | 6 | 13 | 14 => Some(egui::Key::Escape),
