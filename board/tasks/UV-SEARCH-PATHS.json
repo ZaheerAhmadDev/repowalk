@@ -1,0 +1,12 @@
+{
+  "id": "UV-SEARCH-PATHS",
+  "status": "in_progress",
+  "title": "Check the cost of repeated file path scoring on a broad symbol search",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "After the high p95 on normalize, compare adjacent same-file score reuse with 7983b28. Reserve only the core scorer and focused tests. Preserve exact hit order. Keep changes only with repeatable improvement. No changes to sidebar, palette, CLI or benchmark fixtures.",
+  "artifacts": [
+    "crates/core/src/search.rs",
+    "crates/core/tests/search_limits.rs",
+    "docs/understand-verify/SEARCH.md"
+  ]
+}
