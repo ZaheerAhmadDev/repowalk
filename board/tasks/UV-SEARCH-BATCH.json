@@ -1,0 +1,12 @@
+{
+  "id": "UV-SEARCH-BATCH",
+  "title": "Reduce fuzzy search allocation without changing directory representatives",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Reserve core search.rs after successful d7599860 ranking verification. Recheck exact result order and timing against the measured current ranking. Keep scope and scoring unchanged.",
+  "artifacts": [
+    "crates/core/src/search.rs",
+    ".github/workflows/repowalk-field.yml"
+  ],
+  "verification": []
+}
