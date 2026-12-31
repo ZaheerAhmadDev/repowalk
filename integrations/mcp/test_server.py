@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import unittest
+import tempfile
 from unittest.mock import patch
 from pathlib import Path
 
@@ -60,6 +61,33 @@ class Snapshot(unittest.TestCase):
             with self.assertRaises(ValueError):
                 server.load(Path("/root"))
 
+    def test_reverse_impact_stops_cycles_and_propagates_confidence(self):
+        self.idx["symbols"].append(symbol("c.py", "entry"))
+        self.idx["edges"].extend([
+            dict(kind="Call", caller="c.py:1", callee="tests/a.py:1", line=2, confidence="Exact"),
+            dict(kind="Call", caller="b.py:1", callee="c.py:1", line=2, confidence="Exact")])
+        rows = server.query(self.idx, "get_change_impact", {"id": "b.py:1"})["matches"]
+        self.assertEqual([r["distance"] for r in rows], [1, 2])
+        self.assertEqual(rows[1]["confidence"], "NameOnly")
+
+    def test_operator_supplied_review_excludes_source_and_prompt(self):
+        self.assertFalse(server.query(self.idx, "compare_revisions", {})["available"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "review.json"
+            data = dict(base="a"*40, target="b"*40, requirements=["secret"], omitted=0,
+                        files=[dict(path="b.py", status="M", findings=["secret"])])
+            path.write_text(json.dumps(data))
+            server.attach(self.idx, path, review=True)
+            report = server.query(self.idx, "compare_revisions", {})
+            self.assertEqual(report["matches"][0]["findings"], 1)
+            self.assertNotIn("secret", json.dumps(report))
+            with self.assertRaises(ValueError):
+                server.query(self.idx, "compare_revisions", {"path": str(path)})
+            data["target"] = "Working tree"
+            path.write_text(json.dumps(data))
+            with self.assertRaises(ValueError):
+                server.attach(self.idx, path, review=True)
+
     def test_wire(self):
         data = b"x" * 66000 + b"\n"
         for method in ("initialize", "tools/list", "tools/call", "unknown"):
@@ -72,7 +100,7 @@ class Snapshot(unittest.TestCase):
         bad, init, tools, result, unknown = map(json.loads, output.getvalue().splitlines())
         self.assertIn("error", bad)
         self.assertEqual(init["result"]["protocolVersion"], server.PROTOCOL)
-        self.assertEqual(len(tools["result"]["tools"]), 6)
+        self.assertEqual(len(tools["result"]["tools"]), 10)
         self.assertNotIn("private", str(result))
         self.assertIn("content", result["result"])
         self.assertEqual(unknown["error"]["code"], -32601)

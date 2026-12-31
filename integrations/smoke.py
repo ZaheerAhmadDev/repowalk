@@ -24,6 +24,9 @@ def snapshot(folder):
     execute(CLI, "learn", folder)
     cache = folder / ".repowalk" / "index.json"
     before = cache.read_bytes()
+    trace = folder / "slice.json"
+    trace.write_text(execute(CLI, "trace-value", "price", "--at", "shop.py:2",
+                             "--json", folder).stdout, encoding="utf-8")
     requests = [
         {"id": 1, "method": "initialize", "params": {
             "protocolVersion": "2025-06-18", "capabilities": {},
@@ -37,11 +40,16 @@ def snapshot(folder):
         {"id": 5, "method": "tools/call", "params": {
             "name": "get_source_evidence", "arguments": {"id": "../other.py:1"}}},
     ]
+    for name, arguments in (("find_feature", {"query": "CHECK"}),
+                            ("get_change_impact", {"id": "shop.py:1"}),
+                            ("trace_value", {"name": "price"})):
+        requests.append({"id": len(requests), "method": "tools/call",
+                         "params": {"name": name, "arguments": arguments}})
     wire = "".join(json.dumps(dict(r, jsonrpc="2.0")) + "\n" for r in requests)
     server = HERE / "mcp" / "server.py"
-    result = execute(sys.executable, "-I", "-B", server, folder, data=wire)
+    result = execute(sys.executable, "-I", "-B", server, folder, "--trace", trace, data=wire)
     replies = list(map(json.loads, result.stdout.splitlines()))
-    assert [item["id"] for item in replies] == [1, 2, 3, 4, 5]
+    assert [item["id"] for item in replies] == list(range(1, 9))
     assert replies[0]["result"]["protocolVersion"] == "2025-06-18"
     assert any(t["name"] == "get_callers" for t in replies[1]["result"]["tools"])
     definition = json.loads(replies[2]["result"]["content"][0]["text"])
@@ -49,6 +57,11 @@ def snapshot(folder):
     callers = json.loads(replies[3]["result"]["content"][0]["text"])
     assert callers["matches"][0]["symbol"]["name"] == "checkout", callers
     assert replies[4]["error"]["code"] == -32602
+    feature, impact, trace_result = [json.loads(r["result"]["content"][0]["text"])
+                                     for r in replies[5:]]
+    assert feature["matches"][0]["name"] == "checkout"
+    assert impact["matches"][0]["distance"] == 1
+    assert 2 in trace_result["matches"][0]["lines"]
     assert cache.read_bytes() == before
 
 
