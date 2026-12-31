@@ -309,3 +309,7 @@ The merged source includes UV-NESTED-ROUTES at 4213d4b and its formatting fix, U
 ### Moderator dry run
 
 The [fixture generator](../../benchmarks/study/README.md) creates two disposable Git projects, each with two committed revisions and two real Python profile traces. It checks boundary behavior, indexed call locations and review results. Two independent generations produced byte-identical keys and traces on Linux. No participant data or outcomes were generated. A 1M-line desktop probe exposed high debug frame latency. This lane owns file-tree rendering only, leaving the scale harness to UV-DESKTOP-SCALE.
+
+### Search benchmark toolchain compatibility
+
+UV-SEARCH-RUNNER reproduced E0463 on Rust 1.101.0 and [fixed dependency discovery](SEARCH.md#reproducing-the-paired-comparison). The unchanged comparison fixture passed all nine queries against 9dc4298.

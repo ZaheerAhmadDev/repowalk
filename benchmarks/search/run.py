@@ -14,15 +14,20 @@ with tempfile.TemporaryDirectory(prefix="rw-search-") as folder:
     artifacts = subprocess.check_output(
         ["cargo", "build", "--locked", "-p", "repowalk-core", "--message-format=json"])
     libraries = {}
+    # Cargo can put each crate in its own output directory. rustc needs
+    # transitive libraries and derive macros as well as the direct externs.
+    dependencies = set()
     for row in map(json.loads, artifacts.splitlines()):
         name = row.get("target", {}).get("name")
-        if name in ("repowalk_core", "serde"):
-            for path in row.get("filenames", []):
-                if path.endswith(".rlib"):
-                    libraries[name] = Path(path)
+        for path in row.get("filenames", []):
+            if path.endswith((".rlib", ".so", ".dylib", ".dll")):
+                dependencies.add(Path(path).parent)
+            if name in ("repowalk_core", "serde") and path.endswith(".rlib"):
+                libraries[name] = Path(path)
     exe = work / "lookup"
     subprocess.run([
-        "rustc", "-O", "--edition=2021", "-L", f"dependency={libraries['serde'].parent}",
+        "rustc", "-O", "--edition=2021",
+        *(f"-Ldependency={path}" for path in sorted(dependencies)),
         "--extern", f"repowalk_core={libraries['repowalk_core']}",
         "--extern", f"serde={libraries['serde']}", work / "main.rs", "-o", exe
     ], check=True)

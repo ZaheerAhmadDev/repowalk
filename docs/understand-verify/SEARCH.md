@@ -73,3 +73,7 @@ Each cell shows median / p95 in milliseconds, the 11th and 20th ordered observat
 | `absent` | all | 0 | 146.12 / 257.25 | 57.64 / 128.34 | 57.98 / 90.72 | 37.05 / 62.78 | 35.51 / 42.48 |
 
 The [independent regression](../../crates/core/tests/search_limits.rs) checks explicit expected hits. A better declaration arrives after 240 weaker matches and displaces the earlier directory winner. The old winner must stay eligible at its original score. The test also reverses traversal, checks a file tie and verifies scoped scoring. A second test covers accented case folding, word boundaries and adjacent matches. Run `cargo test --locked -p repowalk-core --test search_limits`.
+
+## Reproducing the paired comparison
+
+Run `python3 -B benchmarks/search/run.py` from the checkout with 9dc4298 in Git history. The runner uses Cargo's resolved library and macro directories, including toolchains that place each crate in its own directory. On Linux with Rust 1.101.0, the previous single-directory command failed with E0463 for both Serde and RepoWalk Core. After the fix, all nine [paired queries](../../benchmarks/search/README.md) on 250,000 symbols agreed on ordered targets, paths, lines and scores. Single timings from that script are diagnostic.
