@@ -1,0 +1,11 @@
+{
+  "id": "UV-NESTED-ROUTES",
+  "title": "Trace literal nested Express and FastAPI mounts",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Preserve registration and mount evidence. Bound expansion and reject cyclic and dynamic paths.",
+  "artifacts": [
+    "crates/core/src/discover.rs"
+  ],
+  "verification": []
+}
