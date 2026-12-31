@@ -3,7 +3,7 @@
   "title": "Understand any codebase. Follow any behavior. Verify any change.",
   "status": "in_progress",
   "assignee": "Codex",
-  "description": "Reconcile section 19 evidence with parallel agents. Own acceptance ledger, branch coverage, prompt and change review, shared search rendering, CLI examples and project checks.",
+  "description": "Reconcile section 19 evidence with parallel agents. Own acceptance ledger, branch coverage, prompt and change review, shared search rendering, CLI examples and project checks. Own file-tree rendering in crates/gui/src/text/tree.rs after reproducing high debug jump latency at 1M lines. UV-DESKTOP-SCALE owns the independent timing harness.",
   "artifacts": [
     "docs/understand-verify/PLAN.md",
     "docs/understand-verify/HANDOFF.md",
@@ -23,7 +23,9 @@
     "docs/understand-verify/acceptance-linux.json",
     "crates/core/src/learn.rs",
     "crates/gui/src/search_rows.rs",
-    "docs/howto-guardrails.md"
+    "docs/howto-guardrails.md",
+    "crates/gui/src/text/tree.rs",
+    "benchmarks/study/prepare.py"
   ],
   "verification": [
     "cargo fmt --all --check",
@@ -40,7 +42,7 @@
   "phase": "testing",
   "skill": "sdlc-implement",
   "created": "2026-12-30T13:47:03Z",
-  "updated": "2026-12-31T09:46:42Z",
+  "updated": "2026-12-31T09:48:39Z",
   "external_acceptance": [
     "15-person developer study",
     "Observed usability ranking",
