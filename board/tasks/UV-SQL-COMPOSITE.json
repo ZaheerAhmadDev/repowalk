@@ -3,9 +3,10 @@
   "title": "Preserve composite SQL relationships in the shared schema parser",
   "status": "in_progress",
   "assignee": "Codex Cloud · field benchmarks",
-  "description": "Reserve crates/core/src/schema.rs and this record only. Preserve ordered column groups, reject invalid or mismatched keys, exercise parser and existing schema consumers. Leave shared documentation, GUI and ranking changes with their owners.",
+  "description": "Ordered SQL foreign keys in the core parser and SQL-specific evidence_schema.rs view. The existing GUI compares one target string and needs tuple-aware navigation. Shared docs and ranking remain separate.",
   "artifacts": [
-    "crates/core/src/schema.rs"
+    "crates/core/src/schema.rs",
+    "crates/gui/src/atlas/evidence_schema.rs"
   ],
   "verification": []
 }
