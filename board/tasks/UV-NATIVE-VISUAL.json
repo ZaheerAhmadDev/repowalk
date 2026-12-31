@@ -1,12 +1,18 @@
 {
   "id": "UV-NATIVE-VISUAL",
   "title": "Inspect minimum-window navigation and rendering in both themes",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · field benchmarks",
   "description": "Only capture the generated demo application window on isolated GitHub-hosted Xvfb. Inspect the toolbar, focused palette, panels and density. No personal display or real project content.",
   "artifacts": [
     "benchmarks/clipboard/native-palette.sh",
-    ".github/workflows/repowalk-native-palette.yml"
+    ".github/workflows/repowalk-native-palette.yml",
+    "crates/gui/src/text/reader/mod.rs",
+    "benchmarks/clipboard/README.md"
   ],
-  "verification": []
+  "verification": [
+    "https://github.com/hassanraza-ai/repowalk/actions/runs/52926243484",
+    "https://github.com/hassanraza-ai/repowalk/actions/runs/52927055369",
+    "https://github.com/hassanraza-ai/repowalk/actions/runs/52927589220"
+  ]
 }
