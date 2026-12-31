@@ -1,0 +1,13 @@
+{
+  "id": "UV-STUDY-PAIRS",
+  "title": "Distinguish matched developer observations from unmatched build totals",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Extend the offline study scorer and synthetic tests. No participant contact or live observations.",
+  "artifacts": [
+    "docs/understand-verify/study/score.py",
+    "docs/understand-verify/study/test_score.py",
+    "docs/understand-verify/study/README.md"
+  ],
+  "verification": []
+}
