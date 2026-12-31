@@ -3098,6 +3098,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "toml",
  "tree-sitter",
  "tree-sitter-go",
  "tree-sitter-javascript",

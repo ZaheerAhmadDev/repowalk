@@ -223,3 +223,6 @@ Test requests stay out of inferred application journeys. Desktop Feature Explore
 
 ### Share source locations
 Selection inspector links verify the on-disk source and active buffer against the indexed revision. The desktop and CLI share GitHub path encoding. Notebook exports include the Git subdirectory. Strict workspace Clippy passed. Full Git and shell regressions are in the workspace suite.
+
+### Manifest review
+Added Cargo and Python project TOML support with private specification comparisons. Eight package tests passed. The final manifest uses only the parser and serde features of the existing locked TOML crate. The preceding full workspace passed 656 tests with five opt-in checks ignored. Next scope covers fuzzy search allocations and repeated GUI symbol scans in search.rs.

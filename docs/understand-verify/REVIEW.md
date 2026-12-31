@@ -111,3 +111,11 @@ Open **Health → Test priorities**. The distributions count indexed functions a
 Select **No direct test links** to find complex functions without an exact incoming call from a recognized test file. Indirect tests, dynamic dispatch and unusual filenames can leave gaps. Clear the filter and use **Open test call** to inspect one exact link. A static link cannot establish execution.
 
 In Git projects, **Load recent file changes** reads up to 100 non-merge commits at the indexed revision in the background. **Files changed twice or more** narrows the list to frequently edited files. Commit counts and line churn describe the file as a whole. Open a function, inspect its guards and use Back to return to the same review.
+
+## Review TOML manifests
+
+Review reads Git snapshots of **Cargo.toml** and **pyproject.toml**. Rust reports distinguish direct, development, build, target-specific and workspace declarations. Renamed crates are grouped by their declared package name. A workspace declaration does not establish that any member uses it. Changes to a declaration, alias, source, target or constraint can produce a modification.
+
+For Python the scanner reads project requirements, optional groups, dependency groups and build-system requirements using the [conservative requirement syntax](PYTHON-REVIEW.md). Dynamic dependencies, extras, direct URLs, included groups and Poetry dependency tables produce an unknown comparison. Other tool-specific settings, transitive resolution and lockfile changes are outside this check.
+
+Package findings contain names and scope labels only. They omit versions, target selectors, private URLs and paths. Inspect the original diff locally before sharing any source.

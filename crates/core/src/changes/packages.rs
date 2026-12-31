@@ -1,4 +1,5 @@
 //! Direct package declarations only. Never install, resolve or print source URLs.
+mod manifests;
 mod pip;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -9,6 +10,8 @@ type Declarations = BTreeMap<String, BTreeMap<&'static str, String>>;
 fn declarations(path: &str, source: Option<&str>) -> Option<Declarations> {
     let mut packages = Declarations::new();
     let scopes: &[&str] = match Path::new(path).file_name().and_then(|n| n.to_str()) {
+        Some("Cargo.toml") => return manifests::cargo(source.unwrap_or_default()),
+        Some("pyproject.toml") => return manifests::python(source.unwrap_or_default()),
         Some("requirements.txt") => return pip::declarations(source.unwrap_or_default()),
         Some("composer.json") => &["require", "require-dev"],
         Some("package.json") => &[

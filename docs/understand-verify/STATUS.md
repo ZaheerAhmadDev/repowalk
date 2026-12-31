@@ -43,7 +43,7 @@ See the [desktop and CLI review guide](REVIEW.md).
 | Working-tree and branch comparisons | Working tree, index and Git revisions are selectable. Preserve snapshot identity for every new evidence source. |
 | Behavioral change detection | Review pairs qualified declarations, highlights simple parameter defaults, handles named arrows and marks incomplete scans. Review distinguishes try, handler, normal completion and finally contexts. Regression tests cover early return and throw. |
 | Change impact | CLI `impact --evidence` separates exact and inferred counts along a witness. review-pr --impact includes bounded witnesses and confidence counts in Markdown and JSON. |
-| New dependency identification | Review compares npm, Composer and [simple Python requirements](PYTHON-REVIEW.md). Unsupported Python declarations produce an unknown result. Further manifest formats remain open. |
+| New dependency identification | Review compares npm, Composer, [Cargo and Python TOML](REVIEW.md#review-toml-manifests) and [simple requirements](PYTHON-REVIEW.md). Indirect resolution remains unknown. |
 | Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Mixed clauses link the first matching finding or label path-only evidence. Conflicts still require review. |
 | Visual before-and-after comparisons | Before and after source and project maps are available. Refresh keeps uniquely matching paths, renames and unchanged hunk bodies. Ambiguity resets the hunk. |
 | Exportable review reports | PR Markdown and JSON include per-file added-line counts, up to 100 zero-hit locations, source links and evidence limits. Verified JSON and Markdown against coverage.py LCOV. |
