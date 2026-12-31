@@ -26,7 +26,7 @@ See the [shell probes](../../crates/gui/src/shell_probe.rs) and [palette guide](
 | Requirement | Evidence and remaining work |
 | --- | --- |
 | Six-destination navigation | Toolbar and palette expose the six destinations. All six opened by mouse in a loaded project at 760×480. Native assistive technology remains untested. |
-| Shared selection and navigation state | Probes cover ten reading stops, dirty buffers and branching history. All 30 ordered destination pairs preserved a dirty document and line in the headless probe. Verify native keyboard and focus behavior. |
+| Shared selection and navigation state | Probes cover ten reading stops, dirty buffers and branching history. All 30 ordered destination pairs preserved a dirty document and line in the headless probe. Root window close requests prompt for unsaved documents. Verify OS close behavior, native keyboard and focus. |
 | Universal inspector | Inspect current selection opens over all six destinations with pin comparison, local explanation, references, source and Atlas jumps. |
 | Consistent visual design system | The shell uses shared theme tokens. Audit density, focus and contrast across panels on native displays. |
 | Progressive technical depth | Depth changes retain the selected expression. Review and journeys adapt plain guidance and technical evidence. |

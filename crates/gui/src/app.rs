@@ -54,6 +54,13 @@ pub enum TracePick {
     PickB,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WindowClose {
+    Idle,
+    Confirming,
+    Confirmed,
+}
+
 pub struct App {
     pub reader: text::reader::Reader,
     source_request: Option<String>,
@@ -79,6 +86,7 @@ pub struct App {
     pub palette_cursor: usize,
     /// Audit fix: a tab close that needs a "discard unsaved edits?" answer.
     pub pending_close: Option<String>,
+    window_close: WindowClose,
     /// Metrics computed once per adopted index (poll_progress), shared by
     /// the toolbar strip / Map panel / Search symbol list / Repo 101.
     pub cached_metrics: Option<Arc<repowalk_core::metrics::Metrics>>,
@@ -268,6 +276,7 @@ impl App {
             palette_sources: None,
             palette_cursor: 0,
             pending_close: None,
+            window_close: WindowClose::Idle,
             cached_metrics: None,
             show_open_popup: false,
             search_focus: false,
@@ -1620,6 +1629,31 @@ impl App {
         self.show_shortcuts = open;
     }
 
+    fn confirm_window_close(&mut self, ctx: &egui::Context) {
+        let modal = egui::Modal::new(egui::Id::unique("quit-unsaved")).show(ctx, |ui| {
+            ui.heading("Quit RepoWalk?");
+            let count = self.dirty_edits.len();
+            let files = if count == 1 { "file" } else { "files" };
+            ui.label(format!(
+                "Quitting will discard unsaved edits in {count} {files}."
+            ));
+            ui.horizontal(|ui| {
+                let keep = ui.button("Keep editing").clicked();
+                let discard = ui.button("Discard edits and quit").clicked();
+                (keep, discard)
+            })
+            .inner
+        });
+        let (keep, discard) = modal.inner;
+        if discard {
+            // Leave the buffers intact until the OS actually closes the window.
+            self.window_close = WindowClose::Confirmed;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        } else if keep || modal.should_close() {
+            self.window_close = WindowClose::Idle;
+        }
+    }
+
     fn confirm_repository_switch(&mut self, ctx: &egui::Context) {
         let Some(repo) = self.repository_open.pending_discard_path() else {
             return;
@@ -1699,6 +1733,18 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // eframe also handles native close requests during logic-only frames.
+        if !self.dirty_edits.is_empty()
+            && self.window_close != WindowClose::Confirmed
+            && ctx.input(|i| i.viewport().close_requested())
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.window_close = WindowClose::Confirming;
+            ctx.request_repaint();
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
 
@@ -1723,7 +1769,11 @@ impl eframe::App for App {
         // U1: keep the persisted graph layout in sync with the live view.
         self.graph_layout = crate::graph::render::load_state(&ctx).layout;
         self.adopt_folder_pick();
-        self.handle_keyboard(&ctx);
+        if self.window_close == WindowClose::Idle {
+            self.handle_keyboard(&ctx);
+        } else {
+            ui.disable();
+        }
         self.consume_screenshot_event();
         self.maybe_autoshot(&ctx);
 
@@ -1858,6 +1908,15 @@ impl eframe::App for App {
                 Mode::Read => read::ui(ui, self),
             }
         });
+
+        // Suspend other dialogs rather than sharing the discard action or
+        // Escape with a pending tab close or repository switch.
+        if self.window_close != WindowClose::Idle {
+            if self.window_close == WindowClose::Confirming {
+                self.confirm_window_close(&ctx);
+            }
+            return;
+        }
 
         // Overlays.
         workspace::selection::window(&ctx, self);

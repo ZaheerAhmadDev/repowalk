@@ -243,3 +243,7 @@ A [separate search check](SEARCH.md#whole-project-lookup-check) found eight of t
 ### Linux measurement handoff
 
 UV-FIELD-MEASURE recorded both [Linux runs](FIELD-RESULTS.md) with all failures intact. The 20-repeat baseline and 4 GiB recheck exited nonzero. The hosted 10 GiB Next.js check succeeded. UV-SEARCH-DIVERSITY and UV-SCRIPT-MEMORY own the outstanding search and memory investigations.
+
+### Unsaved changes on exit
+
+UV-WINDOW-CLOSE intercepts root window close requests when edits are pending. Keep editing or Escape retains all buffers, including any pending tab confirmation. Discard edits and quit explicitly requests exit. Three headless eframe probes covered clean exit, repeated requests with two dirty files, both cancellation paths, confirmed exit and a pending tab close. Native window manager input remains to be checked. Strict workspace Clippy and formatting passed, as did 668 tests with five ignored.

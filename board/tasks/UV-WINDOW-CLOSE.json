@@ -1,8 +1,18 @@
 {
-  "id":"UV-WINDOW-CLOSE",
-  "title":"Protect unsaved editor tabs on desktop window close",
-  "status":"in_progress",
-  "assignee":"Codex Cloud · Linux measurements",
-  "description":"Phase 1 continuity review found no native close interception. Reserve the root eframe App close handler and a standalone GUI probe module. Test several dirty tabs, repeated requests, cancel and explicit discard. Coordinate with ongoing UI work.",
-  "artifacts":["crates/gui/src/app.rs"]
+  "id": "UV-WINDOW-CLOSE",
+  "title": "Protect unsaved editor tabs on desktop window close",
+  "status": "done",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Phase 1 continuity review found no native close interception. Reserve the root eframe App close handler and a standalone GUI probe module. Test several dirty tabs, repeated requests, cancel and explicit discard. Coordinate with ongoing UI work.",
+  "artifacts": [
+    "crates/gui/src/app.rs",
+    "crates/gui/src/shell_probe.rs",
+    "crates/gui/src/window_close_probe.rs"
+  ],
+  "verification": [
+    "cargo test -p repowalk-gui --locked window_close_probe (3 passed, headless eframe close requests)",
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --locked --all-targets -- -D warnings",
+    "cargo test --workspace --locked (668 passed, 5 ignored)"
+  ]
 }
