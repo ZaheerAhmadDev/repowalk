@@ -49,12 +49,16 @@ def main():
             click("Prepare locations")
             click("Copy locations")
             locate("Copied locations.")
-            command = ["code", "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes",
+            command = ["code", "--wait", "--verbose", "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes",
                        "--disable-gpu", f"--user-data-dir={profile}", f"--extensions-dir={base / 'extensions'}",
                        f"--extensionDevelopmentPath={Path('editors/vscode').resolve()}",
                        f"--extensionTestsPath={Path(__file__).with_name('editor-host.cjs').resolve()}", root]
-            result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    timeout=120, text=True, errors="replace")
+            try:
+                result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                        timeout=120, text=True, errors="replace")
+            except subprocess.TimeoutExpired as exc:
+                print((exc.stdout or b"")[-1800:].decode(errors="replace"))
+                raise
             print(result.stdout[-2000:])
             result.check_returncode()
             if "Verified Notebook to VS Code selection on line 4" not in result.stdout:
