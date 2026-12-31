@@ -157,3 +157,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Journey playback now exposes HTTP response and catch sites, expandable call evidence and count changes across same-revision runs. Focused responses_require, recorded and sequence_keeps tests passed. See FEATURES.md for the supported subset.
 
 - Trace indexed value now connects Code to transfer analysis with Previous value history. reader_trace_requires passed repeated-name, wrong-column, stale-line and duplicate-binding checks.
+
+- Feature Explorer has alternate same-file callback grouping and mount line evidence for literal Express and FastAPI prefixes. mount_paths and grouping_is_scoped tests passed.

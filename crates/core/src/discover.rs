@@ -318,6 +318,68 @@ fn response(n: Node, src: &str) -> Option<(&'static str, &'static str)> {
     }
 }
 
+// Match only direct, same-file mounts. Keep the unprefixed registration
+// as separate evidence because imports and runtime scopes may differ.
+fn mount<'a>(n: Node, src: &'a str, lang: &str) -> Option<(&'a str, &'a str, usize)> {
+    if !matches!(n.kind(), "call" | "call_expression") || n.has_error() {
+        return None;
+    }
+    let text = |v: Node| src.get(v.byte_range());
+    let func = text(n.child_by_field_name("function")?)?;
+    let args = n.child_by_field_name("arguments")?;
+    let (router, value) = match (lang, func) {
+        ("javascript" | "typescript", "app.use" | "server.use")
+            if args.named_child_count() == 2 =>
+        {
+            (args.named_child(1)?, args.named_child(0)?)
+        }
+        ("python", "app.include_router") => {
+            let mut walk = args.walk();
+            let prefix = args.named_children(&mut walk).find(|arg| {
+                arg.kind() == "keyword_argument"
+                    && arg.child_by_field_name("name").and_then(text) == Some("prefix")
+            })?;
+            (args.named_child(0)?, prefix.child_by_field_name("value")?)
+        }
+        _ => return None,
+    };
+    let prefix = literal(text(value)?)?.trim_end_matches('/');
+    let object = text(router)?;
+    (matches!(object, "router" | "api") && route_path(prefix)).then_some((
+        object,
+        prefix,
+        n.start_position().row + 1,
+    ))
+}
+
+fn add_mounts(out: &mut Vec<Signal>, start: usize, mounts: &[(&str, &str, usize)]) {
+    if mounts.is_empty() {
+        return;
+    }
+    for i in start..out.len() {
+        if out[i].kind != "Route" {
+            continue;
+        }
+        for &(router, prefix, line) in mounts {
+            if out.len() >= CAP {
+                return;
+            }
+            let Some((label, path)) = out[i].name.split_once("  ") else {
+                continue;
+            };
+            if label.split_once('.').map(|v| v.0) != Some(router) {
+                continue;
+            }
+            let full = format!("{prefix}{path}");
+            if route_path(&full) {
+                let mut alias = out[i].clone();
+                alias.name = format!("Possible mount L{line} · {label}  {full}");
+                out.push(alias);
+            }
+        }
+    }
+}
+
 fn collect_sites(
     file: usize,
     path: &str,
@@ -336,9 +398,16 @@ fn collect_sites(
     let Some(tree) = tree else {
         return false;
     };
+    let start = out.len();
+    let mut mounts = Vec::new();
     let mut cursor = tree.walk();
     loop {
         let n = cursor.node();
+        if mounts.len() < 32 {
+            if let Some(site) = mount(n, src, lang) {
+                mounts.push(site);
+            }
+        }
         if let Some(sites) = controls.as_deref_mut().filter(|s| s.len() < CAP) {
             let control = match n.kind() {
                 "if_statement" | "if_expression" | "elif_clause" => Some(("Decision", "if")),
@@ -381,6 +450,7 @@ fn collect_sites(
         }
         while !cursor.goto_next_sibling() {
             if !cursor.goto_parent() {
+                add_mounts(out, start, &mounts);
                 return true;
             }
         }
@@ -445,6 +515,20 @@ pub fn scan(root: &Path, idx: &Index, cancelled: impl Fn() -> bool) -> std::io::
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mount_paths_keep_original_handlers_and_refuse_dynamic_prefixes() {
+        for (path,lang,src) in [
+            ("a.ts","typescript","router.get('/pay',pay);\napp.use('/v1/',router); app.use(dynamic,router);"),
+            ("a.py","python","@router.get('/pay')\ndef pay(): pass\napp.include_router(router, prefix='/v1')\napp.include_router(router,prefix=dynamic)")
+        ]{
+            let mut signals=vec![];
+            assert!(collect(0,path,lang,src,&mut signals));
+            assert_eq!(signals.len(),2,"{signals:?}");
+            assert!(signals[0].name.ends_with("  /pay"));
+            assert!(signals[1].name.ends_with("  /v1/pay"));
+            assert_eq!(signals[1].callbacks,["pay"]);
+        }
+    }
     #[test]
     fn responses_require_literal_status_in_a_supported_position() {
         let mut controls = vec![];

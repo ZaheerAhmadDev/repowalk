@@ -8,7 +8,22 @@ pub(super) struct Browser {
     pub active: bool,
     pub scan: bool,
     filter: String,
+    by_handler: bool,
     edit: Option<(String, String)>,
+}
+
+fn handler<'a>(e: &Endpoint, inv: &'a Inventory) -> Option<(usize, &'a str)> {
+    let mut routes = e
+        .signals
+        .iter()
+        .map(|&i| &inv.signals[i])
+        .filter(|s| s.kind == "Route");
+    let first = routes.next()?;
+    let name = first.callbacks.last()?.as_str();
+    (!name.is_empty()
+        && routes
+            .all(|s| s.file == first.file && s.callbacks.last().map(String::as_str) == Some(name)))
+    .then_some((first.file, name))
 }
 
 impl Browser {
@@ -22,19 +37,45 @@ impl Browser {
         action: &mut Option<Action>,
     ) -> Option<String> {
         ui.heading("Feature Explorer");
-        ui.weak("Groups use the first literal path segment after API and version prefixes. Assign two paths the same label to combine them. Names are local to this project.");
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut self.by_handler, false, "By feature");
+            ui.selectable_value(&mut self.by_handler, true, "By handler");
+        });
+        if self.by_handler {
+            ui.weak("Same last named callback and registration file. Dynamic or conflicting targets stay separate from named handlers.");
+            self.edit = None;
+        } else {
+            ui.weak("Groups use the first literal path segment after API and version prefixes. Assign two paths the same label to combine them. Names are local to this project.");
+        }
         ui.add(
             egui::TextEdit::singleline(&mut self.filter).hint_text("Filter features and routes"),
         );
         let filter = self.filter.trim().to_lowercase();
-        let mut grouped: BTreeMap<&str, Vec<&Endpoint>> = BTreeMap::new();
+        let mut grouped: BTreeMap<std::borrow::Cow<'_, str>, Vec<&Endpoint>> = BTreeMap::new();
         for e in endpoints {
-            let name = names.get(&e.path).unwrap_or(&e.suggested);
+            let name = if self.by_handler {
+                handler(e, inv).map_or_else(
+                    || std::borrow::Cow::Borrowed("Unknown or multiple handlers"),
+                    |(file, name)| {
+                        std::borrow::Cow::Owned(format!("{name} · {}", idx.files[file].path))
+                    },
+                )
+            } else {
+                std::borrow::Cow::Borrowed(names.get(&e.path).unwrap_or(&e.suggested).as_str())
+            };
             if name.to_lowercase().contains(&filter) || e.path.to_lowercase().contains(&filter) {
                 grouped.entry(name).or_default().push(e);
             }
         }
-        ui.strong(format!("{} candidate features", grouped.len()));
+        ui.strong(format!(
+            "{} {}",
+            grouped.len(),
+            if self.by_handler {
+                "handler groups"
+            } else {
+                "candidate features"
+            }
+        ));
         if grouped.is_empty() {
             ui.weak("No matching literal routes or requests. Search symbols or inspect dynamic route registration manually.");
         }
@@ -45,7 +86,7 @@ impl Browser {
             .max_height(380.)
             .show(ui, |ui| {
                 for (group, rows) in grouped.iter().take(100) {
-                    ui.push_id(*group, |ui| {
+                    ui.push_id(group, |ui| {
                         egui::CollapsingHeader::new(format!(
                             "{}    ·    {} paths",
                             group,
@@ -60,7 +101,9 @@ impl Browser {
                                     if ui.small_button("Follow journey").clicked() {
                                         selected = Some(e.path.clone());
                                     }
-                                    if ui.small_button("Assign feature").clicked() {
+                                    if !self.by_handler
+                                        && ui.small_button("Assign feature").clicked()
+                                    {
                                         self.edit = Some((e.path.clone(), group.to_string()));
                                     }
                                 });
@@ -122,5 +165,30 @@ impl Browser {
             self.edit = None;
         }
         selected
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn grouping_is_scoped_to_the_registration_file() {
+        let mut inv = Inventory::default();
+        let routes = |file| discover::Signal {
+            file,
+            kind: "Route",
+            name: "router.get  /buy".into(),
+            line: 2,
+            callbacks: vec!["auth".into(), "pay".into()],
+            branches: None,
+        };
+        inv.signals = vec![routes(0), routes(0)];
+        let e = repowalk_core::features::candidates(&inv).remove(0);
+        assert_eq!(handler(&e, &inv), Some((0, "pay")));
+        inv.signals[1].file = 1;
+        assert_eq!(handler(&e, &inv), None);
+        inv.signals[1].file = 0;
+        inv.signals[1].callbacks.clear();
+        assert_eq!(handler(&e, &inv), None);
     }
 }

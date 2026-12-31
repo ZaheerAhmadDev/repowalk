@@ -70,3 +70,9 @@ Select a supported decision in a journey. **Assume true** or **Assume false** te
 **Next success response** and **Next error response** jump to literal HTTP 2xx or 4xx/5xx response calls in the visible evidence. The scanner recognizes selected Express response methods, Python status keywords and Go http.Error. **Next catch** visits handler boundaries. These are candidate sites, not proof that a response was delivered or an error caught.
 
 Expand **Call details** on an indexed call to inspect its endpoints and confidence. Import two traces from the same indexed revision, then open **Compare recorded calls → Compare counts**. Only a unique step can receive a count change. The ordered recording remains separate. A missing event can reflect limited instrumentation.
+
+## Group by handler
+
+Switch to **By handler** to find paths that share a last named callback in one registration file. Different files, multiple callbacks for the same path and dynamic targets are not merged into a named group. Switch back to **By feature** to edit local labels.
+
+The scanner also keeps possible same-file mounts for literal Express app.use or server.use and FastAPI app.include_router calls with a prefix keyword, using router or api as the receiver. It keeps the original registration and adds the combined path with the mount line. Only the first 32 supported mounts per file are considered. These names may refer to different objects in nested scopes. Dynamic and cross-file mounts need manual investigation.
