@@ -75,3 +75,36 @@ fn case_folding_keeps_the_first_subsequence_and_its_boundary_bonus() {
         ]
     );
 }
+
+#[test]
+fn path_bonus_follows_each_file_and_documentation_stays_per_symbol() {
+    let mut index = Index::new(".");
+    // Vary case to exercise the prefix shortcut without the directory bonus.
+    for (line, (path, doc)) in [
+        ("src/RUN.rs", ""),
+        ("src/RUN.rs", "run"),
+        ("src/other.rs", ""),
+        ("src/other.rs", "run"),
+        ("src/RUN.rs", ""),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut item = symbol(path, "runner", doc);
+        item.start_line = line + 1;
+        item.end_line = line + 1;
+        item.id = format!("{path}:{}", line + 1);
+        index.symbols.push(item);
+    }
+    let hits = search(&index, "Run", 5);
+    assert_eq!(
+        hits.iter().map(|h| (h.line, h.score)).collect::<Vec<_>>(),
+        [(2, 10.0), (1, 9.5), (5, 9.5), (4, 9.5), (3, 9.0)]
+    );
+    // The one-byte case still earns both path and documentation bonuses.
+    let first = search(&index, "R", 1);
+    assert_eq!((first[0].line, first[0].score), (2, 8.0));
+    // A non-prefix subsequence can still contain a later full substring.
+    index.symbols = vec![symbol("src/other.rs", "r_run", "")];
+    assert_eq!(search(&index, "Run", 1)[0].score, 8.0);
+}

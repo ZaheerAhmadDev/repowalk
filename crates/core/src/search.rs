@@ -36,9 +36,10 @@ fn score_name(name: &str, query: &str, query_lower: &str) -> Option<f64> {
             }
             next = pos + 1;
         }
+        // With no skipped bytes the subsequence is already a prefix.
         if bytes.len() == query.len() {
             score += 6.0;
-        } else if contains(name, query_lower) {
+        } else if next == query.len() || contains(name, query_lower) {
             score += 4.0;
         }
         return Some(score);
@@ -89,9 +90,11 @@ fn contains(text: &str, lower: &str) -> bool {
         return false;
     }
     if lower.len() <= 32 && !lower.is_empty() && text.is_ascii() && lower.is_ascii() {
-        text.as_bytes()
-            .windows(lower.len())
-            .any(|w| w.eq_ignore_ascii_case(lower.as_bytes()))
+        // Reject most windows with one byte before comparing the rest.
+        let needle = lower.as_bytes();
+        text.as_bytes().windows(needle.len()).any(|w| {
+            w[0].to_ascii_lowercase() == needle[0] && w[1..].eq_ignore_ascii_case(&needle[1..])
+        })
     } else {
         text.to_lowercase().contains(lower)
     }
