@@ -12,6 +12,10 @@ permissions:
 
 jobs:
   field:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [projects, next, scale]
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -19,12 +23,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Check runner and build CLI
-        id: build
         run: |
           python3 -B benchmarks/field/test_run.py
           cargo build --locked --release -p repowalk-cli
       - name: Fetch public snapshots without checking out project code
+        if: matrix.suite != 'scale'
         env:
+          SUITE: ${{ matrix.suite }}
           GIT_TERMINAL_PROMPT: '0'
         run: |
           python3 -I -B - <<'PY'
@@ -38,6 +43,8 @@ jobs:
           root.mkdir()
           for case in json.loads(Path("benchmarks/field/targets.json").read_text()):
               repo, sha = case["repo"], case["sha"]
+              if (repo == "vercel/next.js") != (os.environ["SUITE"] == "next"):
+                  continue
               if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9._-]*", repo):
                   raise ValueError("Invalid repository name")
               if not re.fullmatch(r"[0-9a-f]{40}", sha):
@@ -50,10 +57,22 @@ jobs:
                   print(f"Unavailable snapshot for {repo}")
           PY
       - name: Measure cold and warm runs
+        if: matrix.suite != 'scale'
         run: |
           lscpu | grep 'Model name'
-          python3 -I -B benchmarks/field/run.py "$RUNNER_TEMP/field" \
-            --cli target/release/repowalk --repeat 5
+          if [[ -d "$RUNNER_TEMP/field/next.js" ]]; then
+            # Leave memory for the runner on large inputs.
+            ulimit -v 10485760
+          fi
+          root="$RUNNER_TEMP/field"
+          args=()
+          for clone in "$root"/*; do
+            args+=(--only "$(basename "$clone")")
+          done
+          python3 -I -B benchmarks/field/run.py "$root" "${args[@]}" \
+            --cli target/release/repowalk --progress-json --repeat 3
       - name: Probe navigation at four source sizes
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: python3 -B benchmarks/field/scale.py --cli target/release/repowalk
+        if: matrix.suite == 'scale'
+        run: |
+          lscpu | grep 'Model name'
+          python3 -B benchmarks/field/scale.py --cli target/release/repowalk
