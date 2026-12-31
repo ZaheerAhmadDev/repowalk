@@ -1,0 +1,8 @@
+{
+  "id": "RW-ROADMAP-INTEGRATION",
+  "title": "Verify and integrate the roadmap and open fork pull requests",
+  "status": "in_progress",
+  "assignee": "hassanraza-ai · Codex Cloud",
+  "description": "Reconcile the two fork PR heads with 0e9609d, refresh the README and project board, verify the combined candidate and merge it into the fork's main.",
+  "artifacts": ["README.md", "docs/project-board.md"]
+}
