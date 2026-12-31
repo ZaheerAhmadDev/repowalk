@@ -39,7 +39,7 @@ def check(expected, destination=False):
             text = node.get_text_iface()
             if text is not None and Atspi.Text.get_text(text, 0, -1) == expected:
                 print(f"AT-SPI confirmed focused {role}, {len(expected)} characters, name={node.get_name()!r}")
-                return True
+                return node.get_name() == "Command palette"
         for i in range(node.get_child_count()):
             stack.append(node.get_child_at_index(i))
     if destination:
