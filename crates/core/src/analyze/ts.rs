@@ -151,27 +151,27 @@ impl<'a> Analyzer<'a> {
 
     // One minified line can contain thousands of references. Keep a window
     // around the 1-based byte column instead of copying the entire bundle
-    // into every site. Ellipses keep partial rows distinguishable from
-    // complete rows, including for the 2048-byte lineage input limit.
+    // into every site. Complete rows are trimmed. A space on the outer
+    // side of each ellipsis marks partial text for UseSite::complete_snippet.
     fn preview(&self, line: usize, col: usize) -> String {
-        const WINDOW: usize = 2048;
+        const WINDOW: usize = 256;
         let Some(&row) = self.lines.get(line.saturating_sub(1)) else {
             return String::new();
         };
         let text = row.trim();
-        if text.len() <= WINDOW {
+        if text.len() <= 2048 {
             return text.to_owned();
         }
         let offset = col.saturating_sub(1 + WINDOW / 2).min(row.len() - WINDOW);
         let start = row.floor_char_boundary(offset);
         let end = row.ceil_char_boundary(offset + WINDOW);
-        let mut preview = String::with_capacity(end - start + 6);
+        let mut preview = String::with_capacity(end - start + 8);
         if start > 0 {
-            preview.push('…');
+            preview.push_str(" …");
         }
         preview.push_str(&row[start..end]);
         if end < row.len() {
-            preview.push('…');
+            preview.push_str("… ");
         }
         preview
     }
@@ -1400,11 +1400,18 @@ mod tests {
             assert_eq!(call.line, 2);
             assert_eq!(call.col, line.find(&call.target).unwrap() + 1);
             assert!(call.snippet.contains(&call.target));
-            assert!(call.snippet.starts_with('…'));
+            assert!(call.snippet.starts_with(" …"));
+            assert_eq!(call.complete_snippet(), None);
         }
-        assert!(calls[1].snippet.ends_with('…'));
+        assert!(calls[1].snippet.ends_with("… "));
         assert!(calls[2].snippet.ends_with("last();"));
-        assert!(out.uses.iter().all(|u| u.snippet.len() <= 2060));
+        assert!(out.uses.iter().all(|u| u.snippet.len() <= 272));
+        let ordinary = format!("first(); /*{}*/", "a".repeat(1200));
+        let full = run("src.ts", &ordinary);
+        assert_eq!(full.uses[0].complete_snippet(), Some(ordinary.as_str()));
+        let prefix = run("min.js", &format!("first(); /*{}*/", "x".repeat(3000)));
+        assert!(prefix.uses[0].snippet.starts_with("first();"));
+        assert_eq!(prefix.uses[0].complete_snippet(), None);
     }
 
     #[test]

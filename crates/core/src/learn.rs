@@ -81,7 +81,8 @@ const STAMP_VERSION: u32 = 3;
 /// Revision 6 keeps Rust receiver evidence when target definitions move.
 /// Revision 7 recovers generic function names and typed Flow declarations.
 /// Revision 8 bounds previews for long JS/TS source lines.
-pub const LEARN_REVISION: u32 = 8;
+/// Revision 9 marks compact script excerpts so lineage can exclude them.
+pub const LEARN_REVISION: u32 = 9;
 
 /// Progress event for the UI (F1). `done`/`total` are per-phase: `done` starts
 /// at 0 and ends at `total` for every phase. The four counts are running

@@ -153,7 +153,10 @@ impl Finder {
         row: &str,
     ) -> bool {
         let mut sites = a.uses.iter().filter(|u| {
-            u.file == path && u.line == line && u.col == column && u.snippet == row.trim()
+            u.file == path
+                && u.line == line
+                && u.col == column
+                && u.complete_snippet() == Some(row.trim())
         });
         let Some(site) = sites.next().filter(|_| sites.next().is_none()) else {
             return false;
