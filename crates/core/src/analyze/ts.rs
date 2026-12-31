@@ -2,14 +2,14 @@
 //!
 //! Fills the frozen [`crate::analysis`] contract from tree-sitter-typescript /
 //! tree-sitter-javascript. Uses the shared helpers in [`super`]
-//! (`enclosing_symbol`, `snippet`).
+//! for enclosing symbols.
 //!
 //! Grammar selection is by file extension: `.tsx` uses the TSX grammar (the plain
 //! TS grammar cannot parse JSX), `.js`/`.jsx`/`.mjs`/`.cjs` use the JavaScript
 //! grammar (which supports JSX), everything else uses the TypeScript grammar.
 //! Explicitly Flow-marked scripts with syntax errors may use TSX recovery.
 //! Parse failures return early without panicking.
-use super::{enclosing_symbol, snippet};
+use super::enclosing_symbol;
 use crate::analysis::{
     Analysis, CfgEdge, CfgEdgeKind, CfgKind, CfgNode, Field, FunctionCfg, TypeEdge, TypeEdgeKind,
     TypeKind, TypeNode, UseKind, UseSite, VarKind, Variable,
@@ -112,6 +112,7 @@ struct IdentUse {
 struct Analyzer<'a> {
     file: &'a str,
     source: &'a str,
+    lines: Vec<&'a str>,
     symbols: &'a [Symbol],
     vars: Vec<VarRec>,
     cfgs: Vec<FunctionCfg>,
@@ -129,6 +130,7 @@ impl<'a> Analyzer<'a> {
         Self {
             file,
             source,
+            lines: source.lines().collect(),
             symbols,
             vars: Vec::new(),
             cfgs: Vec::new(),
@@ -143,6 +145,33 @@ impl<'a> Analyzer<'a> {
 
     fn text(&self, node: Node) -> &'a str {
         node.utf8_text(self.source.as_bytes()).unwrap_or("")
+    }
+
+    // One minified line can contain thousands of references. Keep a window
+    // around the 1-based byte column instead of copying the entire bundle
+    // into every site. Ellipses keep partial rows distinguishable from
+    // complete rows, including for the 2048-byte lineage input limit.
+    fn preview(&self, line: usize, col: usize) -> String {
+        const WINDOW: usize = 2048;
+        let Some(&row) = self.lines.get(line.saturating_sub(1)) else {
+            return String::new();
+        };
+        let text = row.trim();
+        if text.len() <= WINDOW {
+            return text.to_owned();
+        }
+        let offset = col.saturating_sub(1 + WINDOW / 2).min(row.len() - WINDOW);
+        let start = row.floor_char_boundary(offset);
+        let end = row.ceil_char_boundary(offset + WINDOW);
+        let mut preview = String::with_capacity(end - start + 6);
+        if start > 0 {
+            preview.push('…');
+        }
+        preview.push_str(&row[start..end]);
+        if end < row.len() {
+            preview.push('…');
+        }
+        preview
     }
 
     fn walk(&mut self, node: Node) {
@@ -289,7 +318,7 @@ impl<'a> Analyzer<'a> {
                 _ => cur = p.parent(),
             }
         }
-        (1, self.source.lines().count().max(1), true)
+        (1, self.lines.len().max(1), true)
     }
 
     fn collect_ident(&mut self, node: Node) {
@@ -569,7 +598,7 @@ impl<'a> Analyzer<'a> {
             line,
             col,
             kind: UseKind::Call,
-            snippet: snippet(self.source, line),
+            snippet: self.preview(line, col),
         });
     }
 
@@ -595,7 +624,7 @@ impl<'a> Analyzer<'a> {
             line,
             col,
             kind: UseKind::Call,
-            snippet: snippet(self.source, line),
+            snippet: self.preview(line, col),
         });
     }
 
@@ -610,7 +639,7 @@ impl<'a> Analyzer<'a> {
             line,
             col: prop.start_position().column + 1,
             kind: UseKind::FieldAccess,
-            snippet: snippet(self.source, line),
+            snippet: self.preview(line, prop.start_position().column + 1),
         });
     }
 
@@ -626,7 +655,7 @@ impl<'a> Analyzer<'a> {
             line,
             col: node.start_position().column + 1,
             kind: UseKind::TypeRef,
-            snippet: snippet(self.source, line),
+            snippet: self.preview(line, node.start_position().column + 1),
         });
     }
 
@@ -730,7 +759,7 @@ impl<'a> Analyzer<'a> {
                 line: u.line,
                 col: u.col,
                 kind,
-                snippet: snippet(self.source, u.line),
+                snippet: self.preview(u.line, u.col),
             });
         }
 
@@ -1334,6 +1363,33 @@ mod tests {
         let mut out = Analysis::new();
         analyze(file, src, &[], &mut out);
         out
+    }
+
+    #[test]
+    fn minified_line_previews_keep_the_reference_and_bound_copied_text() {
+        let source = format!(
+            "  first();  \r\n/*{}*/middle();/*{}*/last();",
+            "🦀".repeat(1100),
+            "🦀".repeat(1100)
+        );
+        let out = run("min.js", &source);
+        let calls: Vec<_> = out
+            .uses
+            .iter()
+            .filter(|u| u.kind == UseKind::Call)
+            .collect();
+        assert_eq!(calls.len(), 3);
+        assert_eq!(calls[0].snippet, "first();");
+        let line = source.lines().nth(1).unwrap();
+        for call in &calls[1..] {
+            assert_eq!(call.line, 2);
+            assert_eq!(call.col, line.find(&call.target).unwrap() + 1);
+            assert!(call.snippet.contains(&call.target));
+            assert!(call.snippet.starts_with('…'));
+        }
+        assert!(calls[1].snippet.ends_with('…'));
+        assert!(calls[2].snippet.ends_with("last();"));
+        assert!(out.uses.iter().all(|u| u.snippet.len() <= 2060));
     }
 
     #[test]
