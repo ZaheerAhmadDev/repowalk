@@ -1,0 +1,13 @@
+{
+  "id": "UV-DESKTOP-HOSTS",
+  "title": "Run the real eframe shell on hosted Windows and macOS",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Instrument only the disposable CI build using a test-only input wrapper. Native window and real app with generated source. No personal desktop or accessibility automation. Keep production GUI files untouched.",
+  "artifacts": [
+    ".github/workflows/repowalk-desktop-hosts.yml",
+    "benchmarks/desktop/probe.rs",
+    "benchmarks/desktop/run.py"
+  ],
+  "verification": []
+}
