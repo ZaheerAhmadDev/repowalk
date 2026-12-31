@@ -1,0 +1,11 @@
+{
+  "id": "UV-FIELD-REPEAT",
+  "title": "Repeat all ten whole-project benchmarks after search batching under 4 GiB",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Run the same 20-repetition baseline protocol on frozen 9dc4298 under the lower limit. Check each rank, all counts, medians and p95 values against the raw observations and the hosted result.",
+  "artifacts": [
+    "docs/understand-verify/FIELD-RESULTS.md",
+    "docs/understand-verify/field-repeat.json"
+  ]
+}
