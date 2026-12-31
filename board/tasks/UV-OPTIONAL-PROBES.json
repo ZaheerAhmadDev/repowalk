@@ -3,8 +3,9 @@
   "title": "Run the six opt-in profiles and self-checks separately from the default suite",
   "status": "in_progress",
   "assignee": "Codex Cloud · Linux measurements",
-  "description": "Record release-profile Atlas navigation on the pinned RepoWalk fixture, the two Code profiles and all three opt-in core checks. Use disposable checkouts for any generated cache or edited input.",
+  "description": "Record release-profile Atlas navigation on the pinned RepoWalk fixture, the two Code profiles and all three opt-in core checks. Use disposable checkouts for any generated cache or edited input. Correct the v2 large-file measurement that currently sends Rust source to the Python analyzer without any extracted declarations.",
   "artifacts": [
-    "docs/understand-verify/OPT-IN.md"
+    "docs/understand-verify/OPT-IN.md",
+    "crates/core/tests/v2_acceptance.rs"
   ]
 }
