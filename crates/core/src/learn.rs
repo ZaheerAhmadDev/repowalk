@@ -220,11 +220,9 @@ pub fn learn_cancellable(
     // Stamps are only trusted when the artifact they describe actually loaded.
     // An empty `old_stamps` makes every comparison below a difference, which is
     // exactly "re-analyze every analyzable file".
-    let (old_stamps, mut receivers) = cached
-        .as_ref()
-        .and_then(|_| load_stamps(root))
-        .map(|s| (s.stamps, s.receivers))
-        .unwrap_or_default();
+    let stamps = cached.as_ref().and_then(|_| load_stamps(root));
+    let stamps_match = stamps.as_ref().is_some_and(|s| s.stamps == current);
+    let (old_stamps, mut receivers) = stamps.map(|s| (s.stamps, s.receivers)).unwrap_or_default();
 
     // A file is "stale" — its cached entries must be dropped — when it
     // changed, or when it is not analyzable any more (e.g. extension swap).
@@ -280,7 +278,7 @@ pub fn learn_cancellable(
             .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit)
             // Unanalyzable files are always stale, even on an unchanged tree.
             // Compare file stamps to distinguish that from an actual edit.
-            && old_stamps != current
+            && !stamps_match
         {
             stale.extend(
                 files
@@ -307,27 +305,24 @@ pub fn learn_cancellable(
     // re-analysis above, so the persisted artifact can never be a partially
     // filled one.
     receivers.retain(|file, _| current.contains_key(file) && !stale.contains(file));
-    let mut analysis = Analysis::new();
-    if let Some(old) = cached {
-        let keep = |file: &str| current.contains_key(file) && !stale.contains(file);
-        analysis.variables = old
-            .variables
-            .into_iter()
-            .filter(|v| keep(&v.file))
-            .collect();
-        analysis.cfgs = old
-            .cfgs
-            .into_iter()
-            .filter(|c| keep(&symbol_file(&c.symbol)))
-            .collect();
-        analysis.types = old.types.into_iter().filter(|t| keep(&t.file)).collect();
-        analysis.type_edges = old
-            .type_edges
-            .into_iter()
-            .filter(|e| keep(&symbol_file(&e.from)))
-            .collect();
-        analysis.uses = old.uses.into_iter().filter(|u| keep(&u.file)).collect();
-    }
+    let mut analysis = match cached {
+        Some(old) => old,
+        // Default has version zero. A fresh result must carry ANALYSIS_VERSION.
+        None => Analysis::new(),
+    };
+    let mut publish = !stamps_match || !needs.is_empty();
+    // Retain in place. Dropping even one orphan means the on-disk artifact
+    // must be replaced, regardless of whether any source needs analysis.
+    let mut keep = |file: &str| {
+        let valid = current.contains_key(file) && !stale.contains(file);
+        publish |= !valid;
+        valid
+    };
+    analysis.variables.retain(|v| keep(&v.file));
+    analysis.cfgs.retain(|c| keep(&symbol_file(&c.symbol)));
+    analysis.types.retain(|t| keep(&t.file));
+    analysis.type_edges.retain(|e| keep(&symbol_file(&e.from)));
+    analysis.uses.retain(|u| keep(&u.file));
 
     // Symbols grouped by file so each analyzer sees only its own file's symbols.
     let mut symbols_by_file: BTreeMap<String, Vec<Symbol>> = BTreeMap::new();
@@ -399,13 +394,20 @@ pub fn learn_cancellable(
     // Derived from the frozen index; `modules::build` is already sorted, so the
     // result is stored verbatim. Folded into the analyze→cache boundary.
     let (modules, module_edges) = crate::modules::build_resolved(&idx);
-    analysis.modules = modules;
-    analysis.module_edges = module_edges;
+    if publish || analysis.modules != modules || analysis.module_edges != module_edges {
+        analysis.modules = modules;
+        analysis.module_edges = module_edges;
+        publish = true;
+    }
 
     // ---- cache ------------------------------------------------------------
     emit(progress, "cache", 0, 1, &analysis);
     check()?;
-    crate::analysis::save_locked(&lock, root, &analysis)?;
+    // A fully warm hit can avoid rewriting gigabytes. Still update the
+    // sidecar so reanalyzed() reflects this run, including a transition to 0.
+    if publish {
+        crate::analysis::save_locked(&lock, root, &analysis)?;
+    }
     save_stamps(
         root,
         &StampFile {
@@ -745,6 +747,49 @@ mod tests {
             .type_edges
             .iter()
             .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn warm_learn_skips_the_analysis_write_but_repairs_changed_modules() {
+        let root = temp_root("warm-write");
+        write_fixture(&root);
+        let (_, first) = learn(&root, &|_| {}).unwrap();
+        let path = crate::analysis::analysis_path(&root);
+        let temp = path.with_extension("json.tmp");
+        // Any attempted analysis write would fail, even on coarse filesystems
+        // where checking timestamps could miss a rewrite.
+        std::fs::create_dir(&temp).unwrap();
+        let events = learn_events(&root);
+        assert_eq!(reanalyzed(&root), 0);
+        assert!(events.iter().any(|p| p.phase == "cache" && p.done == 1));
+        assert_eq!(analysis_for(&root).unwrap(), first);
+        std::fs::remove_dir(&temp).unwrap();
+
+        let mut damaged = first.clone();
+        assert!(!damaged.modules.is_empty());
+        damaged.modules.clear();
+        std::fs::write(&path, serde_json::to_vec(&damaged).unwrap()).unwrap();
+        let (_, repaired) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(repaired, first);
+        assert_eq!(analysis_for(&root).unwrap(), first);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn warm_learn_removes_orphaned_records_from_disk() {
+        let root = temp_root("warm-orphan");
+        write_fixture(&root);
+        let (_, first) = learn(&root, &|_| {}).unwrap();
+        let mut damaged = first.clone();
+        let mut orphan = first.variables[0].clone();
+        orphan.file = "gone.py".into();
+        damaged.variables.push(orphan);
+        let path = crate::analysis::analysis_path(&root);
+        std::fs::write(path, serde_json::to_vec(&damaged).unwrap()).unwrap();
+        let (_, repaired) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(repaired, first);
+        assert_eq!(analysis_for(&root).unwrap(), first);
         std::fs::remove_dir_all(root).unwrap();
     }
 
