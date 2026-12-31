@@ -3,9 +3,10 @@
   "title": "Bound ranked search memory and measure large-index lookup latency",
   "status": "in_progress",
   "assignee": "Codex Cloud · field benchmarks",
-  "description": "UV-SEARCH-RANK is done. Reserve crates/core/src/search.rs, focused search measurements and their field workflow. Preserve scoring, scope and tie order. No modifications to shared navigation.",
+  "description": "Resident-index latency and stability measurements only while concurrent ranking work proceeds. No edits to search.rs during ranking changes. Reserve the core search_latency example and hosted field workflow.",
   "artifacts": [
-    "crates/core/src/search.rs"
+    "crates/core/examples/search_latency.rs",
+    ".github/workflows/repowalk-field.yml"
   ],
   "verification": []
 }
