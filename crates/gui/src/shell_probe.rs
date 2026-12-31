@@ -12,6 +12,9 @@ use egui_kittest::{kittest::Queryable, Harness};
 #[path = "window_close_probe.rs"]
 mod window_close_probe;
 
+#[path = "desktop_scale_probe.rs"]
+mod desktop_scale_probe;
+
 /// Build a harness around a real [`App`], sized like the desktop window.
 fn harness() -> Harness<'static, App> {
     Harness::builder()
