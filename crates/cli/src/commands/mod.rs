@@ -7,6 +7,7 @@ pub mod graph;
 pub mod map;
 pub mod refs;
 pub mod report;
+pub mod selection;
 pub mod tour;
 pub mod trace_value;
 pub mod variables;

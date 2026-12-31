@@ -135,3 +135,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - MCP supports all ten requested names, including bounded reverse impact and explicitly supplied offline exports. Seven Python unit tests and python3 -I -B integrations/smoke.py target/debug/repowalk passed. Linux Preview 6 passed downloaded checksum, CLI version, sample map and native Xvfb Code startup at a.rs line 2. Other platform jobs pending.
 
 - Desktop Import PR and review-pr share one 2 MiB metadata reader and strict SHA validation. Locked workspace run passed 619 tests, including malformed endpoint rejection. Native file picker interaction remains unverified.
+
+- Explain Selected Code uses explain-selection to report guarded local effects without a model. Four node --test editors/vscode/*.test.js checks and the selection_bounds CLI test passed. This command postdates Preview 6.

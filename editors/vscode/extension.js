@@ -17,7 +17,7 @@ async function invoke (command) {
   if (command === 'repowalk.location') return require('./locations').open(vscode, folder)
   if (doc.isDirty) throw new Error('Save the current file before inspecting disk contents.')
   const selection = editor.selection
-  const range = selection.isEmpty ? doc.getWordRangeAtPosition(selection.active) : selection
+  const range = command !== 'repowalk.selection' && (selection.isEmpty ? doc.getWordRangeAtPosition(selection.active) : selection)
   const symbol = range && doc.getText(range)
   const version = doc.version
   const gui = command === 'repowalk.open'
@@ -39,7 +39,13 @@ async function invoke (command) {
     return
   }
   let args = ['review', root]
-  if (command !== 'repowalk.review') {
+  if (command === 'repowalk.selection') {
+    if (selection.isEmpty) throw new Error('Select code in one function to explain.')
+    const column = pos => Array.from(doc.lineAt(pos.line).text.slice(0, pos.character)).length + 1
+    const source = relative.split(path.sep).join('/') + ':' + (selection.start.line + 1)
+    const end = (selection.end.line + 1) + ':' + column(selection.end)
+    args = ['explain-selection', '--at=' + source, '--column', String(column(selection.start)), '--end', end, root]
+  } else if (command !== 'repowalk.review') {
     if (!symbol || !/^[\p{L}_$][\p{L}\p{N}_$]{0,199}$/u.test(symbol)) {
       throw new Error('Select a single identifier or place the cursor on one.')
     }
@@ -57,6 +63,7 @@ async function invoke (command) {
     }
   }
   const { stdout } = await run(exe, args, { cwd: root, timeout: 60000, maxBuffer: 4194304 })
+  if (doc.isDirty || doc.version !== version) throw new Error('The document changed. Run the command again.')
   const report = await vscode.workspace.openTextDocument({ content: stdout, language: 'plaintext' })
   await vscode.window.showTextDocument(report, vscode.ViewColumn.Beside)
 }

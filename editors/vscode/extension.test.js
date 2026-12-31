@@ -68,6 +68,13 @@ test('trusted local files preserve positions and reject unsafe requests', async 
     ['review', root],
     ['trace-value', 'price', '--at=src/one file.py:5', '--column', '11', root]
   ])
+  editor.selection.end = { line: 5, character: 3 }
+  await commands['repowalk.selection']()
+  assert.deepEqual(calls.pop(), ['explain-selection', '--at=src/one file.py:5', '--column', '11', '--end', '6:3', root])
+  editor.selection.isEmpty = true
+  await commands['repowalk.selection']()
+  assert.match(errors.pop(), /Select code/)
+  editor.selection.isEmpty = false
   document.isDirty = true
   await commands['repowalk.trace']()
   assert.match(errors.pop(), /Save/)

@@ -21,3 +21,5 @@ The file must match the saved version, including line endings, and be at most 2 
 Arbitrary range explanation is still pending. No marketplace installation is required.
 
 Run `node --test editors/vscode/extension.test.js editors/vscode/locations.test.js` from the checkout root to check command arguments and refusal paths with a mocked editor.
+
+Select a range in a saved function and run **RepoWalk: Explain Selected Code**. The local CLI describes the first nonblank token, enclosing conditions at that point and up to 40 effects beginning in the selection. Nested functions have separate scopes. Use a CLI built from the same source. For example, `repowalk explain-selection --at shop.py:3 --column 5 --end 6:1 .` starts at the fifth character on line three and stops before line six. Columns count Unicode scalar values, starting at one.

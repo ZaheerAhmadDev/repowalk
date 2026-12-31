@@ -21,6 +21,11 @@
   "contributes": {
     "commands": [
       {
+        "command": "repowalk.selection",
+        "title": "Explain Selected Code",
+        "category": "RepoWalk"
+      },
+      {
         "command": "repowalk.open",
         "title": "Open Current Line",
         "category": "RepoWalk"

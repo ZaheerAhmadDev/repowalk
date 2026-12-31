@@ -14,6 +14,8 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
+    /// Explain the selected range and list effects from the local syntax tree.
+    ExplainSelection(commands::selection::Args),
     /// Follow a local identifier through possible assignments and guards.
     TraceValue(commands::trace_value::Args),
     /// Find candidate features inferred from literal routes and requests.
@@ -175,6 +177,7 @@ mod render;
 fn main() -> anyhow::Result<()> {
     match Cli::parse().cmd {
         Cmd::TraceValue(args) => args.run(),
+        Cmd::ExplainSelection(args) => args.run(),
         Cmd::ReviewPr {
             metadata,
             path,
