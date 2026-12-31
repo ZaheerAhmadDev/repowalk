@@ -329,3 +329,7 @@ UV-FIELD-REPEAT completed [ten cold learns, 200 warm learns and 200 searches](FI
 With a saved session, launch RepoWalk without a project argument to reopen the last project. Code restores the active clean selection in the same file. A changed source version uses the existing reading trail warning and approximate line. An explicit `--code path:line` takes priority. The restart position is kept separately from Notebook entries and carries no source text or notes. Dirty files do not persist a restart position. Diagrams resumes the active subtab.
 
 Both [restart probes](../../crates/gui/src/session_resume_probe.rs) first failed on the sample project. The selected call to `step_one` on line 6 became a zero-length selection on line 1, and Modules reopened as Control. Both passed after the fixes. Run `cargo test --locked -p repowalk-gui session_resume_probe -- --nocapture` to exercise the storage round trip, background indexing and first Code or diagram frames.
+
+### Release-profile desktop measurements
+
+UV-DESKTOP-SCALE ran [all four project sizes](DESKTOP-SCALE.md) at 603ceec and 0faae70 plus two additional five-million-line checks. The ten runs verified 50 file opens, 1,000 jumps and 1,000 definition previews. At 0faae70, warm p95 jumps and previews met the proposed targets. One run had a slowest open of 206.18 ms. Both cross-file probes passed, with initial target readiness above 100 ms.
