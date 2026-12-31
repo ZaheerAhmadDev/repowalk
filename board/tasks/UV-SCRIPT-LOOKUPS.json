@@ -1,0 +1,8 @@
+{
+  "id": "UV-SCRIPT-LOOKUPS",
+  "title": "Avoid comparing unrelated script identifiers to every declaration",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "The release CLI spent 13.29 user CPU seconds on a synthetic 20,000-binding script. Reserve crates/core/src/analyze/ts.rs after UV-SCRIPT-PREVIEWS. Compare analysis bytes across input sizes and preserve lookup order, nested scopes and reference counts.",
+  "artifacts": ["crates/core/src/analyze/ts.rs", "docs/understand-verify/CACHE-WRITE.md"]
+}
