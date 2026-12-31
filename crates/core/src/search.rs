@@ -16,45 +16,85 @@ pub struct Hit {
 /// Score `query` against one name: returns None if query is not a subsequence
 /// of name (case-insensitive). Scoring per plan §7.5.
 fn score_name(name: &str, query: &str, query_lower: &str) -> Option<f64> {
-    let mut score = 0.0;
-    let lower = name.to_lowercase();
-    if lower.contains(query_lower) {
-        score += 4.0;
-        // An exact match should beat an otherwise tied prefix even when the
-        // longer name also receives both documentation and path bonuses.
-        if lower == query_lower {
-            score += 2.0;
+    if !query.is_empty() && name.is_ascii() && query.is_ascii() {
+        let bytes = name.as_bytes();
+        let mut next = 0;
+        let mut score = 2.0;
+        for &q in query.as_bytes() {
+            let offset = bytes[next..]
+                .iter()
+                .position(|c| c.eq_ignore_ascii_case(&q))?;
+            let pos = next + offset;
+            if next != 0 && offset == 0 {
+                score += 1.0;
+            }
+            if pos == 0
+                || b"_-/ .".contains(&bytes[pos - 1])
+                || (bytes[pos - 1].is_ascii_lowercase() && bytes[pos].is_ascii_uppercase())
+            {
+                score += 1.0;
+            }
+            next = pos + 1;
         }
+        if bytes.len() == query.len() {
+            score += 6.0;
+        } else if contains(name, query_lower) {
+            score += 4.0;
+        }
+        return Some(score);
     }
-    // Score the first subsequence in one pass without allocating character
-    // and position vectors for every symbol and file.
-    let mut chars = query.chars();
-    let mut next = chars.next();
+    // Unicode fallback also scores in one pass, preserving scalar case
+    // matching and the previous lowercase substring bonus.
+    let mut score = 2.;
     let mut previous: Option<char> = None;
-    let mut consecutive = false;
-    for c in name.chars() {
-        let Some(wanted) = next else { break };
-        let matched = if c.is_ascii() && wanted.is_ascii() {
-            c.eq_ignore_ascii_case(&wanted)
-        } else {
-            c.to_lowercase().eq(wanted.to_lowercase())
-        };
-        if matched {
-            if consecutive {
-                score += 1.0;
+    let mut adjacent = false;
+    let mut chars = name.chars();
+    for q in query.chars() {
+        loop {
+            let c = chars.next()?;
+            let matches = if c.is_ascii() && q.is_ascii() {
+                c.eq_ignore_ascii_case(&q)
+            } else {
+                c.to_lowercase().eq(q.to_lowercase())
+            };
+            if matches {
+                if adjacent {
+                    score += 1.;
+                }
+                if previous.is_none_or(|p| {
+                    matches!(p, '_' | '-' | '/' | '.' | ' ')
+                        || (p.is_lowercase() && c.is_uppercase())
+                }) {
+                    score += 1.;
+                }
             }
-            if previous.is_none_or(|prev| {
-                matches!(prev, '_' | '-' | '/' | '.' | ' ')
-                    || (prev.is_lowercase() && c.is_uppercase())
-            }) {
-                score += 1.0;
+            previous = Some(c);
+            adjacent = matches;
+            if matches {
+                break;
             }
-            next = chars.next();
         }
-        consecutive = matched;
-        previous = Some(c);
     }
-    next.is_none().then_some(score + 2.0)
+    let lower = name.to_lowercase();
+    if lower == query_lower {
+        score += 6.;
+    } else if lower.contains(query_lower) {
+        score += 4.;
+    }
+    Some(score)
+}
+
+fn contains(text: &str, lower: &str) -> bool {
+    if text.is_empty() {
+        return false;
+    }
+    if lower.len() <= 32 && !lower.is_empty() && text.is_ascii() && lower.is_ascii() {
+        text.as_bytes()
+            .windows(lower.len())
+            .any(|w| w.eq_ignore_ascii_case(lower.as_bytes()))
+    } else {
+        text.to_lowercase().contains(lower)
+    }
 }
 
 struct Candidate<'a> {
@@ -74,10 +114,10 @@ fn ranked(a: &Candidate<'_>, b: &Candidate<'_>) -> std::cmp::Ordering {
 
 fn symbol_score(sym: &Symbol, query: &str, query_lower: &str) -> Option<f64> {
     let mut score = score_name(&sym.name, query, query_lower)?;
-    if !sym.doc.is_empty() && sym.doc.to_lowercase().contains(query_lower) {
+    if contains(&sym.doc, query_lower) {
         score += 0.5;
     }
-    if sym.file.to_lowercase().contains(query_lower) {
+    if contains(&sym.file, query_lower) {
         score += 0.5;
     }
     Some(score)
@@ -92,6 +132,20 @@ pub fn search(idx: &Index, query: &str, limit: usize) -> Vec<Hit> {
 /// With a file scope, score only that file's symbols. Filtering the global
 /// top hits afterwards would discard equally named declarations in later files.
 pub fn search_scoped(idx: &Index, query: &str, limit: usize, file: Option<&str>) -> Vec<Hit> {
+    search_rows(idx, query, limit, file)
+        .into_iter()
+        .map(|(hit, _)| hit)
+        .collect()
+}
+
+/// Preserve declaration identity for renderers even when several symbols
+/// have the same file and start line. Reuse the original traversal ordinal.
+pub fn search_rows<'a>(
+    idx: &'a Index,
+    query: &str,
+    limit: usize,
+    file: Option<&str>,
+) -> Vec<(Hit, Option<&'a Symbol>)> {
     if query.is_empty() || limit == 0 {
         return Vec::new();
     }
@@ -159,11 +213,16 @@ pub fn search_scoped(idx: &Index, query: &str, limit: usize, file: Option<&str>)
     hits.sort_unstable_by(ranked);
     hits.into_iter()
         .take(limit)
-        .map(|hit| Hit {
-            target: hit.target.into(),
-            path: hit.path.into(),
-            line: hit.line,
-            score: hit.score,
+        .map(|hit| {
+            (
+                Hit {
+                    target: hit.target.into(),
+                    path: hit.path.into(),
+                    line: hit.line,
+                    score: hit.score,
+                },
+                idx.symbols.get(hit.order),
+            )
         })
         .collect()
 }
@@ -348,6 +407,27 @@ mod tests {
             assert!(
                 w[0].score > w[1].score || (w[0].score == w[1].score && w[0].target < w[1].target)
             );
+        }
+    }
+
+    #[test]
+    fn equal_line_ids_keep_the_matched_declaration_and_bounded_order() {
+        let mut idx = fixture();
+        let mut other = idx.symbols[0].clone();
+        other.name = "sibling".into();
+        idx.symbols.push(other);
+        assert_eq!(
+            search_rows(&idx, "sibling", 1, None)[0].1.unwrap().name,
+            "sibling"
+        );
+        for q in ["foo", "o", "f_h", "HE", "src", "s"] {
+            let all = search(&idx, q, usize::MAX);
+            for n in 0..=all.len() {
+                assert_eq!(
+                    serde_json::to_value(search(&idx, q, n)).unwrap(),
+                    serde_json::to_value(&all[..n]).unwrap()
+                );
+            }
         }
     }
 

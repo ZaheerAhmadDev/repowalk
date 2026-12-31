@@ -262,3 +262,7 @@ UV-STUDY-KIT supplies [moderator instructions and offline summaries](study/READM
 - [Native transfer and desktop checks](../../benchmarks/clipboard/README.md) passed on three operating systems. Windows and macOS used injected egui input. Linux used X11 keyboard events and AT-SPI queries. All six keyboard destinations reported the correct active state at 760×480 after the palette naming fix. [Workspace CI](https://github.com/hassanraza-ai/repowalk/actions/runs/52923952313) passed 671 tests with five ignored.
 - [Composite SQL references](FEATURES.md#inspect-a-sql-schema) now preserve ordered pairs and require complete target columns for navigation.
 - The [47-row ledger](STATUS.md) separates source coverage from acceptance. The study requires consenting developers and private observations. The two maintainers must agree on direction. Automated checks cannot establish either outcome.
+
+### Search reconciliation
+
+Preserved UV-SEARCH-BATCH bounded selection and UV-SEARCH-DIVERSITY's best exact match per directory. CLI, palette and sidebar use the declaration from the ranker, including same-line duplicates. Sidebar labels expire on index, metrics, sort, query or regex changes. The [comparison](../../benchmarks/search/README.md) matched ordered results and scores for nine queries on 250,000 symbols. The accented query was slower in this sample. See UV-SEARCH-TOPK for the independent full-sort regression test.
