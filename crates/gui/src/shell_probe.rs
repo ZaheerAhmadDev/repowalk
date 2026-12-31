@@ -1422,8 +1422,15 @@ fn atlas_opens_indexed_file_and_returns_at_small_width() {
     h.run_steps(3);
     assert_eq!(h.state().mode, Mode::Text);
     assert!(h.state().open_file.is_some());
-    h.get_by_label("Atlas").click();
+    for lens in ["Atlas", "Graph", "Flow", "Diagrams"] {
+        assert!(h.query_by_label(lens).is_none(), "duplicate lens {lens}");
+    }
+    h.get_by_label("Explore").click();
     h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Atlas);
+    for lens in ["Atlas", "Graph", "Flow", "Diagrams"] {
+        assert!(h.query_by_label(lens).is_some(), "missing lens {lens}");
+    }
     assert!(h.state().show_sidebar);
     assert!(h.query_by_label("Dependency map").is_some());
 }
