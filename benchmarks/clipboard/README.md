@@ -20,4 +20,12 @@ The matrix uses pbcopy and pbpaste on macOS, Windows Forms in an STA process on 
 
 [The desktop workflow](https://github.com/hassanraza-ai/repowalk/actions/runs/52918394396) passed on Windows 2025 and macOS 26 ARM64. A [test wrapper](../desktop/probe.rs) sends input through egui in a disposable build of the application. Each native window indexed a generated Python file, accepted palette input twice, dismissed the palette, reported a 760×480 viewport and exited successfully. The [build script](../desktop/run.py) restores the checkout before starting the binary.
 
-The Windows and macOS probes bypass OS keystroke delivery. No job drives the Notebook and VS Code windows together or evaluates screen-reader speech, Windows or macOS dirty-document close prompts, physical displays or human usability.
+The Windows and macOS probes bypass OS keystroke delivery. The probes do not evaluate screen-reader speech, Windows or macOS dirty-document close prompts, physical displays or human usability.
+
+## Live Notebook to VS Code transfer
+
+[Linux integration run](https://github.com/hassanraza-ai/repowalk/actions/runs/52925554704) used the built desktop application and VS Code 1.151.1 on a private Xvfb display. The [driver](notebook-editor.py) opens a generated TypeScript project, pastes one versioned stop into Notebook and chooses **Validate and append**. After the application confirms the import, the driver replaces the clipboard with a sentinel before choosing **Prepare locations** and **Copy locations**.
+
+The [extension host test](editor-host.cjs) checks the complete native clipboard payload, starts at the top of the file, invokes `repowalk.location` and accepts the single picker entry. It must select the second occurrence of `twice` on line 4, at UTF-16 offsets 15 through 20 (end exclusive). A declaration jump to line 1 fails.
+
+Run only via the [isolated hosted workflow](../../.github/workflows/repowalk-notebook-editor.yml). The temporary VS Code profile treats the newly generated fixture as trusted. Never substitute an existing profile or a personal repository. This test covers Linux and one stop. It does not measure human completion time or other editor hosts.
