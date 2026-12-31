@@ -9,6 +9,8 @@ mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$base/demo"
 printf 'def search_sample():\n    return 42\n' > "$base/demo/example.py"
 openbox > "$base/wm.log" 2>&1 &
 wm=$!
+sleep 2
+kill -0 "$wm"
 target/debug/repowalk-gui "$base/demo" > "$base/gui.log" 2>&1 &
 app=$!
 cleanup() {
@@ -19,11 +21,21 @@ cleanup() {
 }
 trap cleanup EXIT
 window=$(timeout 60 xdotool search --sync --onlyvisible --name '[Rr]epo[Ww]alk' | head -n1)
+sleep 5
 xdotool windowactivate --sync "$window"
-sleep 4
+xdotool windowfocus --sync "$window"
+[[ $(xdotool getactivewindow) == "$window" ]]
 key() {
-  xdotool key --clearmodifiers "$1"
-  sleep 0.45
+  if [[ $1 == *+* ]]; then
+    xdotool keydown "${1%+*}"
+    sleep 0.3
+    xdotool key --delay 150 "${1#*+}"
+    sleep 0.35
+    xdotool keyup "${1%+*}"
+  else
+    xdotool key --delay 150 "$1"
+  fi
+  sleep 0.8
 }
 check_copy() {
   key ctrl+a
@@ -31,14 +43,15 @@ check_copy() {
   local copied
   copied=$(timeout 5 xclip -selection clipboard -out)
   if [[ $copied != "$1" ]]; then
-    echo "Unexpected selection after $2"
+    echo "Unexpected selection after $2, length ${#copied}"
+    xdotool getactivewindow getwindowname
     exit 1
   fi
   echo "Verified $2"
 }
 printf 'initial sentinel' | xclip -selection clipboard -in
 key ctrl+k
-xdotool type --delay 65 'focusprobe'
+xdotool type --delay 150 'focusprobe'
 sleep 0.5
 check_copy 'focusprobe' 'keyboard-only palette focus and native copy'
 key Escape
@@ -48,7 +61,7 @@ printf 'pasted' | xclip -selection clipboard -in
 key ctrl+k
 key ctrl+v
 key End
-xdotool type --delay 65 'suffix'
+xdotool type --delay 150 'suffix'
 sleep 0.5
 check_copy 'pastedsuffix' 'dismissal, narrow-window reopen, native paste and editing'
 key Escape
