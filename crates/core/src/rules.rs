@@ -20,7 +20,7 @@
 //! - `max_cyclomatic: N` — flag every analyzed function whose cyclomatic
 //!   complexity is greater than `N` (severity `Warning`).
 //! - `max_file_loc: N` — flag every indexed file with more than `N` lines
-//!   (severity `Warning`).
+//!   (severity `Warning`). Optional `max_file_loc_exclude` globs apply only here.
 //! - `no_cycles: [glob, …]` — for each glob, consider the module-graph nodes it
 //!   selects and flag every import cycle among them (severity `Error`). Cycles
 //!   are found with [`crate::modules::cycles`].
@@ -79,6 +79,9 @@ pub struct Rules {
     /// Maximum lines per file (`None` disables the check).
     #[serde(default)]
     pub max_file_loc: Option<usize>,
+    /// Repository-relative paths or globs exempt from the file length warning only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub max_file_loc_exclude: Vec<String>,
     /// Module sets (globs) that must be free of import cycles.
     #[serde(default)]
     pub no_cycles: Vec<String>,
@@ -243,7 +246,12 @@ fn check_max_file_loc(index: &Index, rules: &Rules, out: &mut Vec<Finding>) {
         return;
     };
     for f in &index.files {
-        if f.lines > max {
+        if f.lines > max
+            && !rules
+                .max_file_loc_exclude
+                .iter()
+                .any(|pattern| glob_match(pattern, &f.path))
+        {
             out.push(Finding {
                 rule: "max_file_loc".to_string(),
                 severity: Severity::Warning,
@@ -521,6 +529,7 @@ mod tests {
             forbid_imports: vec![("core".into(), "gui".into())],
             max_cyclomatic: Some(10),
             max_file_loc: Some(100),
+            max_file_loc_exclude: vec![],
             no_cycles: vec!["crates/core/src/**".into()],
         };
 
@@ -604,6 +613,7 @@ mod tests {
             forbid_imports: vec![("core".into(), "gui".into()), ("gui".into(), "cli".into())],
             max_cyclomatic: Some(10),
             max_file_loc: Some(100),
+            max_file_loc_exclude: vec![],
             no_cycles: vec!["crates/**".into()],
         };
         assert!(check(&idx, &analysis, &rules).is_empty());
@@ -746,6 +756,26 @@ mod tests {
         // `crate::app` resolves to the unique suffix `.../app.rs` in gui.
         assert_eq!(f.len(), 1);
         assert_eq!(f[0].file, "crates/core/src/lib.rs");
+    }
+
+    #[test]
+    fn generated_files_still_participate_in_other_rules() {
+        let mut idx = Index::new("/repo");
+        idx.files = vec![file("out/gen.rs", 5001), file("src/gen.rs", 5001)];
+        let mut analysis = Analysis::new();
+        analysis.cfgs = vec![cfg("out/gen.rs:1", 60)];
+        let mut rules: Rules =
+            serde_json::from_str(r#"{"max_file_loc":5000,"max_cyclomatic":50}"#).unwrap();
+        assert_eq!(check(&idx, &analysis, &rules).len(), 3);
+        rules.max_file_loc_exclude = vec!["out/**".into()];
+        let findings = check(&idx, &analysis, &rules);
+        assert_eq!(findings.len(), 2);
+        assert!(findings
+            .iter()
+            .any(|f| f.file == "src/gen.rs" && f.rule == "max_file_loc"));
+        assert!(findings
+            .iter()
+            .any(|f| f.file == "out/gen.rs" && f.rule == "max_cyclomatic"));
     }
 
     #[test]

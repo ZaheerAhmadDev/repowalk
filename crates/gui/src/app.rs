@@ -32,18 +32,7 @@ pub enum Mode {
     Read,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Selection {
-    Symbol(String),
-    File(String),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SortBy {
-    FanIn,
-    Loc,
-    Name,
-}
+pub use crate::search_rows::{Selection, SortBy};
 
 /// What the A→B trace picker is waiting for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -814,10 +803,17 @@ impl App {
             return Vec::new();
         };
         if self.sidebar_tab == sidebar::Tab::Search {
-            return sidebar::search::rows(self, idx)
-                .iter()
-                .map(sidebar::search::Row::selection)
-                .collect();
+            return crate::search_rows::rows(
+                idx,
+                &self.query,
+                self.search_regex,
+                self.sort,
+                self.cached_metrics.as_deref(),
+            )
+            .0
+            .iter()
+            .map(crate::search_rows::Row::selection)
+            .collect();
         }
         let mut entries: Vec<Selection> = self
             .atlas
@@ -2109,8 +2105,8 @@ struct PaletteAction {
 }
 
 fn source_actions(idx: &Index, query: &str) -> Vec<PaletteAction> {
-    use sidebar::search::Row;
-    sidebar::search::query_rows(idx, query, false)
+    use crate::search_rows::Row;
+    crate::search_rows::query_rows(idx, query, false)
         .0
         .into_iter()
         .map(|row| {

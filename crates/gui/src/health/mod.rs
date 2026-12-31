@@ -895,6 +895,7 @@ mod tests {
             forbid_imports: vec![],
             max_cyclomatic: None,
             max_file_loc: None,
+            max_file_loc_exclude: vec![],
             no_cycles: vec![],
         }));
         assert!(rules_configured(&Rules {

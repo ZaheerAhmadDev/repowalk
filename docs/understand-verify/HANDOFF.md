@@ -295,3 +295,7 @@ UV-SEARCH-TOPK added two independent regressions and [compared ordered results](
 ### Independent Linux acceptance
 
 [Full recheck](RECHECK.md) at 7983b28. All ten cold and 30 warm learns completed with the 4 GiB virtual limit. Thirty unscoped queries agreed with the hosted ranks. The [audit](verify_acceptance.py) verified the original 47 rows and both independent Linux reports. It rejected deliberately changed pins, ranks, medians and an omitted project. Next.js reached 2,549.8 MiB peak RSS for learn. The separate MCP snapshot size cap still applies. UV-FIELD-REPEAT is an additional 20-repeat measurement on an earlier build.
+
+### Self-analysis and generated files
+
+The opt-in self-rule run initially reported a circular dependency between app and sidebar search, plus a warning for a 5,074-line generated lockfile. Palette, keyboard and sidebar now depend on the same rendering-independent search rows. The [length rule](../howto-guardrails.md) can exempt explicit repository-relative paths. RepoWalk exempts only the root Cargo.lock from that warning. Complexity, cycles and import rules still apply. A test checks that an excluded file can still trigger a complexity finding. The self-rule rerun checked 739 files and found zero violations. The combined desktop probe checked exact opens, jumps and previews on 10,000 and 100,000 generated lines. Under shared load, debug p95 jump times were 39.9 and 80.1 ms. Native release budgets require separate measurement.
