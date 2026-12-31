@@ -1,0 +1,8 @@
+{
+  "id": "UV-STREAM-ANALYSIS",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · Linux measurements",
+  "title": "Reduce peak memory while publishing large analysis caches",
+  "description": "Django produced a 3 GiB analysis.json. Reserve only crates/core/src/analysis.rs for a buffered writer and regression tests. Preserve the JSON contract and cache publication order. Benchmark CLI remains pinned to the original binary.",
+  "artifacts": ["crates/core/src/analysis.rs"]
+}
