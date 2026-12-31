@@ -350,3 +350,7 @@ python3 -I -B verify_acceptance.py field-revision9.json acceptance-linux.json fi
 ```
 
 The [optimized desktop recheck](RECHECK.md#optimized-desktop-recheck) independently verified 400 jumps and 400 previews. The five-million-line fixture recorded p95 of 4.80 ms and 33.74 ms respectively. Some smaller fixture opens still exceeded 100 ms. Broader search latency, cold opens and native user trials remain important when evaluating release readiness.
+
+### Optional measurement follow-up
+
+After the 77-task checkpoint, [UV-OPTIONAL-PROBES](../../board/tasks/UV-OPTIONAL-PROBES.json) opened a separate audit of the six opt-in tests. The earlier incremental counts above come from the actual learn calls. Ignore the old final parse timer in `measured_learn_budgets`. At 6138050 it analyzed Rust implementation text from `python.rs` as Python with an empty symbol list. The measurement owner is correcting the probe. Use only disposable fixture copies for that test because it clears the local cache and edits a file. The [independent optimized checks](RECHECK.md#optimized-desktop-recheck) cover all three optional desktop profiles. This audit does not add a new section 19 deliverable.
