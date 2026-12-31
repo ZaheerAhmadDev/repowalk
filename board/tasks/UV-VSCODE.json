@@ -1,17 +1,19 @@
 {
   "id": "UV-VSCODE",
   "title": "Open indexed sources and inspect local reports from VS Code",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "Use the existing GUI and CLI without shell interpolation or automatic downloads.",
   "artifacts": [
     "editors/vscode/package.json",
     "editors/vscode/extension.js",
     "editors/vscode/README.md",
-    "editors/vscode/extension.test.js"
+    "editors/vscode/extension.test.js",
+    "editors/vscode/host.js"
   ],
   "verification": [
     "Node 24 syntax check passed. Mock editor and child process tests passed for four command argument lists, path containment and workspace trust. Live extension host still required.",
-    "Node 24 mocked host exercised all five command argument lists, UTF-16 to scalar column conversion, a repeated identifier, dirty document, outside file and untrusted workspace. Live editor verification pending."
+    "Node 24 mocked host exercised all five command argument lists, UTF-16 to scalar column conversion, a repeated identifier, dirty document, outside file and untrusted workspace. Live editor verification pending.",
+    "Five Node tests passed. VS Code 1.151.1 on Linux used its TypeScript provider and opened an explanation with the built RepoWalk CLI."
   ]
 }

@@ -32,7 +32,7 @@ The command checks up to 100 results and only opens local project files up to 2 
 
 ### Live TypeScript check
 
-The optional host test uses the bundled TypeScript extension, opens a real definition and invokes **Explain Selected Code** with the local CLI. Only the two picker choices are scripted. On Linux, build the CLI, then use a disposable profile and project on a desktop or Xvfb display. The example runs only the four generated lines through static analysis. The isolated test process treats its new fixture as trusted. Do not substitute an existing project or user profile.
+The optional host test uses the bundled TypeScript extension, opens a real definition and invokes **Explain Selected Code** with the local CLI. The pickers and clipboard input are scripted. The test opens a Notebook range on line 4 without changing your system clipboard. On Linux, build the CLI, then use a disposable profile and project on a desktop or Xvfb display. The example runs only the four generated lines through static analysis. The isolated test process treats its new fixture as trusted. Do not substitute an existing project or user profile.
 
 ```bash
 cargo build --locked -p repowalk-cli

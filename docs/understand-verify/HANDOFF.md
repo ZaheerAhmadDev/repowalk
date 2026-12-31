@@ -179,3 +179,6 @@ All six destinations were reachable by mouse in a loaded project at the supporte
 
 ### Live VS Code check
 [The host test](../../editors/vscode/README.md#live-typescript-check) passed on Linux using VS Code 1.151.1, Xvfb, a fresh profile and a generated trusted sample. The TypeScript provider jumped from line 4 to line 1. The extension used the local CLI to explain the selected expression on line 2. The first run without trust did not permit provider inspection. The product continues to require trust.
+
+### Editor return
+The Linux VS Code host also returned from the report to the exact five-character identifier on line 4 using a controlled Notebook payload. The clipboard input and picker were simulated to avoid touching existing clipboard data. Closed UV-EDITOR-RETURN, UV-VSCODE and UV-MCP with the updated verification evidence.
