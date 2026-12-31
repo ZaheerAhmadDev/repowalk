@@ -1,0 +1,13 @@
+{
+  "id": "UV-NOTEBOOK-EDITOR",
+  "title": "Transfer a validated Notebook stop into a live VS Code editor",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Disposable Linux profile and project on Xvfb only. Drive GUI Notebook validation, copy, actual VS Code clipboard read, picker and exact selection. Leave production editor files untouched.",
+  "artifacts": [
+    "benchmarks/clipboard/notebook-editor.py",
+    ".github/workflows/repowalk-notebook-editor.yml",
+    "benchmarks/clipboard/editor-host.cjs"
+  ],
+  "verification": []
+}
