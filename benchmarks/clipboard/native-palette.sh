@@ -39,6 +39,15 @@ key() {
   fi
   sleep 0.8
 }
+# The only window captured is our disposable, generated demo.
+capture_demo() {
+  [[ ${CAPTURE_DEMO:-} == true ]] || return 0
+  [[ $(xdotool getwindowpid "$window") == "$app" ]]
+  sleep 0.5
+  echo "BEGIN-DEMO-$1"
+  import -window "$window" -strip -depth 8 png:- | base64 -w 512
+  echo "END-DEMO-$1"
+}
 check_copy() {
   timeout 20 /usr/bin/python3 benchmarks/clipboard/check-accessibility.py "$1"
   key ctrl+a
@@ -66,6 +75,7 @@ key ctrl+v
 key End
 xdotool type --delay 150 'suffix'
 sleep 0.5
+capture_demo Palette
 check_copy 'pastedsuffix' 'dismissal, narrow-window reopen, native paste and editing'
 key Escape
 for page in Review Notebook Health Code Explore Overview; do
@@ -75,6 +85,12 @@ for page in Review Notebook Health Code Explore Overview; do
   key Return
   timeout 20 /usr/bin/python3 benchmarks/clipboard/check-accessibility.py "$page" --destination
   echo "Verified keyboard navigation to $page"
+  capture_demo "$page"
+  if [[ ${CAPTURE_DEMO:-} == true ]]; then
+    key ctrl+t
+    capture_demo "$page-alt"
+    key ctrl+t
+  fi
 done
 key alt+F4
 for _ in {1..30}; do
