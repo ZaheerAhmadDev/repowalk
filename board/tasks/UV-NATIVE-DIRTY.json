@@ -1,0 +1,13 @@
+{
+  "id": "UV-NATIVE-DIRTY",
+  "title": "Exercise real Linux close requests with an unsaved edit",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Run the built Linux application with a temporary source file and AT-SPI navigation inside the private display. Exercise cancellation, discard and disk preservation.",
+  "artifacts": [
+    "benchmarks/clipboard/dirty-close.py",
+    "benchmarks/clipboard/native-palette.sh",
+    ".github/workflows/repowalk-native-palette.yml"
+  ],
+  "verification": []
+}
