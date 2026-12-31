@@ -10,6 +10,28 @@ use std::{
 pub struct Coverage {
     pub files: HashMap<String, Vec<Measurement>>,
     pub unmatched: usize,
+    pub branches: HashMap<String, BTreeMap<usize, Branches>>,
+}
+
+/// Counts of distinct provider branch identities, combined across test records.
+#[derive(Default, Clone, Copy, Debug, serde::Serialize, PartialEq, Eq)]
+pub struct Branches {
+    pub taken: usize,
+    pub zero: usize,
+    pub block_unreached: usize,
+}
+
+#[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy)]
+enum Outcome {
+    Unreached,
+    Zero,
+    Taken,
+}
+
+impl Branches {
+    pub fn total(&self) -> usize {
+        self.taken + self.zero + self.block_unreached
+    }
 }
 
 #[derive(Debug)]
@@ -48,6 +70,7 @@ fn parse(text: &str, accept: impl Fn(&str, usize) -> bool) -> Result<Coverage> {
     let mut test = None;
     let mut source = None;
     let mut grouped = BTreeMap::new();
+    let mut outcomes = BTreeMap::new();
     for line in text.lines().map(str::trim) {
         if let Some(name) = line.strip_prefix("TN:") {
             ensure!(
@@ -80,13 +103,37 @@ fn parse(text: &str, accept: impl Fn(&str, usize) -> bool) -> Result<Coverage> {
             }
             let count = grouped.entry((path, n, test.clone())).or_insert(0u64);
             *count = count.checked_add(hits).context("Line count overflow")?;
+        } else if let Some(data) = line.strip_prefix("BRDA:") {
+            let path = source.context("Missing LCOV source.")?;
+            // coverage.py uses descriptive branch identifiers. The count is last.
+            let (key, value) = data.rsplit_once(',').context("Missing branch count")?;
+            let mut parts = key.splitn(3, ',');
+            let n = parts
+                .next()
+                .context("Missing branch line")?
+                .parse::<usize>()?;
+            let block = parts.next().context("Missing branch block")?;
+            let branch = parts.next().context("Missing branch ID")?;
+            ensure!(
+                n > 0 && !block.is_empty() && !branch.is_empty(),
+                "Invalid LCOV branch identity."
+            );
+            let outcome = match value {
+                "-" => Outcome::Unreached,
+                s if s.parse::<u64>()? == 0 => Outcome::Zero,
+                _ => Outcome::Taken,
+            };
+            if accept(path, n) {
+                let entry = outcomes.entry((path, n, block, branch)).or_insert(outcome);
+                *entry = (*entry).max(outcome);
+            }
         } else if line == "end_of_record" {
             ensure!(source.take().is_some(), "Unexpected end of LCOV record.");
         }
     }
     ensure!(source.is_none(), "Incomplete LCOV record.");
     ensure!(
-        !grouped.is_empty(),
+        !grouped.is_empty() || !outcomes.is_empty(),
         "No measured lines matched. Use repository-relative SF paths."
     );
     for ((path, line, test), hits) in grouped {
@@ -99,12 +146,61 @@ fn parse(text: &str, accept: impl Fn(&str, usize) -> bool) -> Result<Coverage> {
             .unwrap()
             .push(Measurement { line, hits, test });
     }
+    for ((path, line, _, _), outcome) in outcomes {
+        if !result.branches.contains_key(path) {
+            result.branches.insert(path.to_owned(), BTreeMap::new());
+        }
+        let counts = result
+            .branches
+            .get_mut(path)
+            .unwrap()
+            .entry(line)
+            .or_default();
+        match outcome {
+            Outcome::Unreached => counts.block_unreached += 1,
+            Outcome::Zero => counts.zero += 1,
+            Outcome::Taken => counts.taken += 1,
+        }
+    }
     Ok(result)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn branches_merge_by_identity_and_keep_unknowns_separate() {
+        let report = "TN:one
+SF:a.py
+BRDA:2,0,jump to line 3,-
+BRDA:2,0,b,0
+BRDA:2,1,b,-
+BRDA:6,1,x,5
+end_of_record
+TN:two
+SF:a.py
+BRDA:2,0,jump to line 3,1
+BRDA:2,0,b,-
+end_of_record";
+        let c = parse(report, |_, n| n < 5).unwrap();
+        assert_eq!(c.branches["a.py"].len(), 1);
+        assert_eq!(
+            c.branches["a.py"][&2],
+            Branches {
+                taken: 1,
+                zero: 1,
+                block_unreached: 1
+            }
+        );
+        assert!(c.files.is_empty());
+        for bad in ["1,2,3", "1,2,3,-1", "0,2,3,2", "1,,3,1", "1,0,,1"] {
+            assert!(parse(
+                &format!("SF:a.py\nDA:1,1\nBRDA:{bad}\nend_of_record"),
+                |_, _| true
+            )
+            .is_err());
+        }
+    }
     #[test]
     fn line_counts_are_scoped_and_unmatched_paths_never_resolve_by_suffix() {
         let mut idx = Index::new(".");

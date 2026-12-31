@@ -51,7 +51,11 @@ def check(root):
     file, = json.loads(run(*args))["review"]["files"]
     counts = file["added_coverage"]
     assert (counts["hit"], counts["zero_lines"], counts["unmeasured"]) == (2, [3], 0), counts
-    assert "Zero hits on target lines 3." in run(*args, "--format", "markdown")
+    assert counts["branches"] == {"taken": 1, "zero": 1, "block_unreached": 0}
+    assert counts["missing_branch_lines"] == [2]
+    markdown = run(*args, "--format", "markdown")
+    assert "Zero hits on target lines 3." in markdown
+    assert "1 taken · 1 zero · 0 block unreached" in markdown
     run(CLI, "learn", root)
     asyncio.run(asyncio.wait_for(check_client(root), timeout=30))
 

@@ -22,6 +22,10 @@ pub struct AddedCoverage {
     pub unmeasured: usize,
     pub zero_lines: Vec<usize>,
     pub omitted_zero_lines: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub branches: Option<crate::coverage::Branches>,
+    pub missing_branch_lines: Vec<usize>,
+    pub omitted_branch_lines: usize,
 }
 #[derive(Debug, Serialize)]
 pub struct Requirement {
@@ -150,6 +154,16 @@ impl Comparison {
                         let hits =
                             super::hits::evidence(&self.target, &c.path, lines, coverage, rev);
                         e.added_coverage = hits.map(|hits| AddedCoverage {
+                            branches: (hits.branches.total() > 0).then_some(hits.branches),
+                            omitted_branch_lines: hits
+                                .missing_branch_lines
+                                .len()
+                                .saturating_sub(100),
+                            missing_branch_lines: hits
+                                .missing_branch_lines
+                                .into_iter()
+                                .take(100)
+                                .collect(),
                             hit: hits.hit,
                             zero: hits.zero,
                             unmeasured: hits.unknown,
@@ -285,6 +299,12 @@ impl Review {
                     "Added lines · {} hit · {} measured at zero · {} unmeasured\n",
                     c.hit, c.zero, c.unmeasured
                 );
+                if let Some(b) = c.branches {
+                    let _ = writeln!(s, "Reported branches on added lines · {} taken · {} zero · {} block unreached\n", b.taken, b.zero, b.block_unreached);
+                    if !c.missing_branch_lines.is_empty() {
+                        let _ = writeln!(s, "Check branch outcomes on target lines {:?} ({} additional lines omitted).\n",c.missing_branch_lines,c.omitted_branch_lines);
+                    }
+                }
                 if !c.zero_lines.is_empty() {
                     let lines = c
                         .zero_lines

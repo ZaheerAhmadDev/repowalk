@@ -659,7 +659,16 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                         "{} hit · {} measured zero · {} unmeasured",
                         report.hit, report.zero, report.unknown
                     ));
-                    ui.weak("Whole file diff. Reported hits do not establish branch coverage.");
+                    let b = report.branches;
+                    if b.total() == 0 {
+                        ui.weak("No branch records for the added lines. A line hit alone cannot establish branch coverage.");
+                    } else {
+                        ui.label(format!("Reported branches · {} taken · {} zero · {} block unreached",b.taken,b.zero,b.block_unreached));
+                        if !report.missing_branch_lines.is_empty() {
+                            let lines = report.missing_branch_lines.iter().take(12).map(|line| format!("L{line}")).collect::<Vec<_>>().join(", ");
+                            ui.weak(format!("Check untaken outcomes · {lines}{}", if report.missing_branch_lines.len()>12 {" …"} else {""}));
+                        }
+                    }
                     let mut records = report.records.values().flatten();
                     ScrollArea::vertical()
                         .id_salt("review-hits")

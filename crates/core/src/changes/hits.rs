@@ -36,6 +36,8 @@ pub(super) fn additions(patch: &[String]) -> Option<Vec<usize>> {
 
 pub struct Evidence<'a> {
     pub records: BTreeMap<usize, Vec<&'a Measurement>>,
+    pub branches: crate::coverage::Branches,
+    pub missing_branch_lines: Vec<usize>,
     pub hit: usize,
     pub zero: usize,
     pub unknown: usize,
@@ -67,7 +69,21 @@ pub fn evidence<'a>(
         .values()
         .filter(|ms| ms.iter().any(|m| m.hits > 0))
         .count();
+    let mut branches = crate::coverage::Branches::default();
+    let mut missing_branch_lines = Vec::new();
+    for (&line, counts) in coverage.branches.get(path).into_iter().flatten() {
+        if added.binary_search(&line).is_ok() {
+            branches.taken += counts.taken;
+            branches.zero += counts.zero;
+            branches.block_unreached += counts.block_unreached;
+            if counts.taken < counts.total() {
+                missing_branch_lines.push(line);
+            }
+        }
+    }
     Some(Evidence {
+        branches,
+        missing_branch_lines,
         hit,
         zero: records.len() - hit,
         unknown: added.len() - records.len(),

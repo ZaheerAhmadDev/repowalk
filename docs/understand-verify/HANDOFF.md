@@ -205,3 +205,6 @@ At 34f7d29 formatting and strict workspace Clippy passed. The locked workspace s
 
 ### Reopened delivery
 After 011f037, the shared branch gained streamed cache writes, file-scoped find, measurements and an active warm-cache investigation. UV-FIELD-CI, UV-FIELD-MEASURE, UV-FIELD-RUNNER and UV-WARM-CACHE are separate active efforts. This pass owns changed-line branch evidence, review gaps and reconciliation. Keep open work visible even where section 19 has a corresponding UI.
+
+### Changed branch outcomes
+Added per-branch LCOV evidence across Code, Review, CLI JSON and Markdown. A coverage.py run confirmed that the guard on line 2 ran but only one of two outcomes was taken, and that line 3 never ran. The real provider test and the filtered coverage and Git comparison tests passed. The UI uses the existing revision and buffer verification.

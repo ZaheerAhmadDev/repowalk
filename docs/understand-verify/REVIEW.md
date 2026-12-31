@@ -27,7 +27,7 @@ In desktop **Review**, choose **Commit or branch** and compare a baseline agains
 
 The summary covers all additions in the file, including replacements, even if the patch view shows one hunk. A line with a positive count from any test counts once as hit. A line measured only at zero is separate from a line with no measurements. Unmeasured lines can include comments, non-executable lines and paths or lines absent from the local index. The detail shows up to 100 measurements.
 
-The revision is supplied by the person importing the report. RepoWalk requires an exact match to the resolved target Git commit and uses the target file path. It does not apply hits to the working tree, staging area or another commit. Hits do not prove a requirement was met or a branch was exercised. No tests run during import. The CLI checklist export remains independent of the desktop import.
+The revision is supplied by the person importing the report. RepoWalk requires an exact match to the resolved target Git commit and uses the target file path. It does not apply hits to the working tree, staging area or another commit. Line hits do not prove a requirement was met or a branch was exercised. No tests run during import. The CLI checklist export remains independent of the desktop import.
 
 ## Review a pull request offline
 
@@ -90,4 +90,10 @@ cargo build --locked -p repowalk-cli
 python -I -B integrations/providers.py target/debug/repowalk
 ```
 
-The script creates two Git commits in a temporary project and runs only its own generated example under coverage.py with branch collection enabled. It checks that the LCOV import reports two added lines hit and the unvisited return on line 3 in JSON and Markdown. RepoWalk reads line records only. Line hits do not establish full branch coverage. The same test connects an MCP SDK client over stdio, lists ten tools and verifies the fee definition against the index.
+The script creates two Git commits in a temporary project and runs only its own generated example under coverage.py with branch collection enabled. It checks that the LCOV import reports two added lines hit and the unvisited return on line 3 in JSON and Markdown. RepoWalk also checks both branch outcomes at line 2. Line hits do not establish full branch coverage. The same test connects an MCP SDK client over stdio, lists ten tools and verifies the fee definition against the index.
+
+### Which outcomes were exercised?
+
+When the report includes LCOV `BRDA`, **Code → Run** shows branch counts on the verified line. **Review** and `review-pr` count branches only on added lines of the matching revision. Branch identities use the source path, line, block and provider branch ID, including coverage.py labels. Repeated tests count a branch once. A positive count wins over a measured zero, and zero wins over `-` (block never reached). Only combine runs from the same instrumentation.
+
+If `branches` is absent, there are no branch measurements for those additions. The JSON fields `missing_branch_lines` and `omitted_branch_lines` identify up to 100 lines with untaken outcomes and count the rest. An unreported outcome cannot be inferred from line hits. Review the actual guard before deciding which tests to add.

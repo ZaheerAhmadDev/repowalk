@@ -693,7 +693,7 @@ mod tests {
         run(&["commit", "-qm", "three"]);
         let rev = revision(&sub, "HEAD").unwrap();
         let diff = compare(&sub, "HEAD^", Target::Revision(rev.clone())).unwrap();
-        let data = "SF:x.py\nDA:1,2\nDA:2,0\nend_of_record\nSF:../x.py\nDA:2,9\nend_of_record";
+        let data = "SF:x.py\nDA:1,2\nDA:2,0\nBRDA:1,0,0,1\nBRDA:1,0,1,0\nBRDA:9,0,0,-\nend_of_record\nSF:../x.py\nDA:2,9\nend_of_record";
         let measured = crate::coverage::lcov_for_review(data, &diff).unwrap();
         assert_eq!(measured.unmatched, 1);
         let review = diff.checklist_with_coverage(&sub, "", Some((&measured, &rev)));
@@ -709,6 +709,10 @@ mod tests {
         };
         assert_eq!(counts("x.py").hit, 1);
         assert_eq!(counts("x.py").zero_lines, [2]);
+        assert_eq!(counts("x.py").missing_branch_lines, [1]);
+        let b = counts("x.py").branches.unwrap();
+        assert_eq!((b.taken, b.zero, b.block_unreached), (1, 1, 0));
+        assert!(counts("y.py").branches.is_none());
         assert!(review.markdown().contains("Zero hits on target lines 2."));
         assert_eq!(counts("y.py").unmeasured, 1);
         let stale = diff.checklist_with_coverage(&sub, "", Some((&measured, &first)));
