@@ -80,7 +80,7 @@ impl Runtime {
             ui.colored_label(
                 t::info(),
                 format!(
-                    "LCOV · {} line files · {} branch files · {} unmatched lines",
+                    "LCOV · {} line files · {} branch files · {} unmatched records",
                     data.files.len(),
                     data.branches.len(),
                     data.unmatched

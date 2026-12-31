@@ -1,4 +1,4 @@
-//! LCOV line records attach only to known paths. No report path is opened.
+//! LCOV line and branch records attach only to known paths. No report path is opened.
 use crate::model::Index;
 use anyhow::{ensure, Context, Result};
 use std::{
@@ -9,6 +9,7 @@ use std::{
 #[derive(Default, Debug)]
 pub struct Coverage {
     pub files: HashMap<String, Vec<Measurement>>,
+    /// Individual valid DA and BRDA records rejected by the selected scope.
     pub unmatched: usize,
     pub branches: HashMap<String, BTreeMap<usize, Branches>>,
 }
@@ -123,10 +124,12 @@ fn parse(text: &str, accept: impl Fn(&str, usize) -> bool) -> Result<Coverage> {
                 s if s.parse::<u64>()? == 0 => Outcome::Zero,
                 _ => Outcome::Taken,
             };
-            if accept(path, n) {
-                let entry = outcomes.entry((path, n, block, branch)).or_insert(outcome);
-                *entry = (*entry).max(outcome);
+            if !accept(path, n) {
+                result.unmatched += 1;
+                continue;
             }
+            let entry = outcomes.entry((path, n, block, branch)).or_insert(outcome);
+            *entry = (*entry).max(outcome);
         } else if line == "end_of_record" {
             ensure!(source.take().is_some(), "Unexpected end of LCOV record.");
         }
@@ -183,6 +186,7 @@ BRDA:2,0,jump to line 3,1
 BRDA:2,0,b,-
 end_of_record";
         let c = parse(report, |_, n| n < 5).unwrap();
+        assert_eq!(c.unmatched, 1);
         assert_eq!(c.branches["a.py"].len(), 1);
         assert_eq!(
             c.branches["a.py"][&2],
@@ -201,6 +205,19 @@ end_of_record";
             .is_err());
         }
     }
+    #[test]
+    fn unmatched_branches_are_counted_before_grouping_but_cannot_supply_coverage() {
+        let outside = "SF:outside.py\nBRDA:4,0,0,1\nBRDA:4,0,0,-\nDA:4,1\nend_of_record";
+        let accept = |file: &str, _: usize| file == "a.py";
+        let report = format!("SF:a.py\nDA:1,1\nend_of_record\n{outside}");
+        let c = parse(&report, accept).unwrap();
+        assert_eq!(c.unmatched, 3);
+        assert!(c.branches.is_empty());
+        assert_eq!(c.files.len(), 1);
+        assert!(parse("SF:other.py\nBRDA:4,0,0,1\nend_of_record", accept).is_err());
+        assert!(parse(&report.replace("4,0,0,1", "4,0,0,bad"), accept).is_err());
+    }
+
     #[test]
     fn line_counts_are_scoped_and_unmatched_paths_never_resolve_by_suffix() {
         let mut idx = Index::new(".");

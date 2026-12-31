@@ -143,7 +143,12 @@ pub fn run(
         }
         if let Some(data) = &coverage {
             println!("LCOV revision supplied by the importer. File summaries cover only aligned additions. Missing measurements are unknown.\n");
-            println!("{} records outside the reviewed paths.\n", data.unmatched);
+            let unit = if data.unmatched == 1 {
+                "record"
+            } else {
+                "records"
+            };
+            println!("{} {unit} outside the reviewed paths.\n", data.unmatched);
         } else {
             println!("No LCOV supplied.\n");
         }

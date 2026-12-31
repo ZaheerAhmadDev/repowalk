@@ -119,3 +119,7 @@ Review reads Git snapshots of **Cargo.toml** and **pyproject.toml**. Rust report
 For Python the scanner reads project requirements, optional groups, dependency groups and build-system requirements using the [conservative requirement syntax](PYTHON-REVIEW.md). Dynamic dependencies, extras, direct URLs, included groups and Poetry dependency tables produce an unknown comparison. Other tool-specific settings, transitive resolution and lockfile changes are outside this check.
 
 Package findings contain names and scope labels only. They omit versions, target selectors, private URLs and paths. Inspect the original diff locally before sharing any source.
+
+## Unmatched LCOV records
+
+The PR report counts every valid line (`DA`) and branch (`BRDA`) record outside the reviewed paths in `coverage.unmatched_path_records`. This counts input records before duplicate aggregation. The desktop index also excludes records beyond the indexed file’s length. Excluded records never contribute hits or branch outcomes. Reports with no matching measurements are rejected.

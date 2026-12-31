@@ -247,3 +247,7 @@ UV-FIELD-MEASURE recorded both [Linux runs](FIELD-RESULTS.md) with all failures 
 ### Unsaved changes on exit
 
 UV-WINDOW-CLOSE intercepts root window close requests when edits are pending. Keep editing or Escape retains all buffers, including any pending tab confirmation. Discard edits and quit explicitly requests exit. Three headless eframe probes covered clean exit, repeated requests with two dirty files, both cancellation paths, confirmed exit and a pending tab close. Native window manager input remains to be checked. Strict workspace Clippy and formatting passed, as did 668 tests with five ignored.
+
+### Rejected coverage records
+
+UV-COVERAGE-COUNTS fixed missing branch counts in review and the desktop label. The local CLI fixture reproduced a false zero and now reports one excluded branch in JSON and Markdown. Three coverage tests, the real CLI smoke test, formatting, strict Clippy and the workspace suite passed (669 passed, 5 ignored).

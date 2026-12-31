@@ -87,6 +87,14 @@ def impact(folder):
     assert link == dict(exact=0, inferred=1, **{"from": "test_fees.py", "to": "fees.py"})
     assert "0 exact, 1 inferred" in execute(*args, "--format", "markdown").stdout
 
+    coverage = folder / "out-of-scope.info"
+    coverage.write_text("SF:fees.py\nDA:2,1\nend_of_record\n"
+                        "SF:outside.py\nBRDA:4,0,0,1\nend_of_record\n", encoding="utf-8")
+    scoped = [CLI, "review-pr", event, folder, "--lcov", coverage,
+              "--coverage-revision", git("rev-parse", "HEAD")]
+    assert json.loads(execute(*scoped).stdout)["coverage"]["unmatched_path_records"] == 1
+    assert "1 record outside the reviewed paths." in execute(*scoped, "--format", "markdown").stdout
+
 
 def review(folder):
     head = execute("git", "-C", ROOT, "rev-parse", "HEAD").stdout.strip()

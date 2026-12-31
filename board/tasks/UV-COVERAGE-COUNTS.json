@@ -1,8 +1,21 @@
 {
-  "id":"UV-COVERAGE-COUNTS",
-  "title":"Count LCOV branch evidence outside the reviewed paths",
-  "status":"in_progress",
-  "assignee":"Codex Cloud · Linux measurements",
-  "description":"Independent Phase 2 review found that the LCOV import silently drops rejected BRDA records from the unmatched count. Reserve coverage.rs, the runtime label and review documentation. Verify JSON and Markdown against a local fixture.",
-  "artifacts":["crates/core/src/coverage.rs","crates/gui/src/atlas/runtime.rs","docs/understand-verify/REVIEW.md"]
+  "id": "UV-COVERAGE-COUNTS",
+  "title": "Count LCOV branch evidence outside the reviewed paths",
+  "status": "done",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Independent Phase 2 review found that the LCOV import silently drops rejected BRDA records from the unmatched count. Reserve coverage.rs, the runtime label and review documentation. Verify JSON and Markdown against a local fixture.",
+  "artifacts": [
+    "crates/core/src/coverage.rs",
+    "crates/gui/src/atlas/runtime.rs",
+    "crates/cli/src/pr.rs",
+    "integrations/smoke.py",
+    "docs/understand-verify/REVIEW.md"
+  ],
+  "verification": [
+    "cargo test --locked -p repowalk-core --lib coverage::tests (3 passed)",
+    "python3 -I -B integrations/smoke.py target/debug/repowalk (passed)",
+    "Local two-commit fixture confirmed 1 unmatched branch in JSON and Markdown, previously reported 0.",
+    "cargo fmt --all -- --check and cargo clippy --locked --workspace --all-targets -- -D warnings passed",
+    "cargo test --workspace --locked (669 passed, 5 ignored)"
+  ]
 }
