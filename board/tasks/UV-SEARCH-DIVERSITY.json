@@ -1,0 +1,8 @@
+{
+  "id":"UV-SEARCH-DIVERSITY",
+  "title":"Reduce crowding by repeated declarations in project search",
+  "status":"in_progress",
+  "assignee":"Codex Cloud · Linux measurements",
+  "description":"Investigate FastAPI and Prometheus ranking using generic evidence about declaration groups, preserving unqualified pins. Reserve crates/core/src/search.rs, SEARCH.md and an independent field verification report. Leave runner, workflow, GUI and SQL tasks with their owners.",
+  "artifacts":["crates/core/src/search.rs","docs/understand-verify/SEARCH.md"]
+}
