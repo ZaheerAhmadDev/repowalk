@@ -18,6 +18,8 @@ def send(*args):
 
 def locate(label, source=False):
     for _ in range(18):
+        while GLib.MainContext.default().iteration(False):
+            pass
         names = []
         try:
             stack = [Atspi.get_desktop(0)]
@@ -30,13 +32,19 @@ def locate(label, source=False):
                     names.append(name[:40])
                 if source:
                     text = node.get_text_iface()
-                    match = text is not None and label in Atspi.Text.get_text(text, 0, -1)
+                    value = Atspi.Text.get_text(text, 0, -1) if text is not None else ""
+                    match = label in value
+                    if node.get_state_set().contains(Atspi.StateType.EDITABLE):
+                        names.insert(0, f"editable: {value[:80]!r}")
                     match = match and node.get_state_set().contains(Atspi.StateType.EDITABLE)
                 else:
                     match = name == label
                 if match:
                     rect = Atspi.Component.get_extents(node, Atspi.CoordType.SCREEN)
                     if rect.width > 0 and rect.height > 0:
+                        print("Located", label, rect.x, rect.y, rect.width, rect.height)
+                        if source:
+                            return str(rect.x + 24), str(rect.y + 9)
                         return str(rect.x + rect.width // 2), str(rect.y + rect.height // 2)
                 for i in range(node.get_child_count()):
                     stack.append(node.get_child_at_index(i))
@@ -66,7 +74,9 @@ def verify(root):
     try:
         time.sleep(4)
         click("Edit")
+        time.sleep(1)
         click("dirty_sample", source=True)
+        send("key", "Home")
         send("type", "--delay", "140", "unsavedprobe")
         locate("unsavedprobe", source=True)
         close()
