@@ -89,6 +89,22 @@ def impact(folder):
         (folder / "fees.py").write_text(f"def fee(x):\n    return x * {n}\n")
         git("add", "fees.py", "test_fees.py")
         git("commit", "-qm", str(n))
+    # Exercise the committed revision export across the CLI/stdio boundary.
+    execute(CLI, "learn", folder)
+    comparison = folder / "comparison.json"
+    comparison.write_text(execute(CLI, "review", folder, "--base", "HEAD~1",
+                                  "--target", "HEAD", "--format", "json").stdout,
+                          encoding="utf-8")
+    wire = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                       "params": {"name": "compare_revisions", "arguments": {}}}) + "\n"
+    result = execute(CLI, "serve", "--mcp", folder, "--review", comparison,
+                     "--python", sys.executable, data=wire)
+    summary = json.loads(json.loads(result.stdout)["result"]["content"][0]["text"])
+    assert summary["base"] == git("rev-parse", "HEAD~1")
+    assert summary["target"] == git("rev-parse", "HEAD")
+    change, = summary["matches"]
+    assert change["path"] == "fees.py" and change["status"] == "M"
+    assert "return x" not in result.stdout
     event = folder / "local.json"
     event.write_text(json.dumps({"base": {"sha": git("rev-parse", "HEAD~1")},
                                  "head": {"sha": git("rev-parse", "HEAD")}}))

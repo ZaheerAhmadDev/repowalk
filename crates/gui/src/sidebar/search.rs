@@ -33,12 +33,15 @@ impl Row<'_> {
 /// Regex search covers symbol names and file paths in index order. A bad
 /// pattern degrades to literal substring matching and reports `true` so the
 /// panel can say so inline instead of failing silently.
-pub(crate) fn find(idx: &Index, query: &str, regex: bool) -> (Vec<Hit>, bool) {
+pub(crate) fn query_rows<'a>(idx: &'a Index, query: &str, regex: bool) -> (Vec<Row<'a>>, bool) {
     let query = query.trim();
     if !regex || query.is_empty() {
-        return (search::search(idx, query, MAX_HITS), false);
+        let rows = search::search_rows(idx, query, MAX_HITS, None)
+            .into_iter()
+            .map(|(hit, s)| Row::Hit(hit, s))
+            .collect();
+        return (rows, false);
     }
-
     let pattern = regex::RegexBuilder::new(query)
         .case_insensitive(true)
         .build();
@@ -51,21 +54,31 @@ pub(crate) fn find(idx: &Index, query: &str, regex: bool) -> (Vec<Hit>, bool) {
         .symbols
         .iter()
         .filter(|symbol| matches(&symbol.name))
-        .map(|symbol| Hit {
-            target: symbol.id.clone(),
-            path: symbol.file.clone(),
-            line: symbol.start_line,
-            score: 0.0,
+        .map(|symbol| {
+            Row::Hit(
+                Hit {
+                    target: symbol.id.clone(),
+                    path: symbol.file.clone(),
+                    line: symbol.start_line,
+                    score: 0.0,
+                },
+                Some(symbol),
+            )
         });
     let files = idx
         .files
         .iter()
         .filter(|file| matches(&file.path))
-        .map(|file| Hit {
-            target: file.path.clone(),
-            path: file.path.clone(),
-            line: 0,
-            score: 0.0,
+        .map(|file| {
+            Row::Hit(
+                Hit {
+                    target: file.path.clone(),
+                    path: file.path.clone(),
+                    line: 0,
+                    score: 0.0,
+                },
+                None,
+            )
         });
     (
         symbols.chain(files).take(MAX_HITS).collect(),
@@ -73,28 +86,40 @@ pub(crate) fn find(idx: &Index, query: &str, regex: bool) -> (Vec<Hit>, bool) {
     )
 }
 
-/// Resolve fuzzy results once for the sidebar and the command palette.
-/// A file can share its spelling with a symbol ID, so check the hit kind.
-pub(crate) fn query_rows<'a>(idx: &'a Index, query: &str, regex: bool) -> (Vec<Row<'a>>, bool) {
-    if !regex {
-        let rows = search::search_rows(idx, query.trim(), MAX_HITS, None)
-            .into_iter()
-            .map(|(hit, s)| Row::Hit(hit, s))
-            .collect();
-        return (rows, false);
-    }
-    let (hits, invalid) = find(idx, query, regex);
-    let rows = hits
+#[cfg(test)]
+pub(crate) fn find(idx: &Index, query: &str, regex: bool) -> (Vec<Hit>, bool) {
+    let (rows, invalid) = query_rows(idx, query, regex);
+    let hits = rows
         .into_iter()
-        .filter_map(|hit| {
-            if hit.line == 0 {
-                return Some(Row::Hit(hit, None));
-            }
-            let symbol = idx.symbols.iter().find(|s| s.id == hit.target)?;
-            Some(Row::Hit(hit, Some(symbol)))
+        .map(|row| match row {
+            Row::Hit(hit, _) => hit,
+            Row::Symbol(..) => unreachable!(),
         })
         .collect();
-    (rows, invalid)
+    (hits, invalid)
+}
+
+#[test]
+fn matching_a_second_declaration_on_the_same_line_keeps_its_label() {
+    let mut idx = Index::new(".");
+    for name in ["first", "second"] {
+        idx.symbols.push(Symbol {
+            id: "items.rs:1".into(),
+            file: "items.rs".into(),
+            start_line: 1,
+            end_line: 1,
+            name: name.into(),
+            kind: repowalk_core::model::SymbolKind::Function,
+            signature: String::new(),
+            doc: String::new(),
+            container: None,
+        });
+    }
+    for (query, regex) in [("second", false), ("^second$", true)] {
+        let (rows, invalid) = query_rows(&idx, query, regex);
+        assert!(!invalid);
+        assert!(matches!(&rows[..], [Row::Hit(_, Some(s))] if s.name == "second"));
+    }
 }
 
 /// The rows in display order, shared by mouse and keyboard activation.
