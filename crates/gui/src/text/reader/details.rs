@@ -123,8 +123,9 @@ impl Reader {
             if let Some(hint)=explain::syntax_hint(&d.path,snippet){ui.label(hint);}
             ui.menu_button("Ask about selection",|ui|{
                 ui.weak("Review and edit the draft before sending.");
-                if ui.button("Locations and counts").clicked(){*action=Action::Ask(false);ui.close();}
-                if ui.button("Include selected source and related lines").clicked(){*action=Action::Ask(true);ui.close();}
+                if ui.button("Locations and counts").clicked(){*action=Action::Ask(explain::Context::Locations);ui.close();}
+                if ui.button("Selected source only").clicked(){*action=Action::Ask(explain::Context::Selection);ui.close();}
+                if ui.button("Include selected source and related lines").clicked(){*action=Action::Ask(explain::Context::Related);ui.close();}
             });
             if self.report.truncated{ui.colored_label(t::warning(),"Large scope · partial evidence");}
             match self.position.pane{

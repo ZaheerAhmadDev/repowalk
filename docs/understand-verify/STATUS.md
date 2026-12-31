@@ -91,4 +91,4 @@ See [Notebook](MEMORY.md), [local history](../../crates/gui/src/atlas/review.rs)
 | GitHub pull request import | CLI `review-pr` reads endpoint metadata offline and exports exact blob links. Desktop Import PR accepts a local GitHub event or PR file through the same parser. |
 | CI reports | Desktop reads selected LCOV records. CLI `review-pr` accepts revision-matched test totals and LCOV. Verify provider-specific formats. |
 | Shareable guided investigations | Notebook exchanges ordered, note-free anchors. Checks include version, indexed path and UTF-8 boundaries. Verify cross-platform clipboard behavior. |
-| Improved optional model integration | Model controls include prompt review and citation checks. Integrate only explicitly selected evidence and retain offline workflows. |
+| Improved optional model integration | Model controls include prompt review and citation checks. Ask about selection distinguishes locations, selected source only and related evidence. Offline workflows remain independent. |

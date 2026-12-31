@@ -318,11 +318,10 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         }
     }
     match action {
-        Action::Ask(with_source) => {
-            app.atlas
-                .assistant
-                .prepare_source(reader.draft(&d, src, with_source))
-        }
+        Action::Ask(scope) => app
+            .atlas
+            .assistant
+            .prepare_source(reader.draft(&d, src, scope)),
         Action::Mark(mark) => {
             app.workspace.stops().push(mark);
             reader.message = "Added to Saved · Reading trail".into()
@@ -356,7 +355,7 @@ struct ArgumentJump {
 }
 
 enum Action {
-    Ask(bool),
+    Ask(explain::Context),
     Mark(trail::Mark),
     Saved,
     None,

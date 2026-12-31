@@ -151,3 +151,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Ctrl+K → Inspect current selection keeps a source or Atlas context over all six destinations. Pin one selection to compare lines and incoming calls. The pin resets when switching projects. Strict Clippy and inspector_keeps_a_pin_across_all_destinations passed. The selected source is local context, independent of the Git revision picker.
 
 - Published [Preview 6](PREVIEW6.md) from 5779d34 on the fork. Eight packaging jobs and Rust Audit passed. Verified all public assets, the three CLI runs, Mac signatures and Linux desktop startup. Windows and macOS desktop interaction remains unverified. Branch README, site and container build pin updated. Pages and GHCR deployment depend on main. Existing public container examples stay on Preview 4 until a new image is published. Locked workspace run through edb78bd passed 629 tests, 5 ignored.
+
+- Added a selection-only model draft between location metadata and source with related lines. The draft_defaults test confirms that this excludes the surrounding call even on the same line. No model requests made.
