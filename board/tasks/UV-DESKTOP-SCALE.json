@@ -1,0 +1,13 @@
+{
+  "id": "UV-DESKTOP-SCALE",
+  "title": "Measure indexed desktop Code navigation at all four roadmap sizes",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Use the existing scale.py generator and headless shell to time indexed file opens, warm line selection and definition previews with source assertions. Keep test opt-in. Separate app frame timing from native startup and indexing.",
+  "artifacts": [
+    "crates/gui/src/shell_probe.rs",
+    "crates/gui/src/desktop_scale_probe.rs",
+    "benchmarks/field/desktop.py",
+    "docs/understand-verify/DESKTOP-SCALE.md"
+  ]
+}
