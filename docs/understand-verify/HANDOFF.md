@@ -319,3 +319,7 @@ UV-SEARCH-RUNNER reproduced E0463 on Rust 1.101.0 and [fixed dependency discover
 The Code file tree reuses the directory tree for each index. Expanded folders reserve space for offscreen rows and render the visible range with one row of padding. The last file in a 250-row mouse-scroll test opened after making the name itself a click target. The other tests cover index replacement, releasing the old index and visible ranges.
 
 At c09702c the toolbar change exposed a 54-point vertical offset when switching directly from Code to Focus in Graph. Graph now measures the toolbar before centering. The existing Force and Layered test passed with the original one-point tolerance. The narrow Code → Explore test passed too. UV-CODE-CHROME owns the remaining shell probe that still tried Graph directly in Code.
+
+### Twenty-repeat field verification
+
+UV-FIELD-REPEAT completed [ten cold learns, 200 warm learns and 200 searches](FIELD-RESULTS.md#twenty-repeats-under-4-gib) at 9dc4298 under the 4 GiB limit. All original ranks and counts matched. The audit verified all three Linux reports and their timing summaries.

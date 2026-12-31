@@ -1,11 +1,16 @@
 {
   "id": "UV-FIELD-REPEAT",
   "title": "Repeat all ten whole-project benchmarks after search batching under 4 GiB",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · Linux measurements",
   "description": "Run the same 20-repetition baseline protocol on frozen 9dc4298 under the lower limit. Check each rank, all counts, medians and p95 values against the raw observations and the hosted result.",
   "artifacts": [
     "docs/understand-verify/FIELD-RESULTS.md",
     "docs/understand-verify/field-repeat.json"
+  ],
+  "verification": [
+    "Locked release 9dc4298 with ulimit -v 4194304 and benchmarks/field/run.py --repeat 20 --progress-json exited 0. All ten projects passed.",
+    "verify_acceptance.py verified 200 unscoped ranks, counts, pins, snapshots and timing summaries. Per-project progress matched the final JSON exactly.",
+    "Next.js cold peak 2,635,520 KiB. Warm peak 1,991,132 KiB. All 20 searches ranked the intended definition seventh."
   ]
 }

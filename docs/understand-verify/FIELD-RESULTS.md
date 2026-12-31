@@ -2,7 +2,7 @@
 
 This is a separate run from the [hosted three-repeat baseline and scale checks](../../benchmarks/field/results/0b44fe4f/README.md). A pass requires the original definition ID, path and line within the first 20 results at the same rank on every query, plus stable file and symbol counts on re-learning. Each project has one labeled question. An explicit file filter gives the tool extra information and never counts toward this score.
 
-The [revision 9 recheck](#revision-9-under-4-gib) passed all ten original questions under the tighter memory limit. Earlier failures below describe their respective binaries.
+The [20-repeat follow-up](#twenty-repeats-under-4-gib) matched all 200 expected ranks. The [revision 9 recheck](#revision-9-under-4-gib) passed all ten original questions under the tighter memory limit. Earlier failures below describe their respective binaries.
 
 ## Baseline with 20 repeats
 
@@ -85,3 +85,31 @@ All ten cold learns completed. Each project retained its file and symbol counts 
 | next.js | 7 | 173486.9 | 18741.9 | 3507.1 | 2572.9 | 1944.3 | 1634.9 |
 | excalidraw | 1 | 6748.4 | 317.6 | 62.5 | 73.5 | 69.0 | 27.9 |
 | prometheus | 16 | 24536.4 | 1027.6 | 458.3 | 192.6 | 164.6 | 76.1 |
+
+## Twenty repeats under 4 GiB
+
+[Raw observations](field-repeat.json) · [Frozen source at 9dc4298](https://github.com/hassanraza-ai/repowalk/tree/9dc4298bb9153f660a8af32bbc5f07d886202a22) · [Hosted reference](../../benchmarks/field/results/afff7c96/README.md)
+
+On 2026-12-31 from 09:36:13 through 10:01:47 UTC, the locked Linux release CLI completed the revision 9 procedure above with `--repeat 20`. The executable had SHA-256 `776e40925a3859b4764d51220fb2f095ed7ebcbe6e7aa9536877c57fc97f6ead`. This revision includes search batching and precedes the subsequent ASCII scorer changes. The same four-CPU quota, Rust 1.101.0 and 4 GiB address-space limit applied. Other builds and desktop measurements ran concurrently.
+
+All ten pinned trees passed. The original target ID, location and rank matched the hosted reference on all 200 unscoped searches. All 200 warm learns retained the cold file and symbol counts. Each p95 is the 19th ordered sample of 20. The two memory columns measure learn RSS. The CLI times include process startup and storage access. Next.js completed within the memory limit but its median warm learn still took 34.8 seconds on this host.
+
+| Project | Rank | Cold learn ms | Warm median ms | Warm p95 ms | Find median ms | Find p95 ms | Cold peak MiB | Warm peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| repowalk | 2 | 8703.9 | 478.9 | 613.0 | 170.2 | 300.3 | 68.6 | 68.8 |
+| flask | 1 | 1834.5 | 159.4 | 396.5 | 69.6 | 256.8 | 24.2 | 20.7 |
+| express | 1 | 1713.1 | 112.7 | 368.5 | 21.5 | 29.4 | 28.4 | 24.3 |
+| fastapi | 8 | 5928.4 | 388.3 | 638.4 | 180.8 | 349.7 | 58.8 | 53.4 |
+| ripgrep | 1 | 2266.3 | 157.0 | 368.9 | 75.7 | 131.3 | 46.6 | 30.9 |
+| django | 2 | 81914.8 | 4058.2 | 6011.9 | 1418.3 | 1993.3 | 467.5 | 567.8 |
+| react | 4 | 24399.8 | 1932.1 | 4464.8 | 336.4 | 616.9 | 312.8 | 385.6 |
+| next.js | 7 | 230762.4 | 34761.3 | 46378.8 | 3590.4 | 9985.3 | 2573.8 | 1944.5 |
+| excalidraw | 1 | 6758.5 | 623.5 | 1164.5 | 102.5 | 262.9 | 73.0 | 69.0 |
+| prometheus | 16 | 35038.6 | 1569.1 | 2555.6 | 477.1 | 866.8 | 193.0 | 164.6 |
+
+From the latest branch root, audit all three reports with the following command.
+
+```sh
+cd docs/understand-verify
+python3 -I -B verify_acceptance.py field-revision9.json acceptance-linux.json field-repeat.json
+```
