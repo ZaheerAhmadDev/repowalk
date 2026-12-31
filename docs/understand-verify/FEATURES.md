@@ -39,7 +39,7 @@ A missing or different indexed Git revision disables comparison. The run label a
 
 ## Inspect another registration
 
-When several routes share a URL, choose **Next route alternative** in **Possible sequence**. The selection jumps to the next route registration in discovery order and wraps to the first. Inspect the method and source before following a handler. The counter groups steps under the preceding route. This navigation does not choose a runtime branch or filter recorded events.
+When several routes share a URL, choose **Next route alternative** in **Possible sequence**. The selection jumps to the next route registration in discovery order and wraps to the first. Inspect the method and source before following a handler. The Registration menu can isolate one route. This navigation does not choose a runtime branch or filter recorded events.
 
 ## Compare requests by HTTP method
 
@@ -49,8 +49,14 @@ The scanner recognizes Axios GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS hel
 
 ## Stop at a decision or exception
 
-Use **Next decision** or **Next exception** in the evidence list or possible sequence. A button appears when there is a later matching step. Each jump selects the next site in discovery order, including sites under alternative handlers. Follow the selected source link to inspect the condition, surrounding guards and exception handling.
+Use **Next decision** or **Next exception** in the evidence list or possible sequence. A button appears when there is a later matching step. Each jump selects the next site in discovery order, including sites under alternative handlers when All routes is selected. Follow the selected source link to inspect the condition, surrounding guards and exception handling.
 
 The scan recognizes supported if statements and expressions, Python elif and raise statements, and JavaScript or TypeScript throw statements. It records location and syntax category without retaining expressions or exception messages. The scan budgets 50,000 control sites separately from other feature signals. Each journey remains limited to 160 steps and four downstream call levels.
 
 An exception can be handled locally. An unresolved call is still a gap. Neither shows that a request failed. Error returns and implicit exceptions need separate investigation.
+
+## Inspect a SQL schema
+
+In Find evidence choose **Open SQL schema** and select a UTF-8 file up to 2 MiB inside the project. Pick a table. Follow an incoming or outgoing reference, use **Previous table** to retrace your steps, or select a declaration or reference line to open Code. The view stacks at narrow widths and shows the first 100 columns and relationships per section.
+
+The CLI equivalent is `repowalk schema db.sql`. Both views read a single file without connecting to a database. The parser recognizes simple unquoted CREATE TABLE declarations with inline or table-level single-column references. It skips unsupported statements and can miss dialect-specific syntax. It cannot replay migrations or infer deployed state. Reopen after editing.

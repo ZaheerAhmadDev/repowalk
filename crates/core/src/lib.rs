@@ -24,6 +24,7 @@ pub mod reader;
 pub mod refs;
 pub mod resolve;
 pub mod rules;
+pub mod schema;
 pub mod search;
 pub mod store;
 pub mod syntax;

@@ -14,6 +14,8 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
+    /// Inspect explicit table relationships in one SQL file without executing it.
+    Schema { file: std::path::PathBuf },
     /// Explain the selected range and list effects from the local syntax tree.
     ExplainSelection(commands::selection::Args),
     /// Follow a local identifier through possible assignments and guards.
@@ -176,6 +178,29 @@ mod render;
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse().cmd {
+        Cmd::Schema { file } => {
+            let s = repowalk_core::schema::read(&file)?;
+            println!(
+                "{} tables · {} statements skipped",
+                s.tables.len(),
+                s.skipped
+            );
+            for table in s.tables {
+                println!(
+                    "L{} {} ({})",
+                    table.line,
+                    table.name,
+                    table.columns.join(", ")
+                );
+                for link in table.links {
+                    println!(
+                        "  L{} {} → {}.{}",
+                        link.line, link.column, link.table, link.target
+                    );
+                }
+            }
+            Ok(())
+        }
         Cmd::TraceValue(args) => args.run(),
         Cmd::ExplainSelection(args) => args.run(),
         Cmd::ReviewPr {

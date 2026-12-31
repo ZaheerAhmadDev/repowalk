@@ -4,6 +4,8 @@
 mod features;
 #[path = "evidence_recorded.rs"]
 mod recorded;
+#[path = "evidence_schema.rs"]
+mod schema;
 #[path = "evidence_sequence.rs"]
 mod sequence;
 use super::{questions::Intent, t, App, Index, Mode, Selection};
@@ -122,6 +124,7 @@ struct Results {
 
 #[derive(Default)]
 pub struct Finder {
+    schema: schema::Browser,
     features: features::Browser,
     step: usize,
     focus_route: Option<usize>,
@@ -152,6 +155,7 @@ impl Finder {
     }
     pub fn start(&mut self, q: &str) {
         self.features.active = false;
+        self.schema = Default::default();
         self.features.scan = false;
         self.open = true;
         self.query = q.into();
@@ -544,6 +548,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
         }
     }
     egui::Window::new("Find evidence").default_width(730.).open(&mut open).vscroll(true).show(ctx,|ui|{
+        if let Some(root)=app.repo.as_deref(){if f.schema.show(ui,root,&mut action){return;}}
         ui.weak("Search the index or ask a local question. Scan disk to include UI events, API routes, requests, settings, flags, models and queries.");
         ui.horizontal_wrapped(|ui|{
             let field=ui.add(egui::TextEdit::singleline(&mut f.query).desired_width(320.).hint_text("Name, path or Who calls checkout?"));

@@ -74,7 +74,7 @@ See [slices and state](SLICES.md) and [existing transfer analysis](../../crates/
 | State transitions | Direct field writes and updates appear in source order. Show transitions and their conditions across methods. |
 | Object lifecycle inspection | Member operations provide evidence. Link construction, mutation, escape and disposal for a single object. |
 | Data lineage | Existing transfer analysis includes transformed inputs and storage. Connect it to the reader with source-backed explanations. |
-| Database structure visualization | Storage and query signals are available. Extract explicit schema relationships and provide a navigable view. |
+| Database structure visualization | Open SQL schema and CLI schema inspect one DDL file. Foreign key navigation includes Back, source lines and unresolved targets. Composite keys and migrations remain unsupported. |
 | Enhanced type resolution | Receiver checks and local definitions support some jumps. Verify overloads, unions and interface implementations against fixtures. |
 | Optional language-server integration | Open. Define an explicit per-project trust boundary and preserve parser-only operation when no server is available. |
 

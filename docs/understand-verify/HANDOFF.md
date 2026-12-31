@@ -137,3 +137,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Desktop Import PR and review-pr share one 2 MiB metadata reader and strict SHA validation. Locked workspace run passed 619 tests, including malformed endpoint rejection. Native file picker interaction remains unverified.
 
 - Explain Selected Code uses explain-selection to report guarded local effects without a model. Four node --test editors/vscode/*.test.js checks and the selection_bounds CLI test passed. This command postdates Preview 6.
+
+- SQL view and CLI added. cargo test --workspace --locked schema_ passed, including wide and narrow reference navigation, Back, source links, quotes, comments and composite-key refusal. See FEATURES.md. Windows archive and Linux archive verified against checksums and release digests.
