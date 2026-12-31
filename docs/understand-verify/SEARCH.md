@@ -33,7 +33,7 @@ repowalk find read_items . --file docs_src/dependencies/tutorial001.py --limit 1
 
 The scoped lookup returned `docs_src/dependencies/tutorial001.py:15` first. The option limits candidates to symbols in that file before ranking. A missing indexed path produces an error. A known file with no matching symbols returns no hits. Omit `--file` to include file paths and symbols across the repository. A scoped success does not count as a pass for the original unscoped question.
 
-## Whole-project lookup check
+## Whole-project lookup before directory ranking
 
 A fresh release CLI with the bounded script previews and file filter searched each full [pinned tree](../../benchmarks/field/targets.json). For each project, run `repowalk find SYMBOL ROOT --limit 20 --json`. If the target is missing, inspect its rank separately with `--limit 100000`. Then add `--file PATH --limit 1` to the original query in place of `--limit 20`. Each scoped result matched the expected ID, file and line.
 
@@ -51,3 +51,9 @@ A fresh release CLI with the bounded script previews and file filter searched ea
 | prometheus | `Run` | 43 | 1 |
 
 Eight of ten original targets appeared in the first 20. FastAPI and Prometheus needed the expanded query to locate them. This was one search check per pinned tree, with a 3.5 GiB per-process address-space limit. It opens an index through `find` and does not establish that a full `learn` can complete within that limit. The release binary had SHA-256 `0e42abb1fd293df8116f0e5199f0583b5248d14fa248e03ae2f63d00ba92382f`.
+
+## Directory ranking
+
+Unscoped search gives a quarter point to the highest-scoring declaration in each direct parent directory whose name matches the query verbatim. Equal scores favor the earlier target ID. This happens before truncation. The bonus depends on case, while ordinary matching remains case-insensitive. Other declarations still compete for places. File-scoped queries skip the bonus.
+
+With the original questions, limits and expected locations unchanged, the [revision 9 field check](FIELD-RESULTS.md#revision-9-under-4-gib) moved FastAPI from rank 31 to 8 and Prometheus from 43 to 16. All ten unscoped targets stayed in the first 20 on each of three repetitions. No project-specific rule or file filter was used.

@@ -2,6 +2,8 @@
 
 This is a separate run from the [hosted three-repeat baseline and scale checks](../../benchmarks/field/results/0b44fe4f/README.md). A pass requires the original definition ID, path and line within the first 20 results at the same rank on every query, plus stable file and symbol counts on re-learning. Each project has one labeled question. An explicit file filter gives the tool extra information and never counts toward this score.
 
+The [revision 9 recheck](#revision-9-under-4-gib) passed all ten original questions under the tighter memory limit. Earlier failures below describe their respective binaries.
+
 ## Baseline with 20 repeats
 
 [Raw samples](field-results.json) · [CLI and runner source](https://github.com/hassanraza-ai/repowalk/tree/038e7e01ff005d02892bfcb1296cdbb3b7f72b04) · Linux x86-64 · Rust 1.101.0 · release profile · version 2.1.0-preview.6
@@ -53,3 +55,33 @@ Seven passed, two missed and one failed. All nine completed projects reported st
 ## Independent comparison
 
 The [hosted revision 8 check](../../benchmarks/field/results/8936418e/README.md) completed all ten indexes under a 10 GiB process limit for Next.js. That project peaked at 4.34 GiB cold and 6.60 GiB warm. The two remaining unqualified misses in that run were FastAPI and Prometheus. Both projects also missed in our 4 GiB recheck. See [the separate lookup check](SEARCH.md#whole-project-lookup-check) for the distinction between search and full analysis.
+
+## Revision 9 under 4 GiB
+
+[Raw observations](field-revision9.json) · [Pinned source](https://github.com/hassanraza-ai/repowalk/tree/cfdd571dcd22eac627a4f84ccfb35cd9c78d53c5) · [Independent hosted measurements](../../benchmarks/field/results/d7599860/README.md)
+
+The same Linux machine and toolchain ran a locked release build on all ten unchanged trees. The CLI had SHA-256 `d901b43efaf46c5e45a38b72e4dde363743788925d56f1e4fb4a625da87aa5fe`. Set the per-process address-space limit in KiB before launching the driver.
+
+```sh
+cargo build --locked --release -p repowalk-cli
+(
+  ulimit -c 0
+  ulimit -v 4194304
+  python3 -I -B benchmarks/field/run.py /path/to/clones --cli ./target/release/repowalk --repeat 3 --progress-json
+)
+```
+
+All ten cold learns completed. Each project retained its file and symbol counts across three warm learns. All 30 unscoped lookups matched the intended declaration in the first 20. File counts, symbol counts and ranks agreed with the [hosted run](https://github.com/hassanraza-ai/repowalk/actions/runs/52910233506). Each peak below is resident memory for learn. Cache size is on disk. Times include CLI startup and filesystem access on a shared machine with concurrent builds.
+
+| Project | Rank | Cold learn ms | Warm learn median ms | Find median ms | Cold peak MiB | Warm peak MiB | Cache MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| repowalk | 2 | 4842.5 | 408.9 | 125.7 | 71.6 | 68.7 | 26.4 |
+| flask | 1 | 819.0 | 90.5 | 21.6 | 23.2 | 20.6 | 6.5 |
+| express | 1 | 565.3 | 105.4 | 28.8 | 28.6 | 24.3 | 7.9 |
+| fastapi | 8 | 5464.0 | 349.5 | 127.1 | 58.3 | 53.3 | 21.8 |
+| ripgrep | 1 | 2492.9 | 206.9 | 129.9 | 44.6 | 30.8 | 11.4 |
+| django | 2 | 51103.7 | 6029.0 | 743.0 | 467.5 | 567.6 | 263.4 |
+| react | 4 | 17572.5 | 2975.3 | 553.2 | 312.5 | 385.4 | 184.2 |
+| next.js | 7 | 173486.9 | 18741.9 | 3507.1 | 2572.9 | 1944.3 | 1634.9 |
+| excalidraw | 1 | 6748.4 | 317.6 | 62.5 | 73.5 | 69.0 | 27.9 |
+| prometheus | 16 | 24536.4 | 1027.6 | 458.3 | 192.6 | 164.6 | 76.1 |

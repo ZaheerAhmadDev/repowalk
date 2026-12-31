@@ -1,11 +1,19 @@
 {
   "id": "UV-SEARCH-DIVERSITY",
   "title": "Reduce crowding by repeated declarations in project search",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · Linux measurements",
-  "description": "Implementation in search.rs complete and released to UV-SEARCH-LATENCY. Preserve the quarter-point best verbatim declaration per parent folder before truncation. No further edits to search.rs here. Full-tree checks under way in the Linux measurement lane.",
+  "description": "Give the best verbatim declaration in each immediate folder a quarter point before truncation. Verify the original unscoped questions without project-specific rules.",
   "artifacts": [
     "crates/core/src/search.rs",
-    "docs/understand-verify/SEARCH.md"
+    "docs/understand-verify/SEARCH.md",
+    "docs/understand-verify/FIELD-RESULTS.md",
+    "docs/understand-verify/field-revision9.json"
+  ],
+  "verification": [
+    "FastAPI ranked eighth and Prometheus sixteenth in all three unscoped repetitions.",
+    "Locked release cfdd571, benchmarks/field/run.py --repeat 3 --progress-json under ulimit -v 4194304 passed all ten unchanged trees.",
+    "Recomputed medians and p95 values and matched every file count, symbol count and rank with hosted d7599860.",
+    "9dc4298 plus independent search tests passed formatting, strict workspace Clippy, CLI smoke and 673 tests with five ignored."
   ]
 }

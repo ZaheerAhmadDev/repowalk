@@ -266,3 +266,8 @@ UV-STUDY-KIT supplies [moderator instructions and offline summaries](study/READM
 ### Search reconciliation
 
 Preserved UV-SEARCH-BATCH bounded selection and UV-SEARCH-DIVERSITY's best exact match per directory. CLI, palette and sidebar use the declaration from the ranker, including same-line duplicates. Sidebar labels expire on index, metrics, sort, query or regex changes. The [comparison](../../benchmarks/search/README.md) matched ordered results and scores for nine queries on 250,000 symbols. The accented query was slower in this sample. See UV-SEARCH-TOPK for the independent full-sort regression test.
+
+### Linux memory and declaration ranking
+
+- UV-SCRIPT-MEMORY verified [revision 9](CACHE-WRITE.md#revision-9-and-warm-reloads) on the minified fixture and all ten pinned projects. Next.js completed cold and warm under the previous 4 GiB failure limit.
+- UV-SEARCH-DIVERSITY verified [directory ranking](SEARCH.md#directory-ranking). All 30 unscoped lookups passed. The [raw observations](field-revision9.json) agree with hosted ranks and index counts.

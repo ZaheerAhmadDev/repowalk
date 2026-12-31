@@ -65,7 +65,8 @@ wc -c "$root/.repowalk/analysis.json"
 | Release CLI | Sites | Snippet bytes | JSON bytes | Peak RSS (KiB) |
 | --- | ---: | ---: | ---: | ---: |
 | Before | 8,000 | 160,000,000 | 160,647,831 | 168,424 |
-| Bounded | 8,000 | 16,429,546 | 17,077,377 | 28,616 |
+| Revision 8 | 8,000 | 16,429,546 | 17,077,377 | 28,616 |
+| Revision 9 | 8,000 | 2,111,592 | 2,759,423 | 14,920 |
 
 The probe compared one release process per version on the same Linux host. The baseline used 34f7d29. The second binary included the warm-cache and preview changes. All 8,000 previews still contained the call. No participant tasks or full-project speedups can be inferred from this synthetic example.
 
@@ -83,3 +84,9 @@ The synthetic fixture was a fresh directory named `study` containing `vars.ts`. 
 | 20,000 | 11.961 | 0.550 | Identical |
 
 The earlier binary already had bounded previews. Each count corresponds to one cold invocation per version on the shared Linux machine, with user CPU time from the change in child-process `ru_utime`. These are individual samples and do not measure interactive latency. The 20,000-declaration files shared SHA-256 `4d2f15c8f4ec106fa07cb9a84666c78647764ab50693640dac7277f8a7d3eaa5`. The focused regression `script_lookup_keeps_scope_order_counts_and_unbound_names` also checks shadowing and a name with no local declaration.
+
+## Revision 9 and warm reloads
+
+[Revision 9](https://github.com/hassanraza-ai/repowalk/commit/856db31) retains complete trimmed JS and TS lines up to 2,048 bytes. For longer lines it stores a 256-byte window around the original column, rounded out to UTF-8 boundaries. A space outside each ellipsis marks an omitted side. The original location remains available. `UseSite::complete_snippet` rejects these partial rows so lineage and trace checks cannot mistake a fragment for the complete source. The learn revision invalidates older stamps.
+
+Analysis files larger than 256 MiB deserialize from a buffered reader. Smaller files retain the slice parser. This avoids holding an additional large input buffer during reload. The [Next.js retest](FIELD-RESULTS.md#revision-9-under-4-gib) completed under the same 4 GiB address-space limit that previously failed. Peak RSS was 2,572.9 MiB cold and 1,944.3 MiB warm.

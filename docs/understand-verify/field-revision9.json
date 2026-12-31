@@ -1,0 +1,540 @@
+{
+  "schema": 1,
+  "system": "Linux",
+  "machine": "x86_64",
+  "cpu_count": 5,
+  "repeat": 3,
+  "cli": "repowalk 2.1.0-preview.6",
+  "projects": [
+    {
+      "repo": "hassanraza-ai/repowalk",
+      "sha": "487ebd13cb11d68a7f53ea58dc403836a284a80b",
+      "path": "crates/gui/src/atlas/mod.rs",
+      "symbol": "go",
+      "line": 89,
+      "snapshot": {
+        "regular_files": 675,
+        "skipped_entries": 0,
+        "bytes": 77038979
+      },
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 4842.481,
+        "p95_ms": 4842.481,
+        "peak_kib": 73312,
+        "times_ms": [
+          4842.481
+        ]
+      },
+      "indexed_files": 536,
+      "indexed_symbols": 3088,
+      "cache_bytes": 27656013,
+      "status": "pass",
+      "stable_counts": true,
+      "top20_ranks": [
+        2,
+        2,
+        2
+      ],
+      "warm_learn": {
+        "samples": 3,
+        "median_ms": 408.906,
+        "p95_ms": 532.153,
+        "peak_kib": 70380,
+        "times_ms": [
+          248.017,
+          408.906,
+          532.153
+        ]
+      },
+      "warm_find": {
+        "samples": 3,
+        "median_ms": 125.658,
+        "p95_ms": 287.627,
+        "peak_kib": 38584,
+        "times_ms": [
+          106.903,
+          125.658,
+          287.627
+        ]
+      }
+    },
+    {
+      "repo": "pallets/flask",
+      "sha": "2c1b30d0503cfb064f1cb252e6614a06915a362a",
+      "path": "src/flask/helpers.py",
+      "symbol": "get_flashed_messages",
+      "line": 352,
+      "snapshot": {
+        "regular_files": 234,
+        "skipped_entries": 0,
+        "bytes": 1756580
+      },
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 819.045,
+        "p95_ms": 819.045,
+        "peak_kib": 23760,
+        "times_ms": [
+          819.045
+        ]
+      },
+      "indexed_files": 229,
+      "indexed_symbols": 1575,
+      "cache_bytes": 6781631,
+      "status": "pass",
+      "stable_counts": true,
+      "top20_ranks": [
+        1,
+        1,
+        1
+      ],
+      "warm_learn": {
+        "samples": 3,
+        "median_ms": 90.527,
+        "p95_ms": 96.186,
+        "peak_kib": 21084,
+        "times_ms": [
+          87.783,
+          90.527,
+          96.186
+        ]
+      },
+      "warm_find": {
+        "samples": 3,
+        "median_ms": 21.606,
+        "p95_ms": 26.847,
+        "peak_kib": 13056,
+        "times_ms": [
+          21.484,
+          21.606,
+          26.847
+        ]
+      }
+    },
+    {
+      "repo": "expressjs/express",
+      "sha": "cd7d4397c398a3f3ecadeaf9ef6ac1377bd414c4",
+      "path": "examples/route-middleware/index.js",
+      "symbol": "andRestrictToSelf",
+      "line": 36,
+      "snapshot": {
+        "regular_files": 225,
+        "skipped_entries": 0,
+        "bytes": 743122
+      },
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 565.294,
+        "p95_ms": 565.294,
+        "peak_kib": 29240,
+        "times_ms": [
+          565.294
+        ]
+      },
+      "indexed_files": 225,
+      "indexed_symbols": 231,
+      "cache_bytes": 8245238,
+      "status": "pass",
+      "stable_counts": true,
+      "top20_ranks": [
+        1,
+        1,
+        1
+      ],
+      "warm_learn": {
+        "samples": 3,
+        "median_ms": 105.432,
+        "p95_ms": 112.929,
+        "peak_kib": 24844,
+        "times_ms": [
+          83.229,
+          105.432,
+          112.929
+        ]
+      },
+      "warm_find": {
+        "samples": 3,
+        "median_ms": 28.772,
+        "p95_ms": 34.555,
+        "peak_kib": 13056,
+        "times_ms": [
+          27.009,
+          28.772,
+          34.555
+        ]
+      }
+    },
+    {
+      "repo": "fastapi/fastapi",
+      "sha": "628c34e0cae200564d191c95d7edea78c88c4b5e",
+      "path": "docs_src/dependencies/tutorial001.py",
+      "symbol": "read_items",
+      "line": 15,
+      "snapshot": {
+        "regular_files": 2466,
+        "skipped_entries": 0,
+        "bytes": 23779717
+      },
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 5463.998,
+        "p95_ms": 5463.998,
+        "peak_kib": 59748,
+        "times_ms": [
+          5463.998
+        ]
+      },
+      "indexed_files": 2297,
+      "indexed_symbols": 4350,
+      "cache_bytes": 22903488,
+      "status": "pass",
+      "stable_counts": true,
+      "top20_ranks": [
+        8,
+        8,
+        8
+      ],
+      "warm_learn": {
+        "samples": 3,
+        "median_ms": 349.542,
+        "p95_ms": 370.953,
+        "peak_kib": 54596,
+        "times_ms": [
+          266.161,
+          349.542,
+          370.953
+        ]
+      },
+      "warm_find": {
+        "samples": 3,
+        "median_ms": 127.073,
+        "p95_ms": 144.269,
+        "peak_kib": 19576,
+        "times_ms": [
+          110.426,
+          127.073,
+          144.269
+        ]
+      }
+    },
+    {
+      "repo": "BurntSushi/ripgrep",
+      "sha": "4649aa9700619f94cf9c66876e9549d83420e16c",
+      "path": "crates/core/main.rs",
+      "symbol": "main",
+      "line": 43,
+      "snapshot": {
+        "regular_files": 212,
+        "skipped_entries": 1,
+        "bytes": 3025946
+      },
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 2492.948,
+        "p95_ms": 2492.948,
+        "peak_kib": 45632,
+        "times_ms": [
+          2492.948
+        ]
+      },
+      "indexed_files": 204,
+      "indexed_symbols": 3632,
+      "cache_bytes": 11991437,
+      "status": "pass",
+      "stable_counts": true,
+      "top20_ranks": [
+        1,
+        1,
+        1
+      ],
+      "warm_learn": {
+        "samples": 3,
+        "median_ms": 206.926,
+        "p95_ms": 267.646,
+        "peak_kib": 31560,
+        "times_ms": [
+          100.58,
+          206.926,
+          267.646
+        ]
+      },
+      "warm_find": {
+        "samples": 3,
+        "median_ms": 129.9,
+        "p95_ms": 214.22,
+        "peak_kib": 15560,
+        "times_ms": [
+          116.984,
+          129.9,
+          214.22
+        ]
+      }
+    },
+    {
+      "repo": "django/django",
+      "sha": "373cb3037fe4e67adbac9ac43340391e859aa957",
+      "path": "django/core/handlers/base.py",
+      "symbol": "get_response",
+      "line": 136,
+      "snapshot": {
+        "regular_files": 6811,
+        "skipped_entries": 4,
+        "bytes": 43940190
+      },
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 51103.702,
+        "p95_ms": 51103.702,
+        "peak_kib": 478720,
+        "times_ms": [
+          51103.702
+        ]
+      },
+      "indexed_files": 5438,
+      "indexed_symbols": 40344,
+      "cache_bytes": 276233478,
+      "status": "pass",
+      "stable_counts": true,
+      "top20_ranks": [
+        2,
+        2,
+        2
+      ],
+      "warm_learn": {
+        "samples": 3,
+        "median_ms": 6029.013,
+        "p95_ms": 6434.72,
+        "peak_kib": 581236,
+        "times_ms": [
+          3826.2,
+          6029.013,
+          6434.72
+        ]
+      },
+      "warm_find": {
+        "samples": 3,
+        "median_ms": 742.992,
+        "p95_ms": 905.828,
+        "peak_kib": 149880,
+        "times_ms": [
+          638.984,
+          742.992,
+          905.828
+        ]
+      }
+    },
+    {
+      "repo": "react/react",
+      "sha": "f1338f8080abd1386454a10bbf93d67bfe37ce85",
+      "path": "packages/react/src/ReactHooks.js",
+      "symbol": "useState",
+      "line": 80,
+      "snapshot": {
+        "regular_files": 2448,
+        "skipped_entries": 0,
+        "bytes": 22758601
+      },
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 17572.516,
+        "p95_ms": 17572.516,
+        "peak_kib": 320032,
+        "times_ms": [
+          17572.516
+        ]
+      },
+      "indexed_files": 2389,
+      "indexed_symbols": 16288,
+      "cache_bytes": 193162465,
+      "status": "pass",
+      "stable_counts": true,
+      "top20_ranks": [
+        4,
+        4,
+        4
+      ],
+      "warm_learn": {
+        "samples": 3,
+        "median_ms": 2975.295,
+        "p95_ms": 3139.634,
+        "peak_kib": 394672,
+        "times_ms": [
+          2935.853,
+          2975.295,
+          3139.634
+        ]
+      },
+      "warm_find": {
+        "samples": 3,
+        "median_ms": 553.231,
+        "p95_ms": 921.958,
+        "peak_kib": 106644,
+        "times_ms": [
+          504.847,
+          553.231,
+          921.958
+        ]
+      }
+    },
+    {
+      "repo": "vercel/next.js",
+      "sha": "774563f2b994ae9686b8ec68b506a6ef3d7c9756",
+      "path": "examples/api-routes/pages/api/people/index.ts",
+      "symbol": "handler",
+      "line": 5,
+      "snapshot": {
+        "regular_files": 16113,
+        "skipped_entries": 4,
+        "bytes": 116762750
+      },
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 173486.861,
+        "p95_ms": 173486.861,
+        "peak_kib": 2634652,
+        "times_ms": [
+          173486.861
+        ]
+      },
+      "indexed_files": 15114,
+      "indexed_symbols": 57938,
+      "cache_bytes": 1714271123,
+      "status": "pass",
+      "stable_counts": true,
+      "top20_ranks": [
+        7,
+        7,
+        7
+      ],
+      "warm_learn": {
+        "samples": 3,
+        "median_ms": 18741.877,
+        "p95_ms": 21776.261,
+        "peak_kib": 1990996,
+        "times_ms": [
+          16965.753,
+          18741.877,
+          21776.261
+        ]
+      },
+      "warm_find": {
+        "samples": 3,
+        "median_ms": 3507.131,
+        "p95_ms": 3668.431,
+        "peak_kib": 546168,
+        "times_ms": [
+          3062.641,
+          3507.131,
+          3668.431
+        ]
+      }
+    },
+    {
+      "repo": "excalidraw/excalidraw",
+      "sha": "0dbd2a39319d41fda37b2945dea0dcbd58d6a564",
+      "path": "src/components/App.tsx",
+      "symbol": "handleCanvasPointerDown",
+      "line": 4593,
+      "snapshot": {
+        "regular_files": 685,
+        "skipped_entries": 0,
+        "bytes": 8841985
+      },
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 6748.378,
+        "p95_ms": 6748.378,
+        "peak_kib": 75280,
+        "times_ms": [
+          6748.378
+        ]
+      },
+      "indexed_files": 641,
+      "indexed_symbols": 2066,
+      "cache_bytes": 29261941,
+      "status": "pass",
+      "stable_counts": true,
+      "top20_ranks": [
+        1,
+        1,
+        1
+      ],
+      "warm_learn": {
+        "samples": 3,
+        "median_ms": 317.567,
+        "p95_ms": 388.968,
+        "peak_kib": 70692,
+        "times_ms": [
+          286.669,
+          317.567,
+          388.968
+        ]
+      },
+      "warm_find": {
+        "samples": 3,
+        "median_ms": 62.45,
+        "p95_ms": 104.189,
+        "peak_kib": 18816,
+        "times_ms": [
+          59.75,
+          62.45,
+          104.189
+        ]
+      }
+    },
+    {
+      "repo": "prometheus/prometheus",
+      "sha": "4c35b9250afefede41c5f5acd76191f90f625898",
+      "path": "web/web.go",
+      "symbol": "Run",
+      "line": 585,
+      "snapshot": {
+        "regular_files": 1250,
+        "skipped_entries": 0,
+        "bytes": 27100295
+      },
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 24536.395,
+        "p95_ms": 24536.395,
+        "peak_kib": 197220,
+        "times_ms": [
+          24536.395
+        ]
+      },
+      "indexed_files": 1225,
+      "indexed_symbols": 8811,
+      "cache_bytes": 79810680,
+      "status": "pass",
+      "stable_counts": true,
+      "top20_ranks": [
+        16,
+        16,
+        16
+      ],
+      "warm_learn": {
+        "samples": 3,
+        "median_ms": 1027.634,
+        "p95_ms": 1759.683,
+        "peak_kib": 168520,
+        "times_ms": [
+          932.241,
+          1027.634,
+          1759.683
+        ]
+      },
+      "warm_find": {
+        "samples": 3,
+        "median_ms": 458.255,
+        "p95_ms": 698.245,
+        "peak_kib": 60376,
+        "times_ms": [
+          407.983,
+          458.255,
+          698.245
+        ]
+      }
+    }
+  ]
+}
