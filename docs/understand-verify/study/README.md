@@ -47,3 +47,9 @@ python3 -B -m unittest test_score
 ```
 
 The scorer prints aggregate counts by build and group. It never writes results. It uses all recorded sessions for each unaided-success percentage. Assisted completions and misses remain in the denominator. First-answer times report both the fraction completing unaided in strictly under three minutes and the median among unaided successes. Return accuracy is pooled over attempted returns. No attempts means unmeasured. Compare both builds only when their participant sets and tasks are comparable. The output describes the observed sample and cannot establish usability for all developers.
+
+## Compare paired sessions
+
+The final section matches anonymous codes across builds and reports unmatched counts. It withholds the comparison for identical revisions or no matches. Incomplete or uneven groups are labeled exploratory even when each build separately contains 15 observations. The planned pairing requires the same 15 people in both builds with five in each group. Confirm comparable tasks and balanced presentation order in the moderator notes before interpreting any difference.
+
+For each task the four counts distinguish unaided success on both builds, the candidate only, the baseline only or neither. An assisted answer is still listed separately in the per-build totals. The timing difference is the median of individual candidate times minus baseline times among participants who succeeded unaided on both. A negative difference means a faster candidate. Never interpret missing pairs as failures or the pairing check as participant consent.
