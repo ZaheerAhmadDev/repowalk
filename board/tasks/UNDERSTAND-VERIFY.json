@@ -20,23 +20,27 @@
     "benchmarks/locations/README.md",
     "docs/understand-verify/verify_acceptance.py",
     "docs/understand-verify/RECHECK.md",
-    "docs/understand-verify/acceptance-linux.json"
+    "docs/understand-verify/acceptance-linux.json",
+    "crates/core/src/learn.rs",
+    "crates/gui/src/search_rows.rs",
+    "docs/howto-guardrails.md"
   ],
   "verification": [
     "cargo fmt --all --check",
     "cargo clippy --workspace --all-targets --locked -- -D warnings",
-    "cargo test --workspace --locked (677 passed and five opt-in tests at b8f4907)",
+    "cargo test --workspace --locked (680 passed, six opt-in tests at the incremental analysis checkpoint)",
     "node --test editors/vscode/*.test.js",
     "python3 -I -B integrations/smoke.py target/debug/repowalk",
     "python -I -B integrations/providers.py target/debug/repowalk",
     "Live Linux VS Code and Xvfb GUI checks. See HANDOFF.md for scope.",
     "python3 -I -B benchmarks/locations/check.py /path/to/clones --cli target/debug/repowalk",
-    "python3 -I -B docs/understand-verify/verify_acceptance.py docs/understand-verify/field-revision9.json docs/understand-verify/acceptance-linux.json"
+    "python3 -I -B docs/understand-verify/verify_acceptance.py docs/understand-verify/field-revision9.json docs/understand-verify/acceptance-linux.json",
+    "cargo test --locked -p repowalk-core --lib rules::tests::self_rule -- --ignored --nocapture (739 files, 0 findings)"
   ],
   "phase": "testing",
   "skill": "sdlc-implement",
   "created": "2026-12-30T13:47:03Z",
-  "updated": "2026-12-31T09:41:20Z",
+  "updated": "2026-12-31T09:46:42Z",
   "external_acceptance": [
     "15-person developer study",
     "Observed usability ranking",

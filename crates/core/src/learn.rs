@@ -271,23 +271,35 @@ pub fn learn_cancellable(
                     .map(|f| f.path.clone()),
             );
         }
-        // An impl in a separate file can emit an inheritance edge whose
-        // endpoints both belong to other files. Its owner is absent from
-        // the frozen shape, so refresh Rust together in that case.
-        if old
-            .type_edges
-            .iter()
-            .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit)
-            // Unanalyzable files are always stale, even on an unchanged tree.
-            // Compare file stamps to distinguish that from an actual edit.
-            && !stamps_match
-        {
-            stale.extend(
-                files
-                    .iter()
-                    .filter(|f| f.lang == "rust")
-                    .map(|f| f.path.clone()),
-            );
+        // Rust emits an Impl edge from the owning file and an Inherit
+        // edge from the type, both on the same line. The latter outlives
+        // a removed impl only if its type file stays cached. Fall back to a
+        // full Rust refresh for any such candidate, including ambiguous pairs.
+        if !stamps_match {
+            use crate::analysis::TypeEdgeKind;
+            let inherited: BTreeSet<_> = old
+                .type_edges
+                .iter()
+                .filter(|edge| edge.kind == TypeEdgeKind::Inherit)
+                .map(|edge| (&edge.from, edge.line))
+                .collect();
+            let invalid = |id: &str| {
+                let file = symbol_file(id);
+                removed(&file) || stale.contains(&file)
+            };
+            if old.type_edges.iter().any(|edge| {
+                edge.kind == TypeEdgeKind::Impl
+                    && inherited.contains(&(&edge.to, edge.line))
+                    && invalid(&edge.from)
+                    && !invalid(&edge.to)
+            }) {
+                stale.extend(
+                    files
+                        .iter()
+                        .filter(|f| f.lang == "rust")
+                        .map(|f| f.path.clone()),
+                );
+            }
         }
     }
     // A file needs re-analysis when it is analyzable and its stamp changed
@@ -716,6 +728,38 @@ mod tests {
         assert!(done.windows(2).all(|w| w[0] <= w[1]), "analyze monotonic");
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn unrelated_edits_reuse_trait_edges_but_deleting_the_impl_drops_them() {
+        use crate::analysis::TypeEdgeKind;
+        let root = temp_root("split-trait");
+        std::fs::write(root.join("a.rs"), "trait Draw {}\nstruct Point;\n").unwrap();
+        std::fs::write(root.join("b.rs"), "impl Draw for Point {}\n").unwrap();
+        std::fs::write(root.join("c.rs"), "fn run() {}\n").unwrap();
+        let (_, first) = learn(&root, &|_| {}).unwrap();
+        assert!(first
+            .type_edges
+            .iter()
+            .any(|e| e.kind == TypeEdgeKind::Inherit));
+        std::fs::write(root.join("notes.md"), "# Notes").unwrap();
+        let (_, docs) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(reanalyzed(&root), 0);
+        assert_eq!(docs.type_edges, first.type_edges);
+        std::fs::write(root.join("c.rs"), "fn run() { let x = 2; }\n").unwrap();
+        let (_, edit) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(reanalyzed(&root), 1);
+        assert_eq!(edit.type_edges, first.type_edges);
+        std::fs::remove_file(root.join("b.rs")).unwrap();
+        let (_, deleted) = learn(&root, &|_| {}).unwrap();
+        assert!(!deleted
+            .type_edges
+            .iter()
+            .any(|e| e.kind == TypeEdgeKind::Inherit));
+        std::fs::remove_dir_all(root.join(".repowalk")).unwrap();
+        let (_, cold) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(deleted, cold);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
