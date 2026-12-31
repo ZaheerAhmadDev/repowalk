@@ -90,6 +90,12 @@ for page in Review Notebook Health Code Explore Overview; do
     key ctrl+t
     capture_demo "$page-alt"
     key ctrl+t
+    if [[ $page == Code ]]; then
+      xdotool mousemove --window "$window" 520 425
+      xdotool click --repeat 6 --delay 100 5
+      sleep 1
+      capture_demo Code-details
+    fi
   fi
 done
 key alt+F4
