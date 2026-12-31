@@ -7,12 +7,24 @@ use std::path::Path;
 
 pub(crate) const DEFAULT_LIMIT: usize = 20;
 
-pub fn run(query: &str, path: &Path, json: bool, limit: usize) -> anyhow::Result<()> {
+pub fn run(
+    query: &str,
+    path: &Path,
+    json: bool,
+    limit: usize,
+    file: Option<&str>,
+) -> anyhow::Result<()> {
     let idx = pipeline::build_index(path, &|_done| {})?;
+    if let Some(path) = file {
+        anyhow::ensure!(
+            idx.files.iter().any(|entry| entry.path == path),
+            "Unknown indexed file {path:?}. Use the repository-relative path shown by find."
+        );
+    }
     let hits = if query.trim().is_empty() {
         Vec::new()
     } else {
-        search::search(&idx, query, limit)
+        search::search_scoped(&idx, query, limit, file)
     };
     if json {
         println!("{}", serde_json::to_string(&hits)?);

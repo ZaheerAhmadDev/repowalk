@@ -161,6 +161,36 @@ fn learn_creates_index_and_analysis_caches() {
 }
 
 #[test]
+fn find_file_selects_symbols_before_limiting_even_for_shared_names() {
+    let repo = temp_repo("find-file");
+    let root = repo.to_str().unwrap();
+    for dir in ["first", "second"] {
+        fs::create_dir_all(repo.join(dir)).unwrap();
+        fs::write(repo.join(dir).join("items.py"), "def read_items(): pass\n").unwrap();
+    }
+    let path = "second/items.py";
+    let args = ["find", "read_items", root, "--file", path, "--limit", "1"];
+    let text = run(&args);
+    assert!(text.starts_with("second/items.py:1"), "{text}");
+    let mut json = args.to_vec();
+    json.push("--json");
+    let hits: Vec<repowalk_core::search::Hit> = serde_json::from_str(&run(&json)).unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].target, "second/items.py:1");
+    assert_eq!(
+        run(&["find", "items.py", root, "--file", path, "--json"]).trim(),
+        "[]"
+    );
+    let bad = Command::new(BIN)
+        .args(["find", "read_items", root, "--file", "items.py"])
+        .output()
+        .unwrap();
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("Unknown indexed file"));
+    fs::remove_dir_all(repo).unwrap();
+}
+
+#[test]
 fn find_limit_applies_to_text_and_json() {
     let repo = temp_repo("find-limit");
     let path = repo.to_str().unwrap();

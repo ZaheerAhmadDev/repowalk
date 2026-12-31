@@ -87,24 +87,35 @@ fn symbol_hit(sym: &Symbol, query: &str, query_lower: &str) -> Option<Hit> {
 /// Top `limit` hits for `query`, sorted score desc (ties broken by target asc).
 /// Empty query returns no hits. Covers symbols AND files, case-insensitive.
 pub fn search(idx: &Index, query: &str, limit: usize) -> Vec<Hit> {
+    search_scoped(idx, query, limit, None)
+}
+
+/// With a file scope, score only that file's symbols. Filtering the global
+/// top hits afterwards would discard equally named declarations in later files.
+pub fn search_scoped(idx: &Index, query: &str, limit: usize, file: Option<&str>) -> Vec<Hit> {
     if query.is_empty() || limit == 0 {
         return Vec::new();
     }
     let query_lower = query.to_lowercase();
     let mut hits: Vec<Hit> = Vec::new();
     for sym in &idx.symbols {
+        if file.is_some_and(|path| path != sym.file) {
+            continue;
+        }
         if let Some(hit) = symbol_hit(sym, query, &query_lower) {
             hits.push(hit);
         }
     }
-    for file in &idx.files {
-        if let Some(score) = score_name(&file.path, query, &query_lower) {
-            hits.push(Hit {
-                target: file.path.clone(),
-                path: file.path.clone(),
-                line: 0,
-                score,
-            });
+    if file.is_none() {
+        for file in &idx.files {
+            if let Some(score) = score_name(&file.path, query, &query_lower) {
+                hits.push(Hit {
+                    target: file.path.clone(),
+                    path: file.path.clone(),
+                    line: 0,
+                    score,
+                });
+            }
         }
     }
     hits.sort_by(|a, b| {

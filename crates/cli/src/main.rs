@@ -94,6 +94,9 @@ pub enum Cmd {
         /// Maximum number of hits (0 returns none).
         #[arg(long, default_value_t = commands::find::DEFAULT_LIMIT)]
         limit: usize,
+        /// Search symbols only in this exact repository-relative indexed path.
+        #[arg(long)]
+        file: Option<String>,
     },
     /// Call flow: A→B trace with hop confidence, or wave report from a source
     Flow {
@@ -316,7 +319,8 @@ fn main() -> anyhow::Result<()> {
             path,
             json,
             limit,
-        } => commands::find::run(&query, &path, json, limit),
+            file,
+        } => commands::find::run(&query, &path, json, limit, file.as_deref()),
         Cmd::Flow {
             a,
             b,
