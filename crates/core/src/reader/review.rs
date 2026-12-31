@@ -38,23 +38,126 @@ fn exception_context(node: tree_sitter::Node) -> Vec<&'static str> {
     labels.reverse();
     labels
 }
-fn capture(path: &str, src: &str) -> Observations {
+// Only match declarations with stable names. A same-named method in a
+// different class or impl must never become the "after" half of a change.
+fn declared_name(n: super::Node, src: &str) -> Option<String> {
+    let id = super::field(n, "name").or_else(|| {
+        let parent = n.parent()?;
+        if !matches!(
+            parent.kind(),
+            "variable_declarator" | "public_field_definition" | "field_definition"
+        ) || super::field(parent, "value") != Some(n)
+        {
+            return None;
+        }
+        super::field(parent, "name")
+    })?;
+    let mut names = vec![super::raw(id, src)];
+    for scope in super::parents(n).skip(1) {
+        let key = match scope.kind() {
+            "impl_item" => "type",
+            "class_definition" | "class_declaration" | "trait_item" | "mod_item" => "name",
+            _ if super::calls::function(scope) => "name",
+            _ => continue,
+        };
+        names.push(super::raw(super::field(scope, key)?, src));
+        if names.len() > 8 {
+            return None;
+        }
+    }
+    if names.iter().any(|s| s.len() > 160) {
+        return None;
+    }
+    names.reverse();
+    Some(names.join("::"))
+}
+
+fn declaration(out: &mut Observations, doc: &Document, n: super::Node, name: &str, src: &str) {
+    let Some(body) = super::field(n, "body") else {
+        return;
+    };
+    let start = n
+        .parent()
+        .filter(|p| p.kind() == "export_statement")
+        .unwrap_or(n)
+        .start_byte();
+    let Some(header) = src.get(start..body.start_byte()).map(str::trim) else {
+        return;
+    };
+    if header.is_empty() || header.len() > 400 {
+        return;
+    }
+    out.entry((name.into(), "Declaration".into(), String::new()))
+        .or_default()
+        .push(Observation {
+            line: doc.line(start),
+            guards: header.into(),
+        });
+    let Some(params) = super::field(n, "parameters") else {
+        return;
+    };
+    for param in super::children(params).take(64) {
+        if !matches!(
+            param.kind(),
+            "default_parameter"
+                | "typed_default_parameter"
+                | "assignment_pattern"
+                | "required_parameter"
+                | "optional_parameter"
+        ) {
+            continue;
+        }
+        let Some(id) = ["name", "left", "pattern"]
+            .into_iter()
+            .find_map(|key| super::field(param, key))
+        else {
+            continue;
+        };
+        let Some(value) = super::field(param, "value").or_else(|| super::field(param, "right"))
+        else {
+            continue;
+        };
+        if id.kind() != "identifier" {
+            continue;
+        }
+        out.entry((
+            name.into(),
+            "Parameter default".into(),
+            super::raw(id, src).into(),
+        ))
+        .or_default()
+        .push(Observation {
+            line: doc.line(value.start_byte()),
+            guards: super::raw(value, src).into(),
+        });
+    }
+}
+
+fn capture(path: &str, src: &str) -> (Observations, bool) {
     let mut out = Observations::new();
     let doc = Document::parse(path, src);
     let Some(tree) = doc.tree.as_ref() else {
-        return out;
+        return (out, false);
     };
     let mut walk = tree.root_node().walk();
     let mut budget = 500;
+    let mut partial = tree.root_node().has_error();
     loop {
         let n = walk.node();
         if super::calls::function(n) {
-            if let Some(name) = super::field(n, "name") {
-                let name = super::raw(name, src);
-                let Report { effects, .. } = doc.report(src, n.start_byte());
+            if let Some(name) = declared_name(n, src) {
+                if budget == 0 {
+                    return (out, true);
+                }
+                budget -= 1;
+                declaration(&mut out, &doc, n, &name, src);
+                let Report {
+                    effects, truncated, ..
+                } = doc.report(src, n.start_byte());
+                partial |= truncated;
                 for site in effects {
                     if budget == 0 {
-                        return out;
+                        return (out, true);
                     }
                     budget -= 1;
                     let Some(node) = doc.node(site.range.start) else {
@@ -88,7 +191,7 @@ fn capture(path: &str, src: &str) -> Observations {
                     } else {
                         guards
                     };
-                    out.entry((name.into(), site.label.into(), text.into()))
+                    out.entry((name.clone(), site.label.into(), text.into()))
                         .or_default()
                         .push(Observation {
                             line: doc.line(site.range.start),
@@ -102,15 +205,15 @@ fn capture(path: &str, src: &str) -> Observations {
         }
         while !walk.goto_next_sibling() {
             if !walk.goto_parent() {
-                return out;
+                return (out, partial);
             }
         }
     }
 }
 
 pub fn compare(path: &str, before: &str, after: &str) -> Vec<Change> {
-    let mut old = capture(path, before);
-    let mut new = capture(path, after);
+    let (mut old, partial_before) = capture(path, before);
+    let (mut new, partial_after) = capture(path, after);
     let mut out = Vec::new();
     for (fun, kind, text) in old
         .keys()
@@ -121,6 +224,13 @@ pub fn compare(path: &str, before: &str, after: &str) -> Vec<Change> {
         let key = (fun.clone(), kind.clone(), text.clone());
         let a = old.remove(&key).unwrap_or_default();
         let b = new.remove(&key).unwrap_or_default();
+        if (a.is_empty() && partial_before) || (b.is_empty() && partial_after) {
+            continue;
+        }
+        // Added and removed declarations already appear in the symbol diff.
+        if kind == "Declaration" && (a.is_empty() || b.is_empty()) {
+            continue;
+        }
         if a.len() > 1
             || b.len() > 1
             || a.first().map(|v| &v.guards) == b.first().map(|v| &v.guards)
@@ -128,15 +238,37 @@ pub fn compare(path: &str, before: &str, after: &str) -> Vec<Change> {
             continue;
         }
         out.push(Change {
-            title: format!("{fun} · {kind} · {text}"),
+            title: if text.is_empty() {
+                format!("{fun} · {kind}")
+            } else {
+                format!("{fun} · {kind} · {text}")
+            },
             before: a.first().map(|v| v.line),
             after: b.first().map(|v| v.line),
             previous: a.first().map_or("Absent".into(), |v| v.guards.clone()),
             current: b.first().map_or("Absent".into(), |v| v.guards.clone()),
         });
     }
+    if partial_before || partial_after {
+        let message = |partial| {
+            if partial {
+                "Parse or scan limit. Inspect the patch."
+            } else {
+                "Within scan limits"
+            }
+            .to_owned()
+        };
+        out.push(Change {
+            title: "Partial static comparison".into(),
+            before: None,
+            after: None,
+            previous: message(partial_before),
+            current: message(partial_after),
+        });
+    }
     out.sort_by_key(|c| {
         (
+            c.before.is_some() || c.after.is_some(),
             c.before.is_none() || c.after.is_none(),
             c.after.or(c.before),
         )
@@ -147,6 +279,39 @@ pub fn compare(path: &str, before: &str, after: &str) -> Vec<Change> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exhausted_scan_cannot_imply_a_removed_call() {
+        let src = "function run(){save();}";
+        let after = format!("{}{}", "function noop(){}\n".repeat(501), src);
+        let rows = compare("a.js", src, &after);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].title, "Partial static comparison");
+    }
+    #[test]
+    fn identifies_defaults_and_keeps_methods_scoped() {
+        for (path, src) in [
+            ("a.py","class A:\n    def load(self, limit: int = 10): return limit\nclass B:\n    def load(self, limit=10): return limit"),
+            ("a.ts","class A { load(limit: number = 10) { return limit; } } class B { load(limit = 10){ return limit; } }"),
+            ("a.js","class A { load(limit = 10) { return limit; } } class B { load(limit = 10){ return limit; } }"),
+        ] {
+            let rows=compare(path,src,&src.replacen("10","20",1));
+            assert!(rows.iter().any(|r|r.title=="A::load · Parameter default · limit" && r.previous=="10" && r.current=="20"),"{path}: {rows:?}");
+            assert!(!rows.iter().any(|r| r.title.contains("B::")));
+        }
+        let rows = compare(
+            "a.ts",
+            "const pay = (n=1) => { if (ok) save(n); };",
+            "const pay = (n=2) => { save(n); };",
+        );
+        assert!(
+            rows.iter().any(|r| r.title.contains("pay · Call · save")),
+            "{rows:?}"
+        );
+        let rows = compare("a.rs", "pub fn read(n: u32) {}", "fn read(n: u64) {}");
+        assert!(rows
+            .iter()
+            .any(|r| r.title == "read · Declaration" && r.previous.starts_with("pub fn")));
+    }
     #[test]
     fn follows_early_return_and_exception_boundaries() {
         for (path, before, after) in [

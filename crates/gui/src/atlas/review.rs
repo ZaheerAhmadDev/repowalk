@@ -686,7 +686,7 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             }
             if !d.effects.is_empty() {
                 egui::CollapsingHeader::new(format!("Review {} effect changes", d.effects.len())).default_open(true).show(ui,|ui|{
-                    ui.weak("Static comparison · up to 500 effects per version. Duplicate statements are omitted. Links open current indexed source.");
+                    ui.weak("Static comparison · up to 500 functions and effects per version. Duplicate statements are omitted. Links open current indexed source.");
                     ScrollArea::vertical().id_salt("review-effects").max_height(188.).show(ui,|ui|{
                         for effect in &d.effects{
                             ui.monospace(&effect.title);

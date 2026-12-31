@@ -12,7 +12,7 @@ See [package checks](PREVIEW6.md) and [field checks](FIELD.md).
 | --- | --- |
 | Publish updated desktop binaries containing Deep Read | Published Preview 6. Verified three packaged CLIs, Linux desktop startup and all six public assets. |
 | Resolve outstanding regressions after the framework upgrade | Headless GUI probes pass. Test the native shell, text rendering, input and accessibility after the framework upgrade. |
-| Implement repeatable real-project benchmarks | All ten isolated definitions matched. Earlier full-project run stopped with four passes and three misses. Separate field and scale work remains open. |
+| Implement repeatable real-project benchmarks | [Release baseline](../../benchmarks/field/results/0b44fe4f/README.md) recorded six passes, three misses and one indexing failure. All 20 scale anchors matched. Verify the newer parser, search and memory changes against the same full projects. |
 | Test main workflows with actual developers | External. Run the consent-based study with five people in each of the three groups. |
 | Identify the most confusing interactions | External. Record hesitation, missed evidence and wrong jumps during the study, then rank by observed impact. |
 | Establish a reliable release pipeline | All eight Preview 6 jobs passed with the updated downloader. The Linux recovery drill rejected a truncated download and restored a working package. |
@@ -41,7 +41,7 @@ See the [desktop and CLI review guide](REVIEW.md).
 | Requirement | Evidence and remaining work |
 | --- | --- |
 | Working-tree and branch comparisons | Working tree, index and Git revisions are selectable. Preserve snapshot identity for every new evidence source. |
-| Behavioral change detection | Changed guards and calls are surfaced. Review distinguishes try, handler, normal completion and finally contexts. Regression tests cover early return and throw. |
+| Behavioral change detection | Review pairs qualified declarations, highlights simple parameter defaults, handles named arrows and marks incomplete scans. Review distinguishes try, handler, normal completion and finally contexts. Regression tests cover early return and throw. |
 | Change impact | CLI `impact --evidence` separates exact and inferred counts along a witness. review-pr --impact includes bounded witnesses and confidence counts in Markdown and JSON. |
 | New dependency identification | Review compares npm, Composer and [simple Python requirements](PYTHON-REVIEW.md). Unsupported Python declarations produce an unknown result. Further manifest formats remain open. |
 | Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Mixed clauses link the first matching finding or label path-only evidence. Conflicts still require review. |

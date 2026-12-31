@@ -208,3 +208,6 @@ After 011f037, the shared branch gained streamed cache writes, file-scoped find,
 
 ### Changed branch outcomes
 Added per-branch LCOV evidence across Code, Review, CLI JSON and Markdown. A coverage.py run confirmed that the guard on line 2 ran but only one of two outcomes was taken, and that line 3 never ran. The real provider test and the filtered coverage and Git comparison tests passed. The UI uses the existing revision and buffer verification.
+
+### Declaration changes and performance follow-up
+Review now pairs declarations and defaults across scoped methods and named arrow functions. Partial comparisons cannot infer removals from an exhausted scan. The baseline field report arrived after the previous checkpoint. Full-project results, the scale probe and the independent search corrections are linked from STATUS.md. The warm-cache change landed at 2be1683. This pass will optimize the remaining reference collection cost separately from artifact loading in crates/core/src/refs.rs.

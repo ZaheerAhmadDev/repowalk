@@ -97,3 +97,9 @@ The script creates two Git commits in a temporary project and runs only its own 
 When the report includes LCOV `BRDA`, **Code → Run** shows branch counts on the verified line. **Review** and `review-pr` count branches only on added lines of the matching revision. Branch identities use the source path, line, block and provider branch ID, including coverage.py labels. Repeated tests count a branch once. A positive count wins over a measured zero, and zero wins over `-` (block never reached). Only combine runs from the same instrumentation.
 
 If `branches` is absent, there are no branch measurements for those additions. The JSON fields `missing_branch_lines` and `omitted_branch_lines` identify up to 100 lines with untaken outcomes and count the rest. An unreported outcome cannot be inferred from line hits. Review the actual guard before deciding which tests to add.
+
+### Read declaration and default changes
+
+Review compares the text of matching function headers and names changed parameter defaults separately for simple Python, JavaScript and TypeScript parameters. It also follows variable-bound arrow functions and qualifies method names by their enclosing class or Rust implementation. Header text can change because of formatting or annotations. This is a lead to check callers, not a compatibility verdict.
+
+Duplicate observations are omitted. A parser error or an exhausted function, effect or syntax scan produces a partial-comparison warning. One-sided observations are suppressed when the missing side was incomplete. Inspect the raw patch for constructs that are outside these checks.
