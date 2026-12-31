@@ -142,7 +142,18 @@ def benchmark(case, clone, exe, repeats):
         counts = re.search(r"Learned (\d+) files · (\d+) symbols", cold["output"])
         if not counts:
             raise ValueError("Unexpected learn output")
-        warm = [sample(exe, "learn", root) for _ in range(repeats)]
+        cache = root / ".repowalk"
+        cold_info = {**case, "snapshot": tree, "cold_learn": summary([cold]),
+                     "indexed_files": int(counts[1]), "indexed_symbols": int(counts[2]),
+                     "cache_bytes": sum(p.stat().st_size for p in cache.rglob("*")
+                                        if p.is_file() and not p.is_symlink())}
+        warm = []
+        for _ in range(repeats):
+            try:
+                warm.append(sample(exe, "learn", root))
+            except (ValueError, OSError, subprocess.SubprocessError) as exc:
+                return {**cold_info, "status": "error", "reason": f"warm learn: {exc}",
+                        "completed_warm_runs": len(warm)}
         queries = [sample(exe, "find", case["symbol"], root, "--json", "--limit", "20")
                    for _ in range(repeats)]
         ranks = [rank(case, json.loads(q["output"])) for q in queries]
@@ -157,9 +168,8 @@ def benchmark(case, clone, exe, repeats):
                 diagnostic = {"expanded_hits": len(hits), "expanded_rank": rank(case, hits)}
             except (ValueError, OSError, subprocess.SubprocessError) as exc:
                 diagnostic = {"expanded_error": str(exc)}
-        return {**case, **diagnostic, "status": "pass" if passed else "miss", "snapshot": tree,
-                "indexed_files": int(counts[1]), "indexed_symbols": int(counts[2]),
-                "stable_counts": stable, "top20_ranks": ranks, "cold_learn": summary([cold]),
+        return {**cold_info, **diagnostic, "status": "pass" if passed else "miss",
+                "stable_counts": stable, "top20_ranks": ranks,
                 "warm_learn": summary(warm), "warm_find": summary(queries)}
 
 
