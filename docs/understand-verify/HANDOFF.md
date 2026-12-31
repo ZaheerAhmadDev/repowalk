@@ -251,3 +251,7 @@ UV-WINDOW-CLOSE intercepts root window close requests when edits are pending. Ke
 ### Rejected coverage records
 
 UV-COVERAGE-COUNTS fixed missing branch counts in review and the desktop label. The local CLI fixture reproduced a false zero and now reports one excluded branch in JSON and Markdown. Three coverage tests, the real CLI smoke test, formatting, strict Clippy and the workspace suite passed (669 passed, 5 ignored).
+
+### Study preparation
+
+UV-STUDY-KIT supplies [moderator instructions and offline summaries](study/README.md). Four synthetic tests passed. The blank template reports no measured outcomes. Study participation and observations are still outstanding.

@@ -1,8 +1,17 @@
 {
-  "id":"UV-STUDY-KIT",
-  "title":"Make the section 21 developer study runnable and scoreable offline",
-  "status":"in_progress",
-  "assignee":"Codex Cloud · Linux measurements",
-  "description":"Reserve docs/understand-verify/study only. Provide a blank input template, explicit scoring procedure and tested offline summaries. Keep participant data out of git. This does not recruit anyone, complete the study or establish real-world acceptance.",
-  "artifacts":["docs/understand-verify/study/README.md"]
+  "id": "UV-STUDY-KIT",
+  "title": "Make the section 21 developer study runnable and scoreable offline",
+  "status": "done",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Reserve docs/understand-verify/study only. Provide a blank input template, explicit scoring procedure and tested offline summaries. Keep participant data out of git. This does not recruit anyone, complete the study or establish real-world acceptance.",
+  "artifacts": [
+    "docs/understand-verify/study/README.md",
+    "docs/understand-verify/study/observations.csv",
+    "docs/understand-verify/study/score.py",
+    "docs/understand-verify/study/test_score.py"
+  ],
+  "verification": [
+    "python3 -B -m unittest test_score (4 tests passed)",
+    "python3 -I -B score.py observations.csv (no observations, no outcomes measured)"
+  ]
 }

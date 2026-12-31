@@ -21,6 +21,8 @@ Keep one active document and history. Code and Summary already share buffers. Th
 
 ## Participant protocol
 
+The [offline study kit](study/README.md) includes moderator prompts, a blank observation template and group-level scoring.
+
 Use five participants per group in section 21. Obtain consent, use disposable copies of public examples, and alternate baseline and candidate order. Ask each person to find the entry point, follow a named value, explain why an operation might be skipped, identify a planted behavior change and return to the original expression. Ask which claims are observed versus inferred. Do not coach during the timed segment. Record anonymous group, task, commit, time to first correct answer, completion time, hints, wrong jumps, unexpected navigation resets and source citation. Count an assisted completion separately. Report numerators and denominators by group alongside the proposed thresholds. No participants have been recruited.
 
 ## Governance discussion
