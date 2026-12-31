@@ -1,0 +1,8 @@
+{
+  "id":"UV-SCRIPT-NAMES",
+  "title":"Preserve typed declaration names at their original source lines",
+  "status":"in_progress",
+  "assignee":"Codex Cloud · Linux measurements",
+  "description":"The pinned React useState query has zero exact hits. Investigate typed declarations in explicitly Flow-marked scripts and generic TypeScript functions. Reserved files are the script analyzer, index pipeline, their cache revision constants and the standalone field report. No changes to pinned questions, field runner, workflows or reader.",
+  "artifacts":["crates/core/src/analyze/ts.rs","crates/core/src/pipeline.rs","crates/core/src/learn.rs","crates/core/src/store.rs"]
+}
