@@ -6,16 +6,16 @@ The next product priorities follow the proposal’s closing recommendation. Impr
 
 ## Phase 0 — Stabilization and real-world validation
 
-See [package checks](PREVIEW5.md) and [field checks](FIELD.md).
+See [package checks](PREVIEW6.md) and [field checks](FIELD.md).
 
 | Requirement | Evidence and remaining work |
 | --- | --- |
-| Publish updated desktop binaries containing Deep Read | Draft archives verified. Rebuild with the patched lockfile, smoke-test each platform and obtain release authorization. |
+| Publish updated desktop binaries containing Deep Read | Published Preview 6. Verified three packaged CLIs, Linux desktop startup and all six public assets. |
 | Resolve outstanding regressions after the framework upgrade | Headless GUI probes pass. Test the native shell, text rendering, input and accessibility after the framework upgrade. |
 | Implement repeatable real-project benchmarks | Four projects have analysis checks and six more have pinned source answers. Run all ten through RepoWalk and measure memory, correctness and latency at the proposed sizes. |
 | Test main workflows with actual developers | External. Run the consent-based study with five people in each of the three groups. |
 | Identify the most confusing interactions | External. Record hesitation, missed evidence and wrong jumps during the study, then rank by observed impact. |
-| Establish a reliable release pipeline | The draft pipeline produced all packages. Exercise the updated downloader during the next authorized build and test recovery. |
+| Establish a reliable release pipeline | All eight Preview 6 jobs passed with the updated downloader. A recovery drill remains. |
 | Review existing feature duplication | The overlap audit identified shared buffers, duplicated labels and reusable evidence sources. Revisit after the next navigation changes. |
 | Establish agreement with the original author about the project's direction | External. Both maintainers must agree on contribution scope, branding, releases and ownership. |
 

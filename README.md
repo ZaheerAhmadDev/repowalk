@@ -50,7 +50,7 @@ flowchart LR
 
 ## Try Deep Read
 
-Take RepoWalk apart with RepoWalk. Build from `main` with [Rust 1.96+](https://rustup.rs/) on a graphical desktop.
+Take RepoWalk apart with RepoWalk. Download [Preview 6](#downloads) or build from source with [Rust 1.96+](https://rustup.rs/) on a graphical desktop.
 
 ```sh
 git clone https://github.com/hassanraza-ai/repowalk.git
@@ -86,13 +86,13 @@ These are headless app timings on a generated file with an existing index. Start
 
 ## Downloads
 
-**[Preview 4](https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.4)** bundles the desktop app, CLI and sample project. **Deep Read is newer than these binaries.** [Build from main](#try-deep-read) to use it.
+**[Preview 6](https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.6)** bundles the desktop app, CLI and sample project. Try **Code → Values** to trace a local variable, or **Review** to compare a patch against its prompt.
 
 | Download | Open after extraction | Verify |
 | --- | --- | --- |
-| [Linux · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz) | `RepoWalk Desktop` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz.sha256) |
-| [Windows · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip) | `RepoWalk Desktop.exe` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip.sha256) |
-| [macOS 12+ · Apple silicon and Intel](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz) | `RepoWalk.app` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz.sha256) |
+| [Linux · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-linux-x86_64.tar.gz) | `RepoWalk Desktop` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-linux-x86_64.tar.gz.sha256) |
+| [Windows · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-windows-x86_64.zip) | `RepoWalk Desktop.exe` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-windows-x86_64.zip.sha256) |
+| [macOS 12+ · Apple silicon and Intel](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-macos-universal.tar.gz) | `RepoWalk.app` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-macos-universal.tar.gz.sha256) |
 
 Extract the whole archive and open the included `sample` folder. Windows may show an unknown publisher warning. The Mac app is ad hoc signed without Apple notarization.
 

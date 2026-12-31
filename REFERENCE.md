@@ -4,19 +4,21 @@
 
 ## Quick start
 
-**[RepoWalk 2.1 Preview 4](https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.4)** includes the desktop app, command line and a small example project. Extract the entire archive, launch the app and choose the included `sample` folder. No Rust installation is required.
+**[RepoWalk 2.1 Preview 6](https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.6)** includes the desktop app, command line and a small example project. Extract the entire archive, launch the app and choose the included `sample` folder. No Rust installation is required.
 
 | Download | Open after extraction | Verify |
 | --- | --- | --- |
-| [Linux · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz) | `RepoWalk Desktop` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz.sha256) |
-| [Windows · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip) | `RepoWalk Desktop.exe` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip.sha256) |
-| [macOS 12+ · Apple silicon and Intel](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz) | `RepoWalk.app` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz.sha256) |
+| [Linux · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-linux-x86_64.tar.gz) | `RepoWalk Desktop` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-linux-x86_64.tar.gz.sha256) |
+| [Windows · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-windows-x86_64.zip) | `RepoWalk Desktop.exe` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-windows-x86_64.zip.sha256) |
+| [macOS 12+ · Apple silicon and Intel](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-macos-universal.tar.gz) | `RepoWalk.app` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-macos-universal.tar.gz.sha256) |
 
-Windows may show an unknown publisher warning. The Mac app is ad hoc signed and has no Apple notarization. Run `repowalk --version` to check for `2.1.0-preview.4`.
+Windows may show an unknown publisher warning. The Mac app is ad hoc signed and has no Apple notarization. Run `repowalk --version` to check for `2.1.0-preview.6`.
 
 **Try it** in **Explore → Graph → Connections**. Search for `a.rs`, follow the import to `b.rs`, then open the source. [Follow the same steps with screenshots](docs/desktop-walkthrough.md).
 
-**New in Preview 4** · Follow callers in Inspector without losing earlier branches. Back and Forward change the selection on the same map. Zoom into Graph to read indexed names.
+**New in Preview 6** · Read a call in Code, trace an argument to its parameter and inspect the inputs of a simple return. [See the checks and limits](docs/understand-verify/PREVIEW6.md).
+
+**Earlier in Preview 4** · Follow callers in Inspector without losing earlier branches. Back and Forward change the selection on the same map. Zoom into Graph to read indexed names.
 
 [![Flask showing ten connected functions after two callers are expanded](docs/assets/spatial/hop2.webp)](docs/spatial-map.md)
 
