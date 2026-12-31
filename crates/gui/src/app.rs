@@ -1467,7 +1467,7 @@ impl App {
                 ui.set_width(width);
                 let edit = egui::TextEdit::singleline(&mut self.palette_query)
                     .hint_text("Search commands, symbols and files or type here:");
-                let resp = ui.add(edit);
+                let resp = ui.add(edit).accessible_name("Command palette");
                 // Ctrl+K used to open a palette you had to CLICK into before
                 // you could type — keyboard-only use was impossible.
                 resp.request_focus();
