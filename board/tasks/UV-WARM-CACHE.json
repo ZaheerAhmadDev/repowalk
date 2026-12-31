@@ -1,0 +1,8 @@
+{
+  "id": "UV-WARM-CACHE",
+  "title": "Avoid rewriting unchanged multi-gigabyte analysis files on warm learn",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "The field run re-publishes analysis.json even when the source and derived graph are unchanged. Reserve crates/core/src/learn.rs only. Require current producer stamps and intact analysis, keep progress and cancellation behavior, and test recovery and edited inputs.",
+  "artifacts": ["crates/core/src/learn.rs", "docs/understand-verify/CACHE-WRITE.md"]
+}
