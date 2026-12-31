@@ -1,0 +1,8 @@
+{
+  "id": "UV-FIND-FILE",
+  "title": "Narrow CLI symbol search to one indexed file",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "272 FastAPI definitions have the identical name read_items. Add find --file using the existing scorer before truncation. Reserve only the Find command in main.rs, commands/find.rs, cli_e2e.rs and core search.rs. Preserve the original unscoped benchmark.",
+  "artifacts": ["crates/core/src/search.rs", "crates/cli/src/main.rs", "crates/cli/src/commands/find.rs", "crates/cli/tests/cli_e2e.rs"]
+}
