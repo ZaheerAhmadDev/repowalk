@@ -158,6 +158,20 @@ impl Reader {
                         ui.weak("Inputs can be transformed. Select a related value to continue.");
                         self.sites(ui,d,src,&self.report.transfers.clone());
                     }
+                    if let Some(state)=self.field_state.take(){
+                        ui.strong(format!("Writes to {} · {}",state.name,state.writes.len()));
+                        ui.weak("Direct writes in this class or impl, in source order. Instances and execution order may differ.");
+                        for write in &state.writes{
+                            ui.label(&write.method);
+                            for guard in &write.guards{ui.weak(format!("{} · {}",guard.label,excerpt(d,src,guard)));}
+                            self.sites(ui,d,src,std::slice::from_ref(&write.site));
+                        }
+                        if state.partial{ui.weak("Partial list · inspection limit reached");}
+                        self.field_state=Some(state);
+                    }else if d.field_name(src,selected.start).is_some() && ui.button("Find writes to this field").clicked(){
+                        self.field_state=d.field_state(src,selected.start);
+                        if self.field_state.is_none(){self.message="Select a direct self or this field in a class or impl.".into();}
+                    }
                     if self.report.lifecycle.len()>1 {
                         ui.collapsing("Object lifecycle",|ui|{
                             ui.weak("Between direct assignments in source order. Branches, aliases and cleanup are uncertain.");
@@ -263,6 +277,9 @@ impl Reader {
         t::section_header(ui, "Call target");
         if let Some(owner) = &call.owner {
             ui.strong(format!("{owner}::{}", call.name));
+            if call.lexical_target.is_some() {
+                ui.weak("Declared in this class. Runtime overrides are possible.");
+            }
         }
         if call.indirect {
             ui.weak("Local callable · its runtime target is unknown.");
@@ -344,7 +361,17 @@ impl Reader {
                         return;
                     };
                     let other = Document::parse(&s.file, &text);
-                    let params = other.parameters(&text, s.start_line, &s.name);
+                    let mut params = other.parameters(&text, s.start_line, &s.name);
+                    if call.lexical_target.is_some() && call.receiver.as_deref() == Some("self") {
+                        if let Some(values) = params
+                            .as_mut()
+                            .filter(|v| v.first().is_some_and(|p| p.name == "self"))
+                        {
+                            values.remove(0);
+                        } else {
+                            params = None;
+                        }
+                    }
                     if let Some(params) = params.filter(|p| {
                         call.positional
                             && p.len() == call.args.len()

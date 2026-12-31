@@ -60,3 +60,9 @@ In **Code → Values**, select a local name and expand **Object lifecycle** when
 ## Follow an indexed read
 
 Choose **Code → Values → Trace indexed value** at a saved identifier use. The file, line, byte column, trimmed snippet and unique indexed variable must match. The reference list works from the index. Python and JS/TS can also show inferred transfers through assignments, arguments, returns and supported storage calls. Follow a transfer and choose **Previous value** to go back. Refresh the index after edits, since a matching line does not establish that other files are unchanged.
+
+## Compare writes across methods
+
+Select a direct self or this field in Values and choose **Find writes to this field**. The result lists assignments and updates in methods of the same Python or JavaScript/TypeScript class or Rust impl block. Follow a source link to inspect a guard. The scan stops at 16,000 syntax nodes or 100 writes. This is a source-level comparison across methods. It cannot establish object identity or execution order.
+
+Direct self and this calls can use a unique sibling declaration in a simple class. A TypeScript implements clause allows that check. Inheritance, union receivers and overload sets cannot establish a unique target by this rule. Check dynamic dispatch separately.

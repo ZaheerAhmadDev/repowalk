@@ -8,6 +8,7 @@ pub struct Call {
     pub name: String,
     pub receiver: Option<String>,
     pub owner: Option<String>,
+    pub lexical_target: Option<(String, usize)>,
     pub span: Range<usize>,
     pub args: Vec<Range<usize>>,
     pub positional: bool,
@@ -33,6 +34,51 @@ pub(super) fn function(n: Node) -> bool {
     )
 }
 
+// Prefer a single direct sibling declaration for self/this. Do not
+// specialize arbitrary typed parameters, overload sets or inherited methods.
+fn sibling(call: Node, src: &str, receiver: &str, method: &str) -> Option<(String, usize)> {
+    let current = parents(call).find(|p| function(*p))?;
+    let body = current.parent()?;
+    let class = body.parent()?;
+    let python = match (receiver, current.kind(), class.kind()) {
+        ("self", "function_definition", "class_definition") => true,
+        ("this", "method_definition", "class_declaration") => false,
+        _ => return None,
+    };
+    if class.has_error()
+        || field(class, "superclasses").is_some()
+        || children(class)
+            .any(|n| n.kind() == "class_heritage" && !raw(n, src).starts_with("implements "))
+    {
+        return None;
+    }
+    let mut methods =
+        children(body).filter(|m| field(*m, "name").is_some_and(|key| raw(key, src) == method));
+    let target = methods.next().filter(|_| methods.next().is_none())?;
+    if target.kind() != current.kind() {
+        return None;
+    }
+    if python {
+        for f in [current, target] {
+            if raw(field(f, "parameters")?.named_child(0)?, src) != "self" {
+                return None;
+            }
+        }
+        let nodes = super::facts::visit(current, 16000);
+        if nodes.len() == 16000
+            || nodes
+                .iter()
+                .any(|n| field(*n, "left").is_some_and(|l| raw(l, src) == "self"))
+        {
+            return None;
+        }
+    }
+    Some((
+        raw(field(class, "name")?, src).into(),
+        target.start_position().row + 1,
+    ))
+}
+
 impl Document {
     pub fn call(&self, src: &str, byte: usize) -> Option<Call> {
         let call = parents(self.node(byte)?)
@@ -49,7 +95,13 @@ impl Document {
             .or_else(|| field(func, "object"))
             .or_else(|| field(func, "path"))
             .map(|n| raw(n, src).to_string());
-        let owner = rust::receiver(call, src, &self.fields);
+        let lexical = receiver
+            .as_deref()
+            .and_then(|r| sibling(call, src, r, raw(name, src)));
+        let lexical_target = lexical.as_ref().map(|(_, line)| (self.path.clone(), *line));
+        let owner = lexical
+            .map(|(class, _)| class)
+            .or_else(|| rust::receiver(call, src, &self.fields));
         // A parameter or local binding called like a function can mask a
         // same-named global. Stop even if the global has matching arity.
         let indirect = func.kind() == "identifier"
@@ -80,6 +132,7 @@ impl Document {
             name: raw(name, src).into(),
             receiver,
             owner,
+            lexical_target,
             span: call.byte_range(),
             args: children(args).map(|n| n.byte_range()).collect(),
             positional,
@@ -216,10 +269,13 @@ impl Call {
             .filter(|s| {
                 matches!(s.kind, SymbolKind::Method | SymbolKind::Function)
                     && s.name == self.name
-                    && self
-                        .owner
-                        .as_ref()
-                        .is_none_or(|owner| s.container.as_ref() == Some(owner))
+                    && match &self.lexical_target {
+                        Some((path, line)) => s.file == *path && s.start_line == *line,
+                        None => self
+                            .owner
+                            .as_ref()
+                            .is_none_or(|owner| s.container.as_ref() == Some(owner)),
+                    }
             })
             .collect()
     }
@@ -237,6 +293,21 @@ impl Call {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sibling_resolution_rejects_unions_overloads_and_decorated_methods() {
+        for (path,src,expected) in [
+            ("a.py","class A:\n    def send(self,x): return x\n    def run(self,x): return self.send(x)",Some("A")),
+            ("a.ts","class A implements Sender {send(x:number){return x} run(x:number){return this.send(x)}}",Some("A")),
+            ("a.ts","class A {send(x:number):number; send(x:string):string; send(x:any){return x} run(){this.send(2)}}",None),
+            ("a.ts","function run(v:A|B){v.send(2)}",None),
+            ("a.py","class A:\n    @staticmethod\n    def send(x): return x\n    def run(self,x): return self.send(x)",None)
+        ]{
+            let doc=Document::parse(path,src);
+            let call=doc.call(src,src.rfind("send").unwrap()).unwrap();
+            assert_eq!(call.owner.as_deref(),expected,"{src}");
+            assert_eq!(call.lexical_target.is_some(),expected.is_some());
+        }
+    }
     #[test]
     fn direct_results_need_one_untransformed_local_binding() {
         for (path, source) in [

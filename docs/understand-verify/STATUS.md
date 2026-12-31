@@ -1,8 +1,8 @@
 # Roadmap evidence and remaining work
 
-This is a coverage map of [section 19](PLAN.md#19-the-roadmap-i-would-actually-follow) through the [Markdown review checkpoint](https://github.com/hassanraza-ai/repowalk/commit/e1fb08ab0a9803bda55b7c2a6f7e02f333ac3a9b). Each row names what can be checked today or what still needs implementation. The [handoff](HANDOFF.md) links verification runs and the [task board](../../board/tasks) tracks ownership. A completed checkpoint can cover only part of a row.
+This ledger follows the 47 requirements in [section 19](PLAN.md#19-the-roadmap-i-would-actually-follow). Each row describes the source branch unless it explicitly refers to a release. [Preview 6](PREVIEW6.md) ships 5779d34. See the [handoff](HANDOFF.md) for the chronological verification record and [board](../../board/tasks) for parallel work.
 
-The next product priorities follow the proposal’s closing recommendation. Improve prompt review, make journey alternatives explicit and trace returned values across calls. Keep the release and study gates visible alongside these changes.
+Automated tests do not substitute for the participant study, native interaction checks or agreement between maintainers.
 
 ## Phase 0 — Stabilization and real-world validation
 
@@ -71,11 +71,11 @@ See [slices and state](SLICES.md) and [existing transfer analysis](../../crates/
 | --- | --- |
 | Program slicing | Local inputs, uses, guards, two-slice comparison and CLI are available. Extend precision for aliases and control dependencies. |
 | Cross-function value tracing | Values can follow a direct argument or inspect the inputs of a simple returned name. Trace uses in caller follows a simple return to subsequent uses of its exact binding and rejects changed buffers. |
-| State transitions | Direct field writes and updates appear in source order. Show transitions and their conditions across methods. |
+| State transitions | Field inspection lists guarded direct writes across methods in the same class or Rust impl. |
 | Object lifecycle inspection | Values links local construction, mutation, passing, return and possible disposal with guards. Aliases and cross-method ownership remain uncertain. |
 | Data lineage | Trace indexed value links exact saved uses to assignment, argument, return and storage evidence. Previous value retains up to 100 hops. |
 | Database structure visualization | Open SQL schema and CLI schema inspect one DDL file. Foreign key navigation includes Back, source lines and unresolved targets. Composite keys and migrations remain unsupported. |
-| Enhanced type resolution | Receiver checks and local definitions support some jumps. Verify overloads, unions and interface implementations against fixtures. |
+| Enhanced type resolution | Receiver checks and local definitions support some jumps. Sibling tests cover TS implements, overloads and union uncertainty, plus Python self and decorated methods. |
 | Optional language-server integration | VS Code offers per-invocation installed providers for definitions, types, references, implementations and overloads in trusted projects. Parser tools remain independent. Live server validation remains. |
 
 ## Phase 5 — Project intelligence and integrations

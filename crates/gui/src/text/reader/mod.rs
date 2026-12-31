@@ -52,6 +52,7 @@ pub struct Reader {
     cached: Option<Arc<Document>>,
     parsing: Option<std::sync::mpsc::Receiver<Document>>,
     report: Report,
+    field_state: Option<repowalk_core::reader::state::State>,
     slice: Option<slice::View>,
     baseline: Option<slice::View>,
     verified: Option<Anchor>,
@@ -109,6 +110,7 @@ impl Reader {
         if self.last != self.position.anchor {
             let byte = self.position.anchor.as_ref().unwrap().range.start;
             self.report = doc.report(src, byte);
+            self.field_state = None;
             let manual = self.position.anchor.as_ref().unwrap().range.clone();
             if !manual.is_empty() {
                 self.report

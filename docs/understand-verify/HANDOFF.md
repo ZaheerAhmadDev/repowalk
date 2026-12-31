@@ -19,12 +19,12 @@ Each UV task has its own [board record](../../board/tasks). The checkboxes above
 
 | Phase | Verified checkpoints | Remaining examples |
 | --- | --- | --- |
-| 0 | [Draft downloads](PREVIEW5.md#independent-download-check), patched source audit, [four pinned field checks](FIELD.md) | Rebuild from patched source, smoke-test rebuilt packages, broaden real-project probes, conduct participant study and agree governance |
-| 1 | Six destinations, depth, [Ctrl+K commands, symbols and paths](#using-the-command-palette) and sidebar visibility | Shared inspector actions, contextual search and onboarding across lenses |
-| 2 | [Review and impact](REVIEW.md), direct package.json dependencies and [revision-matched line hits](REVIEW.md#compare-added-lines-with-recorded-test-hits) | Broaden manifest coverage, improve prompt matching and carry selected evidence into export |
-| 3 | [Feature group corrections and literal journeys](FEATURES.md), Django and Go adapters, [possible sequences](FEATURES.md#read-a-possible-sequence) and [recorded calls](FEATURES.md#compare-recorded-calls) | Branch choices, failure paths and playback across decisions |
-| 4 | [Local slices](SLICES.md), guard context, trace-value CLI, direct member operations, [slice comparison](SLICES.md#compare-two-slices) and [direct argument tracing](SLICES.md#follow-a-value-into-a-function) | Trace return values, inspect lifecycles, schemas, lineage and type evidence |
-| 5 | [Notebook status and file changes](MEMORY.md) | Revision summaries, editor integration, read-only MCP, PR and CI workflows and shared investigations |
+| 0 | [Published Preview 6](PREVIEW6.md), patched dependency audit, native Linux startup and [field checks](FIELD.md) | Review hosted benchmark results, native Windows and Mac interaction, participant research and maintainer agreement |
+| 1 | Six destinations, depth, [contextual Ctrl+K](#using-the-command-palette), shared selection inspector and pin comparison | Native accessibility and onboarding trials |
+| 2 | [Review and impact](REVIEW.md), compound prompt clauses, npm, Composer and Python requirements, PR impact exports and added-line coverage | Provider fixtures and retention of selected evidence across refresh |
+| 3 | [Feature Explorer](FEATURES.md), same-file mounts, grouped handlers, route filtering, branch assumptions, HTTP outcomes and two-run count changes | Dynamic, nested and cross-service registrations need further adapters |
+| 4 | [Local slices](SLICES.md), return uses, lifecycle, lineage, [SQL schema](FEATURES.md#inspect-a-sql-schema) and VS Code language providers | Runtime dispatch and complex aliases remain uncertain |
+| 5 | [Project memory](MEMORY.md), Git activity, [editor](../../editors/vscode/README.md), [ten MCP tools](../../integrations/mcp/README.md), PR and CI reports, guided trails and model scope | Live third-party client checks and cross-platform clipboard validation |
 
 ### Using the command palette
 
@@ -36,7 +36,9 @@ Type `here:` in Ctrl+K to list up to 20 symbols in the open file. Type `here: ru
 
 ## Resume
 
-Check the latest task records and commits before claiming work. Start with the [remaining work](STATUS.md). Extend the first-pass prompt flags into evidence-specific questions, attach guards to route alternatives and connect return inputs to subsequent caller uses. Exercise the new editor and MCP integrations against real projects. Check new claims before editing. The reader can follow direct arguments and simple returned identifiers one call at a time. Keep unknown dispatch and transformed arguments explicit when broadening the analysis. The external release, participant and governance gates remain open. Reuse existing Deep Read, Atlas and Changes analysis. Preserve unsupported and unknown cases. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
+Fetch the shared roadmap branch first. Other agents own field and scale measurements, search ranking and Python manifest support. Reconcile their latest commits before editing. [STATUS.md](STATUS.md) is the implementation ledger. Preview 6 ships 5779d34. Keep that tag fixed. Later features require a source build and are not in the public preview. Website source and the container pin are staged on this branch. Publishing Pages and GHCR from main requires integration into main. There has been no main merge in this pass.
+
+Check the hosted field jobs, exercise remaining revision and provider cases, and validate native workflows. Use only explicit user-authorized model requests. Preserve unknown cases and distinguish observed events from static inference. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
 
 ## Log
 
@@ -161,3 +163,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Feature Explorer has alternate same-file callback grouping and mount line evidence for literal Express and FastAPI prefixes. mount_paths and grouping_is_scoped tests passed.
 
 - Added optional review-pr --impact for JSON and Markdown. impact_markdown and integrations/smoke.py passed, including a two-commit disposable Git project with a test path one inferred hop from a changed module.
+
+- State and receiver analysis added after the 634-test run. Focused state_tracks and sibling_resolution tests passed across Rust, Python and TypeScript. TypeScript implements clauses no longer suppress direct class evidence. Inherited or ambiguous calls remain uncertain. See SLICES.md.
