@@ -1784,7 +1784,10 @@ impl eframe::App for App {
             .show(ui, |ui| {
                 ui.set_min_height(theme::TOOLBAR_HEIGHT - theme::space_4());
                 self.toolbar(ui);
-                if self.index.is_some() && self.workspace.page == Page::Explore {
+                if self.index.is_some()
+                    && self.workspace.page == Page::Explore
+                    && !matches!(self.mode, Mode::Text | Mode::Read)
+                {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = theme::space_1();
                         ui.spacing_mut().button_padding.x = theme::space_2();
