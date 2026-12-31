@@ -73,6 +73,7 @@ for _ in {1..30}; do
   if ! kill -0 "$app" 2>/dev/null; then
     wait "$app"
     echo 'Verified clean native close'
+    timeout 100 /usr/bin/python3 benchmarks/clipboard/dirty-close.py
     exit 0
   fi
   sleep 0.5
