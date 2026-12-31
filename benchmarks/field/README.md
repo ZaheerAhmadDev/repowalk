@@ -53,4 +53,6 @@ Run `python3 -B benchmarks/field/test_scale.py` to verify generator anchors and 
 
 ## Measurements
 
+[Diagnostic rerun at 5d2d4d8c](results/5d2d4d8c/README.md) recorded seven passes, two ranking misses and a Next.js allocation failure. After a top-20 miss, the runner makes one independent search capped at 10,000 hits. Its rank and hit count stay outside the scored timings. Failed commands report elapsed time, peak RSS and exit or signal details without printing raw stderr.
+
 [Hosted measurements at 0b44fe4f](results/0b44fe4f/README.md) cover all four synthetic sizes and nine of ten real projects. Next.js failed during indexing. The report separates search misses from unavailable results. These measurements do not cover GUI frames, editor latency, human studies or newer versions of the pinned projects.
