@@ -2,6 +2,11 @@ name: RepoWalk native palette
 
 on:
   workflow_dispatch:
+    inputs:
+      capture_demo:
+        description: Capture generated demo windows for layout review
+        type: boolean
+        default: false
   push:
     branches: [roadmap/understand-verify]
     paths:
@@ -36,5 +41,5 @@ jobs:
         env:
           PRIVATE_DISPLAY: ${{ runner.environment }}
           WGPU_BACKEND: vulkan
-          CAPTURE_DEMO: 'true'
+          CAPTURE_DEMO: ${{ inputs.capture_demo || false }}
         run: xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash benchmarks/clipboard/native-palette.sh
