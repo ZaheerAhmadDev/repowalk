@@ -19,6 +19,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check runner and build CLI
+        id: build
         run: |
           python3 -B benchmarks/field/test_run.py
           cargo build --locked --release -p repowalk-cli
@@ -53,3 +54,6 @@ jobs:
           lscpu | grep 'Model name'
           python3 -I -B benchmarks/field/run.py "$RUNNER_TEMP/field" \
             --cli target/release/repowalk --repeat 5
+      - name: Probe navigation at four source sizes
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python3 -B benchmarks/field/scale.py --cli target/release/repowalk
