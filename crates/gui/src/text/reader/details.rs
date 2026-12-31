@@ -138,6 +138,14 @@ impl Reader {
                     self.sites(ui,d,src,&effects);
                 }
                 Pane::Values=>{
+                    if let Some(binding)=self.slice.as_ref().and_then(|view|view.binding.as_ref()){
+                        if ui.button("Trace uses in caller").clicked(){
+                            *action=caller_uses(app,binding).unwrap_or_else(||{
+                                self.message="Caller changed or closed. Trace the call again.".into();
+                                Action::None
+                            });
+                        }
+                    }
                     self.slice_controls(ui,d,src);
                     self.calls(ui,app,idx,src,action);
                     if !self.report.transfers.is_empty(){
@@ -345,6 +353,9 @@ impl Reader {
                                 s.file.clone(),
                                 other.line(span.start),
                                 Some(ArgumentJump {
+                                    binding: self.cached.as_ref().and_then(|d| {
+                                        d.result_binding(src, call).map(|r| d.anchor(r))
+                                    }),
                                     parameter: other.anchor(span),
                                     trace: Some((origin, Direction::Inputs, inputs)),
                                 }),
@@ -382,6 +393,7 @@ impl Reader {
                                 s.file.clone(),
                                 other.line(p.span.start),
                                 Some(ArgumentJump {
+                                    binding: None,
                                     parameter: other.anchor(p.span.clone()),
                                     trace: evidence,
                                 }),
@@ -395,4 +407,28 @@ impl Reader {
             });
         }
     }
+}
+
+fn caller_uses(app: &App, binding: &Anchor) -> Option<Action> {
+    let src = app.editor_buffers.get(&binding.path)?;
+    let doc = Document::parse(&binding.path, src);
+    if doc.version != binding.version {
+        return None;
+    }
+    let line = doc.line(binding.range.start);
+    let name = src.get(binding.range.clone())?;
+    let uses = doc.local_slice(src, binding.range.start, Direction::Outputs);
+    Some(Action::Open(
+        binding.path.clone(),
+        line,
+        Some(ArgumentJump {
+            binding: None,
+            parameter: binding.clone(),
+            trace: Some((
+                format!("Direct result → {name} · L{line}"),
+                Direction::Outputs,
+                uses,
+            )),
+        }),
+    ))
 }

@@ -3,6 +3,7 @@ use repowalk_core::reader::slice::{Direction, Slice};
 use std::collections::BTreeSet;
 
 pub(super) struct View {
+    pub(super) binding: Option<Anchor>,
     anchor: Anchor,
     direction: Direction,
     pub(super) evidence: Slice,
@@ -90,6 +91,7 @@ impl Reader {
         }
         self.visible.clone_from(&slice.lines);
         self.slice = Some(View {
+            binding: None,
             anchor: anchor.clone(),
             direction,
             origin,
@@ -185,6 +187,7 @@ mod tests {
         let doc = Document::parse("pay.rs", src);
         let at = src.find("amount").unwrap();
         let jump = ArgumentJump {
+            binding: None,
             parameter: doc.anchor(at..at + 6),
             trace: Some((
                 "checkout".into(),

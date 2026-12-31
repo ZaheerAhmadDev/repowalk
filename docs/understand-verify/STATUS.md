@@ -70,7 +70,7 @@ See [slices and state](SLICES.md) and [existing transfer analysis](../../crates/
 | Requirement | Evidence and remaining work |
 | --- | --- |
 | Program slicing | Local inputs, uses, guards, two-slice comparison and CLI are available. Extend precision for aliases and control dependencies. |
-| Cross-function value tracing | Values can follow a direct argument or inspect the inputs of a simple returned name. Connect the returned expression to subsequent uses in the caller. |
+| Cross-function value tracing | Values can follow a direct argument or inspect the inputs of a simple returned name. Trace uses in caller follows a simple return to subsequent uses of its exact binding and rejects changed buffers. |
 | State transitions | Direct field writes and updates appear in source order. Show transitions and their conditions across methods. |
 | Object lifecycle inspection | Member operations provide evidence. Link construction, mutation, escape and disposal for a single object. |
 | Data lineage | Existing transfer analysis includes transformed inputs and storage. Connect it to the reader with source-backed explanations. |

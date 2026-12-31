@@ -2291,3 +2291,59 @@ fn depth_changes_keep_the_selected_expression() {
     }
     assert!(h.query_by_label_contains("bytes ").is_some());
 }
+
+#[test]
+fn deep_read_traces_return_to_caller_and_rejects_changed_buffer() {
+    use repowalk_core::{model::FileEntry, parse_rust, reader::Document};
+    let mut h = harness();
+    let mut idx = Index::new(".");
+    let caller = "fn checkout(total: usize) { let bill = pay(total); send(bill); }";
+    let target = "fn pay(amount: usize) {\n    let tax = amount * 2;\n    audit();\n    tax\n}";
+    let app = h.state_mut();
+    for (file, text) in [("shop.rs", caller), ("pay.rs", target)] {
+        let (symbols, calls, _) = parse_rust::extract(text, file);
+        idx.symbols.extend(symbols);
+        idx.call_sites.extend(calls);
+        idx.files.push(FileEntry {
+            path: file.into(),
+            lang: "rust".into(),
+            lines: text.lines().count(),
+            mtime: 0,
+            is_entrypoint: false,
+        });
+        app.editor_buffers.insert(file.into(), text.into());
+    }
+    app.index = Some(Arc::new(idx));
+    app.show_sidebar = false;
+    app.select(Selection::File("shop.rs".into()));
+    let at = caller.rfind("total").unwrap();
+    let origin = Document::parse("shop.rs", caller).anchor(at..at);
+    app.reader.position.anchor = Some(origin.clone());
+    app.reader.position.line = 1;
+    h.run_steps(3);
+    h.get_by_label("Values").click_accesskit();
+    h.run_steps(3);
+
+    h.get_by_label("Trace return inputs").click_accesskit();
+    h.run_steps(4);
+    let target_pos = h.state().reader.position.anchor.clone().unwrap();
+    assert_eq!(target_pos.path, "pay.rs");
+    h.state_mut()
+        .editor_buffers
+        .insert("shop.rs".into(), format!("// changed\n{caller}"));
+    h.get_by_label("Trace uses in caller").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("Caller changed").is_some());
+    h.state_mut()
+        .editor_buffers
+        .insert("shop.rs".into(), caller.into());
+    h.get_by_label("Trace uses in caller").click_accesskit();
+    h.run_steps(4);
+    let pos = h.state().reader.position.anchor.as_ref().unwrap();
+    assert_eq!(pos.path, "shop.rs");
+    assert_eq!(pos.range.start, caller.find("bill").unwrap());
+    assert!(h.query_by_label_contains("Direct result").is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(4);
+    assert_eq!(h.state().reader.position.anchor, Some(target_pos));
+}

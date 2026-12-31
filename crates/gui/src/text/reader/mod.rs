@@ -263,12 +263,14 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         reader.restore = false;
         reader.line(&d, src, line);
     }
+    let mut binding = None;
     let mut trace = None;
     if let Some(stop) = reader.resume.take() {
         reader.pending = None;
         stop.restore(&mut reader, &d, src);
         app.jump_line = None;
     } else if let Some(jump) = reader.pending.take() {
+        binding = jump.binding.clone();
         trace = reader.follow_argument(&d, jump);
         app.jump_line = None;
     } else if let Some(line) = app.jump_line.take() {
@@ -277,6 +279,9 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     reader.prepare(&d, src);
     if let Some((origin, direction, evidence)) = trace {
         reader.apply_slice(direction, evidence, Some(origin));
+        if let Some(view) = reader.slice.as_mut() {
+            view.binding = binding;
+        }
     }
     let before = reader.position.anchor.clone();
     let mut action = Action::None;
@@ -345,6 +350,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
 }
 /// A target byte is meaningful only in the exact buffer used to pair the call.
 struct ArgumentJump {
+    binding: Option<Anchor>,
     parameter: Anchor,
     trace: Option<(String, Direction, repowalk_core::reader::slice::Slice)>,
 }

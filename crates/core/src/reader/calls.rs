@@ -241,7 +241,10 @@ mod tests {
     fn direct_results_need_one_untransformed_local_binding() {
         for (path, source) in [
             ("a.rs", "fn f() { let bill = price(x); send(bill); }"),
-            ("a.js", "function f() { const bill = price(x); send(bill); }"),
+            (
+                "a.js",
+                "function f() { const bill = price(x); send(bill); }",
+            ),
             ("a.py", "def f():\n    bill = price(x)\n    send(bill)"),
         ] {
             let doc = Document::parse(path, source);

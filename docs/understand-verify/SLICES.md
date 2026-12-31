@@ -51,4 +51,4 @@ Each trace crosses one boundary. Repeat at the next call to continue. Only plain
 
 Select a direct call in **Values** and choose **Trace return inputs**. For a unique compatible definition ending in a simple return such as `return total`, Code selects the final name and shows its local inputs. A final bare identifier in a Rust function also qualifies. Use **Back** to return to the caller.
 
-This follows one possible source relationship. Multiple explicit returns, computed expressions and unresolved calls need manual inspection. Exceptions, implicit exits and runtime dispatch may change the result. The trace does not propagate through later uses in the caller.
+This follows one possible source relationship. Multiple explicit returns, computed expressions and unresolved calls need manual inspection. Exceptions, implicit exits and runtime dispatch may change the result. For a simple direct assignment like `let bill = pay(total);`, choose **Trace uses in caller** to inspect later reads of `bill`. Back returns to the return expression. A changed or closed caller requires a fresh trace. Destructuring, wrappers and computed assignments are excluded.

@@ -1,7 +1,7 @@
 {
   "id": "UV-RETURN-USES",
   "title": "Trace a returned value to its direct caller binding",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud",
   "description": "From the input slice of a simple return, open uses of its exact direct binding in the caller. Recheck both documents and reject transformed expressions and destructuring.",
   "artifacts": [
@@ -11,5 +11,8 @@
     "crates/gui/src/text/reader/details.rs",
     "crates/gui/src/shell_probe.rs"
   ],
-  "verification": []
+  "verification": [
+    "cargo test --locked -p repowalk-gui deep_read_traces_return",
+    "cargo test --workspace --locked"
+  ]
 }
