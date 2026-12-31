@@ -65,3 +65,16 @@ done
 The earlier million-line diagnostic spent 399.3 ms at p95 for jumps and 398.4 ms at p95 for previews. At five million lines the earlier diagnostic took 4,860.9 ms at p95 for jumps and 4,099.0 ms for previews after a fresh index. The million-line result prompted the file list change. The new tree caches file grouping per index and lays out only the visible file names with a one-row margin. The regression test uses a real wheel event and clicks the final name in a 250-file tree. These runs used different levels of concurrent load, so they cannot establish an isolated speedup.
 
 A second unoptimized run at 1bd726b measured 54.9 and 58.8 ms p95 for 10k and 100k jumps. Both exceeded 50 ms again. The older five-million-line diagnostic was still using the machine.
+
+## Optimized desktop recheck
+
+The same Linux machine ran the locked release-profile test executable built with Rust 1.96.0. The build spanned the [restart change](https://github.com/hassanraza-ai/repowalk/commit/36a332952bba65b7ed647916d722a8cad4842036). Both new restart tests were present. Core compilation began before the subsequent search change. Follow the [release instructions](DESKTOP-SCALE.md#reproduce-on-linux) on a fixed checkout to compare. Each row used a fresh fixture, five opens, 100 checked jumps and 100 exact previews. Peak memory includes indexing.
+
+| Lines | Index s | Open median ms | Slowest open ms | Jump p95 ms | Peek p95 ms | Peak KiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 0.184 | 10.21 | 118.11 | 7.44 | 4.51 | 27,120 |
+| 100,000 | 0.613 | 25.15 | 176.78 | 4.25 | 4.75 | 36,348 |
+| 1,000,000 | 7.151 | 13.86 | 27.49 | 7.37 | 20.95 | 183,520 |
+| 5,000,000 | 27.858 | 30.14 | 55.31 | 4.80 | 33.74 | 871,964 |
+
+Warm jumps and previews stayed inside the proposed budgets at p95. The first two sizes each had at least one open beyond 100 ms. A separate serial run of the [restart probes](../../crates/gui/src/session_resume_probe.rs) restored Modules in 51.6 ms and the active code selection in 37.6 ms. These are single observations using the small sample project and in-memory eframe storage. The clock includes background indexing and one extra frame after the index appears. It excludes OS process startup, window management and GPU presentation.

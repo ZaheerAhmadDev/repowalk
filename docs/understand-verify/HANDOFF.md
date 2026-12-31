@@ -337,3 +337,16 @@ UV-DESKTOP-SCALE ran [all four project sizes](DESKTOP-SCALE.md) at 603ceec and 0
 ### Search timing follow-up
 
 UV-SEARCH-PATHS discarded a previous-path cache after mixed results. [Stateless ASCII checks](SEARCH.md#ascii-prefix-and-path-scoring) preserved the ordered hits. The broad `normalize` query moved from 74.62 to 55.65 ms median and from 213.47 to 131.82 ms p95 on a shared host. The two broad queries still exceeded 100 ms at p95. At 6138050, formatting, strict workspace Clippy, CLI smoke and 686 workspace tests passed. Six tests were opt-in. Both indexed Code profiles were exercised separately on the pinned desktop builds.
+
+### Integrated verification on 31 December
+
+At 68de249 all 77 UV task records were done. [CI at 6138050](https://github.com/hassanraza-ai/repowalk/actions/runs/52944991346) passed on the combined source. The two subsequent commits added measurements and records. The local locked workspace reported 686 tests passed and six opt-in tests excluded from that count. Formatting, strict Clippy and a separate self-rule check passed with zero findings across 745 files. Five editor tests, 24 Python tests, CLI smoke, the language provider checks, ten body-line locations and all nine ordered search comparisons passed.
+
+The [audit](verify_acceptance.py) recomputes the external share and checks phase totals. It rejected a deliberately overstated Phase 0 in a memory-only test. Run it with the three report paths below to verify 260 ranks and the timing summaries. Keep human validation separate from engineering task status. The three items under [external acceptance](#external-acceptance) remain open. The branch has newer source than Preview 6.
+
+```sh
+cd docs/understand-verify
+python3 -I -B verify_acceptance.py field-revision9.json acceptance-linux.json field-repeat.json
+```
+
+The [optimized desktop recheck](RECHECK.md#optimized-desktop-recheck) independently verified 400 jumps and 400 previews. The five-million-line fixture recorded p95 of 4.80 ms and 33.74 ms respectively. Some smaller fixture opens still exceeded 100 ms. Broader search latency, cold opens and native user trials remain important when evaluating release readiness.

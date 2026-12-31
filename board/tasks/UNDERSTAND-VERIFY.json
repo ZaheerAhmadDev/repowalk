@@ -1,9 +1,9 @@
 {
   "id": "UNDERSTAND-VERIFY",
   "title": "Understand any codebase. Follow any behavior. Verify any change.",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex",
-  "description": "Reconcile section 19 evidence and independent shared checks. After UV-CODE-CHROME closed at f700b66, verify restart continuity for a clean source range and the active diagram. Leave shell_probe.rs and the scale harness to UV-DESKTOP-SCALE.",
+  "description": "Source integration and verification complete through 68de249. All 77 UV subtasks reconciled. Of 47 proposal rows, 44 have evidence and 3 need external acceptance. Performance limits, tests and the remaining study and ownership decisions are in the handoff. Preview 6 is a separate earlier build.",
   "artifacts": [
     "docs/understand-verify/PLAN.md",
     "docs/understand-verify/HANDOFF.md",
@@ -35,19 +35,23 @@
   "verification": [
     "cargo fmt --all --check",
     "cargo clippy --workspace --all-targets --locked -- -D warnings",
-    "cargo test --workspace --locked (680 passed, six opt-in tests at the incremental analysis checkpoint)",
+    "cargo test --workspace --locked (686 passed, six opt-in tests excluded at 6138050)",
     "node --test editors/vscode/*.test.js",
     "python3 -I -B integrations/smoke.py target/debug/repowalk",
     "python -I -B integrations/providers.py target/debug/repowalk",
     "Live Linux VS Code and Xvfb GUI checks. See HANDOFF.md for scope.",
     "python3 -I -B benchmarks/locations/check.py /path/to/clones --cli target/debug/repowalk",
-    "python3 -I -B docs/understand-verify/verify_acceptance.py docs/understand-verify/field-revision9.json docs/understand-verify/acceptance-linux.json",
-    "cargo test --locked -p repowalk-core --lib rules::tests::self_rule -- --ignored --nocapture (739 files, 0 findings)"
+    "python3 -I -B docs/understand-verify/verify_acceptance.py docs/understand-verify/field-revision9.json docs/understand-verify/acceptance-linux.json docs/understand-verify/field-repeat.json",
+    "cargo test --locked -p repowalk-core --lib rules::tests::self_rule -- --ignored --nocapture (745 files, 0 findings)",
+    "python3 -B benchmarks/search/run.py (nine ordered comparisons)",
+    "cargo test --release -p repowalk-gui --locked session_resume_probe -- --test-threads=1 --nocapture (two passed)",
+    "benchmarks/field/desktop.py at all four sizes in debug and release profiles, see RECHECK.md",
+    "https://github.com/hassanraza-ai/repowalk/actions/runs/52944991346"
   ],
   "phase": "testing",
   "skill": "sdlc-implement",
   "created": "2026-12-30T13:47:03Z",
-  "updated": "2026-12-31T10:02:37Z",
+  "updated": "2026-12-31T10:10:25Z",
   "external_acceptance": [
     "15-person developer study",
     "Observed usability ranking",
