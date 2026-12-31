@@ -21,10 +21,10 @@ Each UV task has its own [board record](../../board/tasks). The checkboxes above
 | --- | --- | --- |
 | 0 | [Published Preview 6](PREVIEW6.md), patched dependency audit, native Linux startup and [field checks](FIELD.md) | Review hosted benchmark results, native Windows and Mac interaction, participant research and maintainer agreement |
 | 1 | Six destinations, depth, [contextual Ctrl+K](#using-the-command-palette), shared selection inspector and pin comparison | Native accessibility and onboarding trials |
-| 2 | [Review and impact](REVIEW.md), compound prompt clauses, npm, Composer and Python requirements, PR impact exports and added-line coverage | Provider fixtures and retention of selected evidence across refresh |
+| 2 | [Review and impact](REVIEW.md), compound prompt clauses, npm, Composer and Python requirements, PR impact exports and added-line coverage | Additional manifest and CI formats |
 | 3 | [Feature Explorer](FEATURES.md), same-file mounts, grouped handlers, route filtering, branch assumptions, HTTP outcomes and two-run count changes | Dynamic, nested and cross-service registrations need further adapters |
 | 4 | [Local slices](SLICES.md), return uses, lifecycle, lineage, [SQL schema](FEATURES.md#inspect-a-sql-schema) and VS Code language providers | Runtime dispatch and complex aliases remain uncertain |
-| 5 | [Project memory](MEMORY.md), Git activity, [editor](../../editors/vscode/README.md), [ten MCP tools](../../integrations/mcp/README.md), PR and CI reports, guided trails and model scope | Live third-party client checks and cross-platform clipboard validation |
+| 5 | [Project memory](MEMORY.md), Git activity, [editor](../../editors/vscode/README.md), [ten MCP tools](../../integrations/mcp/README.md), PR and CI reports, guided trails and model scope | Live VS Code host and cross-platform clipboard validation |
 
 ### Using the command palette
 
@@ -170,3 +170,6 @@ Check the hosted field jobs, exercise remaining revision and provider cases, and
 
 ### Local value replacement
 The slice now stops at a plain reassignment directly in the function body, in either direction. Guarded or self-referential replacements keep alternative inputs. The focused reader slice suite passes including the alias regression. This is a syntax check and cannot establish runtime object identity.
+
+### Independent providers
+The [provider check](REVIEW.md#reproduce-the-provider-checks) passed with coverage.py 7.18.1 and the Python MCP SDK 2.4.1 using a disposable repository and the built CLI. The current Linux UI also opened the Atlas source at line 93 under Xvfb with a selected token, call target and source controls visible.

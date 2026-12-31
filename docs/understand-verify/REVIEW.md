@@ -80,3 +80,14 @@ Choose **Review → Import PR** and select a local GitHub pull request or pull r
 ## Include static impact in a PR export
 
 Use `repowalk review-pr event.json --impact --format markdown` or choose JSON. The optional analysis parses the two local revision trees. It reports affected test and entry-point paths, unresolved link counts, and up to 50 witness paths of 12 links each. Each link separates exact and inferred evidence. A zero-hop result identifies a directly changed file. Missing or inferred relationships can hide downstream behavior.
+
+### Reproduce the provider checks
+
+Use a disposable Python environment with coverage 7.18.1 and mcp 2.4.1. These dependencies are only needed for this optional integration test. From the repository root run the following commands.
+
+```sh
+cargo build --locked -p repowalk-cli
+python -I -B integrations/providers.py target/debug/repowalk
+```
+
+The script creates two Git commits in a temporary project and runs only its own generated example under coverage.py with branch collection enabled. It checks that the LCOV import reports two added lines hit and the unvisited return on line 3 in JSON and Markdown. RepoWalk reads line records only. Line hits do not establish full branch coverage. The same test connects an MCP SDK client over stdio, lists ten tools and verifies the fee definition against the index.

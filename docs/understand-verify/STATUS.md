@@ -46,7 +46,7 @@ See the [desktop and CLI review guide](REVIEW.md).
 | New dependency identification | Review compares npm, Composer and [simple Python requirements](PYTHON-REVIEW.md). Unsupported Python declarations produce an unknown result. Further manifest formats remain open. |
 | Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Mixed clauses link the first matching finding or label path-only evidence. Conflicts still require review. |
 | Visual before-and-after comparisons | Before and after source and project maps are available. Refresh keeps uniquely matching paths, renames and unchanged hunk bodies. Ambiguity resets the hunk. |
-| Exportable review reports | PR Markdown and JSON include per-file added-line counts, up to 100 zero-hit locations, source links and evidence limits. Verify on representative provider reports. |
+| Exportable review reports | PR Markdown and JSON include per-file added-line counts, up to 100 zero-hit locations, source links and evidence limits. Verified JSON and Markdown against coverage.py LCOV. |
 
 ## Phase 3 — Feature and execution understanding
 
@@ -87,8 +87,8 @@ See [Notebook](MEMORY.md), [local history](../../crates/gui/src/atlas/review.rs)
 | Project Memory | Notebook flags explicit decisions and explanations on changed or missing files. Verify stale evidence handling with users. |
 | Git history intelligence | Review follows the selected Code line at a matching HEAD buffer. History and Today rank frequent paths by touches and churn and show co-changes and author concentration. |
 | VS Code extension | [Local extension](../../editors/vscode/README.md) opens indexed lines, traces selected identifiers and shows local reports. Copied Notebook stops can reopen a selected range. Explain Selected Code supports multiline ranges. Verify in a live host. |
-| Read-only MCP server | [Snapshot server](../../integrations/mcp/README.md) serves all ten tools. A local stdio test uses an actual index and value export. Feature lookup uses paths and names. Check third-party clients. |
+| Read-only MCP server | [Snapshot server](../../integrations/mcp/README.md) serves all ten tools. A local stdio test uses an actual index and value export. Feature lookup uses paths and names. Python MCP SDK 2.4.1 verified initialization, ten tools and definition lookup. |
 | GitHub pull request import | CLI `review-pr` reads endpoint metadata offline and exports exact blob links. Desktop Import PR accepts a local GitHub event or PR file through the same parser. |
-| CI reports | Desktop reads selected LCOV records. CLI `review-pr` accepts revision-matched test totals and LCOV. Verify provider-specific formats. |
+| CI reports | Desktop reads selected LCOV records. CLI `review-pr` accepts revision-matched test totals and LCOV. Verified coverage.py 7.18.1 LCOV line records including a zero-hit return. |
 | Shareable guided investigations | Notebook exchanges ordered, note-free anchors. Checks include version, indexed path and UTF-8 boundaries. Verify cross-platform clipboard behavior. |
 | Improved optional model integration | Model controls include prompt review and citation checks. Ask about selection distinguishes locations, selected source only and related evidence. Offline workflows remain independent. |
