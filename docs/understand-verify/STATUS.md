@@ -11,8 +11,8 @@ See [package checks](PREVIEW6.md) and [field checks](FIELD.md).
 | Requirement | Evidence and remaining work |
 | --- | --- |
 | Publish updated desktop binaries containing Deep Read | Published Preview 6. Verified three packaged CLIs, Linux desktop startup and all six public assets. |
-| Resolve outstanding regressions after the framework upgrade | Headless GUI probes pass. Test the native shell, text rendering, input and accessibility after the framework upgrade. |
-| Implement repeatable real-project benchmarks | [Hosted revision 8](../../benchmarks/field/results/8936418e/README.md) indexed all ten projects. Two unscoped search misses remain. [Separate Linux measurements](FIELD-RESULTS.md) include 20 repeats and a Next.js allocation failure under 4 GiB. All 20 scale anchors matched. |
+| Resolve outstanding regressions after the framework upgrade | [Native desktop probes](../../benchmarks/clipboard/README.md) passed on Windows, macOS and Linux. Linux verified OS keystrokes and AT-SPI text. Windows and macOS used egui events. Visual inspection and screen-reader use remain open. |
+| Implement repeatable real-project benchmarks | [Hosted checks](../../benchmarks/field/results/afff7c96/README.md) indexed all ten projects and found all ten unqualified definitions in the first 20. Next.js used a 10 GiB address-space cap. [Separate Linux measurements](FIELD-RESULTS.md) include 20 repeats and a Next.js allocation failure under 4 GiB. All 20 scale anchors matched. |
 | Test main workflows with actual developers | External. Run the [consent-based study](study/README.md) with five people in each of the three groups. |
 | Identify the most confusing interactions | External. Record hesitation, missed evidence and wrong jumps during the study, then rank by observed impact. |
 | Establish a reliable release pipeline | All eight Preview 6 jobs passed with the updated downloader. The Linux recovery drill rejected a truncated download and restored a working package. |
@@ -25,12 +25,12 @@ See the [shell probes](../../crates/gui/src/shell_probe.rs) and [palette guide](
 
 | Requirement | Evidence and remaining work |
 | --- | --- |
-| Six-destination navigation | Toolbar and palette expose the six destinations. All six opened by mouse in a loaded project at 760×480. Native assistive technology remains untested. |
-| Shared selection and navigation state | Probes cover ten reading stops, dirty buffers and branching history. All 30 ordered destination pairs preserved a dirty document and line in the headless probe. Root window close requests prompt for unsaved documents. Verify OS close behavior, native keyboard and focus. |
+| Six-destination navigation | Toolbar and palette expose the six destinations. All six opened by mouse in a loaded project at 760×480. Linux AT-SPI verified palette focus and text. Assess destination announcements with screen-reader users. |
+| Shared selection and navigation state | Probes cover ten reading stops, dirty buffers and branching history. All 30 ordered destination pairs preserved a dirty document and line in the headless probe. Root window close requests prompt for unsaved documents. Linux verified keyboard focus and clean Alt+F4. Check unsaved changes during native close. |
 | Universal inspector | Inspect current selection opens over all six destinations with pin comparison, local explanation, references, source and Atlas jumps. |
 | Consistent visual design system | The shell uses shared theme tokens. Audit density, focus and contrast across panels on native displays. |
 | Progressive technical depth | Depth changes retain the selected expression. Review and journeys adapt plain guidance and technical evidence. |
-| Unified search and command palette | Ctrl+K opens commands, files and symbols. `here:` scopes symbol results to the open file. [Whole-name scoring and CLI file scoping](SEARCH.md) address two full-tree misses. Measure latency on large indexes. |
+| Unified search and command palette | Ctrl+K opens commands, files and symbols. `here:` scopes symbol results to the open file. [Whole-name scoring and CLI file scoping](SEARCH.md) address two full-tree misses. [500,000-symbol measurements](../../benchmarks/field/results/afff7c96/README.md) include scoped and global queries. |
 | Better onboarding | Starting questions and project entry points are available. Measure first successful investigations without coaching. |
 | Remove redundant interface elements | Navigation labels are consolidated. Compare overlapping graph, flow and inspector actions before removing controls. |
 
@@ -74,7 +74,7 @@ See [slices and state](SLICES.md) and [existing transfer analysis](../../crates/
 | State transitions | Field inspection lists guarded direct writes across methods in the same class or Rust impl. |
 | Object lifecycle inspection | Values links local construction, mutation, passing, return and possible disposal with guards. Aliases and cross-method ownership remain uncertain. |
 | Data lineage | Trace indexed value links exact saved uses to assignment, argument, return and storage evidence. Previous value retains up to 100 hops. |
-| Database structure visualization | Open SQL schema and CLI schema inspect one DDL file. Foreign key navigation includes Back, source lines and unresolved targets. Composite keys and migrations remain unsupported. |
+| Database structure visualization | Open SQL schema and CLI schema inspect one DDL file. Foreign key navigation includes Back, source lines and unresolved targets. [Composite foreign keys](FEATURES.md#inspect-a-sql-schema) preserve column order. Migration replay remains unsupported. |
 | Enhanced type resolution | Receiver checks and local definitions support some jumps. Sibling tests cover TS implements, overloads and union uncertainty, plus Python self and decorated methods. |
 | Optional language-server integration | VS Code offers per-invocation installed providers for definitions, types, references, implementations and overloads in trusted projects. Parser tools remain independent. Verified the bundled TypeScript definition provider in VS Code 1.151.1 on Linux. |
 
@@ -90,5 +90,5 @@ See [Notebook](MEMORY.md), [local history](../../crates/gui/src/atlas/review.rs)
 | Read-only MCP server | [Snapshot server](../../integrations/mcp/README.md) serves all ten tools. A local stdio test uses an actual index and value export. Feature lookup uses paths and names. Python MCP SDK 2.4.1 verified initialization, ten tools and definition lookup. |
 | GitHub pull request import | CLI `review-pr` reads endpoint metadata offline and exports exact blob links. Desktop Import PR accepts a local GitHub event or PR file through the same parser. |
 | CI reports | Desktop reads selected LCOV records. CLI `review-pr` accepts revision-matched test totals and LCOV. Branch records are counted separately from line hits. Excluded lines and branches both count as unmatched records. Code, Review and PR reports distinguish taken, zero, unreached and unavailable evidence. |
-| Shareable guided investigations | Notebook exchanges ordered, note-free anchors. Checks include version, indexed path and UTF-8 boundaries. Verify cross-platform clipboard behavior. |
+| Shareable guided investigations | Notebook exchanges ordered, note-free anchors. Checks include version, indexed path and UTF-8 boundaries. [Native clipboard transfer](../../benchmarks/clipboard/README.md) passed on Windows, macOS and Linux. Check the full Notebook-to-editor flow interactively. |
 | Improved optional model integration | Model controls include prompt review and citation checks. Ask about selection distinguishes locations, selected source only and related evidence. Offline workflows remain independent. |
