@@ -165,3 +165,5 @@ Check the hosted field jobs, exercise remaining revision and provider cases, and
 - Added optional review-pr --impact for JSON and Markdown. impact_markdown and integrations/smoke.py passed, including a two-commit disposable Git project with a test path one inferred hop from a changed module.
 
 - State and receiver analysis added after the 634-test run. Focused state_tracks and sibling_resolution tests passed across Rust, Python and TypeScript. TypeScript implements clauses no longer suppress direct class evidence. Inherited or ambiguous calls remain uncertain. See SLICES.md.
+
+- Review refresh now follows unique path and rename matches, restoring a hunk by unique body when line numbers shift. resume_tracks passed including duplicate rejection. Review and journeys also adapt to the selected depth.

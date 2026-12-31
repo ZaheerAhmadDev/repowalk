@@ -333,6 +333,7 @@ fn show_transfers(
 
 #[derive(Default, Copy, Clone, PartialEq)]
 struct JourneyFilter {
+    depth: super::workspace::Depth,
     route: Option<usize>,
     assumption: Option<(usize, bool)>,
 }
@@ -356,7 +357,20 @@ fn show_journey(
         ));
         back = ui.button("Back to results").clicked();
     });
-    ui.weak("Matched by literal path. Method counts describe source sites. Deployment boundaries and runtime order remain unknown.");
+    use super::workspace::Depth;
+    match filter.depth {
+        Depth::Understand => {
+            ui.weak("These are clues from the code. A request asks for a URL. A route decides which code may answer. Select a step to open its source.");
+        }
+        Depth::Develop => {
+            ui.weak("Matched by literal path. Method counts describe source sites. Deployment boundaries and runtime order remain unknown.");
+        }
+        Depth::Inspect => {
+            let gaps = j.steps.iter().filter(|s| s.role == "Gap").count();
+            let calls = j.steps.iter().filter(|s| s.edge.is_some()).count();
+            ui.weak(format!("All alternatives · {calls} linked calls · {gaps} unresolved steps. Matched by literal path. Host and runtime dispatch are unverified."));
+        }
+    }
     let previous = (*cursor, *sequence, *filter);
     let focus = &mut filter.route;
     let mut visible: Vec<_> = (0..j.steps.len()).collect();
@@ -682,6 +696,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             ui.weak(format!("{} files scanned · {} skipped · {} inferred references{} · disk may differ from the index",inv.scanned,inv.skipped,inv.signals.len(),if inv.truncated{" (limit reached)"}else{""}));
         }
         if let Some(j)=&f.journey{
+            f.filter.depth=app.workspace.depth();
             let recording = recorded::Comparison { head: c.head.as_deref(), trace: app.atlas.runtime.overlay.as_ref(), previous:app.atlas.runtime.previous.as_ref() };
             let back=show_journey(ui,j,(&mut f.step,&mut f.filter),&mut f.sequence,recording,&idx,&mut action);
             if back{f.journey=None;}

@@ -29,7 +29,7 @@ See the [shell probes](../../crates/gui/src/shell_probe.rs) and [palette guide](
 | Shared selection and navigation state | Probes cover ten reading stops, dirty buffers and branching history. All 30 ordered destination pairs preserved a dirty document and line in the headless probe. Verify native keyboard and focus behavior. |
 | Universal inspector | Inspect current selection opens over all six destinations with pin comparison, local explanation, references, source and Atlas jumps. |
 | Consistent visual design system | The shell uses shared theme tokens. Audit density, focus and contrast across panels on native displays. |
-| Progressive technical depth | Depth changes retain the selected expression. Check novice and advanced detail across Review and feature journeys. |
+| Progressive technical depth | Depth changes retain the selected expression. Review and journeys adapt plain guidance and technical evidence. |
 | Unified search and command palette | Ctrl+K opens commands, files and symbols. `here:` scopes symbol results to the open file. Measure latency on large indexes. |
 | Better onboarding | Starting questions and project entry points are available. Measure first successful investigations without coaching. |
 | Remove redundant interface elements | Navigation labels are consolidated. Compare overlapping graph, flow and inspector actions before removing controls. |
@@ -45,7 +45,7 @@ See the [desktop and CLI review guide](REVIEW.md).
 | Change impact | CLI `impact --evidence` separates exact and inferred counts along a witness. review-pr --impact includes bounded witnesses and confidence counts in Markdown and JSON. |
 | New dependency identification | Review compares npm, Composer and [simple Python requirements](PYTHON-REVIEW.md). Unsupported Python declarations produce an unknown result. Further manifest formats remain open. |
 | Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Mixed clauses link the first matching finding or label path-only evidence. Conflicts still require review. |
-| Visual before-and-after comparisons | Before and after source and project maps are available. Test preservation of selected evidence across changed and moved code. |
+| Visual before-and-after comparisons | Before and after source and project maps are available. Refresh keeps uniquely matching paths, renames and unchanged hunk bodies. Ambiguity resets the hunk. |
 | Exportable review reports | PR Markdown and JSON include per-file added-line counts, up to 100 zero-hit locations, source links and evidence limits. Verify on representative provider reports. |
 
 ## Phase 3 — Feature and execution understanding

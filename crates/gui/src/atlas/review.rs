@@ -4,6 +4,7 @@ mod activity;
 mod checklist;
 mod project;
 mod projects;
+mod resume;
 mod tour;
 use super::{t, App};
 use eframe::egui::{self, RichText, ScrollArea, Ui};
@@ -52,6 +53,7 @@ pub(super) struct Review {
     loading_detail: Option<Response<Detail>>,
     detail: Option<Result<Detail, String>>,
     current: usize,
+    resume: resume::Resume,
     error: Option<String>,
     search: String,
     folder: String,
@@ -84,6 +86,9 @@ impl Review {
             1 => Target::Staged,
             _ => Target::Revision(self.revision.clone()),
         };
+        if self.snapshot.is_some() {
+            self.resume = resume::Resume::capture(self);
+        }
         self.checklist.reset();
         self.snapshot = None;
         self.project = Default::default();
@@ -98,6 +103,7 @@ impl Review {
         let Some(c) = self.snapshot.clone() else {
             return;
         };
+        self.resume = Default::default();
         self.current = i;
         self.hunk = None;
         self.detail = None;
@@ -265,6 +271,7 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
     let Some(root) = app.repo.clone() else {
         return;
     };
+    let depth = app.workspace.depth();
     let baseline = app.workspace.reviewed();
     let state = &mut app.workspace.review;
     let initial = state.loading.is_none() && state.snapshot.is_none() && state.error.is_none();
@@ -378,7 +385,14 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                 state.tour = tour::Tour::build(&data);
                 state.snapshot = Some(Arc::new(data));
                 if any {
-                    state.select(ui, root.clone(), 0);
+                    let saved = std::mem::take(&mut state.resume);
+                    let index = saved.resolve(state.snapshot.as_ref().unwrap());
+                    state.select(ui, root.clone(), index.unwrap_or(0));
+                    if index.is_some() {
+                        state.resume = saved;
+                    }
+                } else {
+                    state.resume = Default::default();
                 }
             }
             Err(err) => state.error = Some(err),
@@ -422,12 +436,26 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             }
         }
     });
-    ui.weak("Compare refreshes disk changes. Unsaved editor buffers are excluded. Map links refer to the current project index.");
+    use super::workspace::Depth;
+    match depth {
+        Depth::Understand => {
+            ui.weak("Start with a changed file. Green lines were added and red lines were removed. Check what can now happen, then look for tests. Unsaved edits are excluded.");
+        }
+        Depth::Develop => {
+            ui.weak("Compare refreshes disk changes. Unsaved editor buffers are excluded. Map links refer to the current project index.");
+        }
+        Depth::Inspect => {
+            ui.monospace(format!("Base {} · Target {:?}", c.base, c.target));
+            ui.weak("Exact comparison endpoints. Unsaved buffers excluded. Project map links refer to the current index, which may differ from both snapshots.");
+        }
+    }
     ui.separator();
     let mut jump = None;
     let mut open_line = None;
     if !c.changes.is_empty() {
         if let Some(detail) = poll(&mut state.loading_detail) {
+            let saved = std::mem::take(&mut state.resume);
+            state.hunk = detail.as_ref().ok().and_then(|d| saved.restore(&d.patch));
             state.detail = Some(detail);
         }
         if let Some(index) = state.checklist.show(ui, &root, &c) {
