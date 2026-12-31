@@ -2,124 +2,85 @@
 use eframe::egui;
 
 use crate::app::{App, Selection, SortBy};
+use crate::search_rows::{rows, Row};
 use crate::sidebar::{data_row, Meta};
 use crate::theme;
-use repowalk_core::model::{Index, Symbol};
-use repowalk_core::search::{self, Hit};
-use std::collections::HashMap;
+use repowalk_core::model::Index;
+use repowalk_core::search::Hit;
+use std::sync::Arc;
 
-/// Fuzzy hits shown while a query is typed.
-const MAX_HITS: usize = 20;
-/// Symbol rows shown in the browsable list.
-const MAX_SYMBOLS: usize = 50;
+#[cfg(test)]
+pub(crate) use crate::search_rows::find;
 
-pub(crate) enum Row<'a> {
-    Hit(Hit, Option<&'a Symbol>),
-    Symbol(&'a Symbol, usize),
+// Cache only labels and hit metadata. A weak pointer prevents address reuse
+// from matching a new index without holding the previous project in memory.
+struct Display {
+    index: std::sync::Weak<Index>,
+    metrics: Option<std::sync::Weak<repowalk_core::metrics::Metrics>>,
+    query: String,
+    regex: bool,
+    sort: SortBy,
+    invalid: bool,
+    rows: Vec<DisplayRow>,
 }
-
-impl Row<'_> {
-    pub(crate) fn selection(&self) -> Selection {
+enum DisplayRow {
+    Hit(Hit, Option<String>),
+    Symbol(String, String, usize),
+}
+impl DisplayRow {
+    fn selection(&self) -> Selection {
         match self {
             Self::Hit(hit, None) => Selection::File(hit.path.clone()),
-            Self::Hit(_, Some(symbol)) | Self::Symbol(symbol, _) => {
-                Selection::Symbol(symbol.id.clone())
-            }
+            Self::Hit(hit, Some(_)) => Selection::Symbol(hit.target.clone()),
+            Self::Symbol(id, _, _) => Selection::Symbol(id.clone()),
         }
     }
 }
 
-/// Regex search covers symbol names and file paths in index order. A bad
-/// pattern degrades to literal substring matching and reports `true` so the
-/// panel can say so inline instead of failing silently.
-pub(crate) fn find(idx: &Index, query: &str, regex: bool) -> (Vec<Hit>, bool) {
-    let query = query.trim();
-    if !regex || query.is_empty() {
-        return (search::search(idx, query, MAX_HITS), false);
-    }
-
-    let pattern = regex::RegexBuilder::new(query)
-        .case_insensitive(true)
-        .build();
-    let literal = query.to_lowercase();
-    let matches = |text: &str| match &pattern {
-        Ok(regex) => regex.is_match(text),
-        Err(_) => text.to_lowercase().contains(&literal),
-    };
-    let symbols = idx
-        .symbols
-        .iter()
-        .filter(|symbol| matches(&symbol.name))
-        .map(|symbol| Hit {
-            target: symbol.id.clone(),
-            path: symbol.file.clone(),
-            line: symbol.start_line,
-            score: 0.0,
-        });
-    let files = idx
-        .files
-        .iter()
-        .filter(|file| matches(&file.path))
-        .map(|file| Hit {
-            target: file.path.clone(),
-            path: file.path.clone(),
-            line: 0,
-            score: 0.0,
-        });
-    (
-        symbols.chain(files).take(MAX_HITS).collect(),
-        pattern.is_err(),
-    )
-}
-
-/// The rows in display order, shared by mouse and keyboard activation.
-pub(crate) fn rows<'a>(app: &App, idx: &'a Index) -> Vec<Row<'a>> {
-    if !app.query.trim().is_empty() {
-        return find(idx, &app.query, app.search_regex)
-            .0
-            .into_iter()
-            .map(|hit| {
-                let symbol = idx.symbols.iter().find(|s| s.id == hit.target);
-                Row::Hit(hit, symbol)
-            })
-            .collect();
-    }
-
-    let fan_in: HashMap<_, _> = app
-        .cached_metrics
-        .iter()
-        .flat_map(|m| m.fan_in.iter())
-        .map(|(id, count)| (id.as_str(), *count))
-        .collect();
-    let mut symbols: Vec<_> = idx
-        .symbols
-        .iter()
-        .map(|symbol| (symbol, fan_in.get(symbol.id.as_str()).copied().unwrap_or(0)))
-        .collect();
-    match app.sort {
-        SortBy::FanIn => {
-            symbols.sort_by(|(a, ac), (b, bc)| bc.cmp(ac).then_with(|| a.id.cmp(&b.id)))
-        }
-        SortBy::Name => symbols.sort_by(|(a, _), (b, _)| a.name.cmp(&b.name)),
-        SortBy::Loc => {
-            let lines: HashMap<_, _> = idx
-                .files
-                .iter()
-                .map(|f| (f.path.as_str(), f.lines))
-                .collect();
-            symbols.sort_by_key(|(s, _)| {
-                (
-                    lines.get(s.file.as_str()).copied().unwrap_or(0),
-                    s.id.as_str(),
-                )
-            });
+fn display(ctx: &egui::Context, app: &App, idx: &Arc<Index>) -> Arc<Display> {
+    let id = egui::Id::unique("sidebar-search-rows");
+    let index = Arc::downgrade(idx);
+    let metrics = app.cached_metrics.as_ref().map(Arc::downgrade);
+    if let Some(cache) = ctx.data_mut(|d| d.get_temp::<Arc<Display>>(id)) {
+        let same_metrics = match (&cache.metrics, &metrics) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a.ptr_eq(b),
+            _ => false,
+        };
+        if cache.index.ptr_eq(&index)
+            && same_metrics
+            && cache.query == app.query
+            && cache.regex == app.search_regex
+            && cache.sort == app.sort
+        {
+            return cache;
         }
     }
-    symbols
+    let (items, invalid) = rows(
+        idx,
+        &app.query,
+        app.search_regex,
+        app.sort,
+        app.cached_metrics.as_deref(),
+    );
+    let rows = items
         .into_iter()
-        .take(MAX_SYMBOLS)
-        .map(|(s, fan)| Row::Symbol(s, fan))
-        .collect()
+        .map(|r| match r {
+            Row::Hit(hit, sym) => DisplayRow::Hit(hit, sym.map(|s| s.name.clone())),
+            Row::Symbol(s, fan) => DisplayRow::Symbol(s.id.clone(), s.name.clone(), fan),
+        })
+        .collect();
+    let cache = Arc::new(Display {
+        index,
+        metrics,
+        query: app.query.clone(),
+        regex: app.search_regex,
+        sort: app.sort,
+        invalid,
+        rows,
+    });
+    ctx.data_mut(|d| d.insert_temp(id, cache.clone()));
+    cache
 }
 
 pub fn ui(ui: &mut egui::Ui, app: &mut App) {
@@ -168,12 +129,12 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
 }
 
 /// Fuzzy hits: bold name left, muted `path:line` right.
-fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
-    let (_, invalid) = find(idx, &app.query, app.search_regex);
-    if invalid {
+fn results(ui: &mut egui::Ui, app: &mut App, idx: &Arc<Index>) {
+    let data = display(ui.ctx(), app, idx);
+    let hits = &data.rows;
+    if data.invalid {
         ui.colored_label(theme::warning(), "Invalid regex. Matching literally.");
     }
-    let hits = rows(app, idx);
     if hits.is_empty() {
         ui.add_space(theme::space_2());
         muted(ui, &format!("no matches for “{}”", app.query.trim()));
@@ -187,11 +148,13 @@ fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         .max_height(cap)
         .show(ui, |ui| {
             for (i, row) in hits.iter().enumerate() {
-                let Row::Hit(hit, sym) = row else { continue };
+                let DisplayRow::Hit(hit, sym) = row else {
+                    continue;
+                };
                 let sel = row.selection();
                 let (name, loc) = match sym {
                     Some(s) => (
-                        egui::RichText::new(&s.name).strong(),
+                        egui::RichText::new(s).strong(),
                         Some(format!("{}:{}", hit.path, hit.line)),
                     ),
                     None => (egui::RichText::new(&hit.path).strong(), None),
@@ -248,7 +211,7 @@ fn results(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
 
 /// Symbol browser: sort control on top, fan-in badges on the right. The j/k
 /// cursor row (`app.list_cursor`) stays highlighted like the selection.
-fn symbols(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
+fn symbols(ui: &mut egui::Ui, app: &mut App, idx: &Arc<Index>) {
     theme::section_header(ui, "Symbols");
     ui.horizontal(|ui| {
         ui.label(
@@ -277,7 +240,8 @@ fn symbols(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         });
     });
 
-    let rows = rows(app, idx);
+    let data = display(ui.ctx(), app, idx);
+    let rows = &data.rows;
 
     if rows.is_empty() {
         muted(ui, "no symbols indexed");
@@ -290,10 +254,9 @@ fn symbols(ui: &mut egui::Ui, app: &mut App, idx: &Index) {
         .max_height(cap)
         .show(ui, |ui| {
             for (i, row) in rows.iter().enumerate() {
-                let Row::Symbol(symbol, fan) = row else {
+                let DisplayRow::Symbol(_, name, fan) = row else {
                     continue;
                 };
-                let name = &symbol.name;
                 let sel = row.selection();
                 let selected = app.selection.as_ref() == Some(&sel) || i == app.list_cursor;
                 let fan_text = fan.to_string();

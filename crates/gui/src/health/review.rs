@@ -123,9 +123,18 @@ impl Report {
 #[derive(Default)]
 pub(crate) struct Review {
     pub section: usize,
+    pub(super) priorities: super::priorities::State,
     query: [String; 4],
     filter: Option<(usize, String)>,
     matches: Vec<usize>,
+}
+
+impl Review {
+    pub(super) fn reset_analysis(&mut self) {
+        self.filter = None;
+        self.matches.clear();
+        self.priorities = Default::default();
+    }
 }
 
 const HELP:[&str;4]=[
@@ -208,6 +217,7 @@ pub(super) fn show(ui: &mut Ui, app: &mut App, cache: &Cache, idx: &Index) -> bo
             format!("Guardrails  ·  {}", cache.findings.len()),
         );
         ui.selectable_value(&mut state.section, 5, "Modules & large files");
+        ui.selectable_value(&mut state.section, 6, "Test priorities");
     });
     let total = idx.edges.len();
     if total > 0 {
@@ -242,6 +252,10 @@ pub(super) fn show(ui: &mut Ui, app: &mut App, cache: &Cache, idx: &Index) -> bo
     }
     t::separator(ui);
     let section = state.section;
+    if section == 6 {
+        super::priorities::show(ui, app, idx);
+        return true;
+    }
     if section >= 4 {
         return false;
     }

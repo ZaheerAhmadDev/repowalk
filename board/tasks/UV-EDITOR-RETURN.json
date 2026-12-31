@@ -1,0 +1,22 @@
+{
+  "id": "UV-EDITOR-RETURN",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:25:11Z",
+  "updated": "2026-12-31T04:51:24Z",
+  "title": "Return from a Notebook trail to VS Code",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Let users explicitly paste an exported portable location list, choose an anchor and open its validated range in a trusted local workspace.",
+  "artifacts": [
+    "editors/vscode/locations.js",
+    "editors/vscode/extension.js",
+    "editors/vscode/package.json",
+    "editors/vscode/README.md",
+    "editors/vscode/host.js"
+  ],
+  "verification": [
+    "Three Node 24 fixture tests passed in memory using mocked filesystem and VS Code APIs. Checked multibyte offsets, stale text, malformed paths, cancellation, unsaved targets and exact selection. Native host validation pending.",
+    "VS Code 1.151.1 opened the exact twice identifier in sample.ts on line 4 from a scripted Notebook clipboard payload. OS clipboard transfer was outside the test."
+  ]
+}

@@ -2,6 +2,10 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 
+mod check;
+mod share;
+pub(crate) use check::Check;
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Mark {
     pub file: String,
@@ -18,6 +22,30 @@ pub(crate) struct Mark {
 }
 
 impl Mark {
+    /// A restart cursor is private to the workspace. Never copy notes or source.
+    pub(crate) fn last_read(app: &App) -> Option<Self> {
+        let pos = &app.reader.position;
+        let anchor = pos.anchor.as_ref()?;
+        if app.mode != Mode::Text
+            || app.open_file.as_ref() != Some(&anchor.path)
+            || app.dirty_edits.contains(&anchor.path)
+        {
+            return None;
+        }
+        Some(Self {
+            file: anchor.path.clone(),
+            line: pos.line,
+            end: pos.line,
+            byte: anchor.range.start,
+            until: anchor.range.end,
+            version: anchor.version,
+            level: pos.level,
+            kind: String::new(),
+            note: String::new(),
+            revision: None,
+        })
+    }
+
     pub fn label(&self) -> String {
         format!("{} · {} L{}–{}", self.kind, self.file, self.line, self.end)
     }
@@ -75,13 +103,13 @@ fn url_path(path: &str) -> String {
         })
         .collect()
 }
-pub fn markdown(marks: &[Mark], github: Option<&str>) -> String {
+pub fn markdown(marks: &[Mark], github: Option<(&str, &str)>) -> String {
     let mut s = String::from("# Reading trail\n\n");
     for m in marks {
         let title = clean(&m.label());
         let link = if let Some(rev) = &m.revision {
-            let prefix = github.map_or(String::new(), |slug| {
-                format!("https://github.com/{slug}/blob/{rev}/")
+            let prefix = github.map_or(String::new(), |(slug, dir)| {
+                format!("https://github.com/{slug}/blob/{rev}/{}", url_path(dir))
             });
             format!(
                 "[{title}]({prefix}{}#L{}-L{}) · commit `{rev}`",
@@ -97,11 +125,13 @@ pub fn markdown(marks: &[Mark], github: Option<&str>) -> String {
     s
 }
 
-pub fn list(
+pub(crate) fn list(
     ui: &mut Ui,
     items: &mut Vec<Mark>,
     idx: &Index,
     root: Option<&std::path::Path>,
+    check: &mut Check,
+    dirty: &std::collections::HashSet<String>,
 ) -> Option<Mark> {
     let mut open = None;
     let mut remove = None;
@@ -110,8 +140,14 @@ pub fn list(
         ui.weak("Save a selection from Code to build a reading trail.");
     } else if ui.button("Copy Markdown walkthrough").clicked() {
         let slug = root.and_then(repowalk_core::changes::github_slug);
-        ui.ctx().copy_text(markdown(items, slug.as_deref()));
+        let dir = root.and_then(repowalk_core::changes::project_prefix);
+        ui.ctx()
+            .copy_text(markdown(items, slug.as_deref().zip(dir.as_deref())));
     }
+    if let Some(root) = root {
+        check.share.show(ui, items, idx, root, dirty);
+    }
+    check.controls(ui, items, root);
     for (i, m) in items.iter().enumerate() {
         ui.push_id(i, |ui| {
             ui.separator();
@@ -119,7 +155,11 @@ pub fn list(
                 open = Some(m.clone())
             }
             if !idx.files.iter().any(|f| f.path == m.file) {
-                ui.colored_label(t::warning(), "Missing file");
+                ui.colored_label(t::warning(), "Missing from the index");
+            }
+            check.status(ui, m);
+            if dirty.contains(&m.file) {
+                ui.weak("Unsaved edits excluded from disk checks");
             }
             if !m.note.is_empty() {
                 ui.label(&m.note);
@@ -155,7 +195,7 @@ impl Reader {
         action: &mut Action,
     ) {
         ui.strong("Reading trail");
-        ui.weak("Saved on this device for this repository.");
+        ui.weak("Saved locally. Markdown walkthroughs include your notes.");
         ui.add(
             egui::TextEdit::multiline(&mut self.note)
                 .char_limit(1600)
@@ -165,8 +205,21 @@ impl Reader {
         );
         let range = self.selected();
         ui.horizontal_wrapped(|ui| {
-            for kind in ["Come back", "Question", "Understood"] {
-                if ui.button(kind).clicked() {
+            let kinds = [
+                "Come back",
+                "Question",
+                "Understood",
+                "Decision",
+                "Explanation",
+            ];
+            for kind in kinds {
+                let needs_text = matches!(kind, "Decision" | "Explanation");
+                let enabled = !needs_text || !self.note.trim().is_empty();
+                if ui
+                    .add_enabled(enabled, egui::Button::new(kind))
+                    .on_disabled_hover_text("Write a note above before saving it.")
+                    .clicked()
+                {
                     let revision = app.atlas.catalog.head.clone().filter(|h| {
                         app.repo.as_ref().is_some_and(|r| {
                             repowalk_core::changes::matches_revision(r, h, &d.path, src)
@@ -210,8 +263,8 @@ mod tests {
         saved.restore(&mut reader, &Document::parse("a b.rs", "x"), "x");
         assert_eq!(reader.position.line, 1);
         assert!(!reader.message.is_empty());
-        let md = markdown(&[saved], Some("org/name"));
-        assert!(md.contains("github.com/org/name/blob/deadbee/"));
+        let md = markdown(&[saved], Some(("org/name", "nested dir/")));
+        assert!(md.contains("github.com/org/name/blob/deadbee/nested%20dir/"));
         assert!(md.contains("a%20b.rs#L3-L3"));
         assert!(!md.contains("[unsafe](url)"));
     }

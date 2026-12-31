@@ -1,5 +1,6 @@
 //! Project-level destinations, separate from the active document and its lenses.
 use super::{canvas, name, t, App, Catalog, Filter, Kind, Mode};
+use crate::text::reader::trail::Mark;
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use repowalk_core::model::{EdgeKind, Index};
 use serde::{Deserialize, Serialize};
@@ -9,6 +10,7 @@ use std::{
 };
 
 pub mod history;
+pub mod selection;
 const STORAGE: &str = "workspace-v1";
 #[derive(Default, Clone, Copy, PartialEq, Debug, Eq, Serialize, Deserialize)]
 pub enum Page {
@@ -20,10 +22,34 @@ pub enum Page {
     Saved,
 }
 
+#[derive(Default, Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Depth {
+    Understand,
+    #[default]
+    Develop,
+    Inspect,
+}
+
+impl Depth {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Understand => "Understand",
+            Self::Develop => "Develop",
+            Self::Inspect => "Inspect",
+        }
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize, Default)]
 struct Journal {
     #[serde(default)]
-    stops: Vec<crate::text::reader::trail::Mark>,
+    depth: Depth,
+    #[serde(default)]
+    feature_groups: BTreeMap<String, String>,
+    #[serde(default)]
+    stops: Vec<Mark>,
+    #[serde(default)]
+    last_read: Option<Mark>,
     #[serde(default)]
     reviewed: Option<String>,
     #[serde(default)]
@@ -122,9 +148,12 @@ pub struct Workspace {
     pub page: Page,
     pub(super) review: super::review::Review,
     projects: BTreeMap<String, Journal>,
+    notebook_check: crate::text::reader::trail::Check,
     root: String,
     last: Option<usize>,
     pub inspector: bool,
+    pub show_selection: bool,
+    pinned_selection: Option<(String, usize)>,
     pub(super) unavailable: bool,
     pub(super) preview: super::inspector::Preview,
 }
@@ -145,7 +174,13 @@ impl Workspace {
         self.preview = Default::default();
         self.preview.tab = tab;
     }
-    pub fn save(&self, storage: &mut dyn eframe::Storage) {
+    pub(crate) fn last_read(&self) -> Option<&Mark> {
+        self.projects.get(&self.root)?.last_read.as_ref()
+    }
+    pub(crate) fn save(&mut self, storage: &mut dyn eframe::Storage, last_read: Option<Mark>) {
+        if !self.root.is_empty() {
+            self.journal().last_read = last_read;
+        }
         eframe::set_value(storage, STORAGE, &self.projects);
     }
     pub(super) fn reviewed(&self) -> Option<String> {
@@ -178,6 +213,8 @@ impl Workspace {
         if let Some(id) = state.map.resolve(&atlas.catalog) {
             state.map.apply(atlas, id);
             self.history = Default::default();
+            self.show_selection = false;
+            self.pinned_selection = None;
         } else {
             self.inspector = false;
             self.unavailable = true;
@@ -186,8 +223,11 @@ impl Workspace {
 
     pub fn switch(&mut self, root: &Path) {
         self.history = Default::default();
+        self.show_selection = false;
+        self.pinned_selection = None;
         self.unavailable = false;
         self.review = Default::default();
+        self.notebook_check = Default::default();
         self.root = root
             .canonicalize()
             .unwrap_or_else(|_| root.to_owned())
@@ -201,27 +241,99 @@ impl Workspace {
     pub(crate) fn stops(&mut self) -> &mut Vec<crate::text::reader::trail::Mark> {
         &mut self.journal().stops
     }
+    pub fn depth(&self) -> Depth {
+        self.projects
+            .get(&self.root)
+            .map(|j| j.depth)
+            .unwrap_or_default()
+    }
+    pub fn depth_control(&mut self, ui: &mut Ui) {
+        let depth = self.depth();
+        ui.menu_button(depth.name(), |ui| {
+            ui.weak("Reading depth for this project");
+            for (d, hint) in [
+                (Depth::Understand, "Plain language and a starting point"),
+                (Depth::Develop, "Source and relationships"),
+                (Depth::Inspect, "Locations and analysis limits"),
+            ] {
+                if ui
+                    .selectable_label(depth == d, d.name())
+                    .on_hover_text(hint)
+                    .clicked()
+                {
+                    self.journal().depth = d;
+                    ui.close();
+                }
+            }
+        });
+    }
+    pub(super) fn feature_groups(&mut self) -> &mut BTreeMap<String, String> {
+        &mut self.journal().feature_groups
+    }
     fn journal(&mut self) -> &mut Journal {
         self.projects.entry(self.root.clone()).or_default()
+    }
+}
+
+pub(crate) const DESTINATIONS: [(Page, &str, &str); 6] = [
+    (Page::Overview, "Overview", "Choose a starting point"),
+    (Page::Explore, "Explore", "Maps, calls, flow and diagrams"),
+    (Page::Explore, "Code", "Read and edit source"),
+    (
+        Page::Changes,
+        "Review",
+        "Compare changes and check evidence",
+    ),
+    (
+        Page::Health,
+        "Health",
+        "Inspect complexity and uncertain links",
+    ),
+    (Page::Saved, "Notebook", "Saved maps and reading trails"),
+];
+
+pub(crate) fn navigate(app: &mut App, page: Page, source: bool) {
+    let code = matches!(app.mode, Mode::Text | Mode::Read);
+    app.workspace.page = page;
+    if source && !code {
+        app.set_mode(Mode::Text);
+    } else if page == Page::Explore && !source && code {
+        app.set_mode(Mode::Atlas);
+    }
+    if source && app.open_file.is_none() {
+        let c = &app.atlas.catalog;
+        if let Some(node) = c
+            .nodes
+            .get(c.start)
+            .filter(|n| matches!(n.kind, Kind::File(_)))
+        {
+            app.select(crate::app::Selection::File(node.key.clone()));
+        }
     }
 }
 
 pub fn navigation(ui: &mut Ui, app: &mut App) {
     history::controls(ui, app);
     ui.separator();
-    for (page, label) in [
-        (Page::Overview, "Overview"),
-        (Page::Explore, "Explore"),
-        (Page::Changes, "Changes"),
-        (Page::Health, "Health"),
-        (Page::Saved, "Saved"),
-    ] {
+    let code = matches!(app.mode, Mode::Text | Mode::Read);
+    for (page, label, hint) in DESTINATIONS {
+        let source = label == "Code";
+        let active = app.workspace.page == page && (page != Page::Explore || code == source);
         if ui
-            .selectable_label(app.workspace.page == page, label)
+            .selectable_label(active, label)
+            .on_hover_text(hint)
             .clicked()
+            && !active
         {
-            app.workspace.page = page;
+            navigate(app, page, source);
         }
+    }
+    if ui.available_width() > 545. {
+        ui.toggle_value(&mut app.workspace.show_selection, "Inspect selection");
+    }
+    if ui.available_width() > 305. {
+        ui.separator();
+        app.workspace.depth_control(ui);
     }
     if app.repo.is_some() && ui.available_width() > 420. {
         ui.separator();
@@ -356,6 +468,38 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
     }
     let mut source = None;
     ui.add_space(8.);
+    match app.workspace.depth() {
+        Depth::Understand => {
+            ui.label("Pick a question to begin. Open a file to check what the code actually says.");
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("How does it work?").clicked() {
+                    start_tour(app);
+                }
+                if ui.button("Where is a feature?").clicked() {
+                    app.atlas.finder.features();
+                }
+                if ui.button("What did AI change?").clicked() {
+                    app.workspace.page = Page::Changes;
+                }
+                if ui.button("Read the starting file").clicked() {
+                    app.set_mode(Mode::Text);
+                    app.select(crate::app::Selection::File(c.nodes[c.start].key.clone()));
+                }
+            });
+        }
+        Depth::Inspect => {
+            ui.monospace(format!(
+                "{} indexed edges · {} source files · {}",
+                idx.edges.len(),
+                c.guide.source_files,
+                c.head.as_deref().unwrap_or("No Git revision")
+            ));
+            ui.weak(
+                "Index includes local files. A name match alone cannot confirm a runtime call.",
+            );
+        }
+        Depth::Develop => {}
+    }
     card(ui, |ui| {
         ui.label(
             RichText::new("START HERE")
@@ -420,6 +564,13 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
             }
             if ui.button("Browse all files").clicked() {
                 jump(app, 0);
+            }
+            if ui
+                .button("Feature Explorer")
+                .on_hover_text("Scan local source for routes and requests")
+                .clicked()
+            {
+                app.atlas.finder.features();
             }
             if ui.button("Find evidence").clicked() {
                 app.atlas.finder.start("");
@@ -582,9 +733,17 @@ fn overview(ui: &mut Ui, app: &mut App, idx: &Index) {
 
 fn saved(ui: &mut Ui, app: &mut App, idx: &Index) {
     ui.heading("Reading trail");
-    if let Some(stop) =
-        crate::text::reader::trail::list(ui, app.workspace.stops(), idx, app.repo.as_deref())
-    {
+    let workspace = &mut app.workspace;
+    let key = workspace.root.clone();
+    let journal = workspace.projects.entry(key).or_default();
+    if let Some(stop) = crate::text::reader::trail::list(
+        ui,
+        &mut journal.stops,
+        idx,
+        app.repo.as_deref(),
+        &mut workspace.notebook_check,
+        &app.dirty_edits,
+    ) {
         stop.open(app);
         return;
     }

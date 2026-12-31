@@ -1,0 +1,22 @@
+{
+  "id": "UV-MCP",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:04:42Z",
+  "updated": "2026-12-31T04:51:24Z",
+  "title": "Read-only MCP snapshot queries",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Serve bounded local index metadata for an explicitly opened root without source access or command execution.",
+  "artifacts": [
+    "integrations/mcp/server.py",
+    "integrations/mcp/README.md",
+    "integrations/mcp/test_server.py",
+    "integrations/providers.py"
+  ],
+  "verification": [
+    "Python 3.12 ran four snapshot and wire fixture tests successfully in memory. Client integration and real index validation still pending.",
+    "Linux GitHub Actions 52789538560 at 6a17d36 passed 608 tests, 5 ignored. Built CLI generated a real Python index. Stdio client verified definition, caller, traversal rejection and unchanged index bytes. Local PR smoke checked identical endpoints and stale count rejection. Five Python unit checks also passed. Additional tools and third-party clients remain open.",
+    "Seven protocol unit tests and real CLI smoke passed. Python MCP SDK 2.4.1 initialized a stdio session, listed all ten tools and confirmed an indexed definition."
+  ]
+}

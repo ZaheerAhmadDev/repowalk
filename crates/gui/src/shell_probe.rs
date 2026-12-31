@@ -9,6 +9,12 @@ use super::*;
 
 use egui_kittest::{kittest::Queryable, Harness};
 
+#[path = "window_close_probe.rs"]
+mod window_close_probe;
+
+#[path = "desktop_scale_probe.rs"]
+mod desktop_scale_probe;
+
 /// Build a harness around a real [`App`], sized like the desktop window.
 fn harness() -> Harness<'static, App> {
     Harness::builder()
@@ -397,7 +403,9 @@ fn shell_with_indexed_repo_paints_and_responds() {
     let tree = dump_tree(&harness);
     println!("=== TREE (indexed repo) ===\n{tree}");
 
-    // Mode buttons still switch with a repo loaded.
+    // Graph is an Explore lens. The injected index leaves the shell in Code.
+    harness.get_by_label("Explore").click();
+    harness.run_steps(3);
     harness.get_by_label("Graph").click();
     harness.run_steps(3);
     assert_eq!(
@@ -727,6 +735,105 @@ fn command_palette_autofocuses_its_input() {
         "graph",
         "the command palette input did not take focus on open"
     );
+}
+
+#[test]
+fn palette_opens_the_selected_same_named_symbol_and_paths_without_changing_search() {
+    let mut h = harness();
+    let mut idx = sample_index();
+    let mut second = idx.symbols[0].clone();
+    second.id = "src/alt.rs:3".into();
+    second.file = "src/alt.rs".into();
+    second.start_line = 3;
+    second.end_line = 3;
+    let mut file = idx.files[0].clone();
+    file.path = second.file.clone();
+    idx.files.push(file);
+    idx.symbols.push(second);
+    let app = h.state_mut();
+    app.index = Some(Arc::new(idx));
+    app.show_sidebar = false;
+    app.editor_buffers.insert(
+        "src/main.rs".into(),
+        format!("{}fn run() {{}}", "\n".repeat(9)),
+    );
+    app.editor_buffers
+        .insert("src/alt.rs".into(), "\n\nfn run() {}".into());
+    app.query = "prior search".into();
+    app.search_regex = true;
+    let search = |h: &mut Harness<'static, App>, query: &str| {
+        h.state_mut().show_command_palette = true;
+        h.run_steps(3);
+        h.query_all_by_role(accesskit::Role::TextInput)
+            .find(|n| n.is_focused())
+            .unwrap()
+            .type_text(query);
+        h.run_steps(3);
+    };
+    search(&mut h, "run");
+    assert!(h.query_by_label_contains("run · src/alt.rs:3").is_some());
+    assert!(h.query_by_label_contains("run · src/main.rs:10").is_some());
+    h.key_press(egui::Key::ArrowDown);
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert_eq!(h.state().reader.position.line, 10);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/main.rs"));
+    search(&mut h, "here: RUN");
+    assert!(h.query_by_label_contains("run · src/main.rs:10").is_some());
+    assert!(h.query_by_label_contains("run · src/alt.rs:3").is_none());
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    search(&mut h, "alt.rs");
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert_eq!(h.state().open_file.as_deref(), Some("src/alt.rs"));
+    search(&mut h, "here: RUN");
+    assert!(h.query_by_label_contains("run · src/main.rs:10").is_none());
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert_eq!(h.state().reader.position.line, 3);
+    assert_eq!(h.state().mode, Mode::Text);
+    assert_eq!(h.state().query, "prior search");
+    assert!(h.state().search_regex);
+}
+
+#[test]
+fn palette_reaches_notebook_then_opens_search_from_it() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    let actions = palette_actions(h.state());
+    for (_, label, _) in workspace::DESTINATIONS {
+        assert!(actions.iter().any(|a| a.label == format!("Go to {label}")));
+    }
+    let run = |h: &mut Harness<'static, App>, query: &str| {
+        h.state_mut().show_command_palette = true;
+        h.run_steps(3);
+        h.query_all_by_role(accesskit::Role::TextInput)
+            .find(|n| n.is_focused())
+            .unwrap()
+            .type_text(query);
+        h.run_steps(2);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(3);
+        assert!(!h.state().show_command_palette);
+    };
+    run(&mut h, "notebook");
+    assert_eq!(h.state().workspace.page, Page::Saved);
+    h.state_mut().show_sidebar = false;
+    h.state_mut().atlas.expanded = true;
+    run(&mut h, "focus search");
+    assert_eq!(h.state().workspace.page, Page::Explore);
+    assert_eq!(h.state().sidebar_tab, sidebar::Tab::Search);
+    assert!(h.state().show_sidebar);
+    assert!(!h.state().atlas.expanded);
+    assert!(h
+        .query_all_by_role(accesskit::Role::TextInput)
+        .any(|n| n.is_focused()));
 }
 
 #[test]
@@ -1317,8 +1424,15 @@ fn atlas_opens_indexed_file_and_returns_at_small_width() {
     h.run_steps(3);
     assert_eq!(h.state().mode, Mode::Text);
     assert!(h.state().open_file.is_some());
-    h.get_by_label("Atlas").click();
+    for lens in ["Atlas", "Graph", "Flow", "Diagrams"] {
+        assert!(h.query_by_label(lens).is_none(), "duplicate lens {lens}");
+    }
+    h.get_by_label("Explore").click();
     h.run_steps(3);
+    assert_eq!(h.state().mode, Mode::Atlas);
+    for lens in ["Atlas", "Graph", "Flow", "Diagrams"] {
+        assert!(h.query_by_label(lens).is_some(), "missing lens {lens}");
+    }
     assert!(h.state().show_sidebar);
     assert!(h.query_by_label("Dependency map").is_some());
 }
@@ -1484,7 +1598,7 @@ fn project_overview_to_inspector_and_saved_filter() {
     };
     h.get_by_label("Exact only").click();
     h.run_steps(2);
-    h.get_by_label("Saved").click();
+    h.get_by_label("Notebook").click();
     h.run_steps(3);
     h.get_by_label(&path).click_accesskit();
     h.run_steps(3);
@@ -1907,6 +2021,39 @@ fn inspector_caller_expands_in_place_and_keeps_the_previous_branch_clickable() {
 }
 
 #[test]
+fn destination_pairs_keep_the_reading_position_and_unsaved_source() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let path = idx.symbols[0].file.clone();
+    let mut src = std::fs::read_to_string(root.join(&path)).unwrap();
+    src.push_str("\n\n");
+    let a = h.state_mut();
+    a.adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    a.editor_buffers.insert(path.clone(), src.clone());
+    a.dirty_edits.insert(path.clone());
+    a.goto_file(path.clone(), Some(2), Some(Selection::File(path.clone())));
+    h.run_steps(3);
+    for (from, start, _) in workspace::DESTINATIONS {
+        for (to, end, _) in workspace::DESTINATIONS {
+            if start == end {
+                continue;
+            }
+            workspace::navigate(h.state_mut(), from, start == "Code");
+            h.run_steps(2);
+            workspace::navigate(h.state_mut(), to, end == "Code");
+            h.run_steps(2);
+            let app = h.state();
+            assert_eq!(app.workspace.page, to, "{start} to {end}");
+            assert_eq!(app.open_file.as_ref(), Some(&path), "{start} to {end}");
+            assert_eq!(app.reader.position.line, 2, "{start} to {end}");
+            assert!(app.dirty_edits.contains(&path));
+            assert_eq!(app.editor_buffers[&path], src);
+        }
+    }
+}
+
+#[test]
 fn deep_read_preserves_ten_stops_and_a_dirty_buffer() {
     let mut h = harness();
     let a = h.state_mut();
@@ -1932,6 +2079,90 @@ fn deep_read_preserves_ten_stops_and_a_dirty_buffer() {
     h.get_by_label("Forward").click_accesskit();
     h.run_steps(3);
     assert_eq!(h.state().reader.position.line, 3);
+}
+
+#[test]
+fn deep_read_compares_slices_and_returns_to_the_original_identifier() {
+    use repowalk_core::reader::Document;
+    let mut h = harness();
+    let file = "src/main.rs";
+    let src = "fn f(x: usize) {\n    let a = x + 1;\n    let b = x * 2;\n    emit(a, b);\n}";
+    let doc = Document::parse(file, src);
+    let app = h.state_mut();
+    app.index = Some(Arc::new(sample_index()));
+    app.show_sidebar = false;
+    app.editor_buffers.insert(file.into(), src.into());
+    app.select(Selection::File(file.into()));
+    let select = |app: &mut App, needle: &str| {
+        let at = src.find(needle).unwrap();
+        app.reader.position.anchor = Some(doc.anchor(at..at));
+        app.reader.position.line = doc.line(at);
+    };
+    select(app, "a =");
+    let first = app.reader.position.anchor.clone();
+    h.run_steps(4);
+    for label in ["Values", "Inputs", "Keep as A for comparison"] {
+        h.get_by_label(label).click_accesskit();
+        h.run_steps(3);
+    }
+    select(h.state_mut(), "b =");
+    h.run_steps(3);
+    h.get_by_label("Inputs").click_accesskit();
+    h.run_steps(3);
+    for label in ["Shared · 1", "A only · 1", "B only · 1"] {
+        assert!(h.query_by_label(label).is_some(), "{label}");
+    }
+    h.get_by_label("Return to A").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().reader.position.anchor, first);
+    h.get_by_label("Clear A").click_accesskit();
+    h.run_steps(2);
+    assert!(h.query_by_label("Return to A").is_none());
+}
+
+#[test]
+fn deep_read_traces_parameter_uses_across_files_and_back() {
+    use repowalk_core::{model::FileEntry, parse_rust, reader::Document};
+    let mut h = harness();
+    let mut idx = Index::new(".");
+    let caller = "fn checkout(total: usize) { pay(total); }";
+    let target =
+        "fn pay(amount: usize) {\n    let tax = amount * 2;\n    audit();\n    send(tax);\n}";
+    let app = h.state_mut();
+    for (file, text) in [("shop.rs", caller), ("pay.rs", target)] {
+        let (symbols, calls, _) = parse_rust::extract(text, file);
+        idx.symbols.extend(symbols);
+        idx.call_sites.extend(calls);
+        idx.files.push(FileEntry {
+            path: file.into(),
+            lang: "rust".into(),
+            lines: text.lines().count(),
+            mtime: 0,
+            is_entrypoint: false,
+        });
+        app.editor_buffers.insert(file.into(), text.into());
+    }
+    app.index = Some(Arc::new(idx));
+    app.show_sidebar = false;
+    app.select(Selection::File("shop.rs".into()));
+    let at = caller.rfind("total").unwrap();
+    let origin = Document::parse("shop.rs", caller).anchor(at..at);
+    app.reader.position.anchor = Some(origin.clone());
+    app.reader.position.line = 1;
+    h.run_steps(3);
+    h.get_by_label("Values").click_accesskit();
+    h.run_steps(3);
+    h.get_by_label("Trace parameter uses").click_accesskit();
+    h.run_steps(4);
+    let anchor = h.state().reader.position.anchor.as_ref().unwrap();
+    assert_eq!(anchor.path, "pay.rs");
+    assert_eq!(anchor.range.start, target.find("amount").unwrap());
+    assert!(h.query_by_label("Local slice · 3 lines").is_some());
+    assert!(h.query_by_label_contains("total → pay::amount").is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(4);
+    assert_eq!(h.state().reader.position.anchor, Some(origin));
+    assert!(h.query_by_label("Local slice · 3 lines").is_none());
 }
 
 #[test]
@@ -1978,6 +2209,8 @@ fn deep_read_maps_atlas_arguments_and_restores_the_call() {
     assert!(h.query_by_label("Keep for comparison").is_some());
     h.get_by_label("Trail").click_accesskit();
     h.run_steps(3);
+    assert!(h.query_by_label("Decision").is_some());
+    assert!(h.query_by_label("Explanation").is_some());
     h.get_by_label("Come back").click_accesskit();
     h.run_steps(3);
     assert_eq!(h.state_mut().workspace.stops().len(), 1);
@@ -2051,4 +2284,154 @@ fn deep_read_frame_profile() {
     peeks.sort_unstable();
     println!("24,000 lines · first frame {first:?} · target ready {ready:?} · 100 jumps p95 {:?} · 100 cross-file peeks p95 {:?}", jumps[94], peeks[94]);
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn depth_changes_keep_the_selected_expression() {
+    let mut h = harness();
+    let a = h.state_mut();
+    a.index = Some(Arc::new(sample_index()));
+    let path = "src/main.rs";
+    a.editor_buffers
+        .insert(path.into(), "fn run(){\n    work();\n}\n".into());
+    a.goto_file(path.into(), Some(2), Some(Selection::File(path.into())));
+    h.run_steps(3);
+    let anchor = h.state().reader.position.anchor.clone().unwrap();
+    for (from, to) in [("Develop", "Understand"), ("Understand", "Inspect")] {
+        h.get_by_label(from).click();
+        h.run_steps(3);
+        h.get_by_label(to).click();
+        h.run_steps(3);
+        assert_eq!(h.state().reader.position.anchor.as_ref(), Some(&anchor));
+    }
+    assert!(h.query_by_label_contains("bytes ").is_some());
+}
+
+#[test]
+fn deep_read_traces_return_to_caller_and_rejects_changed_buffer() {
+    use repowalk_core::{model::FileEntry, parse_rust, reader::Document};
+    let mut h = harness();
+    let mut idx = Index::new(".");
+    let caller = "fn checkout(total: usize) { let bill = pay(total); send(bill); }";
+    let target = "fn pay(amount: usize) {\n    let tax = amount * 2;\n    audit();\n    tax\n}";
+    let app = h.state_mut();
+    for (file, text) in [("shop.rs", caller), ("pay.rs", target)] {
+        let (symbols, calls, _) = parse_rust::extract(text, file);
+        idx.symbols.extend(symbols);
+        idx.call_sites.extend(calls);
+        idx.files.push(FileEntry {
+            path: file.into(),
+            lang: "rust".into(),
+            lines: text.lines().count(),
+            mtime: 0,
+            is_entrypoint: false,
+        });
+        app.editor_buffers.insert(file.into(), text.into());
+    }
+    app.index = Some(Arc::new(idx));
+    app.show_sidebar = false;
+    app.select(Selection::File("shop.rs".into()));
+    let at = caller.rfind("total").unwrap();
+    let origin = Document::parse("shop.rs", caller).anchor(at..at);
+    app.reader.position.anchor = Some(origin.clone());
+    app.reader.position.line = 1;
+    h.run_steps(3);
+    h.get_by_label("Values").click_accesskit();
+    h.run_steps(3);
+
+    h.get_by_label("Trace return inputs").click_accesskit();
+    h.run_steps(4);
+    let target_pos = h.state().reader.position.anchor.clone().unwrap();
+    assert_eq!(target_pos.path, "pay.rs");
+    h.state_mut()
+        .editor_buffers
+        .insert("shop.rs".into(), format!("// changed\n{caller}"));
+    h.get_by_label("Trace uses in caller").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("Caller changed").is_some());
+    h.state_mut()
+        .editor_buffers
+        .insert("shop.rs".into(), caller.into());
+    h.get_by_label("Trace uses in caller").click_accesskit();
+    h.run_steps(4);
+    let pos = h.state().reader.position.anchor.as_ref().unwrap();
+    assert_eq!(pos.path, "shop.rs");
+    assert_eq!(pos.range.start, caller.find("bill").unwrap());
+    assert!(h.query_by_label_contains("Direct result").is_some());
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(4);
+    assert_eq!(h.state().reader.position.anchor, Some(target_pos));
+}
+
+#[test]
+fn inspector_keeps_a_pin_across_all_destinations() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let path = idx.symbols[0].file.clone();
+    let a = h.state_mut();
+    a.adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    a.select(Selection::File(path));
+    a.set_mode(Mode::Text);
+    a.workspace.show_selection = true;
+    h.run_steps(5);
+    h.get_by_label("Pin selection").click();
+    h.run_steps(3);
+    for (page, name, _) in workspace::DESTINATIONS {
+        workspace::navigate(h.state_mut(), page, name == "Code");
+        h.run_steps(3);
+        assert!(h.query_by_label("Unpin selection").is_some(), "{name}");
+        assert!(h.query_by_label("Copy location").is_some(), "{name}");
+        assert_eq!(h.state().workspace.page, page);
+    }
+}
+
+#[test]
+fn minimum_window_reaches_every_destination_by_mouse() {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(760., 480.))
+        .allow_missing_glyphs()
+        .build_eframe(|cc| App::new(cc));
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    for (page, label, _) in workspace::DESTINATIONS {
+        let tab = h
+            .query_all_by_label(label)
+            .find(|n| n.rect().top() < 40.)
+            .unwrap_or_else(|| panic!("missing {label}"));
+        assert!(tab.rect().right() <= 760., "{label} clips");
+        tab.click();
+        h.run_steps(3);
+        assert_eq!(h.state().workspace.page, page, "{label}");
+        if page == Page::Explore {
+            assert_eq!(
+                matches!(h.state().mode, Mode::Read | Mode::Text),
+                label == "Code"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_priorities_keep_filters_and_location_on_back() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    for label in ["Health", "Test priorities", "No direct test links"] {
+        h.get_by_label(label).click_accesskit();
+        h.run_steps(3);
+    }
+    h.get_by_label("main").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().open_file.as_deref(), Some("main.rs"));
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label("Where should I add tests?").is_some());
+    assert_eq!(h.state().health.section, 6);
 }

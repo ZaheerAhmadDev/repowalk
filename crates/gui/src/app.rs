@@ -32,18 +32,7 @@ pub enum Mode {
     Read,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Selection {
-    Symbol(String),
-    File(String),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SortBy {
-    FanIn,
-    Loc,
-    Name,
-}
+pub use crate::search_rows::{Selection, SortBy};
 
 /// What the A→B trace picker is waiting for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -52,6 +41,13 @@ pub enum TracePick {
     None,
     PickA,
     PickB,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WindowClose {
+    Idle,
+    Confirming,
+    Confirmed,
 }
 
 pub struct App {
@@ -74,10 +70,12 @@ pub struct App {
     pub show_shortcuts: bool,
     pub show_command_palette: bool,
     pub palette_query: String,
+    palette_sources: Option<(String, Vec<PaletteAction>)>,
     /// Audit fix: which row the palette keyboard cursor is on (↑↓ + ↵).
     pub palette_cursor: usize,
     /// Audit fix: a tab close that needs a "discard unsaved edits?" answer.
     pub pending_close: Option<String>,
+    window_close: WindowClose,
     /// Metrics computed once per adopted index (poll_progress), shared by
     /// the toolbar strip / Map panel / Search symbol list / Repo 101.
     pub cached_metrics: Option<Arc<repowalk_core::metrics::Metrics>>,
@@ -186,6 +184,9 @@ impl Session {
         app.tabs = self.tabs.clone();
         app.active_tab = self.active_tab.min(app.tabs.len() - 1);
         app.mode = self.mode;
+        if self.mode == Mode::Diagrams {
+            app.diagrams.tab = app.tabs[app.active_tab].diagrams;
+        }
         app.sidebar_tab = self.sidebar_tab;
         if let Some(file) = app.tabs[app.active_tab].file.clone() {
             app.open_file_with(file, None);
@@ -198,6 +199,20 @@ const SESSION_KEY: &str = "repowalk_session";
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let mut args = std::env::args().skip(1);
+        let repo = args.next().map(PathBuf::from);
+        let source = args
+            .next()
+            .filter(|arg| arg == "--code")
+            .and_then(|_| args.next());
+        Self::launch(cc, repo, source)
+    }
+
+    fn launch(
+        cc: &eframe::CreationContext<'_>,
+        cli_repo: Option<PathBuf>,
+        source_request: Option<String>,
+    ) -> Self {
         // U1: restore the durable session (theme, last repo, tabs, sidebar).
         let session = cc
             .storage
@@ -219,7 +234,6 @@ impl App {
         // A repo passed on the command line wins; otherwise resume the last
         // one if it still exists. Tabs are only restored for that same repo,
         // so opening a different repo never resurrects stale documents.
-        let cli_repo = std::env::args().nth(1).map(PathBuf::from);
         let repo = cli_repo.or_else(|| {
             session
                 .repo
@@ -240,10 +254,7 @@ impl App {
         let (screenshot_tx, screenshot_rx) = std::sync::mpsc::channel();
         let mut app = App {
             reader: Default::default(),
-            source_request: std::env::args()
-                .nth(2)
-                .filter(|arg| arg == "--code")
-                .and_then(|_| std::env::args().nth(3)),
+            source_request,
             workspace: workspace::Workspace::restore(cc),
             atlas: Default::default(),
             repo: None,
@@ -264,8 +275,10 @@ impl App {
             show_shortcuts: false,
             show_command_palette: false,
             palette_query: String::new(),
+            palette_sources: None,
             palette_cursor: 0,
             pending_close: None,
+            window_close: WindowClose::Idle,
             cached_metrics: None,
             show_open_popup: false,
             search_focus: false,
@@ -403,6 +416,7 @@ impl App {
         self.cached_metrics = Some(Arc::new(learned.metrics));
         self.atlas = crate::atlas::Atlas::new(learned.catalog);
         self.set_mode(Mode::Atlas);
+        self.palette_sources = None;
         self.index = Some(idx);
         self.sidebar_tab = sidebar::Tab::Onboard;
         let analysis = learned.analysis;
@@ -425,6 +439,19 @@ impl App {
                 session.restore_tabs_into(self);
                 self.show_sidebar = session.show_sidebar;
                 self.workspace.resume(&mut self.atlas);
+                if self.source_request.is_none()
+                    && self.workspace.page == Page::Explore
+                    && self.mode == Mode::Text
+                {
+                    if let Some(mark) = self
+                        .workspace
+                        .last_read()
+                        .filter(|mark| self.open_file.as_ref() == Some(&mark.file))
+                        .cloned()
+                    {
+                        mark.open(self);
+                    }
+                }
             }
         }
         if let Some(request) = self.source_request.take() {
@@ -687,6 +714,7 @@ impl App {
             if esc || ctrl_k {
                 self.show_command_palette = false;
                 self.palette_query.clear();
+                self.palette_cursor = 0;
             }
             return;
         }
@@ -741,14 +769,7 @@ impl App {
             return;
         }
         if plain(Key::Slash) && !editing {
-            self.atlas.expanded = false;
-            self.workspace.page = Page::Explore;
-            // Raise the Search panel like the palette's sibling action does:
-            // the focus flag was otherwise consumed only when the panel
-            // happened to be rendered later, i.e. `/` did nothing visible.
-            self.sidebar_tab = sidebar::Tab::Search;
-            self.show_sidebar = true;
-            self.search_focus = true;
+            self.open_panel(ctx, sidebar::Tab::Search);
         }
         if esc {
             self.pending_graph_focus = None;
@@ -808,10 +829,17 @@ impl App {
             return Vec::new();
         };
         if self.sidebar_tab == sidebar::Tab::Search {
-            return sidebar::search::rows(self, idx)
-                .iter()
-                .map(sidebar::search::Row::selection)
-                .collect();
+            return crate::search_rows::rows(
+                idx,
+                &self.query,
+                self.search_regex,
+                self.sort,
+                self.cached_metrics.as_deref(),
+            )
+            .0
+            .iter()
+            .map(crate::search_rows::Row::selection)
+            .collect();
         }
         let mut entries: Vec<Selection> = self
             .atlas
@@ -1059,6 +1087,9 @@ impl App {
                 "Control flow, types and modules",
             ),
         ] {
+            if mode == Mode::Text && self.index.is_some() {
+                continue;
+            }
             if mode_segment(
                 ui,
                 label,
@@ -1108,6 +1139,10 @@ impl App {
                 let view = ui.menu_button(
                     crate::icons::glyph(crate::icons::GEAR, 15.0).color(theme::text_secondary()),
                     |ui| {
+                        if self.index.is_some() {
+                            self.workspace.depth_control(ui);
+                            ui.separator();
+                        }
                         let dark = self.theme_mode == theme::ThemeMode::Dark;
                         if ui.selectable_label(dark, "Dark theme").clicked() {
                             self.theme_mode = theme::ThemeMode::Dark;
@@ -1376,16 +1411,45 @@ impl App {
         }
     }
 
-    /// Ctrl+K command palette (Hick's-law overflow valve; recognition over recall).
-    fn command_palette(&mut self, ctx: &egui::Context) {
-        if !self.show_command_palette {
-            return;
+    fn open_panel(&mut self, ctx: &egui::Context, tab: sidebar::Tab) {
+        self.workspace.page = Page::Explore;
+        self.atlas.expanded = false;
+        if self.mode == Mode::Atlas && ctx.viewport_rect().width() < 1050. {
+            self.workspace.inspector = false;
         }
-        // The visible rows, filtered exactly like the Enter path used to —
-        // so ↑↓/↵ agree with what is drawn (the audit caught Enter forever
-        // running "the first action" regardless).
-        let q = self.palette_query.to_lowercase();
-        let actions: Vec<crate::app::PaletteAction> = palette_actions(self)
+        self.sidebar_tab = tab;
+        self.show_sidebar = true;
+        self.search_focus = tab == sidebar::Tab::Search;
+    }
+
+    /// Commands depend on the current selection. Source matches only change
+    /// when the query changes or a new index is adopted.
+    fn palette_matches(&mut self) -> Vec<PaletteAction> {
+        let query = self.palette_query.trim();
+        let q = query.to_lowercase();
+        if let Some(term) = q.strip_prefix("here:") {
+            let (Some(idx), Some(path)) = (&self.index, &self.open_file) else {
+                return Vec::new();
+            };
+            let key = format!("{q}\0{path}");
+            if let Some((_, rows)) = self.palette_sources.as_ref().filter(|(p, _)| p == &key) {
+                return rows.clone();
+            }
+            let rows: Vec<_> = idx
+                .symbols
+                .iter()
+                .filter(|s| &s.file == path && s.name.to_lowercase().contains(term.trim()))
+                .take(20)
+                .map(|s| PaletteAction {
+                    label: format!("{} · {}:{}", s.name, s.file, s.start_line),
+                    hint: "Current file",
+                    kind: PaletteKind::Source(Selection::Symbol(s.id.clone())),
+                })
+                .collect();
+            self.palette_sources = Some((key, rows.clone()));
+            return rows;
+        }
+        let mut actions: Vec<_> = palette_actions(self)
             .into_iter()
             .filter(|a| {
                 q.is_empty()
@@ -1393,14 +1457,29 @@ impl App {
                     || a.hint.to_lowercase().contains(&q)
             })
             .collect();
-        // Clamp the keyboard cursor into the visible rows.
-        self.palette_cursor = if actions.is_empty() {
-            0
-        } else {
-            self.palette_cursor.min(actions.len() - 1)
-        };
+        if let Some(index) = self.index.as_ref().filter(|_| !query.is_empty()) {
+            if self
+                .palette_sources
+                .as_ref()
+                .is_none_or(|(prev, _)| prev != query)
+            {
+                self.palette_sources = Some((query.into(), source_actions(index, query)));
+            }
+            if let Some((_, matches)) = &self.palette_sources {
+                actions.extend_from_slice(matches);
+            }
+        }
+        actions
+    }
+
+    /// Ctrl+K command palette (Hick's-law overflow valve; recognition over recall).
+    fn command_palette(&mut self, ctx: &egui::Context) {
+        if !self.show_command_palette {
+            self.palette_sources = None;
+            return;
+        }
         let mut run: Option<crate::app::PaletteAction> = None;
-        let width = (ctx.viewport_rect().width() * 0.9).min(380.0);
+        let width = (ctx.viewport_rect().width() * 0.9).min(540.0);
         // A modal, not a floating Window: the backdrop blocks clicks from
         // reaching the tree/canvas behind it, so dismissing the palette never
         // also selects whatever was underneath the pointer.
@@ -1409,11 +1488,15 @@ impl App {
             .show(ctx, |ui| {
                 ui.set_width(width);
                 let edit = egui::TextEdit::singleline(&mut self.palette_query)
-                    .hint_text("type a command…");
-                let resp = ui.add(edit);
+                    .hint_text("Search commands, symbols and files or type here:");
+                let resp = ui.add(edit).accessible_name("Command palette");
                 // Ctrl+K used to open a palette you had to CLICK into before
                 // you could type — keyboard-only use was impossible.
                 resp.request_focus();
+                if resp.changed() {
+                    self.palette_cursor = 0;
+                }
+                let actions = self.palette_matches();
                 // ↑↓ move the keyboard cursor (consumed so they don't
                 // scroll anything else behind the window).
                 let (up, down) = ui.input_mut(|i| {
@@ -1429,23 +1512,36 @@ impl App {
                     .saturating_sub(up)
                     .min(len - 1);
                 ui.add_space(theme::space_2());
-                for (idx, action) in actions.iter().enumerate() {
-                    let selected = idx == self.palette_cursor;
-                    let text = if action.hint.is_empty() {
-                        action.label.to_string()
-                    } else {
-                        format!("{}    ({})", action.label, action.hint)
-                    };
-                    let label = ui.selectable_label(selected, text);
-                    if selected {
-                        label.scroll_to_me(Some(egui::Align::Center));
-                    }
-                    if label.clicked() {
-                        run = Some(action.clone());
-                    }
-                }
+                egui::ScrollArea::vertical()
+                    .max_height(ctx.viewport_rect().height() * 0.62)
+                    .show(ui, |ui| {
+                        for (idx, action) in actions.iter().enumerate() {
+                            let selected = idx == self.palette_cursor;
+                            let text = if action.hint.is_empty() {
+                                action.label.to_string()
+                            } else {
+                                format!("{}    ({})", action.label, action.hint)
+                            };
+                            let label = ui.selectable_label(selected, text);
+                            if selected && (up + down > 0 || resp.changed()) {
+                                label.scroll_to_me(None);
+                            }
+                            if label.clicked() {
+                                run = Some(action.clone());
+                            }
+                        }
+                    });
                 if actions.is_empty() {
-                    ui.weak("no matching commands");
+                    if self
+                        .palette_query
+                        .trim()
+                        .to_lowercase()
+                        .starts_with("here:")
+                    {
+                        ui.weak("Open an indexed file or try another symbol in this file.");
+                    } else {
+                        ui.weak("No matching commands, symbols or files.");
+                    }
                 }
                 ui.add_space(theme::space_1());
                 ui.colored_label(theme::text_muted(), "↑↓ navigate · ↵ run · esc close");
@@ -1468,48 +1564,23 @@ impl App {
             self.palette_query.clear();
             self.palette_cursor = 0;
             match action.kind {
+                PaletteKind::Source(selection) => {
+                    self.reader.editing = false;
+                    self.select(selection);
+                    self.set_mode(Mode::Text);
+                }
+                PaletteKind::InspectSelection => self.workspace.show_selection = true,
                 PaletteKind::ModeAtlas => self.set_mode(Mode::Atlas),
                 PaletteKind::ModeText => self.set_mode(Mode::Text),
                 PaletteKind::ModeGraph => self.set_mode(Mode::Graph),
                 PaletteKind::ModeFlow => self.set_mode(Mode::Flow),
                 PaletteKind::ModeDiagrams => self.set_mode(Mode::Diagrams),
                 PaletteKind::ModeRead => self.set_mode(Mode::Read),
-                PaletteKind::PanelExplorer => {
-                    self.sidebar_tab = sidebar::Tab::Explorer;
-                    self.show_sidebar = true;
-                }
-                PaletteKind::PanelSearch => {
-                    self.sidebar_tab = sidebar::Tab::Search;
-                    self.show_sidebar = true;
-                    self.search_focus = true;
-                }
+                PaletteKind::Destination(page, source) => workspace::navigate(self, page, source),
+                PaletteKind::Panel(tab) => self.open_panel(ctx, tab),
                 PaletteKind::QuickOpen => {
                     self.show_quick_open = true;
                     self.quick_open_query.clear();
-                }
-                PaletteKind::PanelUsage => {
-                    self.sidebar_tab = sidebar::Tab::Usage;
-                    self.show_sidebar = true;
-                }
-                PaletteKind::PanelHealth => {
-                    self.sidebar_tab = sidebar::Tab::Health;
-                    self.show_sidebar = true;
-                }
-                PaletteKind::PanelNotes => {
-                    self.sidebar_tab = sidebar::Tab::Notes;
-                    self.show_sidebar = true;
-                }
-                PaletteKind::PanelOnboard => {
-                    self.sidebar_tab = sidebar::Tab::Onboard;
-                    self.show_sidebar = true;
-                }
-                PaletteKind::FocusSearch => {
-                    // Same as its sibling PanelSearch: raise the panel THEN
-                    // focus — this used to only set the flag, a no-op while
-                    // the Search panel wasn't visible.
-                    self.sidebar_tab = sidebar::Tab::Search;
-                    self.show_sidebar = true;
-                    self.search_focus = true;
                 }
                 PaletteKind::OpenRepo => self.show_open_popup = true,
                 PaletteKind::ExportPng => self.export_png(ctx),
@@ -1578,6 +1649,31 @@ impl App {
                     });
             });
         self.show_shortcuts = open;
+    }
+
+    fn confirm_window_close(&mut self, ctx: &egui::Context) {
+        let modal = egui::Modal::new(egui::Id::unique("quit-unsaved")).show(ctx, |ui| {
+            ui.heading("Quit RepoWalk?");
+            let count = self.dirty_edits.len();
+            let files = if count == 1 { "file" } else { "files" };
+            ui.label(format!(
+                "Quitting will discard unsaved edits in {count} {files}."
+            ));
+            ui.horizontal(|ui| {
+                let keep = ui.button("Keep editing").clicked();
+                let discard = ui.button("Discard edits and quit").clicked();
+                (keep, discard)
+            })
+            .inner
+        });
+        let (keep, discard) = modal.inner;
+        if discard {
+            // Leave the buffers intact until the OS actually closes the window.
+            self.window_close = WindowClose::Confirmed;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        } else if keep || modal.should_close() {
+            self.window_close = WindowClose::Idle;
+        }
     }
 
     fn confirm_repository_switch(&mut self, ctx: &egui::Context) {
@@ -1659,6 +1755,18 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // eframe also handles native close requests during logic-only frames.
+        if !self.dirty_edits.is_empty()
+            && self.window_close != WindowClose::Confirmed
+            && ctx.input(|i| i.viewport().close_requested())
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.window_close = WindowClose::Confirming;
+            ctx.request_repaint();
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
 
@@ -1683,7 +1791,11 @@ impl eframe::App for App {
         // U1: keep the persisted graph layout in sync with the live view.
         self.graph_layout = crate::graph::render::load_state(&ctx).layout;
         self.adopt_folder_pick();
-        self.handle_keyboard(&ctx);
+        if self.window_close == WindowClose::Idle {
+            self.handle_keyboard(&ctx);
+        } else {
+            ui.disable();
+        }
         self.consume_screenshot_event();
         self.maybe_autoshot(&ctx);
 
@@ -1698,7 +1810,10 @@ impl eframe::App for App {
             .show(ui, |ui| {
                 ui.set_min_height(theme::TOOLBAR_HEIGHT - theme::space_4());
                 self.toolbar(ui);
-                if self.index.is_some() && self.workspace.page == Page::Explore {
+                if self.index.is_some()
+                    && self.workspace.page == Page::Explore
+                    && !matches!(self.mode, Mode::Text | Mode::Read)
+                {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = theme::space_1();
                         ui.spacing_mut().button_padding.x = theme::space_2();
@@ -1819,7 +1934,17 @@ impl eframe::App for App {
             }
         });
 
+        // Suspend other dialogs rather than sharing the discard action or
+        // Escape with a pending tab close or repository switch.
+        if self.window_close != WindowClose::Idle {
+            if self.window_close == WindowClose::Confirming {
+                self.confirm_window_close(&ctx);
+            }
+            return;
+        }
+
         // Overlays.
+        workspace::selection::window(&ctx, self);
         crate::atlas::evidence::window(&ctx, self);
         if let Some((file, line)) = self.atlas.assistant.window(&ctx) {
             self.select(Selection::File(file));
@@ -1854,7 +1979,8 @@ impl eframe::App for App {
         };
         eframe::set_value(storage, SESSION_KEY, &session);
         self.workspace.remember(&self.atlas);
-        self.workspace.save(storage);
+        self.workspace
+            .save(storage, text::reader::trail::Mark::last_read(self));
     }
 }
 
@@ -1974,20 +2100,17 @@ fn mode_segment(ui: &mut egui::Ui, label: &str, shortcut: &str, active: bool) ->
 
 #[derive(Clone)]
 enum PaletteKind {
+    InspectSelection,
+    Source(Selection),
     ModeAtlas,
     ModeText,
     ModeGraph,
     ModeFlow,
     ModeDiagrams,
     ModeRead,
-    PanelExplorer,
-    PanelSearch,
+    Destination(Page, bool),
+    Panel(sidebar::Tab),
     QuickOpen,
-    PanelUsage,
-    PanelHealth,
-    PanelNotes,
-    PanelOnboard,
-    FocusSearch,
     OpenRepo,
     ExportPng,
     ExportMd,
@@ -2011,8 +2134,35 @@ struct PaletteAction {
     kind: PaletteKind,
 }
 
+fn source_actions(idx: &Index, query: &str) -> Vec<PaletteAction> {
+    use crate::search_rows::Row;
+    crate::search_rows::query_rows(idx, query, false)
+        .0
+        .into_iter()
+        .map(|row| {
+            let (label, hint) = match &row {
+                Row::Hit(hit, None) => (hit.path.clone(), "File"),
+                Row::Hit(_, Some(s)) | Row::Symbol(s, _) => (
+                    format!("{} · {}:{}", s.name, s.file, s.start_line),
+                    "Symbol",
+                ),
+            };
+            PaletteAction {
+                label,
+                hint,
+                kind: PaletteKind::Source(row.selection()),
+            }
+        })
+        .collect()
+}
+
 fn palette_actions(app: &App) -> Vec<PaletteAction> {
     let mut actions = vec![
+        PaletteAction {
+            label: "Inspect current selection".into(),
+            hint: "",
+            kind: PaletteKind::InspectSelection,
+        },
         PaletteAction {
             label: "Explore dependencies in Atlas".into(),
             hint: "",
@@ -2041,37 +2191,32 @@ fn palette_actions(app: &App) -> Vec<PaletteAction> {
         PaletteAction {
             label: "Show variables panel".to_string(),
             hint: "",
-            kind: PaletteKind::PanelUsage,
+            kind: PaletteKind::Panel(sidebar::Tab::Usage),
         },
         PaletteAction {
             label: "Show Explorer".to_string(),
             hint: "Ctrl+B to toggle the sidebar",
-            kind: PaletteKind::PanelExplorer,
+            kind: PaletteKind::Panel(sidebar::Tab::Explorer),
         },
         PaletteAction {
             label: "Show search panel".to_string(),
-            hint: "/",
-            kind: PaletteKind::PanelSearch,
+            hint: "/ · Focus search",
+            kind: PaletteKind::Panel(sidebar::Tab::Search),
         },
         PaletteAction {
             label: "Show repository health panel".to_string(),
             hint: "",
-            kind: PaletteKind::PanelHealth,
+            kind: PaletteKind::Panel(sidebar::Tab::Health),
         },
         PaletteAction {
             label: "Show notes panel".to_string(),
             hint: "",
-            kind: PaletteKind::PanelNotes,
+            kind: PaletteKind::Panel(sidebar::Tab::Notes),
         },
         PaletteAction {
             label: "Show Repo 101 (onboarding)".to_string(),
             hint: "",
-            kind: PaletteKind::PanelOnboard,
-        },
-        PaletteAction {
-            label: "Focus search".to_string(),
-            hint: "/",
-            kind: PaletteKind::FocusSearch,
+            kind: PaletteKind::Panel(sidebar::Tab::Onboard),
         },
         PaletteAction {
             label: "Open repository…".to_string(),
@@ -2169,9 +2314,25 @@ fn palette_actions(app: &App) -> Vec<PaletteAction> {
             });
         }
     }
+    if app.index.is_some() {
+        for (page, label, hint) in workspace::DESTINATIONS.into_iter().rev() {
+            actions.insert(
+                0,
+                PaletteAction {
+                    label: format!("Go to {label}"),
+                    hint,
+                    kind: PaletteKind::Destination(page, label == "Code"),
+                },
+            );
+        }
+    }
     actions
 }
 
 #[cfg(test)]
 #[path = "shell_probe.rs"]
 mod shell_probe;
+
+#[cfg(test)]
+#[path = "session_resume_probe.rs"]
+mod session_resume_probe;

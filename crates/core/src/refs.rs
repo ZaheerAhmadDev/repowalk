@@ -105,61 +105,66 @@ fn sort_sites(sites: &mut [UseSite]) {
     });
 }
 
-/// Canonical ids reachable from this [`Analysis`], mapped to their declared
-/// name when one exists (`None` for ids this artifact has no name for).
-fn declared_ids(analysis: &Analysis) -> BTreeMap<String, Option<String>> {
-    let mut ids: BTreeMap<String, Option<String>> = BTreeMap::new();
-    for v in &analysis.variables {
-        ids.insert(v.id.clone(), Some(v.name.clone()));
-    }
-    for t in &analysis.types {
-        ids.insert(t.id.clone(), Some(t.name.clone()));
-    }
-    // Ids with no name in the artifact: keep them so a use can still be
-    // classified as resolved, but never invent a name to match on.
-    for c in &analysis.cfgs {
-        ids.entry(c.symbol.clone()).or_insert(None);
-    }
-    for v in &analysis.variables {
-        if !v.enclosing.is_empty() {
-            ids.entry(v.enclosing.clone()).or_insert(None);
-        }
-    }
-    for e in &analysis.type_edges {
-        ids.entry(e.from.clone()).or_insert(None);
-        ids.entry(e.to.clone()).or_insert(None);
-    }
-    ids
+// Keep the original last-declaration-wins rule without copying every ID
+// and name into a tree for each query.
+enum Binding<'a> {
+    Named(&'a str),
+    Anonymous,
+    Raw,
 }
 
-/// Classify every use of `target` as resolved (id) or name-only (raw name).
-fn select(analysis: &Analysis, target: &str) -> RefSet {
-    let ids = declared_ids(analysis);
+fn declarations(a: &Analysis) -> impl DoubleEndedIterator<Item = (&str, &str)> {
+    a.variables
+        .iter()
+        .map(|v| (v.id.as_str(), v.name.as_str()))
+        .chain(a.types.iter().map(|t| (t.id.as_str(), t.name.as_str())))
+}
 
-    // `target` is itself an id → also accept its name-only uses.
-    let target_name: Option<&str> = ids.get(target).and_then(|n| n.as_deref());
-    // `target` is a raw name → also accept ids declared with that name.
-    let mut named_ids: BTreeSet<&str> = BTreeSet::new();
-    if !ids.contains_key(target) {
-        for (id, name) in &ids {
-            if name.as_deref() == Some(target) {
-                named_ids.insert(id.as_str());
+fn binding<'a>(a: &'a Analysis, key: &str) -> Binding<'a> {
+    if let Some((_, name)) = declarations(a).rev().find(|(id, _)| *id == key) {
+        Binding::Named(name)
+    } else if a.cfgs.iter().any(|c| c.symbol == key)
+        || (!key.is_empty() && a.variables.iter().any(|v| v.enclosing == key))
+        || a.type_edges.iter().any(|e| e.from == key || e.to == key)
+    {
+        Binding::Anonymous
+    } else {
+        Binding::Raw
+    }
+}
+
+fn select(analysis: &Analysis, target: &str) -> RefSet {
+    let mut named_ids = BTreeSet::new();
+    let mut resolved_target = Some(target);
+    let mut raw_name = None;
+    match binding(analysis, target) {
+        Binding::Raw => {
+            resolved_target = None;
+            raw_name = Some(target);
+            for (id, name) in declarations(analysis) {
+                if name == target {
+                    named_ids.insert(id);
+                } else if !named_ids.is_empty() {
+                    named_ids.remove(id);
+                }
             }
         }
-    }
-
-    let mut set = RefSet::default();
-    for u in &analysis.uses {
-        let relevant = u.target == target
-            || target_name == Some(u.target.as_str())
-            || named_ids.contains(u.target.as_str());
-        if !relevant {
-            continue;
+        Binding::Named(name) => {
+            if matches!(binding(analysis, name), Binding::Raw) {
+                raw_name = Some(name);
+            } else {
+                named_ids.insert(name);
+            }
         }
-        if ids.contains_key(u.target.as_str()) {
-            set.resolved.push(u.clone());
-        } else {
-            set.by_name.push(u.clone());
+        Binding::Anonymous => {}
+    }
+    let mut set = RefSet::default();
+    for site in &analysis.uses {
+        let key = site.target.as_str();
+        if resolved_target == Some(key) || named_ids.contains(key) {
+            set.resolved.push(site.clone());
+        } else if raw_name == Some(key) {
+            set.by_name.push(site.clone());
         }
     }
     sort_sites(&mut set.resolved);
@@ -195,25 +200,29 @@ pub fn references_ex(analysis: &Analysis, target: &str) -> RefSet {
 /// duplicated, and the result is in file/line order like every other lookup.
 pub fn references_for_symbol(analysis: &Analysis, id: &str, name: &str) -> RefSet {
     let mut set = select(analysis, id);
-    for site in select(analysis, name).by_name {
-        let known = set
-            .resolved
-            .iter()
-            .chain(set.by_name.iter())
-            .any(|s| same_position(s, &site));
-        if !known {
-            set.by_name.push(site);
+    // Only the raw half of the second lookup is relevant. Avoid collecting
+    // all resolved variables with the same spelling as the symbol.
+    let raw = match binding(analysis, name) {
+        Binding::Raw => name,
+        Binding::Named(alias) if matches!(binding(analysis, alias), Binding::Raw) => alias,
+        _ => return set,
+    };
+    let pos = |s: &UseSite| (s.line, s.col, s.kind);
+    let mut seen: std::collections::HashSet<_> = set
+        .resolved
+        .iter()
+        .chain(&set.by_name)
+        .map(|s| (s.file.as_str(), pos(s)))
+        .collect();
+    let mut extra = Vec::new();
+    for site in &analysis.uses {
+        if site.target == raw && seen.insert((site.file.as_str(), pos(site))) {
+            extra.push(site.clone());
         }
     }
+    set.by_name.extend(extra);
     sort_sites(&mut set.by_name);
     set
-}
-
-/// Identity of one use *occurrence*: same position and kind, however it was
-/// reached. The target is deliberately excluded — the id lookup and the name
-/// lookup spell the same site differently.
-fn same_position(a: &UseSite, b: &UseSite) -> bool {
-    a.file == b.file && a.line == b.line && a.col == b.col && a.kind == b.kind
 }
 
 /// Use sites of `target` narrowed to one kind (still the union of resolved and
@@ -511,6 +520,20 @@ mod tests {
         assert_eq!(references_for_symbol(&a, "src/a.rs:10:i", "i"), direct);
     }
 
+    #[test]
+    fn repeated_declarations_use_the_last_name_and_preserve_colliding_ids() {
+        let mut a = Analysis::new();
+        a.variables.push(variable("a:1", "old"));
+        a.variables.push(variable("a:1", "new"));
+        a.types.push(type_node("new", "Widget"));
+        a.uses.push(site("a:1", "a", 2, 1, UseKind::VarRead));
+        a.uses.push(site("new", "a", 4, 1, UseKind::TypeRef));
+        a.uses.push(site("Widget", "b", 6, 1, UseKind::TypeRef));
+        assert!(references_ex(&a, "old").is_empty());
+        assert_eq!(references_ex(&a, "a:1").resolved.len(), 2);
+        let result = references_for_symbol(&a, "a:1", "new");
+        assert_eq!(result.by_name, vec![a.uses[2].clone()]);
+    }
     #[test]
     fn empty_analysis_yields_empty_results() {
         let a = Analysis::new();

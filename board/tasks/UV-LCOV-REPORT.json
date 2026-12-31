@@ -1,0 +1,21 @@
+{
+  "id": "UV-LCOV-REPORT",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:29:47Z",
+  "updated": "2026-12-30T16:35:43Z",
+  "title": "Report revision-bound line coverage for local PR reviews",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Attach added-line hit, zero and unmeasured counts to the same selected target diff. Reject mismatched coverage revisions and preserve unknown patch evidence.",
+  "artifacts": [
+    "crates/core/src/coverage.rs",
+    "crates/core/src/changes/checklist.rs",
+    "crates/cli/src/pr.rs",
+    "crates/cli/src/main.rs",
+    "docs/understand-verify/REVIEW.md"
+  ],
+  "verification": [
+    "GitHub Actions 52792737656 at 3ead218 passed formatting, strict Clippy, build and 613 tests with 5 ignored. Checked positive, zero, missing and stale measurements, unmatched paths and CLI rejection of absent or mismatched coverage revisions."
+  ]
+}

@@ -1,31 +1,46 @@
 //! `repowalk find <query> <path>` — ranked fuzzy hits: path:line  name  score.
 //! OWNER: RSK-13.
-use repowalk_core::model::Index;
+use repowalk_core::model::Symbol;
 use repowalk_core::pipeline;
 use repowalk_core::search;
 use std::path::Path;
 
 pub(crate) const DEFAULT_LIMIT: usize = 20;
 
-pub fn run(query: &str, path: &Path, json: bool, limit: usize) -> anyhow::Result<()> {
+pub fn run(
+    query: &str,
+    path: &Path,
+    json: bool,
+    limit: usize,
+    file: Option<&str>,
+) -> anyhow::Result<()> {
     let idx = pipeline::build_index(path, &|_done| {})?;
+    if let Some(path) = file {
+        anyhow::ensure!(
+            idx.files.iter().any(|entry| entry.path == path),
+            "Unknown indexed file {path:?}. Use the repository-relative path shown by find."
+        );
+    }
     let hits = if query.trim().is_empty() {
         Vec::new()
     } else {
-        search::search(&idx, query, limit)
+        search::search_rows(&idx, query, limit, file)
     };
     if json {
-        println!("{}", serde_json::to_string(&hits)?);
+        println!(
+            "{}",
+            serde_json::to_string(&hits.iter().map(|(hit, _)| hit).collect::<Vec<_>>())?
+        );
     } else if limit == 0 && !query.trim().is_empty() {
         println!("No results requested (--limit 0).");
     } else {
-        print!("{}", render_find(&idx, query, &hits));
+        print!("{}", render_find(query, &hits));
     }
     Ok(())
 }
 
 /// Ranked hits, one per line: path:line, name, and score.
-fn render_find(idx: &Index, query: &str, hits: &[search::Hit]) -> String {
+fn render_find(query: &str, hits: &[(search::Hit, Option<&Symbol>)]) -> String {
     if query.trim().is_empty() {
         return "usage: repowalk find <query> <path>\n".to_string();
     }
@@ -33,13 +48,8 @@ fn render_find(idx: &Index, query: &str, hits: &[search::Hit]) -> String {
         return format!("No matches for {query:?}\n");
     }
     let mut out = String::new();
-    for h in hits {
-        let name = idx
-            .symbols
-            .iter()
-            .find(|s| s.id == h.target)
-            .map(|s| s.name.clone())
-            .unwrap_or_else(|| h.target.clone());
+    for (h, symbol) in hits {
+        let name = symbol.map_or(h.target.as_str(), |s| s.name.as_str());
         out.push_str(&format!(
             "{}:{}  {}  {:.1}\n",
             h.path, h.line, name, h.score
@@ -51,6 +61,7 @@ fn render_find(idx: &Index, query: &str, hits: &[search::Hit]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use repowalk_core::model::Index;
     use std::path::PathBuf;
 
     fn temp_root(tag: &str) -> PathBuf {
@@ -74,7 +85,10 @@ mod tests {
     fn find_lists_ranked_hits_path_line_name_score() {
         let root = temp_root("content");
         let idx = sample_index(&root);
-        let out = render_find(&idx, "index", &search::search(&idx, "index", DEFAULT_LIMIT));
+        let out = render_find(
+            "index",
+            &search::search_rows(&idx, "index", DEFAULT_LIMIT, None),
+        );
 
         assert!(out.contains("src/store.rs:"), "path:line: {out}");
         assert!(
@@ -91,7 +105,10 @@ mod tests {
     fn find_ranking_is_score_descending() {
         let root = temp_root("rank");
         let idx = sample_index(&root);
-        let out = render_find(&idx, "index", &search::search(&idx, "index", DEFAULT_LIMIT));
+        let out = render_find(
+            "index",
+            &search::search_rows(&idx, "index", DEFAULT_LIMIT, None),
+        );
         let scores: Vec<f64> = out
             .lines()
             .filter(|l| l.contains("src/store.rs:"))
@@ -104,8 +121,7 @@ mod tests {
     #[test]
     fn find_no_hits_is_honest() {
         let root = temp_root("none");
-        let idx = sample_index(&root);
-        let out = render_find(&idx, "zzz_no_match", &[]);
+        let out = render_find("zzz_no_match", &[]);
         assert!(out.contains("No matches"), "{out}");
         let _ = std::fs::remove_dir_all(&root);
     }

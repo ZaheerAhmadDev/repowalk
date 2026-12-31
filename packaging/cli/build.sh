@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-tag=desktop-v2.1.0-preview.4
-revision=e89772e7d6c69b29f4ad1c34a3221e51e27ea6bf
-checksum=6625e19d21fd6f8acd189a103ca522663d0d5c1a5004548dffb50474d7a2ab69
+tag=desktop-v2.1.0-preview.6
+revision=5779d340a2fca68bf560ee101425a1dde72f5ab5
+checksum=06418b7e91493caf6710ba4d0ca686500887323d5f85bd9ae1827c3efadf4610
 name=RepoWalk-linux-x86_64
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

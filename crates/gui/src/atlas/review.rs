@@ -1,7 +1,10 @@
 //! Explicit, local change review. Side-by-side facts are read from Git.
 //! Navigation always opens the independently indexed working tree.
+mod activity;
+mod checklist;
 mod project;
 mod projects;
+mod resume;
 mod tour;
 use super::{t, App};
 use eframe::egui::{self, RichText, ScrollArea, Ui};
@@ -36,6 +39,8 @@ fn poll<T>(rx: &mut Option<Response<T>>) -> Option<Result<T, String>> {
 
 #[derive(Default)]
 pub(super) struct Review {
+    checklist: checklist::Checklist,
+    activity: activity::Panel,
     project: project::Project,
     timeline: projects::Timeline,
     pub(super) services: projects::Services,
@@ -48,6 +53,7 @@ pub(super) struct Review {
     loading_detail: Option<Response<Detail>>,
     detail: Option<Result<Detail, String>>,
     current: usize,
+    resume: resume::Resume,
     error: Option<String>,
     search: String,
     folder: String,
@@ -55,14 +61,19 @@ pub(super) struct Review {
     filtered: bool,
     hunk: Option<usize>,
     show_history: bool,
+    line_scope: Option<(String, usize, u64)>,
     since_midnight: bool,
+    importing: Option<Response<Option<(String, String)>>>,
+    import_error: Option<String>,
     loading_history: Option<Response<Vec<changes::Commit>>>,
     history: Option<Result<Vec<changes::Commit>, String>>,
 }
 
 impl Review {
     pub(super) fn open_history(&mut self, since_midnight: bool) {
+        self.line_scope = None;
         self.since_midnight = since_midnight;
+        self.activity = Default::default();
         self.loading_history = None;
         self.history = None;
         self.show_history = true;
@@ -75,6 +86,10 @@ impl Review {
             1 => Target::Staged,
             _ => Target::Revision(self.revision.clone()),
         };
+        if self.snapshot.is_some() {
+            self.resume = resume::Resume::capture(self);
+        }
+        self.checklist.reset();
         self.snapshot = None;
         self.project = Default::default();
         self.detail = None;
@@ -88,6 +103,7 @@ impl Review {
         let Some(c) = self.snapshot.clone() else {
             return;
         };
+        self.resume = Default::default();
         self.current = i;
         self.hunk = None;
         self.detail = None;
@@ -122,7 +138,11 @@ fn timeline(ui: &mut Ui, state: &mut Review, root: &std::path::Path) -> bool {
     if state.history.is_none() && state.loading_history.is_none() {
         let dir = root.to_owned();
         let since = state.since_midnight;
-        state.loading_history = Some(job(ui, move || changes::recent_history(&dir, since)));
+        let scope = state.line_scope.clone();
+        state.loading_history = Some(job(ui, move || match scope {
+            Some((path, line, stamp)) => changes::line_history(&dir, &path, line, stamp),
+            None => changes::recent_history(&dir, since),
+        }));
     }
     if let Some(result) = poll(&mut state.loading_history) {
         state.history = Some(result);
@@ -139,7 +159,12 @@ fn timeline(ui: &mut Ui, state: &mut Review, root: &std::path::Path) -> bool {
                 ui.weak(e);
             }
             Some(Ok(items)) => {
+                if let Some((path, line, _)) = &state.line_scope {
+                    ui.strong(format!("{path} · L{line} at HEAD"));
+                    ui.weak(format!("{} commits returned by Git line history. From and To compare the entire project.",items.len()));
+                }
                 if state.since_midnight {ui.strong("Commits since local midnight");ui.weak("Uncommitted work has no commit time. Review it separately under Working tree.");}
+                if state.line_scope.is_none() { if let Some(first)=items.first(){state.activity.show(ui,root,&first.id,state.since_midnight);} }
                 if items.is_empty(){ui.weak("No matching commits.");}
                 else {ui.weak("Select a baseline or target to compare commits affecting this project.");}
                 ScrollArea::vertical().max_height(390.).show_rows(
@@ -246,6 +271,7 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
     let Some(root) = app.repo.clone() else {
         return;
     };
+    let depth = app.workspace.depth();
     let baseline = app.workspace.reviewed();
     let state = &mut app.workspace.review;
     let initial = state.loading.is_none() && state.snapshot.is_none() && state.error.is_none();
@@ -256,6 +282,21 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
     let mut refresh = initial;
     let mut mark = None;
     ui.heading("Review changes");
+    if let Some(result) = poll(&mut state.importing) {
+        match result {
+            Ok(Some((base, head))) => {
+                state.base = base;
+                state.revision = head;
+                state.mode = 2;
+                refresh = true;
+            }
+            Ok(None) => {}
+            Err(e) => state.import_error = Some(e),
+        }
+    }
+    if let Some(idx) = &app.index {
+        ui.horizontal_wrapped(|ui| app.atlas.runtime_controls(ui, idx));
+    }
     ui.horizontal_wrapped(|ui| {
         ui.label("From");
         ui.add(egui::TextEdit::singleline(&mut state.base).desired_width(120.));
@@ -274,8 +315,38 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         if ui.button("Compare").clicked() {
             refresh = true;
         }
+        if ui
+            .add_enabled(state.importing.is_none(), egui::Button::new("Import PR"))
+            .on_hover_text(
+                "Choose a GitHub pull request JSON file. Both commits must already exist locally.",
+            )
+            .clicked()
+        {
+            state.import_error = None;
+            state.importing = Some(job(ui, || {
+                rfd::FileDialog::new()
+                    .set_title("Compare a local GitHub pull request export")
+                    .add_filter("GitHub JSON", &["json"])
+                    .pick_file()
+                    .map(|path| changes::pull_request::import(&path))
+                    .transpose()
+            }));
+        }
         if ui.button("History").clicked() {
             state.open_history(false);
+        }
+        if let Some(anchor) = app.reader.position.anchor.as_ref() {
+            let line = app.reader.position.line;
+            let current = app.open_file.as_ref() == Some(&anchor.path);
+            if current
+                && ui
+                    .button("Line history")
+                    .on_hover_text(format!("{} · L{line} at HEAD", anchor.path))
+                    .clicked()
+            {
+                state.open_history(false);
+                state.line_scope = Some((anchor.path.clone(), line, anchor.version));
+            }
         }
         if ui.button("Today").clicked() {
             state.open_history(true);
@@ -294,6 +365,16 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             }
         }
     });
+    if let Some(error) = &state.import_error {
+        let mut dismiss = false;
+        ui.horizontal_wrapped(|ui| {
+            ui.colored_label(t::warning(), format!("PR import failed · {error}"));
+            dismiss = ui.small_button("Dismiss").clicked();
+        });
+        if dismiss {
+            state.import_error = None;
+        }
+    }
     if timeline(ui, state, &root) || refresh {
         state.compare(ui, root.clone());
     }
@@ -304,7 +385,14 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                 state.tour = tour::Tour::build(&data);
                 state.snapshot = Some(Arc::new(data));
                 if any {
-                    state.select(ui, root.clone(), 0);
+                    let saved = std::mem::take(&mut state.resume);
+                    let index = saved.resolve(state.snapshot.as_ref().unwrap());
+                    state.select(ui, root.clone(), index.unwrap_or(0));
+                    if index.is_some() {
+                        state.resume = saved;
+                    }
+                } else {
+                    state.resume = Default::default();
                 }
             }
             Err(err) => state.error = Some(err),
@@ -348,13 +436,34 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             }
         }
     });
-    ui.weak("Compare refreshes disk changes. Unsaved editor buffers are excluded. Map links refer to the current project index.");
+    use super::workspace::Depth;
+    match depth {
+        Depth::Understand => {
+            ui.weak("Start with a changed file. Green lines were added and red lines were removed. Check what can now happen, then look for tests. Unsaved edits are excluded.");
+        }
+        Depth::Develop => {
+            ui.weak("Compare refreshes disk changes. Unsaved editor buffers are excluded. Map links refer to the current project index.");
+        }
+        Depth::Inspect => {
+            ui.monospace(format!("Base {} · Target {:?}", c.base, c.target));
+            ui.weak("Exact comparison endpoints. Unsaved buffers excluded. Project map links refer to the current index, which may differ from both snapshots.");
+        }
+    }
     ui.separator();
     let mut jump = None;
     let mut open_line = None;
     if !c.changes.is_empty() {
         if let Some(detail) = poll(&mut state.loading_detail) {
+            let saved = std::mem::take(&mut state.resume);
+            state.hunk = detail.as_ref().ok().and_then(|d| saved.restore(&d.patch));
             state.detail = Some(detail);
+        }
+        if let Some(index) = state.checklist.show(ui, &root, &c) {
+            state.tour.clear();
+            state.search.clear();
+            state.folder.clear();
+            state.map = false;
+            state.select(ui, root.clone(), index);
         }
         let mut choose = None;
         ui.horizontal_wrapped(|ui| {
@@ -486,6 +595,7 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                     for (label, items) in [
                         ("Symbol changes", &d.symbols),
                         ("Import changes", &d.dependencies),
+                        ("Direct package changes", &d.packages),
                     ] {
                         if items.is_empty() {
                             continue;
@@ -500,10 +610,8 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                             }
                         });
                     }
-                    if d.symbols.is_empty() && d.dependencies.is_empty() {
-                        ui.weak(
-                            "No symbol or import changes detected. Check the diff for other edits.",
-                        );
+                    if d.symbols.is_empty() && d.dependencies.is_empty() && d.packages.is_empty() {
+                        ui.weak("No structural changes detected. Check the diff for other edits.");
                     }
                 }
             }
@@ -530,9 +638,55 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
                 }
             });
             let path = &c.changes[state.current].path;
+            let runtime = &app.atlas.runtime;
+            if let Some(coverage) = &runtime.coverage {
+                ui.collapsing("Recorded coverage of added lines", |ui| {
+                    let Some(added) = &d.added_lines else {
+                        ui.weak("No single-file patch available.");
+                        return;
+                    };
+                    let Some(report) = changes::hits::evidence(
+                        &c.target,
+                        path,
+                        added,
+                        coverage,
+                        &runtime.coverage_revision,
+                    ) else {
+                        ui.weak("Compare a commit matching the full revision supplied with LCOV.");
+                        return;
+                    };
+                    ui.label(format!(
+                        "{} hit · {} measured zero · {} unmeasured",
+                        report.hit, report.zero, report.unknown
+                    ));
+                    let b = report.branches;
+                    if b.total() == 0 {
+                        ui.weak("No branch records for the added lines. A line hit alone cannot establish branch coverage.");
+                    } else {
+                        ui.label(format!("Reported branches · {} taken · {} zero · {} block unreached",b.taken,b.zero,b.block_unreached));
+                        if !report.missing_branch_lines.is_empty() {
+                            let lines = report.missing_branch_lines.iter().take(12).map(|line| format!("L{line}")).collect::<Vec<_>>().join(", ");
+                            ui.weak(format!("Check untaken outcomes · {lines}{}", if report.missing_branch_lines.len()>12 {" …"} else {""}));
+                        }
+                    }
+                    let mut records = report.records.values().flatten();
+                    ScrollArea::vertical()
+                        .id_salt("review-hits")
+                        .max_height(150.)
+                        .show(ui, |ui| {
+                            for m in records.by_ref().take(100) {
+                                let test = m.test.as_deref().unwrap_or("Unnamed test");
+                                ui.monospace(format!("L{} · {} hits · {test}", m.line, m.hits));
+                            }
+                            if records.next().is_some() {
+                                ui.weak("First 100 measurements shown.");
+                            }
+                        });
+                });
+            }
             if !d.effects.is_empty() {
                 egui::CollapsingHeader::new(format!("Review {} effect changes", d.effects.len())).default_open(true).show(ui,|ui|{
-                    ui.weak("Static comparison · up to 500 effects per version. Duplicate statements are omitted. Links open current indexed source.");
+                    ui.weak("Static comparison · up to 500 functions and effects per version. Duplicate statements are omitted. Links open current indexed source.");
                     ScrollArea::vertical().id_salt("review-effects").max_height(188.).show(ui,|ui|{
                         for effect in &d.effects{
                             ui.monospace(&effect.title);

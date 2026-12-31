@@ -1,0 +1,16 @@
+{
+  "id": "RW-ROADMAP-INTEGRATION",
+  "phase": "release",
+  "skill": "sdlc-release",
+  "created": "2026-12-31T11:23:23Z",
+  "updated": "2026-12-31T11:28:13Z",
+  "title": "Assemble and test the roadmap merge candidate for main",
+  "status": "done",
+  "assignee": "hassanraza-ai · Codex Cloud",
+  "description": "Reconcile both open fork PRs with roadmap commit 0e9609d, refresh the README and project board, and verify the combined tree before merging.",
+  "artifacts": [
+    "README.md",
+    "docs/project-board.md"
+  ],
+  "verification": "Both PR heads are ancestors of the candidate. Cargo.lock and crates match 0e9609d. Locked build, rustfmt and strict workspace Clippy passed. Workspace tests passed 686 with 6 opt-in tests excluded. Passed 47 Python tests, 5 VS Code tests, CLI smoke and README examples, 61 local links and 6 download URLs. Verified 10 source locations and audited 260 recorded search ranks. The acceptance ledger retains 3 external requirements."
+}

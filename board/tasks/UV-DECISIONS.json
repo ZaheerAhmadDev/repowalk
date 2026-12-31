@@ -1,0 +1,19 @@
+{
+  "id": "UV-DECISIONS",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:23:27Z",
+  "updated": "2026-12-30T16:27:24Z",
+  "title": "Save explanations and decisions with source freshness checks",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Require an explicit note, preserve the original location and flag changed or missing source during Notebook checks. Keep shared locations free of note content.",
+  "artifacts": [
+    "crates/gui/src/text/reader/trail/check.rs",
+    "crates/gui/src/text/reader/trail.rs",
+    "docs/understand-verify/MEMORY.md"
+  ],
+  "verification": [
+    "GitHub Actions 52791296922 at 4829ad9 passed 612 tests, 5 ignored. Covered changed, missing, matching and unknown disk evidence and presence of both Code controls."
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "UV-SEARCH-RUNNER",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T09:50:09Z",
+  "updated": "2026-12-31T09:51:14Z",
+  "title": "Restore the paired rank comparison on Cargo with split artifact directories",
+  "status": "done",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "The documented comparison fails under Rust 1.101 with E0463 for both serde and repowalk_core. Use resolved dependency directories reported by Cargo, leaving the baseline, sample generator and assertions unchanged.",
+  "artifacts": [
+    "benchmarks/search/run.py",
+    "docs/understand-verify/SEARCH.md"
+  ],
+  "verification": [
+    "python3 -B benchmarks/search/run.py reproduced E0463 before the fix and passed all nine ordered comparisons after the fix on Rust 1.101.0."
+  ]
+}

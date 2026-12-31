@@ -6,8 +6,11 @@ use tree_sitter::{Node, Tree};
 
 pub mod calls;
 mod facts;
+pub mod lifecycle;
 pub mod paths;
 pub mod review;
+pub mod slice;
+pub mod state;
 mod transfers;
 pub use facts::{Report, Site};
 pub mod rust;

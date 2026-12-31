@@ -12,6 +12,9 @@ pub struct Step {
     pub role: &'static str,
     pub detail: String,
     pub depth: usize,
+    /// Only resolved calls can be compared with an imported trace.
+    pub edge: Option<usize>,
+    pub branches: Option<repowalk_core::discover::Branches>,
 }
 
 #[derive(Default)]
@@ -38,6 +41,22 @@ fn enclosing(c: &Catalog, idx: &Index, site: &Signal) -> Option<usize> {
         .min_by_key(|&id| c.nodes[id].lines)
 }
 
+use repowalk_core::features::method;
+
+fn route_detail(name: &str, requests: &[Option<&str>]) -> String {
+    if requests.is_empty() {
+        return name.to_owned();
+    }
+    let Some(verb) = method(name) else {
+        return format!("{name} · route method unknown");
+    };
+    let known = requests.iter().flatten().count();
+    let same = requests.iter().filter(|m| **m == Some(verb)).count();
+    let different = known - same;
+    let unknown = requests.len() - known;
+    format!("{name} · request methods · {same} same, {different} different, {unknown} unknown")
+}
+
 impl Journey {
     pub fn build(name: &str, c: &Catalog, idx: &Index, inventory: &Inventory) -> Self {
         let path = name.split_once("  ").map_or(name, |(_, path)| path);
@@ -45,6 +64,7 @@ impl Journey {
             path: path.to_owned(),
             ..Default::default()
         };
+        let mut methods = Vec::new();
         let matching = |s: &&Signal| s.name.split_once("  ").is_some_and(|(_, url)| url == path);
         for site in inventory
             .signals
@@ -53,6 +73,7 @@ impl Journey {
             .filter(|s| s.kind == "Request")
         {
             result.requests += 1;
+            methods.push(method(&site.name));
             if result.full() {
                 break;
             }
@@ -105,7 +126,7 @@ impl Journey {
                 break;
             }
             result.routes += 1;
-            result.at(site, "Route", site.name.clone(), 0);
+            result.at(site, "Route", route_detail(&site.name, &methods), 0);
             let file = c.ids[&idx.files[site.file].path];
             if site.callbacks.is_empty() {
                 result.at(site, "Gap", "No named callback recovered".into(), 1);
@@ -147,6 +168,8 @@ impl Journey {
                     role,
                     detail: callback.clone(),
                     depth: 1,
+                    branches: None,
+                    edge: None,
                 });
                 result.downstream(id, c, idx, inventory);
             }
@@ -167,6 +190,8 @@ impl Journey {
                 role,
                 detail,
                 depth,
+                branches: site.branches,
+                edge: None,
             });
         }
     }
@@ -182,6 +207,18 @@ impl Journey {
             };
             let offset = inventory.signals.partition_point(|s| s.file < file);
             let begin = self.steps.len();
+            let controls = &inventory.controls;
+            let first = controls.partition_point(|s| s.file < file);
+            for site in controls[first..].iter().take_while(|s| s.file == file) {
+                if self.full() {
+                    break;
+                }
+                if enclosing(c, idx, site) == Some(id) {
+                    let owner = &c.nodes[id].label;
+                    let detail = format!("{owner} · {} · possible source path", site.name);
+                    self.at(site, site.kind, detail, depth);
+                }
+            }
             for site in inventory.signals[offset..]
                 .iter()
                 .take_while(|s| s.file == file)
@@ -219,6 +256,8 @@ impl Journey {
                     role: if target.is_some() { "Call" } else { "Gap" },
                     detail,
                     depth,
+                    branches: None,
+                    edge: target.map(|_| i),
                 });
                 if let Some(next) = target.filter(|n| seen.insert(*n)) {
                     if depth < 5 {
@@ -237,23 +276,75 @@ impl Journey {
 mod tests {
     use super::*;
     #[test]
+    fn compares_explicit_methods_without_assuming_fetch_or_dispatch() {
+        let methods = [
+            method("axios.patch  /buy"),
+            method("axios.get  /buy"),
+            method("fetch  /buy"),
+        ];
+        let detail = route_detail("http.HandleFunc PATCH  /buy", &methods);
+        assert!(detail.ends_with("1 same, 1 different, 1 unknown"));
+        let other = route_detail("router.post  /buy", &methods);
+        assert!(other.ends_with("0 same, 2 different, 1 unknown"));
+        assert!(route_detail("path  /buy", &methods).ends_with("route method unknown"));
+        assert_eq!(route_detail("app.post  /buy", &[]), "app.post  /buy");
+    }
+
+    #[test]
+    fn django_view_is_the_handler_even_with_named_route_metadata() {
+        let root = std::env::temp_dir().join(format!("repowalk-django-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let urls = "from django.urls import path\ndef pay(request):\n    return 1\n\
+                    urlpatterns = [path('buy/', pay, name='checkout'), path('buy/', views.pay)]";
+        std::fs::write(root.join("urls.py"), urls).unwrap();
+        std::fs::write(root.join("client.js"), "fetch('/buy/');").unwrap();
+        let idx = repowalk_core::pipeline::build_index(&root, &|_| {}).unwrap();
+        let c = Catalog::build(&idx);
+        let inv = repowalk_core::discover::scan(&root, &idx, || false).unwrap();
+        let j = Journey::build("fetch  /buy/", &c, &idx, &inv);
+        assert_eq!((j.routes, j.requests), (2, 1));
+        let handlers: Vec<_> = j.steps.iter().filter(|s| s.role == "Handler").collect();
+        assert_eq!(handlers.len(), 1);
+        assert_eq!(handlers[0].line, 2);
+        assert!(j.steps.iter().any(|s| s.role == "Gap"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn request_to_storage_retains_routes_and_stops_at_unresolved_callbacks() {
         let root = std::env::temp_dir().join(format!("repowalk-journey-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("api.py"),"@app.post('/buy')\ndef pay():\n    save()\n\ndef save():\n    db.table('orders')\n    pay()\n").unwrap();
-        std::fs::write(root.join("client.ts"),"button.addEventListener('click',buy);\nfunction buy(){ fetch('/buy'); }\nrouter.post('/buy', missing); router.get('/other',skip);").unwrap();
+        std::fs::write(root.join("api.py"),"@app.post('/buy')\ndef pay():\n    save()\n\ndef save():\n    db.table('orders')\n    if invalid:\n        raise ValueError('private')\n    pay()\n").unwrap();
+        std::fs::write(root.join("client.ts"),"button.addEventListener('click',buy);\nfunction buy(){ fetch('/buy'); axios.patch('/buy'); }\nrouter.post('/buy', missing); router.get('/other',skip);").unwrap();
         let idx = repowalk_core::pipeline::build_index(&root, &|_| {}).unwrap();
         let c = Catalog::build(&idx);
         let inv = repowalk_core::discover::scan(&root, &idx, || false).unwrap();
         let j = Journey::build("fetch  /buy", &c, &idx, &inv);
         assert_eq!(j.path, "/buy");
         assert_eq!(j.steps[0].role, "UI event");
-        assert_eq!((j.routes, j.requests), (2, 1));
+        assert_eq!((j.routes, j.requests), (2, 2));
+        let route = j.steps.iter().find(|s| s.role == "Route").unwrap();
+        assert!(route.detail.ends_with("0 same, 1 different, 1 unknown"));
         assert!(j.steps.iter().any(|s| s.role == "Storage" && s.line == 6));
         assert!(j
             .steps
             .iter()
             .any(|s| s.role == "Gap" && s.detail.contains("missing")));
+        assert!(j.steps.iter().any(|s| s.role == "Decision" && s.line == 7));
+        assert!(j.steps.iter().any(|s| s.role == "Exception" && s.line == 8));
+        let call = j
+            .steps
+            .iter()
+            .find(|s| s.role == "Call" && s.line == 3)
+            .unwrap();
+        let edge = call.edge.unwrap();
+        assert!(c.resolved(edge));
+        assert_eq!(idx.edges[edge].line, 3);
+        assert!(j
+            .steps
+            .iter()
+            .filter(|s| s.role != "Call")
+            .all(|s| s.edge.is_none()));
         assert!(!j.limited);
         std::fs::remove_dir_all(&root).unwrap();
     }

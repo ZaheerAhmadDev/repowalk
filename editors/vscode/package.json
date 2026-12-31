@@ -1,0 +1,82 @@
+{
+  "name": "repowalk-local",
+  "displayName": "RepoWalk Local",
+  "description": "Open source in RepoWalk and read local CLI reports.",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "repowalk.provider",
+        "title": "Inspect with Installed Language Providers",
+        "category": "RepoWalk"
+      },
+      {
+        "command": "repowalk.selection",
+        "title": "Explain Selected Code",
+        "category": "RepoWalk"
+      },
+      {
+        "command": "repowalk.open",
+        "title": "Open Current Line",
+        "category": "RepoWalk"
+      },
+      {
+        "command": "repowalk.explain",
+        "title": "Explain Symbol and Calls",
+        "category": "RepoWalk"
+      },
+      {
+        "command": "repowalk.flow",
+        "title": "Show Outgoing Call Flow",
+        "category": "RepoWalk"
+      },
+      {
+        "command": "repowalk.review",
+        "title": "Review Working Tree",
+        "category": "RepoWalk"
+      },
+      {
+        "command": "repowalk.trace",
+        "title": "Trace Selected Value",
+        "category": "RepoWalk"
+      },
+      {
+        "command": "repowalk.location",
+        "title": "Open Copied Reading Location",
+        "category": "RepoWalk"
+      }
+    ],
+    "configuration": {
+      "title": "RepoWalk",
+      "properties": {
+        "repowalk.gui": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Absolute path to the trusted RepoWalk GUI executable."
+        },
+        "repowalk.cli": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Absolute path to the trusted RepoWalk CLI executable."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "UV-DESKTOP-HOSTS",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T06:40:52Z",
+  "updated": "2026-12-31T07:15:14Z",
+  "title": "Run the real eframe shell on hosted Windows and macOS",
+  "status": "done",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Instrument only the disposable CI build using a test-only input wrapper. Native window and real app with generated source. No personal desktop or accessibility automation. Keep production GUI files untouched.",
+  "artifacts": [
+    ".github/workflows/repowalk-desktop-hosts.yml",
+    "benchmarks/desktop/probe.rs",
+    "benchmarks/desktop/run.py"
+  ],
+  "verification": [
+    "Actions 52918394396 at ffe8862 passed on Windows 2025 and macOS 26 ARM64. Both indexed example.py, accepted paletteprobe twice, dismissed the palette, reported a 760 x 480 native window and exited cleanly.",
+    "Uses egui input events in a temporary build, not OS keyboard injection. Native user interaction and screen-reader trials remain independent."
+  ]
+}

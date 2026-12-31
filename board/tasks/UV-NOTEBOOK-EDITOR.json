@@ -1,0 +1,19 @@
+{
+  "id": "UV-NOTEBOOK-EDITOR",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T07:39:00Z",
+  "updated": "2026-12-31T07:47:01Z",
+  "title": "Transfer a validated Notebook stop into a live VS Code editor",
+  "status": "done",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Disposable Linux profile and project on Xvfb only. Drive GUI Notebook validation, copy, actual VS Code clipboard read, picker and exact selection. Leave production editor files untouched.",
+  "artifacts": [
+    "benchmarks/clipboard/notebook-editor.py",
+    ".github/workflows/repowalk-notebook-editor.yml",
+    "benchmarks/clipboard/editor-host.cjs"
+  ],
+  "verification": [
+    "Actions 52925554704 at f1bc104 passed with VS Code 1.151.1 and the built Linux desktop on Xvfb. Validated and appended one synthetic stop, replaced clipboard with sentinel, prepared and copied in Notebook, verified actual clipboard and repowalk.location command selected sample.ts line 4, character offsets 15–20 (twice). No mocked clipboard or picker."
+  ]
+}

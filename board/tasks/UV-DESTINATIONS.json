@@ -1,0 +1,17 @@
+{
+  "id": "UV-DESTINATIONS",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-30T16:17:22Z",
+  "updated": "2026-12-30T16:20:51Z",
+  "title": "Verify reading continuity across 30 destination transitions",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Exercise ordered destination pairs with a dirty source file and compare the cursor and open document.",
+  "artifacts": [
+    "crates/gui/src/shell_probe.rs"
+  ],
+  "verification": [
+    "GitHub Actions 52790018973 at 7174a2b passed strict Clippy, formatting, build and 609 tests with 5 ignored. Both the scoped keyboard search and dirty-buffer destination matrix passed."
+  ]
+}

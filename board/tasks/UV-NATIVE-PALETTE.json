@@ -1,0 +1,19 @@
+{
+  "id": "UV-NATIVE-PALETTE",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T06:14:29Z",
+  "updated": "2026-12-31T06:28:08Z",
+  "title": "Drive the Linux command palette with native keyboard and clipboard events",
+  "status": "done",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Private Xvfb display on a disposable hosted Linux runner with generated project and clean config. No personal clipboard access.",
+  "artifacts": [
+    ".github/workflows/repowalk-native-palette.yml",
+    "benchmarks/clipboard/native-palette.sh"
+  ],
+  "verification": [
+    "GitHub Actions 52914739482 at e4a81f7: Linux debug desktop build, fresh generated project and private Xvfb with Openbox. Verified active window, Ctrl+K keyboard focus, Ctrl+A/C and exact clipboard contents, Escape, 760x480 reopen, Ctrl+V and appended suffix, Alt+F4 exit status zero.",
+    "An initial attempt failed after the active window was unavailable. The harness now waits for Openbox, checks focus and holds modifiers across frames. This covers clean close only, without a dirty document or a human accessibility review."
+  ]
+}

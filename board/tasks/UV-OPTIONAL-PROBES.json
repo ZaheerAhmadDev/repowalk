@@ -1,0 +1,21 @@
+{
+  "id": "UV-OPTIONAL-PROBES",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T10:09:55Z",
+  "updated": "2026-12-31T10:13:17Z",
+  "title": "Run the six opt-in profiles and self-checks separately from the default suite",
+  "status": "done",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Ran all six opt-in checks on disposable trees. Corrected the large-file Rust probe to extract declarations and require an exact function graph.",
+  "artifacts": [
+    "docs/understand-verify/OPT-IN.md",
+    "crates/core/tests/v2_acceptance.rs"
+  ],
+  "verification": [
+    "Both desktop Code profiles and Atlas passed separately on the documented fixtures. All 100 Atlas tour targets matched.",
+    "At 6138050 the optimized parallel and self-rule probes passed with equal per-file counts and zero rule findings.",
+    "The Rust function graph assertion failed with the Python parser. The corrected release test at 4de0baa passed with 58 graphs and 394 variables. Warm reanalysis count was zero and the one-file change reanalyzed 65 files.",
+    "At 4de0baa cargo fmt --all -- --check, strict all-target Clippy and the default locked workspace suite passed. 686 tests passed, six ignored by default."
+  ]
+}

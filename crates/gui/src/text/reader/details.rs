@@ -101,20 +101,37 @@ impl Reader {
                 if ui.button("Pin").clicked(){self.position.pin=Some(Arc::new((format!("{} · L{}",d.path,d.line(selected.start)),snippet.chars().take(4096).collect())))}
             });
             ui.colored_label(t::accent(),format!("{}  ·  L{}–{}",if self.position.level==0{self.report.syntax.as_str()}else{"Enclosing range"},d.line(selected.start),d.line(selected.end.saturating_sub(1))));
+            use crate::atlas::workspace::Depth;
+            match app.workspace.depth(){
+                Depth::Understand=>{
+                    let count=self.report.guards.len();
+                    if count==0{ui.weak("No surrounding checks found. Other code can still affect this line.");}
+                    else {ui.label(format!("This line depends on {count} checks. Follow the highlighted lines to see why."));}
+                    if self.report.call.as_ref().is_some_and(|c| c.indirect || c.receiver.is_some() && c.owner.is_none()){
+                        ui.weak("The code alone does not tell us which function will run.");
+                    }
+                }
+                Depth::Inspect=>{
+                    ui.monospace(format!("{} · bytes {}..{}",d.path,selected.start,selected.end));
+                    ui.weak(format!("Buffer {:016x} · {} guards · {} scope effects",d.version,self.report.guards.len(),self.report.effects.len()));
+                }
+                Depth::Develop=>{}
+            }
             if self.position.level==0&&!self.report.explanation.is_empty(){
                 ui.label(&self.report.explanation);
             }else{ui.monospace(snippet.chars().take(160).collect::<String>());}
             if let Some(hint)=explain::syntax_hint(&d.path,snippet){ui.label(hint);}
             ui.menu_button("Ask about selection",|ui|{
                 ui.weak("Review and edit the draft before sending.");
-                if ui.button("Locations and counts").clicked(){*action=Action::Ask(false);ui.close();}
-                if ui.button("Include selected source and related lines").clicked(){*action=Action::Ask(true);ui.close();}
+                if ui.button("Locations and counts").clicked(){*action=Action::Ask(explain::Context::Locations);ui.close();}
+                if ui.button("Selected source only").clicked(){*action=Action::Ask(explain::Context::Selection);ui.close();}
+                if ui.button("Include selected source and related lines").clicked(){*action=Action::Ask(explain::Context::Related);ui.close();}
             });
             if self.report.truncated{ui.colored_label(t::warning(),"Large scope · partial evidence");}
             match self.position.pane{
                 Pane::Line=>{
                     self.calls(ui,app,idx,src,action);
-                    t::section_header(ui,"What gets us here?");
+                    t::section_header(ui,if app.workspace.depth()==Depth::Understand{"Why can this line run?"}else{"What gets us here?"});
                     if self.report.guards.is_empty(){ui.weak("No enclosing guards found in this scope.");}
                     self.sites(ui,d,src,&self.report.guards.clone());
                     t::section_header(ui,"Nearby effects");
@@ -122,13 +139,57 @@ impl Reader {
                     self.sites(ui,d,src,&effects);
                 }
                 Pane::Values=>{
+                    if let Some(binding)=self.slice.as_ref().and_then(|view|view.binding.as_ref()){
+                        if ui.button("Trace uses in caller").clicked(){
+                            *action=caller_uses(app,binding).unwrap_or_else(||{
+                                self.message="Caller changed or closed. Trace the call again.".into();
+                                Action::None
+                            });
+                        }
+                    }
+                    self.slice_controls(ui,d,src);
+                    if self.position.level==0 && !self.report.uses.is_empty() && app.analysis.is_some() &&
+                        ui.add_enabled(!app.dirty_edits.contains(&d.path),egui::Button::new("Trace indexed value")).on_hover_text("Open indexed references and available data transfers").on_disabled_hover_text("Save and refresh the index first").clicked(){
+                        *action=Action::Lineage;
+                    }
                     self.calls(ui,app,idx,src,action);
                     if !self.report.transfers.is_empty(){
                         t::section_header(ui,"Related assignments");
                         ui.weak("Inputs can be transformed. Select a related value to continue.");
                         self.sites(ui,d,src,&self.report.transfers.clone());
                     }
-                    t::section_header(ui,"Local occurrences");
+                    if let Some(state)=self.field_state.take(){
+                        ui.strong(format!("Writes to {} · {}",state.name,state.writes.len()));
+                        ui.weak("Direct writes in this class or impl, in source order. Instances and execution order may differ.");
+                        for write in &state.writes{
+                            ui.label(&write.method);
+                            for guard in &write.guards{ui.weak(format!("{} · {}",guard.label,excerpt(d,src,guard)));}
+                            self.sites(ui,d,src,std::slice::from_ref(&write.site));
+                        }
+                        if state.partial{ui.weak("Partial list · inspection limit reached");}
+                        self.field_state=Some(state);
+                    }else if d.field_name(src,selected.start).is_some() && ui.button("Find writes to this field").clicked(){
+                        self.field_state=d.field_state(src,selected.start);
+                        if self.field_state.is_none(){self.message="Select a direct self or this field in a class or impl.".into();}
+                    }
+                    if self.report.lifecycle.len()>1 {
+                        ui.collapsing("Object lifecycle",|ui|{
+                            ui.weak("Between direct assignments in source order. Branches, aliases and cleanup are uncertain.");
+                            for event in self.report.lifecycle.clone(){
+                                for guard in &event.conditions{
+                                    ui.weak(format!("{} · {}",guard.label,excerpt(d,src,guard)));
+                                }
+                                self.sites(ui,d,src,&[event.site]);
+                            }
+                        });
+                    }
+                    let writes=self.report.uses.iter().filter(|s|s.writes_member()).count();
+                    if writes>0{
+                        t::section_header(ui,"Local state in source order");
+                        ui.weak(format!("{writes} direct field or index writes. Method calls and aliases may also change state."));
+                    }else{
+                        t::section_header(ui,"Local occurrences");
+                    }
                     if self.report.uses.is_empty(){ui.weak("Select an identifier to see local uses. Dynamic aliases are unverified.");}
                     self.sites(ui,d,src,&self.report.uses.clone());
                 }
@@ -216,6 +277,9 @@ impl Reader {
         t::section_header(ui, "Call target");
         if let Some(owner) = &call.owner {
             ui.strong(format!("{owner}::{}", call.name));
+            if call.lexical_target.is_some() {
+                ui.weak("Declared in this class. Runtime overrides are possible.");
+            }
         }
         if call.indirect {
             ui.weak("Local callable · its runtime target is unknown.");
@@ -254,7 +318,7 @@ impl Reader {
                 let can_pair = candidates.len() == 1
                     && call.positional
                     && (call.receiver.is_none() || call.owner.is_some());
-                if ui
+                let pair = ui
                     .add_enabled(
                         can_pair,
                         egui::Button::new(if inside {
@@ -266,19 +330,81 @@ impl Reader {
                     .on_disabled_hover_text(
                         "A unique target and direct positional arguments are required",
                     )
-                    .clicked()
-                {
+                    .clicked();
+                let direct = call
+                    .args
+                    .iter()
+                    .find(|arg| arg.contains(&byte))
+                    .filter(|arg| {
+                        self.position.level == 0
+                            && self.report.uses.iter().any(|site| site.range == **arg)
+                    });
+                let trace = self.position.pane == Pane::Values
+                    && inside
+                    && ui
+                        .add_enabled(
+                            can_pair && direct.is_some(),
+                            egui::Button::new("Trace parameter uses"),
+                        )
+                        .on_disabled_hover_text(
+                            "Select a plain identifier in a unique positional call",
+                        )
+                        .clicked();
+                let returned = self.position.pane == Pane::Values
+                    && ui
+                        .add_enabled(can_pair, egui::Button::new("Trace return inputs"))
+                        .on_hover_text("Inspect the inputs of a single directly returned name")
+                        .clicked();
+                if pair || trace || returned {
                     let Some(text) = target_text(app, s) else {
                         self.message = "Unable to load the target".into();
                         return;
                     };
                     let other = Document::parse(&s.file, &text);
-                    let params = other.parameters(&text, s.start_line, &s.name);
+                    let mut params = other.parameters(&text, s.start_line, &s.name);
+                    if call.lexical_target.is_some() && call.receiver.as_deref() == Some("self") {
+                        if let Some(values) = params
+                            .as_mut()
+                            .filter(|v| v.first().is_some_and(|p| p.name == "self"))
+                        {
+                            values.remove(0);
+                        } else {
+                            params = None;
+                        }
+                    }
                     if let Some(params) = params.filter(|p| {
                         call.positional
                             && p.len() == call.args.len()
                             && (call.receiver.is_none() || call.owner.is_some())
                     }) {
+                        if returned {
+                            let Some(span) = other.returned_name(&text, s.start_line, &s.name)
+                            else {
+                                self.message =
+                                    "No single direct return found. Inspect the source.".into();
+                                return;
+                            };
+                            let origin = format!(
+                                "{} · L{} ← {} returns {}",
+                                self.position.anchor.as_ref().unwrap().path,
+                                self.position.line,
+                                call.name,
+                                &text[span.clone()]
+                            );
+                            let inputs = other.local_slice(&text, span.start, Direction::Inputs);
+                            *action = Action::Open(
+                                s.file.clone(),
+                                other.line(span.start),
+                                Some(ArgumentJump {
+                                    binding: self.cached.as_ref().and_then(|d| {
+                                        d.result_binding(src, call).map(|r| d.anchor(r))
+                                    }),
+                                    parameter: other.anchor(span),
+                                    trace: Some((origin, Direction::Inputs, inputs)),
+                                }),
+                            );
+                            return;
+                        }
                         let pairs = call
                             .args
                             .iter()
@@ -289,11 +415,31 @@ impl Reader {
                         self.peek = Some((s.id.clone(), pairs));
                         let byte = self.position.anchor.as_ref().unwrap().range.start;
                         if let Some(p) = call.paired(&params, byte) {
+                            let evidence = direct.filter(|_| trace).map(|arg| {
+                                let origin = format!(
+                                    "{} · L{} · {} → {}::{}",
+                                    self.position.anchor.as_ref().unwrap().path,
+                                    self.position.line,
+                                    &src[arg.clone()],
+                                    call.name,
+                                    p.name
+                                );
+                                let uses = other.local_slice(
+                                    &text,
+                                    p.span.start,
+                                    repowalk_core::reader::slice::Direction::Outputs,
+                                );
+                                (origin, Direction::Outputs, uses)
+                            });
                             self.position.pane = Pane::Values;
                             *action = Action::Open(
                                 s.file.clone(),
                                 other.line(p.span.start),
-                                Some(p.span.start),
+                                Some(ArgumentJump {
+                                    binding: None,
+                                    parameter: other.anchor(p.span.clone()),
+                                    trace: evidence,
+                                }),
                             );
                         }
                     } else {
@@ -304,4 +450,28 @@ impl Reader {
             });
         }
     }
+}
+
+fn caller_uses(app: &App, binding: &Anchor) -> Option<Action> {
+    let src = app.editor_buffers.get(&binding.path)?;
+    let doc = Document::parse(&binding.path, src);
+    if doc.version != binding.version {
+        return None;
+    }
+    let line = doc.line(binding.range.start);
+    let name = src.get(binding.range.clone())?;
+    let uses = doc.local_slice(src, binding.range.start, Direction::Outputs);
+    Some(Action::Open(
+        binding.path.clone(),
+        line,
+        Some(ArgumentJump {
+            binding: None,
+            parameter: binding.clone(),
+            trace: Some((
+                format!("Direct result → {name} · L{line}"),
+                Direction::Outputs,
+                uses,
+            )),
+        }),
+    ))
 }

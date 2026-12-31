@@ -6,7 +6,7 @@ use crate::{
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use repowalk_core::{
     model::{Index, Symbol},
-    reader::{Anchor, Document, Report},
+    reader::{slice::Direction, Anchor, Document, Report},
 };
 use std::{ops::Range, sync::Arc};
 
@@ -16,6 +16,7 @@ pub(crate) use explain::Draft;
 mod outline;
 mod paths;
 mod run;
+mod slice;
 mod source;
 pub(crate) mod trail;
 
@@ -51,6 +52,9 @@ pub struct Reader {
     cached: Option<Arc<Document>>,
     parsing: Option<std::sync::mpsc::Receiver<Document>>,
     report: Report,
+    field_state: Option<repowalk_core::reader::state::State>,
+    slice: Option<slice::View>,
+    baseline: Option<slice::View>,
     verified: Option<Anchor>,
     scenario: paths::Scenario,
     query: String,
@@ -59,7 +63,7 @@ pub struct Reader {
     top_line: usize,
     note: String,
     resume: Option<trail::Mark>,
-    pending: Option<usize>,
+    pending: Option<ArgumentJump>,
     reveal: bool,
     pub(crate) drag_start: Option<usize>,
     peek: Option<(String, String)>,
@@ -70,6 +74,8 @@ pub struct Reader {
 }
 impl Reader {
     pub fn invalidate(&mut self) {
+        self.baseline = None;
+        self.clear_slice();
         self.cached = None;
         self.parsing = None;
         self.peek = None;
@@ -88,9 +94,23 @@ impl Reader {
         self.select(doc, row.start + code.len() - code.trim_start().len(), true);
     }
     fn prepare(&mut self, doc: &Document, src: &str) {
+        if self.baseline.as_ref().is_some_and(|a| !a.matches(doc)) {
+            self.baseline = None;
+        }
+        if self
+            .slice
+            .as_ref()
+            .is_some_and(|view| !view.at(&self.position))
+            || self.position.pane != Pane::Values
+            || self.position.hidden
+            || self.position.level != 0
+        {
+            self.clear_slice();
+        }
         if self.last != self.position.anchor {
             let byte = self.position.anchor.as_ref().unwrap().range.start;
             self.report = doc.report(src, byte);
+            self.field_state = None;
             let manual = self.position.anchor.as_ref().unwrap().range.clone();
             if !manual.is_empty() {
                 self.report
@@ -108,6 +128,12 @@ impl Reader {
     // Moving the selection rarely changes which rows exist. Only remap rows
     // when a fold changes, a new document loads, or history restores its folds.
     fn prepare_rows(&mut self, doc: &Document) {
+        if let Some(slice) = &self.slice {
+            if self.visible.is_empty() {
+                self.visible.clone_from(&slice.evidence.lines);
+            }
+            return;
+        }
         let line = self.position.line;
         let before = self.position.folded.len();
         self.position.folded.retain(|r| !r.contains(&line));
@@ -239,16 +265,26 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         reader.restore = false;
         reader.line(&d, src, line);
     }
+    let mut binding = None;
+    let mut trace = None;
     if let Some(stop) = reader.resume.take() {
+        reader.pending = None;
         stop.restore(&mut reader, &d, src);
         app.jump_line = None;
-    } else if let Some(b) = reader.pending.take() {
-        reader.select(&d, src.floor_char_boundary(b.min(src.len())), true);
+    } else if let Some(jump) = reader.pending.take() {
+        binding = jump.binding.clone();
+        trace = reader.follow_argument(&d, jump);
         app.jump_line = None;
     } else if let Some(line) = app.jump_line.take() {
         reader.line(&d, src, line);
     }
     reader.prepare(&d, src);
+    if let Some((origin, direction, evidence)) = trace {
+        reader.apply_slice(direction, evidence, Some(origin));
+        if let Some(view) = reader.slice.as_mut() {
+            view.binding = binding;
+        }
+    }
     let before = reader.position.anchor.clone();
     let mut action = Action::None;
     reader.header(ui, &d, src, &idx, &mut action);
@@ -257,7 +293,31 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         app.atlas.runtime_controls(ui, &idx);
     }
     let small = ui.available_width() < 690.;
-    if !reader.position.hidden {
+    // A bottom panel can consume the whole viewport after the header wraps.
+    // Stack two bounded regions so the source stays visible and details scroll into view.
+    if small && !reader.position.hidden && ui.available_height() < 340. {
+        ScrollArea::vertical()
+            .id_salt("compact-code")
+            .show(ui, |ui| {
+                let mut height = 144.;
+                if reader.position.pin.is_some() {
+                    height += 140.;
+                }
+                if reader.peek.is_some() {
+                    height += 160.;
+                }
+                ui.allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
+                    reader.source(ui, &d, src);
+                });
+                egui::Frame::new()
+                    .fill(t::surface_e1())
+                    .inner_margin(12)
+                    .show(ui, |ui| {
+                        ui.set_height(220.);
+                        reader.details(ui, &d, src, app, &idx, &mut action);
+                    });
+            });
+    } else if !reader.position.hidden {
         let panel = if small {
             egui::Panel::bottom("code-detail-bottom")
                 .default_size(186.)
@@ -274,8 +334,10 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             .show(ui, |ui| {
                 reader.details(ui, &d, src, app, &idx, &mut action);
             });
+        reader.source(ui, &d, src);
+    } else {
+        reader.source(ui, &d, src);
     }
-    reader.source(ui, &d, src);
     if before != reader.position.anchor {
         if let Some(i) = reader.symbol(&idx) {
             app.selection = Some(Selection::Symbol(idx.symbols[i].id.clone()));
@@ -284,11 +346,24 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         }
     }
     match action {
-        Action::Ask(with_source) => {
-            app.atlas
-                .assistant
-                .prepare_source(reader.draft(&d, src, with_source))
+        Action::Lineage => {
+            let selected = reader.selected();
+            let line = d.line(selected.start);
+            let row = d.row(src, line);
+            let column = selected.start - row.start + 1;
+            if !app.analysis.as_deref().is_some_and(|a| {
+                app.atlas
+                    .finder
+                    .trace_local(a, &d.path, line, column, &src[selected], &src[row])
+            }) {
+                reader.message =
+                    "No unique indexed use here. Select a read or refresh the index.".into();
+            }
         }
+        Action::Ask(scope) => app
+            .atlas
+            .assistant
+            .prepare_source(reader.draft(&d, src, scope)),
         Action::Mark(mark) => {
             app.workspace.stops().push(mark);
             reader.message = "Added to Saved · Reading trail".into()
@@ -305,24 +380,32 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 app.focus_in_graph(sel)
             }
         }
-        Action::Open(file, line, byte) => {
+        Action::Open(file, line, jump) => {
             app.goto_file(file.clone(), Some(line), Some(Selection::File(file)));
             app.set_mode(Mode::Text);
             app.jump_line = Some(line);
-            reader.pending = byte;
+            reader.pending = jump;
         }
     }
     app.reader = reader;
 }
+/// A target byte is meaningful only in the exact buffer used to pair the call.
+struct ArgumentJump {
+    binding: Option<Anchor>,
+    parameter: Anchor,
+    trace: Option<(String, Direction, repowalk_core::reader::slice::Slice)>,
+}
+
 enum Action {
-    Ask(bool),
+    Ask(explain::Context),
+    Lineage,
     Mark(trail::Mark),
     Saved,
     None,
     Edit,
     Summary,
     Graph,
-    Open(String, usize, Option<usize>),
+    Open(String, usize, Option<ArgumentJump>),
 }
 
 impl Reader {

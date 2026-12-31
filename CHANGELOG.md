@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+## [2.1.0-preview.6] - 2026-12-31
+
+### Added
+
+- Deep Read supports source navigation, argument tracing and following simple returned values into an unchanged caller.
+- Review compares local snapshots against prompt requirements. Feature Explorer links route registrations to possible handlers.
+- [Desktop builds and verification](docs/understand-verify/PREVIEW6.md) cover Linux, Windows and universal macOS.
+
 ## [2.1.0-preview.4] - 2026-12-29
 
 ### Added

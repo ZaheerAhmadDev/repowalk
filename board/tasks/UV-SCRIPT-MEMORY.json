@@ -1,0 +1,28 @@
+{
+  "id": "UV-SCRIPT-MEMORY",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T05:36:11Z",
+  "updated": "2026-12-31T09:36:43Z",
+  "status": "done",
+  "title": "Keep large script analysis under the 4 GiB field limit",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Limit clipped script references, exclude partial rows from evidence and stream large analysis reloads. Verify cold and warm indexing under 4 GiB.",
+  "artifacts": [
+    "docs/understand-verify/CACHE-WRITE.md",
+    "crates/core/src/analysis.rs",
+    "crates/core/src/analyze/ts.rs",
+    "crates/core/src/learn.rs",
+    "crates/gui/src/atlas/evidence.rs",
+    "crates/gui/src/atlas/lineage.rs",
+    "docs/understand-verify/FIELD-RESULTS.md",
+    "docs/understand-verify/field-revision9.json"
+  ],
+  "verification": [
+    "4,000 minified calls retained all 8,000 sites in 2,759,423 JSON bytes. Four GUI lineage tests passed.",
+    "Next.js cold peak 2,634,652 KiB and warm peak 1,990,996 KiB.",
+    "Locked release cfdd571, benchmarks/field/run.py --repeat 3 --progress-json under ulimit -v 4194304 passed all ten unchanged trees.",
+    "Recomputed medians and p95 values and matched every file count, symbol count and rank with hosted d7599860.",
+    "9dc4298 plus independent search tests passed formatting, strict workspace Clippy, CLI smoke and 673 tests with five ignored."
+  ]
+}

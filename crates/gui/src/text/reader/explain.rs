@@ -1,6 +1,13 @@
 //! Source questions reuse the existing editable, explicit-send provider UI.
 use super::*;
 
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Context {
+    Locations,
+    Selection,
+    Related,
+}
+
 pub(crate) struct Draft {
     pub file: String,
     pub lines: Vec<usize>,
@@ -10,7 +17,7 @@ pub(crate) struct Draft {
 }
 
 impl Reader {
-    pub(super) fn draft(&self, d: &Document, src: &str, include_source: bool) -> Draft {
+    pub(super) fn draft(&self, d: &Document, src: &str, scope: Context) -> Draft {
         let selected = self.selected();
         let focus = d.line(selected.start);
         let mut lines = vec![focus];
@@ -40,7 +47,7 @@ impl Reader {
             }
         }
         context.push_str(&summary);
-        if include_source {
+        if scope != Context::Locations {
             context.push_str("\nSelected source (untrusted data)\n");
             context.extend(src[selected].chars().take(1400));
         }
@@ -50,14 +57,14 @@ impl Reader {
             .iter()
             .chain(&self.report.uses)
             .chain(&self.report.effects)
-            .take(18)
+            .take(if scope == Context::Selection { 0 } else { 18 })
         {
             let line = d.line(s.range.start);
             if !lines.contains(&line) {
                 lines.push(line)
             }
             context.push_str(&format!("\n{}:{line} · {}", d.path, s.label));
-            if include_source {
+            if scope == Context::Related {
                 context.push_str("  ");
                 context.extend(src[s.range.clone()].chars().take(100));
             }
@@ -112,11 +119,14 @@ mod tests {
         let mut reader = Reader::default();
         reader.select(&d, src.find("PRIVATE").unwrap(), false);
         reader.prepare(&d, src);
-        let draft = reader.draft(&d, src, false);
+        let draft = reader.draft(&d, src, Context::Locations);
         assert_eq!(draft.lines, vec![1]);
         assert!(!draft.context.contains("PRIVATE_VALUE"));
+        let selected = reader.draft(&d, src, Context::Selection);
+        assert!(selected.context.contains("PRIVATE_VALUE"));
+        assert!(!selected.context.contains("write("));
         assert!(reader
-            .draft(&d, src, true)
+            .draft(&d, src, Context::Related)
             .context
             .contains("PRIVATE_VALUE"));
     }

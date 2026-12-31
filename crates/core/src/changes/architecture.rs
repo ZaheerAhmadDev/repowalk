@@ -22,6 +22,13 @@ pub struct Evidence {
     pub inferred: usize,
     pub first_call: Option<usize>,
 }
+impl Evidence {
+    /// Counts describe a single file pair, not a runtime call chain.
+    pub fn summary(&self) -> String {
+        format!("{} exact, {} inferred", self.exact, self.inferred)
+    }
+}
+
 #[derive(Debug)]
 pub struct Relation {
     pub from: String,
@@ -455,3 +462,18 @@ impl Comparison {
 
 mod projects;
 pub use projects::{boundaries, timeline, Boundaries, Point};
+
+#[cfg(test)]
+mod evidence_tests {
+    use super::*;
+
+    #[test]
+    fn mixed_links_keep_both_counts() {
+        let evidence = Evidence {
+            exact: 2,
+            inferred: 3,
+            first_call: Some(9),
+        };
+        assert_eq!(evidence.summary(), "2 exact, 3 inferred");
+    }
+}
