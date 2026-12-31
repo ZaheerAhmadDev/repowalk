@@ -103,3 +103,11 @@ If `branches` is absent, there are no branch measurements for those additions. T
 Review compares the text of matching function headers and names changed parameter defaults separately for simple Python, JavaScript and TypeScript parameters. It also follows variable-bound arrow functions and qualifies method names by their enclosing class or Rust implementation. Header text can change because of formatting or annotations. This is a lead to check callers, not a compatibility verdict.
 
 Duplicate observations are omitted. A parser error or an exhausted function, effect or syntax scan produces a partial-comparison warning. One-sided observations are suppressed when the missing side was incomplete. Inspect the raw patch for constructs that are outside these checks.
+
+## Test priorities
+
+Open **Health → Test priorities**. The distributions count indexed functions and methods outside recognized test paths. Each bar is relative to the tallest in its chart. Complexity counts require a control-flow graph. Same-line ID collisions are excluded. The direct resolution percentage counts call links only.
+
+Select **No direct test links** to find complex functions without an exact incoming call from a recognized test file. Indirect tests, dynamic dispatch and unusual filenames can leave gaps. Clear the filter and use **Open test call** to inspect one exact link. A static link cannot establish execution.
+
+In Git projects, **Load recent file changes** reads up to 100 non-merge commits at the indexed revision in the background. **Files changed twice or more** narrows the list to frequently edited files. Commit counts and line churn describe the file as a whole. Open a function, inspect its guards and use Back to return to the same review.

@@ -2399,3 +2399,24 @@ fn minimum_window_reaches_every_destination_by_mouse() {
         }
     }
 }
+
+#[test]
+fn test_priorities_keep_filters_and_location_on_back() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    for label in ["Health", "Test priorities", "No direct test links"] {
+        h.get_by_label(label).click_accesskit();
+        h.run_steps(3);
+    }
+    h.get_by_label("main").click_accesskit();
+    h.run_steps(3);
+    assert_eq!(h.state().open_file.as_deref(), Some("main.rs"));
+    h.get_by_label("Back").click_accesskit();
+    h.run_steps(3);
+    assert!(h.query_by_label("Where should I add tests?").is_some());
+    assert_eq!(h.state().health.section, 6);
+}

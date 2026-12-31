@@ -214,3 +214,6 @@ Review now pairs declarations and defaults across scoped methods and named arrow
 
 ### In-memory references
 Replaced two repository-wide owned ID maps per symbol query with borrowed lookups and a position set for attached name-only calls. Ten focused tests passed, including repeated declarations, raw-name collisions and duplicate preservation. [Side-by-side probe](../../benchmarks/refs/README.md) compares the same 250,000 sites with 8872bc8. It isolates collection costs. Re-run the complete field suite before making end-to-end speed claims. Next scope is the Health review queue and GUI probes.
+
+### Test priorities
+Health now combines complexity and length distributions, exact incoming test links, source jumps and an optional offline Git history filter. [Usage and evidence limits](REVIEW.md#test-priorities). Both targeted GUI tests passed. The follow-up is path and method evidence from test requests in discovery and Feature Explorer.
