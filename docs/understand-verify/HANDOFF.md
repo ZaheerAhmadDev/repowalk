@@ -167,3 +167,6 @@ Check the hosted field jobs, exercise remaining revision and provider cases, and
 - State and receiver analysis added after the 634-test run. Focused state_tracks and sibling_resolution tests passed across Rust, Python and TypeScript. TypeScript implements clauses no longer suppress direct class evidence. Inherited or ambiguous calls remain uncertain. See SLICES.md.
 
 - Review refresh now follows unique path and rename matches, restoring a hunk by unique body when line numbers shift. resume_tracks passed including duplicate rejection. Review and journeys also adapt to the selected depth.
+
+### Local value replacement
+The slice now stops at a plain reassignment directly in the function body, in either direction. Guarded or self-referential replacements keep alternative inputs. The focused reader slice suite passes including the alias regression. This is a syntax check and cannot establish runtime object identity.

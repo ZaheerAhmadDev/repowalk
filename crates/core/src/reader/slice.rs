@@ -17,6 +17,33 @@ pub struct Slice {
     pub partial: bool,
 }
 
+// A simple replacement directly in the function body cuts the old
+// dependency. Keep conditional, compound and self-referential writes.
+fn replacement(id: super::Node, root: super::Node, src: &str) -> bool {
+    let Some(assign) = id.parent() else {
+        return false;
+    };
+    if !matches!(assign.kind(), "assignment" | "assignment_expression")
+        || super::field(assign, "left") != Some(id)
+        || assign.has_error()
+    {
+        return false;
+    }
+    let Some(stmt) = assign
+        .parent()
+        .filter(|n| n.kind() == "expression_statement")
+    else {
+        return false;
+    };
+    if stmt.parent() != super::field(root, "body") {
+        return false;
+    }
+    let Some(rhs) = super::field(assign, "right") else {
+        return false;
+    };
+    let text = super::raw(rhs, src);
+    text.len() <= 2048 && !text.contains(super::raw(id, src))
+}
 impl Document {
     /// Test the exact syntax range, excluding strings, comments and longer names.
     pub fn is_local_name(&self, range: std::ops::Range<usize>) -> bool {
@@ -50,7 +77,25 @@ impl Document {
                     result.partial = true;
                     continue;
                 }
+                let mut lower = 0;
+                let mut upper = usize::MAX;
+                for site in sites.iter().filter(|s| s.label == "Write") {
+                    if self
+                        .node(site.range.start)
+                        .is_some_and(|n| replacement(n, root, src))
+                    {
+                        if site.range.start <= token.start_byte() {
+                            lower = site.range.start;
+                        } else {
+                            upper = site.range.start;
+                            break;
+                        }
+                    }
+                }
                 sites.retain(|s| {
+                    if !(lower..upper).contains(&s.range.start) {
+                        return false;
+                    }
                     if backwards {
                         let write = s.writes_member() || matches!(s.label, "Binding" | "Write");
                         let at = token.start_byte();
@@ -139,6 +184,19 @@ fn other(y: i32) { log(y); }";
         assert!(doc.local_slice(src, 0, Direction::Both).lines.is_empty());
     }
 
+    #[test]
+    fn alias_slices_stop_at_unconditional_replacement_but_keep_alternative_inputs() {
+        let src="def f(initial, fresh, ok):\n    fee = initial\n    alias = fee\n    fee = fresh\n    if ok:\n        fee = 0\n    send(fee)\n    save(alias)";
+        let d = Document::parse("a.py", src);
+        let old = d.local_slice(src, src.find("fee").unwrap(), Direction::Outputs);
+        assert_eq!(old.lines, [2, 3, 8]);
+        let current = d.local_slice(src, src.rfind("fee").unwrap(), Direction::Inputs);
+        assert!(
+            current.lines.contains(&4) && current.lines.contains(&6) && !current.lines.contains(&2),
+            "{current:?}"
+        );
+        assert!(current.guards.contains(&5));
+    }
     #[test]
     fn large_fan_out_is_visibly_bounded() {
         let src = format!("function f(x) {{\n{}}}", "send(x);\n".repeat(200));

@@ -69,7 +69,7 @@ See [slices and state](SLICES.md) and [existing transfer analysis](../../crates/
 
 | Requirement | Evidence and remaining work |
 | --- | --- |
-| Program slicing | Local inputs, uses, guards, two-slice comparison and CLI are available. Extend precision for aliases and control dependencies. |
+| Program slicing | Local inputs, uses, guards, two-slice comparison and CLI are available. Plain unconditional local replacements stop alias tracing. Conditional and self-referential writes retain possible inputs. |
 | Cross-function value tracing | Values can follow a direct argument or inspect the inputs of a simple returned name. Trace uses in caller follows a simple return to subsequent uses of its exact binding and rejects changed buffers. |
 | State transitions | Field inspection lists guarded direct writes across methods in the same class or Rust impl. |
 | Object lifecycle inspection | Values links local construction, mutation, passing, return and possible disposal with guards. Aliases and cross-method ownership remain uncertain. |
