@@ -1,7 +1,7 @@
 {
   "id": "UV-FIELD-MEASURE",
   "title": "Run the pinned field runner with a release CLI",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · Linux measurements",
   "description": "Record the original 20-repeat Linux run at 038e7e0 and recheck the ten pinned projects at fa50224 with the three-repeat runner under a 4 GiB process limit. Reserve only the documentation report and its JSON. Leave the hosted CI runner, workflows and their measurements with the field team.",
   "artifacts": [
@@ -11,6 +11,8 @@
     "docs/understand-verify/SEARCH.md"
   ],
   "verification": [
-    "Separate release find check matched 8/10 unscoped and 10/10 with the exact file argument. Full learn verification remains open."
+    "Verified both runner JSON files against all ten pinned projects, 20 and 3 repeats respectively, stable counts, exact ranks and recomputed medians and nearest-rank p95 for completed rows.",
+    "Baseline 5 passes, 4 misses, 1 interrupted. Recheck 7 passes, 2 misses, 1 allocation failure. Measurement complete. Both product acceptance checks exited 1.",
+    "Seven runner unit tests passed on fa50224. See UV-SEARCH-DIVERSITY and UV-SCRIPT-MEMORY for product fixes."
   ]
 }

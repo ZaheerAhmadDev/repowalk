@@ -1,0 +1,10 @@
+{
+  "id": "UV-SCRIPT-MEMORY",
+  "status": "in_progress",
+  "title": "Keep large script analysis under the 4 GiB field limit",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Reserve JS/TS reference previews, core analysis reload and learn revision plus the lineage/evidence guards for clipped rows. Retest pinned Next.js fresh and warm under 4 GiB. No changes to field pins, workflow, runner or schema.",
+  "artifacts": [
+    "docs/understand-verify/CACHE-WRITE.md"
+  ]
+}

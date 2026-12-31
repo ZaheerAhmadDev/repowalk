@@ -239,3 +239,7 @@ On fa50224 formatting, strict workspace Clippy and the locked workspace tests pa
 UV-SCRIPT-LOOKUPS passed strict core Clippy, formatting and the core suite (326 passed, three ignored). On four generated TypeScript input sizes, [the new lookup](CACHE-WRITE.md#matching-declarations-and-uses-in-scripts) produced identical analysis bytes. One 20,000-binding run used 0.550 user CPU seconds after the change compared with 11.961 before.
 
 A [separate search check](SEARCH.md#whole-project-lookup-check) found eight of the ten full-tree targets in the top 20 and all ten first with an explicit file. Next.js returned the expected handler seventh. UV-FIELD-MEASURE continues to track the independent learn and repeated search runs.
+
+### Linux measurement handoff
+
+UV-FIELD-MEASURE recorded both [Linux runs](FIELD-RESULTS.md) with all failures intact. The 20-repeat baseline and 4 GiB recheck exited nonzero. The hosted 10 GiB Next.js check succeeded. UV-SEARCH-DIVERSITY and UV-SCRIPT-MEMORY own the outstanding search and memory investigations.
