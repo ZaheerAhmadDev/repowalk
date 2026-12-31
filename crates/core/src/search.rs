@@ -26,50 +26,53 @@ fn score_name(name: &str, query: &str, query_lower: &str) -> Option<f64> {
             score += 2.0;
         }
     }
-    let name_chars: Vec<char> = name.chars().collect();
-    let query_chars: Vec<char> = query.chars().collect();
-    let mut positions = Vec::with_capacity(query_chars.len());
-    let mut qi = 0;
-    for (i, c) in name_chars.iter().enumerate() {
-        let Some(&next) = query_chars.get(qi) else {
-            break;
-        };
-        let matches = if c.is_ascii() && next.is_ascii() {
-            c.eq_ignore_ascii_case(&next)
+    // Score the first subsequence in one pass without allocating character
+    // and position vectors for every symbol and file.
+    let mut chars = query.chars();
+    let mut next = chars.next();
+    let mut previous: Option<char> = None;
+    let mut consecutive = false;
+    for c in name.chars() {
+        let Some(wanted) = next else { break };
+        let matched = if c.is_ascii() && wanted.is_ascii() {
+            c.eq_ignore_ascii_case(&wanted)
         } else {
-            c.to_lowercase().eq(next.to_lowercase())
+            c.to_lowercase().eq(wanted.to_lowercase())
         };
-        if matches {
-            positions.push(i);
-            qi += 1;
-        }
-    }
-    if qi < query_chars.len() {
-        return None;
-    }
-    score += 2.0;
-    for w in positions.windows(2) {
-        if w[1] == w[0] + 1 {
-            score += 1.0;
-        }
-    }
-    for &p in &positions {
-        if p == 0 {
-            score += 1.0;
-        } else {
-            let prev = name_chars[p - 1];
-            let curr = name_chars[p];
-            let sep = matches!(prev, '_' | '-' | '/' | '.' | ' ');
-            let camel = prev.is_lowercase() && curr.is_uppercase();
-            if sep || camel {
+        if matched {
+            if consecutive {
                 score += 1.0;
             }
+            if previous.is_none_or(|prev| {
+                matches!(prev, '_' | '-' | '/' | '.' | ' ')
+                    || (prev.is_lowercase() && c.is_uppercase())
+            }) {
+                score += 1.0;
+            }
+            next = chars.next();
         }
+        consecutive = matched;
+        previous = Some(c);
     }
-    Some(score)
+    next.is_none().then_some(score + 2.0)
 }
 
-fn symbol_hit(sym: &Symbol, query: &str, query_lower: &str) -> Option<Hit> {
+struct Candidate<'a> {
+    target: &'a str,
+    path: &'a str,
+    line: usize,
+    score: f64,
+    order: usize,
+}
+
+fn ranked(a: &Candidate<'_>, b: &Candidate<'_>) -> std::cmp::Ordering {
+    b.score
+        .total_cmp(&a.score)
+        .then_with(|| a.target.cmp(b.target))
+        .then_with(|| a.order.cmp(&b.order))
+}
+
+fn symbol_score(sym: &Symbol, query: &str, query_lower: &str) -> Option<f64> {
     let mut score = score_name(&sym.name, query, query_lower)?;
     if !sym.doc.is_empty() && sym.doc.to_lowercase().contains(query_lower) {
         score += 0.5;
@@ -77,12 +80,7 @@ fn symbol_hit(sym: &Symbol, query: &str, query_lower: &str) -> Option<Hit> {
     if sym.file.to_lowercase().contains(query_lower) {
         score += 0.5;
     }
-    Some(Hit {
-        target: sym.id.clone(),
-        path: sym.file.clone(),
-        line: sym.start_line,
-        score,
-    })
+    Some(score)
 }
 
 /// Top `limit` hits for `query`, sorted score desc (ties broken by target asc).
@@ -98,57 +96,76 @@ pub fn search_scoped(idx: &Index, query: &str, limit: usize, file: Option<&str>)
         return Vec::new();
     }
     let query_lower = query.to_lowercase();
-    let mut hits: Vec<Hit> = Vec::new();
-    let mut representatives = std::collections::BTreeMap::<&str, usize>::new();
-    for sym in &idx.symbols {
+    // Only the best limit entries from each batch can reach the final list.
+    // The traversal ordinal preserves stable ties even across partitions.
+    let batch = limit.saturating_mul(2).max(64);
+    let mut hits = Vec::new();
+    let mut push = |candidate| {
+        hits.push(candidate);
+        if hits.len() == batch {
+            hits.select_nth_unstable_by(limit, ranked);
+            hits.truncate(limit);
+        }
+    };
+    let mut representatives = std::collections::BTreeMap::new();
+    for (order, sym) in idx.symbols.iter().enumerate() {
         if file.is_some_and(|path| path != sym.file) {
             continue;
         }
-        if let Some(hit) = symbol_hit(sym, query, &query_lower) {
-            // Prefer one exact-spelling declaration per directory. A folder
-            // full of near-identical examples should not crowd out another
-            // package. Keep higher scores and deterministic target ordering.
+        if let Some(score) = symbol_score(sym, query, &query_lower) {
+            let mut hit = Candidate {
+                target: &sym.id,
+                path: &sym.file,
+                line: sym.start_line,
+                score,
+                order,
+            };
+            // Defer just the current winner for each directory. A displaced
+            // winner still competes for a normal place in the result set.
             if file.is_none() && sym.name == query {
                 let directory = sym.file.rsplit_once('/').map_or("", |(dir, _)| dir);
-                representatives
-                    .entry(directory)
-                    .and_modify(|index| {
-                        let best = &hits[*index];
-                        if hit.score > best.score
-                            || (hit.score == best.score && hit.target < best.target)
-                        {
-                            *index = hits.len();
+                match representatives.entry(directory) {
+                    std::collections::btree_map::Entry::Vacant(entry) => {
+                        entry.insert(hit);
+                        continue;
+                    }
+                    std::collections::btree_map::Entry::Occupied(mut entry) => {
+                        if ranked(&hit, entry.get()).is_lt() {
+                            hit = entry.insert(hit);
                         }
-                    })
-                    .or_insert(hits.len());
+                    }
+                }
             }
-            hits.push(hit);
+            push(hit);
         }
     }
     if file.is_none() {
-        // This bonus cannot override the half-point documentation/path bonus.
-        for index in representatives.into_values() {
-            hits[index].score += 0.25;
+        for mut best in representatives.into_values() {
+            best.score += 0.25;
+            push(best);
         }
-        for file in &idx.files {
+        for (i, file) in idx.files.iter().enumerate() {
             if let Some(score) = score_name(&file.path, query, &query_lower) {
-                hits.push(Hit {
-                    target: file.path.clone(),
-                    path: file.path.clone(),
+                push(Candidate {
+                    target: &file.path,
+                    path: &file.path,
                     line: 0,
                     score,
+                    order: idx.symbols.len() + i,
                 });
             }
         }
     }
-    hits.sort_by(|a, b| {
-        b.score
-            .partial_cmp(&a.score)
-            .unwrap()
-            .then_with(|| a.target.cmp(&b.target))
-    });
-    hits.truncate(limit);
-    hits
+    hits.sort_unstable_by(ranked);
+    hits.into_iter()
+        .take(limit)
+        .map(|hit| Hit {
+            target: hit.target.into(),
+            path: hit.path.into(),
+            line: hit.line,
+            score: hit.score,
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -164,6 +181,38 @@ mod tests {
         for query in ["écl", "ÉCL", "éa"] {
             let hits = search(&idx, query, 20);
             assert_eq!(hits.len(), 2, "{query}: {hits:?}");
+        }
+    }
+
+    #[test]
+    fn bounded_results_preserve_full_sort_and_stable_ties() {
+        let mut idx = fixture();
+        for i in (1..=401).rev() {
+            let mut sym = idx.symbols[0].clone();
+            sym.name = ["foo", "FooBar", "f_o_o", "éFoo"][i % 4].into();
+            sym.id = format!("same:{}", i % 13);
+            sym.start_line = i;
+            idx.symbols.push(sym);
+        }
+        for scope in [None, Some("src/foo_helper.rs")] {
+            for query in ["f", "fo", "foo", "É", "fb", "no_matches"] {
+                let all = search_scoped(&idx, query, usize::MAX, scope);
+                for limit in [0, 1, 20, 32, 63, 100, 401] {
+                    let hits = search_scoped(&idx, query, limit, scope);
+                    assert_eq!(hits.len(), limit.min(all.len()));
+                    for (hit, expected) in hits.iter().zip(&all) {
+                        assert_eq!(hit.target, expected.target);
+                        assert_eq!(hit.line, expected.line);
+                        assert_eq!(hit.score, expected.score);
+                    }
+                }
+            }
+        }
+        let hits = search(&idx, "foo", 20);
+        for pair in hits.windows(2) {
+            if pair[0].target == pair[1].target && pair[0].score == pair[1].score {
+                assert!(pair[0].line > pair[1].line);
+            }
         }
     }
 
