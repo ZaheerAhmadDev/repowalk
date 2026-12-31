@@ -211,3 +211,6 @@ Added per-branch LCOV evidence across Code, Review, CLI JSON and Markdown. A cov
 
 ### Declaration changes and performance follow-up
 Review now pairs declarations and defaults across scoped methods and named arrow functions. Partial comparisons cannot infer removals from an exhausted scan. The baseline field report arrived after the previous checkpoint. Full-project results, the scale probe and the independent search corrections are linked from STATUS.md. The warm-cache change landed at 2be1683. This pass will optimize the remaining reference collection cost separately from artifact loading in crates/core/src/refs.rs.
+
+### In-memory references
+Replaced two repository-wide owned ID maps per symbol query with borrowed lookups and a position set for attached name-only calls. Ten focused tests passed, including repeated declarations, raw-name collisions and duplicate preservation. [Side-by-side probe](../../benchmarks/refs/README.md) compares the same 250,000 sites with 8872bc8. It isolates collection costs. Re-run the complete field suite before making end-to-end speed claims. Next scope is the Health review queue and GUI probes.
