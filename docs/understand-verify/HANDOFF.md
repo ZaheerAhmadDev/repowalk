@@ -145,3 +145,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Code → Values shows a lifecycle for one local binding with guards, release hints and reassignment boundaries. cargo test --workspace --locked lifecycle passed. Immediately preceding SQL checkpoint passed strict Clippy and 622 tests. Remaining work includes journey assumptions and desktop release verification.
 
 - Journey assumptions filter local branch lines while preserving event indices. Review now identifies calls moving between try, handler and finally. Focused tests branch_rows, sequence_keeps and follows_early passed. Follow up on deeper interprocedural paths and inspector consistency.
+
+- UV-PIP-REVIEW · done · [Python dependency review](PYTHON-REVIEW.md) at dc39007 distinguishes the staged manifest from disk and rejects ambiguous or unsupported input. All 16 focused tests passed. Local workspace formatting and strict Clippy passed, with 625 tests passing and 5 ignored. The separate field measurements use the same CLI source.

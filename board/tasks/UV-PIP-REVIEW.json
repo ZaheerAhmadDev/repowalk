@@ -1,8 +1,18 @@
 {
   "id": "UV-PIP-REVIEW",
   "title": "Compare direct Python requirements in snapshot review",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · Python manifest review",
   "description": "Reserved scope is changes/packages.rs and its pip submodule plus this record and a standalone guide. No work in benchmarks/field, editors, MCP, reader or release files. Reconcile shared handoff entries after verification.",
-  "artifacts": ["crates/core/src/changes/packages.rs", "crates/core/src/changes/packages/pip.rs", "docs/understand-verify/PYTHON-REVIEW.md"]
+  "artifacts": [
+    "crates/core/src/changes/packages.rs",
+    "crates/core/src/changes/packages/pip.rs",
+    "docs/understand-verify/PYTHON-REVIEW.md"
+  ],
+  "verification": [
+    "cargo test --locked -p repowalk-core changes:: passed 16 tests including all three pip regressions",
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo test --workspace --locked on code at dc39007, 625 passed, 5 ignored"
+  ]
 }
