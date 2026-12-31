@@ -77,7 +77,7 @@ Expand **Call details** on an indexed call to inspect its endpoints and confiden
 
 Switch to **By handler** to find paths that share a last named callback in one registration file. Different files, multiple callbacks for the same path and dynamic targets are not merged into a named group. Switch back to **By feature** to edit local labels.
 
-The scanner also keeps possible same-file mounts for literal Express app.use or server.use and FastAPI app.include_router calls with a prefix keyword, using router or api as the receiver. It keeps the original registration and adds the combined path with the mount line. Only the first 32 supported mounts per file are considered. These names may refer to different objects in nested scopes. Dynamic and cross-file mounts need manual investigation.
+The scanner also keeps possible same-file mounts for literal Express app.use or server.use and FastAPI app.include_router calls with a prefix keyword, using router or api as the receiver. It keeps the original registration and adds the combined path with its mount line. A second literal mount between api and router can also contribute a prefix. For example, `app.use('/v1', api)` and `api.use('/orders', router)` make `router.post('/pay', pay)` a possible POST `/v1/orders/pay`. The label shows both mount lines from root to leaf. A cycle alone cannot create a rooted path. Only the first 32 supported mounts per file are considered. These names may refer to different objects in nested scopes. Dynamic and cross-file mounts need manual investigation.
 
 ## Find routes that need test follow-up
 
