@@ -54,8 +54,8 @@ impl Browser {
         let mut grouped: BTreeMap<std::borrow::Cow<'_, str>, Vec<&Endpoint>> = BTreeMap::new();
         for e in endpoints {
             let name = if self.by_handler {
-                handler(e, inv).map_or_else(
-                    || std::borrow::Cow::Borrowed("Unknown or multiple handlers"),
+                handler(e, inv).map_or(
+                    std::borrow::Cow::Borrowed("Unknown or multiple handlers"),
                     |(file, name)| {
                         std::borrow::Cow::Owned(format!("{name} · {}", idx.files[file].path))
                     },
