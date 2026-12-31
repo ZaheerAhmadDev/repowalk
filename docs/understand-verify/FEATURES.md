@@ -23,6 +23,8 @@ Select an arrow or its label to inspect the step. **Previous step** and **Next s
 
 A path can have several requests and candidate routes. Rows next to each other may be alternatives. For example, GET and POST handlers can share a URL. Arrows describe references and do not establish data flow, execution order or an observed request.
 
+Use **Registration** in either view to isolate one route by file and line. The shared requests stay visible. Step, decision and exception controls skip other registrations. **Next route alternative** changes the focused registration. Choose **All routes** to restore the complete list.
+
 ## Compare recorded calls
 
 Import a local **Runtime → Call trace** with the full indexed Git commit in the `revision` field. Each call identifies its repository-relative source file, one-based line and target definition ID. In **Follow journey → Possible sequence**, expand **Compare recorded calls**.

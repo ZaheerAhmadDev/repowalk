@@ -58,7 +58,7 @@ See [Feature Explorer](FEATURES.md) and the [local path evaluator](../../crates/
 | Feature Explorer | Local group corrections persist. Extend grouping beyond literal paths with inspectable evidence. |
 | Frontend-to-backend connections | Routes distinguish same, different and unknown explicit request methods. Service and deployment boundaries remain uncertain. |
 | Interactive sequence diagrams | The selectable diagram shares source links and a cursor with the evidence list. Add expansion of individual call details. |
-| Conditional path exploration | Possible sequences can cycle through registrations and select conditions. Apply local guard assumptions to individual journey choices. |
+| Conditional path exploration | Both views isolate one selected registration with its own decisions and exceptions. Apply local guard assumptions to individual journey choices. |
 | Execution playback | Step controls jump to explicit decisions or exceptions in evidence order. Add success and failure path controls. |
 | Recorded execution integration | Imported events can select unique steps at a matching revision. Compare runs without merging observed order into static discovery order. |
 | Failure-path discovery | Explicit raises and throws appear separately from gaps. Trace error returns and handlers before classifying outcomes. |

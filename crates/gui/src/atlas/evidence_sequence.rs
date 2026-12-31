@@ -35,29 +35,8 @@ fn interaction(step: &Step) -> (Lane, Option<Lane>) {
     }
 }
 
-pub(super) fn show(ui: &mut Ui, j: &Journey, cursor: &mut usize, reveal: bool) {
+pub(super) fn show(ui: &mut Ui, j: &Journey, cursor: &mut usize, reveal: bool, visible: &[usize]) {
     ui.weak("Inferred from source in discovery order. Routes may be alternatives. Arrows show references, ? marks gaps. Select a row to inspect it.");
-    let mut reveal = reveal;
-    if j.routes > 1 {
-        let routes: Vec<_> = j
-            .steps
-            .iter()
-            .enumerate()
-            .filter_map(|(i, step)| (step.role == "Route").then_some(i))
-            .collect();
-        let count = routes.partition_point(|&i| i <= *cursor);
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("Next route alternative").clicked() && !routes.is_empty() {
-                *cursor = routes[count % routes.len()];
-                reveal = true;
-            }
-            if let Some(active) = count.checked_sub(1) {
-                ui.weak(format!("Route {} of {}", active + 1, routes.len()));
-            } else {
-                ui.weak(format!("{} possible routes", routes.len()));
-            }
-        });
-    }
     let height = t::row_height();
     let pitch = height + ui.spacing().item_spacing.y;
     let font = TextStyle::Small.resolve(ui.style());
@@ -82,10 +61,12 @@ pub(super) fn show(ui: &mut Ui, j: &Journey, cursor: &mut usize, reveal: bool) {
         .auto_shrink([false, true])
         .max_height(pitch * 10.);
     if reveal {
-        scroll = scroll.vertical_scroll_offset(cursor.saturating_sub(4) as f32 * pitch);
+        scroll = scroll.vertical_scroll_offset(
+            visible.partition_point(|i| i < cursor).saturating_sub(4) as f32 * pitch,
+        );
     }
-    scroll.show_rows(ui, height, j.steps.len(), |ui, range| {
-        for i in range {
+    scroll.show_rows(ui, height, visible.len(), |ui, range| {
+        for &i in &visible[range] {
             let step = &j.steps[i];
             let (from, to) = interaction(step);
             let selected = i == *cursor;
@@ -215,10 +196,18 @@ mod tests {
             .with_size(vec2(730., 580.))
             .allow_missing_glyphs()
             .build_ui_state(
-                move |ui, (cursor, sequence, action)| {
-                    show_journey(ui, &j, cursor, sequence, Default::default(), &idx, action);
+                move |ui, (cursor, sequence, action, focus)| {
+                    show_journey(
+                        ui,
+                        &j,
+                        (cursor, focus),
+                        sequence,
+                        Default::default(),
+                        &idx,
+                        action,
+                    );
                 },
-                (0, false, None),
+                (0, false, None, None),
             );
         h.get_by_label("Possible sequence").click();
         h.run_steps(3);
@@ -239,6 +228,20 @@ mod tests {
         h.get_by_label("Next route alternative").click();
         h.run_steps(3);
         assert_eq!(h.state().0, 1);
+        h.get_by_role(eframe::egui::accesskit::Role::ComboBox)
+            .click();
+        h.run_steps(3);
+        h.get_by_label("GET /buy · server.js:3").click();
+        h.run_steps(3);
+        assert_eq!(h.state().3, Some(1));
+        assert!(h.query_by_label("Next decision").is_none());
+        h.get_by_label("Next route alternative").click();
+        h.run_steps(3);
+        assert_eq!(h.state().3, Some(3));
+        assert!(h.query_by_label_contains("Router → ? · Gap").is_none());
+        h.get_by_label("Previous step").click();
+        h.run_steps(3);
+        assert_eq!(h.state().0, 0);
         h.set_size(vec2(365., 600.));
         h.run_steps(3);
         h.get_by_label_contains("Route · POST /buy").click();

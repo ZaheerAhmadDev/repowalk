@@ -124,6 +124,7 @@ struct Results {
 pub struct Finder {
     features: features::Browser,
     step: usize,
+    focus_route: Option<usize>,
     sequence: bool,
     pub open: bool,
     query: String,
@@ -297,7 +298,7 @@ fn show_transfers(
 fn show_journey(
     ui: &mut egui::Ui,
     j: &super::journey::Journey,
-    cursor: &mut usize,
+    (cursor, focus): (&mut usize, &mut Option<usize>),
     sequence: &mut bool,
     recording: recorded::Comparison<'_>,
     idx: &Index,
@@ -314,7 +315,8 @@ fn show_journey(
         back = ui.button("Back to results").clicked();
     });
     ui.weak("Matched by literal path. Method counts describe source sites. Deployment boundaries and runtime order remain unknown.");
-    let previous = (*cursor, *sequence);
+    let previous = (*cursor, *sequence, *focus);
+    let mut visible: Vec<_> = (0..j.steps.len()).collect();
     if !j.steps.is_empty() {
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(sequence, false, "Evidence list");
@@ -324,30 +326,93 @@ fn show_journey(
             recording.show(ui, j, cursor);
         }
         *cursor = (*cursor).min(j.steps.len() - 1);
+        if j.routes > 1 {
+            let routes: Vec<_> = visible
+                .iter()
+                .copied()
+                .filter(|&i| j.steps[i].role == "Route")
+                .collect();
+            let active = routes.partition_point(|&i| i <= *cursor).checked_sub(1);
+            if let Some(k) = active.filter(|_| focus.is_some()) {
+                // A recorded event may select an alternative outside the focused view.
+                *focus = Some(routes[k]);
+            }
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Next route alternative").clicked() {
+                    *cursor = routes[active.map_or(0, |k| (k + 1) % routes.len())];
+                    if focus.is_some() {
+                        *focus = Some(*cursor);
+                    }
+                }
+                let title = focus.map_or_else(
+                    || "All routes".to_owned(),
+                    |i| {
+                        format!(
+                            "Only {}:{}",
+                            idx.files[j.steps[i].file].path, j.steps[i].line
+                        )
+                    },
+                );
+                egui::ComboBox::from_label("Registration")
+                    .selected_text(title)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(focus, None, "All routes");
+                        for &i in &routes {
+                            let step = &j.steps[i];
+                            let label = format!(
+                                "{} · {}:{}",
+                                step.detail, idx.files[step.file].path, step.line
+                            );
+                            if ui.selectable_value(focus, Some(i), label).clicked() {
+                                *cursor = i;
+                            }
+                        }
+                    });
+                if let Some(&start) = focus.as_ref() {
+                    let end = routes
+                        .iter()
+                        .copied()
+                        .find(|&i| i > start)
+                        .unwrap_or(j.steps.len());
+                    visible.retain(|&i| i < routes[0] || (start..end).contains(&i));
+                    ui.weak("All requests · one possible registration");
+                }
+            });
+        }
+        let row = visible
+            .binary_search(cursor)
+            .expect("selected step is visible");
         ui.horizontal_wrapped(|ui| {
             if ui
-                .add_enabled(*cursor > 0, egui::Button::new("Previous step"))
+                .add_enabled(row > 0, egui::Button::new("Previous step"))
                 .clicked()
             {
-                *cursor -= 1;
+                *cursor = visible[row - 1];
             }
             if ui
-                .add_enabled(*cursor + 1 < j.steps.len(), egui::Button::new("Next step"))
+                .add_enabled(row + 1 < visible.len(), egui::Button::new("Next step"))
                 .clicked()
             {
-                *cursor += 1;
+                *cursor = visible[row + 1];
             }
             let controls = [
                 ("Decision", "Next decision"),
                 ("Exception", "Next exception"),
             ];
             for (role, label) in controls {
-                let next = (*cursor + 1..j.steps.len()).find(|&i| j.steps[i].role == role);
+                let next = visible[row + 1..]
+                    .iter()
+                    .copied()
+                    .find(|&i| j.steps[i].role == role);
                 if let Some(i) = next.filter(|_| ui.button(label).clicked()) {
                     *cursor = i;
                 }
             }
-            ui.strong(format!("Evidence {} of {}", *cursor + 1, j.steps.len()));
+            ui.strong(format!(
+                "Evidence {} of {}",
+                visible.partition_point(|i| i <= cursor),
+                visible.len()
+            ));
         });
         // Keep the source link on its own line. A link split across the end
         // and start of two control rows has a non-clickable center.
@@ -375,16 +440,24 @@ fn show_journey(
     if j.limited {
         ui.weak("Showing up to four call levels and 160 steps.");
     }
+    let reveal = previous != (*cursor, *sequence, *focus);
     if *sequence {
-        sequence::show(ui, j, cursor, previous != (*cursor, *sequence));
+        sequence::show(ui, j, cursor, reveal, &visible);
         return back;
     }
-    ScrollArea::vertical()
-        .id_salt(("journey", &j.path))
+    let mut scroll = ScrollArea::vertical().id_salt(("journey", &j.path));
+    if reveal {
+        scroll = scroll.vertical_scroll_offset(
+            visible.partition_point(|i| i < cursor).saturating_sub(3) as f32
+                * (t::row_height() + ui.spacing().item_spacing.y),
+        );
+    }
+    scroll
         .auto_shrink([false, true])
         .max_height(390.)
-        .show_rows(ui, t::row_height(), j.steps.len(), |ui, range| {
-            for step in &j.steps[range] {
+        .show_rows(ui, t::row_height(), visible.len(), |ui, range| {
+            for &i in &visible[range] {
+                let step = &j.steps[i];
                 ui.horizontal(|ui| {
                     ui.add_space(step.depth as f32 * 14.);
                     let ink = match step.role {
@@ -397,10 +470,16 @@ fn show_journey(
                     let path = &idx.files[step.file].path;
                     let label = format!("{}    ·    {path}:{}", step.detail, step.line);
                     if ui
-                        .add(egui::Button::new(&label).frame(false).truncate())
+                        .add(
+                            egui::Button::new(&label)
+                                .frame(false)
+                                .selected(i == *cursor)
+                                .truncate(),
+                        )
                         .on_hover_text(&label)
                         .clicked()
                     {
+                        *cursor = i;
                         *action = Some(Action::Source(path.clone(), step.line));
                     }
                 });
@@ -489,7 +568,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
         }
         if let Some(j)=&f.journey{
             let recording = recorded::Comparison { head: c.head.as_deref(), trace: app.atlas.runtime.overlay.as_ref() };
-            let back=show_journey(ui,j,&mut f.step,&mut f.sequence,recording,&idx,&mut action);
+            let back=show_journey(ui,j,(&mut f.step,&mut f.focus_route),&mut f.sequence,recording,&idx,&mut action);
             if back{f.journey=None;}
             return;
         }
@@ -498,7 +577,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                 ui.toggle_value(&mut f.features.active,"Group by feature");
                 if f.features.active{
                     if let Some(path)=f.features.show(ui,&results.endpoints,app.workspace.feature_groups(),inv,&idx,&mut action){
-                        f.step=0;
+                        f.step=0; f.focus_route=None;
                         f.journey=Some(super::journey::Journey::build(&path,c,&idx,inv));
                     }
                     return;
@@ -563,7 +642,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     }
                     if let Some(inv)=results.inventory.as_ref().filter(|_|matches!(hit.kind,"Route"|"Request")){
                         if ui.small_button("Follow").on_hover_text("Match request paths, handlers and static calls").clicked(){
-                            f.step=0; f.journey=Some(super::journey::Journey::build(&hit.name,c,&idx,inv));
+                            f.step=0; f.focus_route=None; f.journey=Some(super::journey::Journey::build(&hit.name,c,&idx,inv));
                         }
                     }
                     if let (Some(i),Some(a))=(hit.variable,analysis.as_ref()){

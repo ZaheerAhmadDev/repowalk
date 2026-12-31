@@ -127,3 +127,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Preview 6 supersedes the unpublished Preview 5 build. The lockfile includes the fixes in 489b9fd. Check desktop-v2.1.0-preview.6 jobs, downloaded assets and native startup before distribution.
 
 - Review now separates simple mixed instructions and gives the specific matching finding per changed file in desktop, Markdown and JSON. See REVIEW.md. All three checklist tests passed with cargo test --locked --workspace checklist. Preview 6 package workflow 52900500282 is running on 5779d34.
+
+- Journey registration selection now scopes the diagram, list and decision controls while retaining the original event indices. The sequence_keeps GUI test passed including keyboard-accessible naming, narrow layout, hidden alternatives and exact source navigation. Next focus is local history summaries.
