@@ -403,7 +403,9 @@ fn shell_with_indexed_repo_paints_and_responds() {
     let tree = dump_tree(&harness);
     println!("=== TREE (indexed repo) ===\n{tree}");
 
-    // Mode buttons still switch with a repo loaded.
+    // Graph is an Explore lens. The injected index leaves the shell in Code.
+    harness.get_by_label("Explore").click();
+    harness.run_steps(3);
     harness.get_by_label("Graph").click();
     harness.run_steps(3);
     assert_eq!(
