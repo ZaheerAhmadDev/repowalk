@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="338" viewBox="0 0 1120 338" role="img" aria-labelledby="title desc">
+  <title id="title">Kanban snapshot at the roadmap merge</title>
+  <desc id="desc">184 tasks done. Zero to do, active or blocked. 6 in design, 108 in implementation, 28 in maintenance, 7 in release, 5 in requirements, 30 in testing.</desc>
+  <style>
+    text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;fill:#eef5ff}
+    .code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+  </style>
+  <rect width="1120" height="338" rx="20" fill="#101929"/>
+  <rect x="42" y="40" width="16" height="16" rx="5" fill="#acc1db" stroke="none" stroke-width="1.5"/>
+  <text x="72" y="57" font-weight="600" font-size="25" text-anchor="start" class="sans" style="fill:#acc1db">To do</text>
+  <text x="42" y="120" font-weight="600" font-size="53" text-anchor="start" class="sans" style="fill:#eff5ff">0</text>
+  <rect x="312" y="40" width="16" height="16" rx="5" fill="#82c9ff" stroke="none" stroke-width="1.5"/>
+  <text x="342" y="57" font-weight="600" font-size="25" text-anchor="start" class="sans" style="fill:#82c9ff">In progress</text>
+  <text x="312" y="120" font-weight="600" font-size="53" text-anchor="start" class="sans" style="fill:#eff5ff">0</text>
+  <rect x="278" y="36" width="2" height="90" rx="0" fill="#30405b" stroke="none" stroke-width="1.5"/>
+  <rect x="582" y="40" width="16" height="16" rx="5" fill="#ffc581" stroke="none" stroke-width="1.5"/>
+  <text x="612" y="57" font-weight="600" font-size="25" text-anchor="start" class="sans" style="fill:#ffc581">Blocked</text>
+  <text x="582" y="120" font-weight="600" font-size="53" text-anchor="start" class="sans" style="fill:#eff5ff">0</text>
+  <rect x="548" y="36" width="2" height="90" rx="0" fill="#30405b" stroke="none" stroke-width="1.5"/>
+  <rect x="852" y="40" width="16" height="16" rx="5" fill="#5be3c2" stroke="none" stroke-width="1.5"/>
+  <text x="882" y="57" font-weight="600" font-size="25" text-anchor="start" class="sans" style="fill:#5be3c2">Done</text>
+  <text x="852" y="120" font-weight="600" font-size="53" text-anchor="start" class="sans" style="fill:#eff5ff">184</text>
+  <rect x="818" y="36" width="2" height="90" rx="0" fill="#30405b" stroke="none" stroke-width="1.5"/>
+  <rect x="42" y="157" width="593.4" height="20" rx="4" fill="#82c9ff" stroke="none" stroke-width="1.5"/>
+  <rect x="42" y="222" width="16" height="16" rx="4" fill="#82c9ff" stroke="none" stroke-width="1.5"/>
+  <text x="70" y="239" font-weight="500" font-size="24" text-anchor="start" class="sans" style="fill:#acc1db">Implementation</text>
+  <text x="359" y="239" font-weight="650" font-size="25" text-anchor="end" class="code" style="fill:#f4f8ff">108</text>
+  <rect x="640.4" y="157" width="164.8" height="20" rx="4" fill="#5be3c2" stroke="none" stroke-width="1.5"/>
+  <rect x="431" y="222" width="16" height="16" rx="4" fill="#5be3c2" stroke="none" stroke-width="1.5"/>
+  <text x="459" y="239" font-weight="500" font-size="24" text-anchor="start" class="sans" style="fill:#acc1db">Testing</text>
+  <text x="701" y="239" font-weight="650" font-size="25" text-anchor="end" class="code" style="fill:#f4f8ff">30</text>
+  <rect x="810.2" y="157" width="153.8" height="20" rx="4" fill="#b79aff" stroke="none" stroke-width="1.5"/>
+  <rect x="774" y="222" width="16" height="16" rx="4" fill="#b79aff" stroke="none" stroke-width="1.5"/>
+  <text x="802" y="239" font-weight="500" font-size="24" text-anchor="start" class="sans" style="fill:#acc1db">Maintenance</text>
+  <text x="1078" y="239" font-weight="650" font-size="25" text-anchor="end" class="code" style="fill:#f4f8ff">28</text>
+  <rect x="969.0" y="157" width="38.5" height="20" rx="4" fill="#ffc581" stroke="none" stroke-width="1.5"/>
+  <rect x="42" y="277" width="16" height="16" rx="4" fill="#ffc581" stroke="none" stroke-width="1.5"/>
+  <text x="70" y="294" font-weight="500" font-size="24" text-anchor="start" class="sans" style="fill:#acc1db">Release</text>
+  <text x="359" y="294" font-weight="650" font-size="25" text-anchor="end" class="code" style="fill:#f4f8ff">7</text>
+  <rect x="1012.5" y="157" width="33.0" height="20" rx="4" fill="#f397b8" stroke="none" stroke-width="1.5"/>
+  <rect x="431" y="277" width="16" height="16" rx="4" fill="#f397b8" stroke="none" stroke-width="1.5"/>
+  <text x="459" y="294" font-weight="500" font-size="24" text-anchor="start" class="sans" style="fill:#acc1db">Design</text>
+  <text x="701" y="294" font-weight="650" font-size="25" text-anchor="end" class="code" style="fill:#f4f8ff">6</text>
+  <rect x="1050.5" y="157" width="27.5" height="20" rx="4" fill="#76e0fe" stroke="none" stroke-width="1.5"/>
+  <rect x="774" y="277" width="16" height="16" rx="4" fill="#76e0fe" stroke="none" stroke-width="1.5"/>
+  <text x="802" y="294" font-weight="500" font-size="24" text-anchor="start" class="sans" style="fill:#acc1db">Requirements</text>
+  <text x="1078" y="294" font-weight="650" font-size="25" text-anchor="end" class="code" style="fill:#f4f8ff">5</text>
+</svg>

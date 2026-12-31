@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 300" width="1120" height="300" role="img" aria-labelledby="title desc">
+  <title id="title">RepoWalk</title>
+  <desc id="desc">From a repository map to a single line. A highlighted path through a graph leads to line 385 in Flask.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".3"><stop stop-color="#0a1120"/><stop offset="1" stop-color="#121b31"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#225ba4" stop-opacity=".45"/><stop offset="1" stop-color="#153066" stop-opacity="0"/></radialGradient>
+    <linearGradient id="route"><stop stop-color="#b39aff"/><stop offset=".5" stop-color="#67bdff"/><stop offset="1" stop-color="#50e5be"/></linearGradient>
+    <pattern id="dots" width="21" height="21" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1.1" fill="#8cbafb" opacity=".24"/></pattern>
+    <clipPath id="panel"><rect width="1120" height="300" rx="22"/></clipPath>
+    <path id="track" d="M479 201H560Q580 201 599 182L659 122Q674 107 695 107H762Q781 107 796 122L862 188Q875 201 898 201H978"/>
+    <style>
+      text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif}
+      .label{font:600 20px 'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+      @media (prefers-reduced-motion:no-preference){.trace{animation:travel 7s linear infinite}@keyframes travel{to{stroke-dashoffset:-680}}}
+    </style>
+  </defs>
+  <g clip-path="url(#panel)">
+    <rect width="1120" height="300" fill="url(#night)"/>
+    <ellipse cx="765" cy="131" rx="415" ry="290" fill="url(#light)"/>
+    <rect x="430" width="690" height="300" fill="url(#dots)"/>
+    <g stroke="#476799" stroke-width="2" fill="none" opacity=".62">
+      <path d="M480 201H528L598 271H734L804 341M528 201V149L599 78V-20M528 149L459 80H428M548 -10L598 40H699L764 105M598 78L658 138V225L734 301M657 162L737 242H899L980 323M707 107L792 22H886L923 -15M761 107H941L1011 37H1150M803 107L876 34H1110M859 107L943 191V275L972 304M895 202L1012 85H1160M977 201L1068 292H1155M998 201H1047L1147 101M697 107L785 195V329M1094 -3L1058 33V130L1140 212"/>
+      <path d="M735 270L792 213H828L873 258H1110L1177 191M1085 85V193L1126 234M846 166L905 107"/>
+    </g>
+    <g fill="#5478a8" stroke="#112039" stroke-width="4">
+      <circle cx="528" cy="149" r="8"/><circle cx="599" cy="78" r="9"/><circle cx="598" cy="40" r="7"/><circle cx="598" cy="271" r="8"/>
+      <circle cx="658" cy="162" r="8"/><circle cx="698" cy="40" r="8"/><circle cx="785" cy="242" r="9"/><circle cx="862" cy="107" r="7"/>
+      <circle cx="941" cy="107" r="10"/><circle cx="1012" cy="85" r="8"/><circle cx="1047" cy="201" r="8"/><circle cx="1058" cy="34" r="8"/>
+      <circle cx="1085" cy="162" r="7"/><circle cx="899" cy="242" r="7"/><circle cx="876" cy="34" r="8"/><circle cx="1034" cy="258" r="7"/>
+    </g>
+    <g fill="none" stroke-linecap="round">
+      <use href="#track" stroke="url(#route)" stroke-width="19" opacity=".09"/>
+      <use href="#track" stroke="url(#route)" stroke-width="4"/>
+      <use href="#track" class="trace" stroke="#e4f7ff" stroke-dasharray="22 658" stroke-dashoffset="0" stroke-width="4"/>
+      <circle cx="528" cy="201" r="15" fill="#261f46" stroke="#b69aff" stroke-width="3"/>
+      <circle cx="528" cy="201" r="6" fill="#beadff"/>
+      <circle cx="978" cy="201" r="31" stroke="#55e6c5" opacity=".24" stroke-width="2"/>
+      <circle cx="978" cy="201" r="18" fill="#113435" stroke="#55e6c5" stroke-width="3"/>
+      <circle cx="978" cy="201" r="7" fill="#7cf2d6"/>
+    </g>
+    <rect x="646" y="79" width="170" height="56" rx="13" fill="#122e50" stroke="#81c8ff" stroke-width="2"/>
+    <text class="label" x="731" y="114" fill="#d4edff" text-anchor="middle">helpers.py</text>
+    <text class="label" x="978" y="156" fill="#72edd3" text-anchor="middle">L385</text>
+    <g transform="translate(48 81) scale(1.78)" fill="#76c4ff">
+      <path d="M30 6 7 19l23 13" stroke="#76c4ff" stroke-width="4" fill="none"/>
+      <circle cx="7" cy="19" r="6"/><circle cx="30" cy="6" r="6"/><circle cx="30" cy="32" r="6"/>
+    </g>
+    <text x="133" y="143" font-weight="700" font-size="75" letter-spacing="-3.5" fill="#f3f7ff">Repo<tspan fill="#83caff">Walk</tspan></text>
+    <text x="50" y="209" font-weight="500" font-size="30" fill="#d7e5fa" letter-spacing="-.65">See how the code connects.</text>
+  </g>
+</svg>

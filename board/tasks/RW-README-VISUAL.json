@@ -1,0 +1,20 @@
+{
+  "id": "RW-README-VISUAL",
+  "title": "Give the README a visual Flask investigation and a measured desktop chart",
+  "phase": "implementation",
+  "skill": "repowalk-docs-and-site",
+  "assignee": "Codex",
+  "status": "done",
+  "description": "Make the project front page approachable. Preserve source and preview distinctions, working example paths, release checksums, evidence and credit.",
+  "created": "2026-12-31T11:52:23Z",
+  "updated": "2026-12-31T11:57:07Z",
+  "artifacts": [
+    "README.md",
+    "docs/assets/readme/repowalk.svg",
+    "docs/assets/readme/flask.svg",
+    "docs/assets/readme/scale.svg",
+    "docs/assets/readme/board.svg",
+    "skills/repowalk/readme-evidence/SKILL.md"
+  ],
+  "verification": "Checked 76 link and image references including release assets. Markdownlint and typos passed. Chromium rendered 13 images at 390 and 932 pixels in both GitHub themes. The CLI sample and Flask 3.1.2 reproduced the expected results. Verified 200 recorded benchmark ranks and the 184-card snapshot at 9a198d3. Board tests passed."
+}
