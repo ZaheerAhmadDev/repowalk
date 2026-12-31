@@ -21,12 +21,12 @@ Each UV task has its own [board record](../../board/tasks). See the board for ac
 
 | Phase | Verified checkpoints | Remaining examples |
 | --- | --- | --- |
-| 0 | [Published Preview 6](PREVIEW6.md), patched dependency audit, native Linux startup and [field checks](FIELD.md) | Review hosted benchmark results, native Windows and Mac interaction, participant research and maintainer agreement |
-| 1 | Six destinations, depth, [contextual Ctrl+K](#using-the-command-palette), shared selection inspector and pin comparison | Native accessibility and onboarding trials |
+| 0 | [Published Preview 6](PREVIEW6.md), patched dependency audit, native Linux startup and [field checks](FIELD.md) | Participant research, visual review and maintainer agreement |
+| 1 | Six destinations, depth, [contextual Ctrl+K](#using-the-command-palette), shared selection inspector and pin comparison | Screen-reader and onboarding trials |
 | 2 | [Review and impact](REVIEW.md), compound prompt clauses, npm, Composer and Python requirements, PR impact exports and added-line coverage | Additional manifest and CI formats |
 | 3 | [Feature Explorer](FEATURES.md), same-file mounts, grouped handlers, route filtering, branch assumptions, HTTP outcomes and two-run count changes | Dynamic, nested and cross-service registrations need further adapters |
 | 4 | [Local slices](SLICES.md), return uses, lifecycle, lineage, [SQL schema](FEATURES.md#inspect-a-sql-schema) and VS Code language providers | Runtime dispatch and complex aliases remain uncertain |
-| 5 | [Project memory](MEMORY.md), Git activity, [editor](../../editors/vscode/README.md), [ten MCP tools](../../integrations/mcp/README.md), PR and CI reports, guided trails and model scope | Cross-platform clipboard validation and additional editor hosts |
+| 5 | [Project memory](MEMORY.md), Git activity, [editor](../../editors/vscode/README.md), [ten MCP tools](../../integrations/mcp/README.md), PR and CI reports, guided trails and model scope | Interactive Notebook-to-editor journeys and additional editor hosts |
 
 ### Using the command palette
 
@@ -40,7 +40,7 @@ Type `here:` in Ctrl+K to list up to 20 symbols in the open file. Type `here: ru
 
 Fetch the shared roadmap branch first. Other agents own field and scale measurements, search ranking and Python manifest support. Reconcile their latest commits before editing. [STATUS.md](STATUS.md) is the implementation ledger. Preview 6 ships 5779d34. Keep that tag fixed. Later features require a source build and are not in the public preview. Website source and the container pin are staged on this branch. Publishing Pages and GHCR from main requires integration into main. There has been no main merge in this pass.
 
-Check the hosted field jobs and UV-STREAM-ANALYSIS before repeating benchmark work. Validate Windows and Mac GUI behavior and OS clipboard transfer. Use only explicit user-authorized model requests. Preserve unknown cases and distinguish observed events from static inference. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
+Consult the [full field measurements](../../benchmarks/field/results/afff7c96/README.md) and [native input checks](../../benchmarks/clipboard/README.md) before repeating earlier probes. Use only explicit user-authorized model requests. Preserve unknown cases and distinguish observed events from static inference. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
 
 ## Log
 
@@ -246,7 +246,7 @@ UV-FIELD-MEASURE recorded both [Linux runs](FIELD-RESULTS.md) with all failures 
 
 ### Unsaved changes on exit
 
-UV-WINDOW-CLOSE intercepts root window close requests when edits are pending. Keep editing or Escape retains all buffers, including any pending tab confirmation. Discard edits and quit explicitly requests exit. Three headless eframe probes covered clean exit, repeated requests with two dirty files, both cancellation paths, confirmed exit and a pending tab close. Native window manager input remains to be checked. Strict workspace Clippy and formatting passed, as did 668 tests with five ignored.
+UV-WINDOW-CLOSE intercepts root window close requests when edits are pending. Keep editing or Escape retains all buffers, including any pending tab confirmation. Discard edits and quit explicitly requests exit. Three headless eframe probes covered clean exit, repeated requests with two dirty files, both cancellation paths, confirmed exit and a pending tab close. A later [Linux window-manager check](https://github.com/hassanraza-ai/repowalk/actions/runs/52922797153) verified cancellation and discard with an edited file. Strict workspace Clippy and formatting passed, as did 668 tests with five ignored.
 
 ### Rejected coverage records
 
@@ -254,4 +254,11 @@ UV-COVERAGE-COUNTS fixed missing branch counts in review and the desktop label. 
 
 ### Study preparation
 
-UV-STUDY-KIT supplies [moderator instructions and offline summaries](study/README.md). Four synthetic tests passed. The blank template reports no measured outcomes. Study participation and observations are still outstanding.
+UV-STUDY-KIT supplies [moderator instructions and offline summaries](study/README.md). UV-STUDY-PAIRS checks anonymous matches, group counts, revision identity and per-person timing. Seven synthetic tests passed. The blank template reports no measured outcomes. Study participation and observations are still outstanding.
+
+### Reconciled field and desktop results
+
+- [Full-project verification](../../benchmarks/field/results/afff7c96/README.md) found all ten original unqualified definitions in the top 20 and resolved all 20 scale anchors. The same-host search comparison preserved ordered results. The earlier low-memory failures remain recorded under their original limits.
+- [Native transfer and desktop checks](../../benchmarks/clipboard/README.md) passed on three operating systems. Windows and macOS used injected egui input. Linux used X11 keyboard events and AT-SPI queries. All six keyboard destinations reported the correct active state at 760×480 after the palette naming fix. [Workspace CI](https://github.com/hassanraza-ai/repowalk/actions/runs/52923952313) passed 671 tests with five ignored.
+- [Composite SQL references](FEATURES.md#inspect-a-sql-schema) now preserve ordered pairs and require complete target columns for navigation.
+- The [47-row ledger](STATUS.md) separates source coverage from acceptance. The study requires consenting developers and private observations. The two maintainers must agree on direction. Automated checks cannot establish either outcome.
