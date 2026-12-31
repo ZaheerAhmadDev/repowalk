@@ -65,6 +65,19 @@ class FieldChecks(unittest.TestCase):
         output().write.assert_called_once_with(b"a\nbc")
         self.assertEqual(stats, {"bytes": 4, "regular_files": 1, "skipped_entries": 3})
 
+    def test_warm_failure_keeps_cold_metrics(self):
+        learn = {"ms": 1, "peak_kib": 25, "output": "Learned 1 files · 1 symbols"}
+        with patch.object(run, "snapshot", return_value={}), \
+                patch.object(run.tempfile, "TemporaryDirectory") as tmp, \
+                patch.object(Path, "read_text", return_value="# comment\ndef total(): pass"), \
+                patch.object(run, "sample", side_effect=[learn, learn, ValueError("signal 6")]):
+            tmp.return_value.__enter__.return_value = "/mock"
+            row = run.benchmark(self.case, "clone", "repowalk", 2)
+        self.assertEqual(row["status"], "error")
+        self.assertEqual(row["completed_warm_runs"], 1)
+        self.assertEqual(row["cold_learn"]["peak_kib"], 25)
+        self.assertIn("warm learn", row["reason"])
+
     def test_inconsistent_search_is_a_miss(self):
         learn = {"ms": 1, "peak_kib": 25, "output": "Learned 1 files · 1 symbols"}
         found = dict(learn, output=json.dumps([self.hit]))
