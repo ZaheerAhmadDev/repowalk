@@ -220,3 +220,6 @@ Health now combines complexity and length distributions, exact incoming test lin
 
 ### Feature test evidence
 Test requests stay out of inferred application journeys. Desktop Feature Explorer filters test gaps and the CLI lists the same method mismatches. Eight discovery tests passed, including same-path GET and POST, unresolved methods, Python and TypeScript clients and exclusion of dynamic and query-bearing paths. Next check is source sharing from the selection inspector.
+
+### Share source locations
+Selection inspector links verify the on-disk source and active buffer against the indexed revision. The desktop and CLI share GitHub path encoding. Notebook exports include the Git subdirectory. Strict workspace Clippy passed. Full Git and shell regressions are in the workspace suite.

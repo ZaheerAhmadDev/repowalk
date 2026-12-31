@@ -93,6 +93,14 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             if ui.button("Open in Code").clicked(){source=Some((path.clone(),line));}
             if ui.button("Reveal in Atlas").clicked(){map=Some(id);}
             if ui.button("Copy location").clicked(){ui.ctx().copy_text(format!("{path}:{line}"));}
+            if let (Some(root),Some(head))=(&app.repo,&c.head){
+                if ui.button("Copy GitHub link").on_hover_text("Compare this file with the indexed commit and copy a link to origin. No network request.").clicked(){
+                    match repowalk_core::changes::selection_link(root,head,path,line,app.editor_buffers.get(path).map(String::as_str)){
+                        Ok(url)=>{ui.ctx().copy_text(url);app.status="GitHub line link copied. The commit must exist on origin.".into();}
+                        Err(e)=>app.error=Some(e.to_string()),
+                    }
+                }
+            }
             if app.workspace.pinned_selection.is_some(){
                 if ui.button("Unpin selection").clicked(){app.workspace.pinned_selection=None;}
             }else if ui.button("Pin selection").clicked(){app.workspace.pinned_selection=Some((n.key.clone(),line));}

@@ -122,6 +122,68 @@ pub fn github_slug(root: &Path) -> Option<String> {
     (safe(owner) && safe(name)).then(|| slug.to_owned())
 }
 
+/// Construct a URL only for a GitHub repository and an immutable commit.
+pub fn github_blob(slug: &str, sha: &str, prefix: &str, path: &str) -> Option<String> {
+    let (owner, repo) = slug.split_once('/')?;
+    for part in [owner, repo] {
+        if matches!(part, "" | "." | "..")
+            || !part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+        {
+            return None;
+        }
+    }
+
+    if !matches!(sha.len(), 40 | 64) || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let name = format!("{prefix}{path}");
+    if name.split('/').any(|p| matches!(p, "" | "." | "..")) {
+        return None;
+    }
+    let mut url = format!("https://github.com/{slug}/blob/{sha}/");
+    for b in name.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~/".contains(&b) {
+            url.push(char::from(b));
+        } else {
+            use std::fmt::Write;
+            write!(url, "%{b:02X}").ok()?;
+        }
+    }
+    Some(url)
+}
+
+/// Local comparison only. No network requests or clipboard changes on failure.
+pub fn selection_link(
+    root: &Path,
+    sha: &str,
+    path: &str,
+    line: usize,
+    buffer: Option<&str>,
+) -> Result<String> {
+    ensure!(
+        !path.contains('\\')
+            && !Path::new(path).is_absolute()
+            && path.split('/').all(|s| !matches!(s, "" | "." | "..")),
+        "Expected a project-relative file"
+    );
+    let slug =
+        github_slug(root).context("The local origin is not a recognized GitHub repository.")?;
+    let prefix = project_prefix(root).context("Cannot locate project inside the Git checkout.")?;
+    let url = github_blob(&slug, sha, &prefix, path).context("Invalid Git revision or path.")?;
+    let saved = source(root, None, path)?;
+    ensure!(
+        buffer.is_none_or(|s| s == saved) && matches_revision(root, sha, path, &saved),
+        "Source differs from the indexed commit. Copy the local location instead."
+    );
+    ensure!(
+        line > 0 && saved.lines().nth(line - 1).is_some(),
+        "Selected line is outside the committed source."
+    );
+    Ok(format!("{url}#L{line}"))
+}
+
 /// Project directory relative to the local Git root. Preserve spaces in names.
 pub fn project_prefix(root: &Path) -> Option<String> {
     let raw = git(root, &["rev-parse", "--show-prefix"], 8192).ok()?;
@@ -628,6 +690,20 @@ mod tests {
         run(&["commit", "-qm", "one"]);
         let first = revision(&root, "HEAD").unwrap();
         let stamp = crate::reader::version("import sys\ndef run(): return 1\n");
+        run(&[
+            "remote",
+            "add",
+            "origin",
+            "git@github.com:owner/project.git",
+        ]);
+        let share = |n, text| selection_link(&sub, &first, "-a b.py", n, text);
+        assert_eq!(
+            share(2, None).unwrap(),
+            format!("https://github.com/owner/project/blob/{first}/part/-a%20b.py#L2")
+        );
+        assert!(share(3, None).is_err());
+        assert!(share(1, Some("unsaved")).is_err());
+        assert!(selection_link(&sub, &first, "../other", 1, None).is_err());
         let rows = line_history(&sub, "-a b.py", 2, stamp).unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].id, first);

@@ -79,13 +79,13 @@ fn url_path(path: &str) -> String {
         })
         .collect()
 }
-pub fn markdown(marks: &[Mark], github: Option<&str>) -> String {
+pub fn markdown(marks: &[Mark], github: Option<(&str, &str)>) -> String {
     let mut s = String::from("# Reading trail\n\n");
     for m in marks {
         let title = clean(&m.label());
         let link = if let Some(rev) = &m.revision {
-            let prefix = github.map_or(String::new(), |slug| {
-                format!("https://github.com/{slug}/blob/{rev}/")
+            let prefix = github.map_or(String::new(), |(slug, dir)| {
+                format!("https://github.com/{slug}/blob/{rev}/{}", url_path(dir))
             });
             format!(
                 "[{title}]({prefix}{}#L{}-L{}) · commit `{rev}`",
@@ -116,7 +116,9 @@ pub(crate) fn list(
         ui.weak("Save a selection from Code to build a reading trail.");
     } else if ui.button("Copy Markdown walkthrough").clicked() {
         let slug = root.and_then(repowalk_core::changes::github_slug);
-        ui.ctx().copy_text(markdown(items, slug.as_deref()));
+        let dir = root.and_then(repowalk_core::changes::project_prefix);
+        ui.ctx()
+            .copy_text(markdown(items, slug.as_deref().zip(dir.as_deref())));
     }
     if let Some(root) = root {
         check.share.show(ui, items, idx, root, dirty);
@@ -237,8 +239,8 @@ mod tests {
         saved.restore(&mut reader, &Document::parse("a b.rs", "x"), "x");
         assert_eq!(reader.position.line, 1);
         assert!(!reader.message.is_empty());
-        let md = markdown(&[saved], Some("org/name"));
-        assert!(md.contains("github.com/org/name/blob/deadbee/"));
+        let md = markdown(&[saved], Some(("org/name", "nested dir/")));
+        assert!(md.contains("github.com/org/name/blob/deadbee/nested%20dir/"));
         assert!(md.contains("a%20b.rs#L3-L3"));
         assert!(!md.contains("[unsafe](url)"));
     }

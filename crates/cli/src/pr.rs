@@ -7,34 +7,7 @@ use std::path::Path;
 
 fn link(endpoint: &Value, prefix: &str, path: &str) -> Option<String> {
     let slug = endpoint["repo"]["full_name"].as_str()?;
-    let (owner, repo) = slug.split_once('/')?;
-    for part in [owner, repo] {
-        if matches!(part, "" | "." | "..")
-            || !part
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
-        {
-            return None;
-        }
-    }
-    let sha = endpoint["sha"].as_str()?;
-    if sha.len() != 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
-    let name = format!("{prefix}{path}");
-    if name.split('/').any(|p| matches!(p, "" | "." | "..")) {
-        return None;
-    }
-    let mut url = format!("https://github.com/{slug}/blob/{sha}/");
-    for b in name.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~/".contains(&b) {
-            url.push(char::from(b));
-        } else {
-            use std::fmt::Write;
-            write!(url, "%{b:02X}").ok()?;
-        }
-    }
-    Some(url)
+    repowalk_core::changes::github_blob(slug, endpoint["sha"].as_str()?, prefix, path)
 }
 
 fn totals(run: Value, target: &str) -> Result<Value> {

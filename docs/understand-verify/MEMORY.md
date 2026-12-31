@@ -21,3 +21,7 @@ To follow a trail, open the corresponding indexed project, save or resolve any e
 The format supports 1–32 stops and up to 32 KiB of text. Use forward slashes in paths. Each file must resolve inside the project, match its saved buffer stamp and have valid UTF-8 boundaries at both offsets. The check reads up to 2 MiB per unique file and 8 MiB total. If any stop fails, nothing is appended. Check for unsaved changes, an outdated index or a different checkout. The stamp detects accidental changes and cannot authenticate a sender.
 
 To reopen one stop in VS Code, use [Open Copied Reading Location](../../editors/vscode/README.md#return-to-a-reading-stop) after copying the portable list.
+
+## Share the current line
+
+In the selection inspector use **Copy GitHub link** to build a line link for the indexed commit and local GitHub origin. RepoWalk checks the saved file and any open editor buffer against the commit. If those differ, use **Copy location** instead. The lookup is local and cannot determine whether origin contains the commit. Check the named remote before sharing. Walkthrough exports now include the Git project prefix when you open a nested directory.
