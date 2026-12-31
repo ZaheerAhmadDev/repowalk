@@ -13,13 +13,16 @@
     "benchmarks/field/test_scale.py",
     "benchmarks/field/results/0b44fe4f/README.md",
     "benchmarks/field/results/0b44fe4f/scale.json",
-    "benchmarks/field/results/0b44fe4f/field.json"
+    "benchmarks/field/results/0b44fe4f/field.json",
+    "benchmarks/field/results/5d2d4d8c/README.md",
+    "benchmarks/field/results/5d2d4d8c/samples.json"
   ],
   "verification": [
     "All ten pinned files retrieved at their exact GitHub commits. Verified expected definition names and one-based offsets.",
     "Python 3.12.16 ran five in-memory unit tests, all passed. Includes a mocked Git batch, unsafe path rejection, non-symbol hits, inconsistent rank and percentile checks.",
     "Read back all four files and verified published contents.",
     "GitHub Actions 52903800257 at 0b44fe4f completed all three jobs. Strict field checks failed with 6 passes, 3 misses (FastAPI, React, Prometheus) and a Next.js learn error under 10 GiB virtual memory. Results and open product issues documented separately.",
-    "Scale job passed all 20 exact call probes. 5M lines: learn 119.10 s, median find 1.72 s, median refs 20.71 s. Seven Python fixture tests passed."
+    "Scale job passed all 20 exact call probes. 5M lines: learn 119.10 s, median find 1.72 s, median refs 20.71 s. Seven Python fixture tests passed.",
+    "Diagnostic rerun 52905558231 at 5d2d4d8c: 7/10 passes. React now fourth. FastAPI read_items ranked 31 of 289, Prometheus Run ranked 43 of 764. Both indexed. Next.js learn allocation failure at 10,393,264 KiB peak RSS under 10 GiB virtual cap. All four scale trees passed. Search and indexing follow-up remains open for product owners."
   ]
 }
