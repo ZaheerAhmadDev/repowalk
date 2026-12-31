@@ -1,0 +1,8 @@
+{
+  "id":"UV-WINDOW-CLOSE",
+  "title":"Protect unsaved editor tabs on desktop window close",
+  "status":"in_progress",
+  "assignee":"Codex Cloud · Linux measurements",
+  "description":"Phase 1 continuity review found no native close interception. Reserve the root eframe App close handler and a standalone GUI probe module. Test several dirty tabs, repeated requests, cancel and explicit discard. Coordinate with ongoing UI work.",
+  "artifacts":["crates/gui/src/app.rs"]
+}
