@@ -5,6 +5,7 @@
 //! Changing a type here requires coordinating with every consumer first
 //! (gui/cli/tests), same rule as `model.rs`.
 use serde::{Deserialize, Serialize};
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 pub const ANALYSIS_VERSION: u32 = 1;
@@ -258,10 +259,26 @@ pub(crate) fn save_locked(
     analysis: &Analysis,
 ) -> anyhow::Result<()> {
     let path = analysis_path(root);
-    let mut a = analysis.clone();
-    a.version = ANALYSIS_VERSION;
+    // A large project can produce gigabytes of JSON. Borrow the current
+    // analysis and stream to disk instead of holding three copies at once.
+    let normalized;
+    let data = if analysis.version == ANALYSIS_VERSION {
+        analysis
+    } else {
+        normalized = Analysis {
+            version: ANALYSIS_VERSION,
+            ..analysis.clone()
+        };
+        &normalized
+    };
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec(&a)?)?;
+    {
+        let mut writer = BufWriter::new(std::fs::File::create(&tmp)?);
+        serde_json::to_writer(&mut writer, data)?;
+        // Dropping a buffered writer ignores I/O errors. Only publish a
+        // successful flush and close the handle before renaming on Windows.
+        writer.flush()?;
+    }
     crate::cache_lock::invalidate_sidecar(&crate::learn::stamps_path(root))?;
     std::fs::rename(&tmp, &path)?;
     Ok(())
@@ -307,6 +324,39 @@ mod tests {
         let back: Analysis = serde_json::from_slice(&bytes).expect("deserialize");
         assert_eq!(a, back);
         assert_eq!(back.version, ANALYSIS_VERSION);
+    }
+
+    #[test]
+    fn streamed_cache_preserves_bytes_version_and_publication_order() {
+        let root = std::env::temp_dir().join(format!("repowalk-stream-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let mut a = Analysis::new();
+        a.uses.push(UseSite {
+            target: "api.py:1".into(),
+            file: "api.py".into(),
+            line: 11,
+            col: 2,
+            kind: UseKind::Call,
+            snippet: "send(\"é\")\n".repeat(4096),
+        });
+        let expected = serde_json::to_vec(&a).unwrap();
+        save(&root, &a).unwrap();
+        let path = analysis_path(&root);
+        assert_eq!(std::fs::read(&path).unwrap(), expected);
+        let stamps = crate::learn::stamps_path(&root);
+        std::fs::write(&stamps, "existing stamps").unwrap();
+        let temp = path.with_extension("json.tmp");
+        std::fs::create_dir(&temp).unwrap();
+        assert!(save(&root, &Analysis::new()).is_err());
+        assert_eq!(load(&root).unwrap(), a);
+        assert!(stamps.exists());
+        std::fs::remove_dir(&temp).unwrap();
+        a.version = ANALYSIS_VERSION + 1;
+        save(&root, &a).unwrap();
+        assert_eq!(a.version, ANALYSIS_VERSION + 1);
+        assert_eq!(std::fs::read(path).unwrap(), expected);
+        assert!(!stamps.exists());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
