@@ -64,3 +64,9 @@ The CLI equivalent is `repowalk schema db.sql`. Both views read a single file wi
 ## Explore a condition
 
 Select a supported decision in a journey. **Assume true** or **Assume false** temporarily hides local evidence in the opposite arm in both views. Select **Clear assumption** to restore the complete registration. The filter keeps the decision line, shared lines, downstream functions and imported events. Changing route or selecting an excluded recorded step clears the assumption. One assumption is active at a time.
+
+## Follow outcomes and compare runs
+
+**Next success response** and **Next error response** jump to literal HTTP 2xx or 4xx/5xx response calls in the visible evidence. The scanner recognizes selected Express response methods, Python status keywords and Go http.Error. **Next catch** visits handler boundaries. These are candidate sites, not proof that a response was delivered or an error caught.
+
+Expand **Call details** on an indexed call to inspect its endpoints and confidence. Import two traces from the same indexed revision, then open **Compare recorded calls → Compare counts**. Only a unique step can receive a count change. The ordered recording remains separate. A missing event can reflect limited instrumentation.

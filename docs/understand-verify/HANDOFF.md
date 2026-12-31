@@ -153,3 +153,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Published [Preview 6](PREVIEW6.md) from 5779d34 on the fork. Eight packaging jobs and Rust Audit passed. Verified all public assets, the three CLI runs, Mac signatures and Linux desktop startup. Windows and macOS desktop interaction remains unverified. Branch README, site and container build pin updated. Pages and GHCR deployment depend on main. Existing public container examples stay on Preview 4 until a new image is published. Locked workspace run through edb78bd passed 629 tests, 5 ignored.
 
 - Added a selection-only model draft between location metadata and source with related lines. The draft_defaults test confirms that this excludes the surrounding call even on the same line. No model requests made.
+
+- Journey playback now exposes HTTP response and catch sites, expandable call evidence and count changes across same-revision runs. Focused responses_require, recorded and sequence_keeps tests passed. See FEATURES.md for the supported subset.

@@ -445,6 +445,9 @@ fn show_journey(
             let controls = [
                 ("Decision", "Next decision"),
                 ("Exception", "Next exception"),
+                ("Handler boundary", "Next catch"),
+                ("Success response", "Next success response"),
+                ("Error response", "Next error response"),
             ];
             for (role, label) in controls {
                 let next = visible[row + 1..]
@@ -472,6 +475,27 @@ fn show_journey(
             *action = Some(Action::Source(path.clone(), step.line));
         }
         ui.colored_label(t::accent(), &step.detail);
+        if let Some(edge) = step.edge.and_then(|id| idx.edges.get(id)) {
+            ui.collapsing("Call details", |ui| {
+                ui.label(format!("Caller · {}", edge.caller));
+                ui.label(format!("Target · {} · {:?}", edge.callee, edge.confidence));
+                if let Some(symbol) = idx.symbols.iter().find(|s| s.id == edge.callee) {
+                    if ui
+                        .link(format!(
+                            "Open definition · {}:{}",
+                            symbol.file, symbol.start_line
+                        ))
+                        .clicked()
+                    {
+                        *action = Some(Action::Source(symbol.file.clone(), symbol.start_line));
+                    }
+                }
+                ui.weak("A static link does not prove dispatch. Verify the receiver in Code.");
+            });
+        }
+        if matches!(step.role, "Success response" | "Error response") {
+            ui.weak("Literal HTTP status in a response call. The request may take another path.");
+        }
         if step.role == "Decision" {
             if step.branches.is_some() {
                 ui.horizontal_wrapped(|ui| {
@@ -626,7 +650,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             ui.weak(format!("{} files scanned · {} skipped · {} inferred references{} · disk may differ from the index",inv.scanned,inv.skipped,inv.signals.len(),if inv.truncated{" (limit reached)"}else{""}));
         }
         if let Some(j)=&f.journey{
-            let recording = recorded::Comparison { head: c.head.as_deref(), trace: app.atlas.runtime.overlay.as_ref() };
+            let recording = recorded::Comparison { head: c.head.as_deref(), trace: app.atlas.runtime.overlay.as_ref(), previous:app.atlas.runtime.previous.as_ref() };
             let back=show_journey(ui,j,(&mut f.step,&mut f.filter),&mut f.sequence,recording,&idx,&mut action);
             if back{f.journey=None;}
             return;

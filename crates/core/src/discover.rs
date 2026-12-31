@@ -286,6 +286,38 @@ pub(crate) fn collect(
     collect_sites(file, path, lang, src, out, None)
 }
 
+// Restrict status evidence to literal codes in known response positions.
+// A success code in source does not establish that a request completed.
+fn response(n: Node, src: &str) -> Option<(&'static str, &'static str)> {
+    let text = |node: Node| src.get(node.byte_range());
+    let function = n.child_by_field_name("function").and_then(text)?;
+    let args = n.child_by_field_name("arguments")?;
+    let number = match function {
+        "res.status" | "response.status" | "res.sendStatus" | "res.writeHead" => {
+            args.named_child(0)?
+        }
+        "http.Error" => args.named_child(2)?,
+        "Response" | "JSONResponse" | "JsonResponse" | "HttpResponse" | "HTTPException" => {
+            let mut cursor = args.walk();
+            let arg = args.named_children(&mut cursor).find(|a| {
+                a.kind() == "keyword_argument"
+                    && matches!(
+                        a.child_by_field_name("name").and_then(text),
+                        Some("status" | "status_code")
+                    )
+            })?;
+            arg.child_by_field_name("value")?
+        }
+        _ => return None,
+    };
+    match text(number)?.parse::<u16>().ok()? {
+        200..=299 => Some(("Success response", "HTTP 2xx")),
+        400..=499 => Some(("Error response", "HTTP 4xx")),
+        500..=599 => Some(("Error response", "HTTP 5xx")),
+        _ => None,
+    }
+}
+
 fn collect_sites(
     file: usize,
     path: &str,
@@ -310,6 +342,8 @@ fn collect_sites(
         if let Some(sites) = controls.as_deref_mut().filter(|s| s.len() < CAP) {
             let control = match n.kind() {
                 "if_statement" | "if_expression" | "elif_clause" => Some(("Decision", "if")),
+                "call_expression" | "call" => response(n, src),
+                "catch_clause" | "except_clause" => Some(("Handler boundary", "catch or except")),
                 "throw_statement" => Some(("Exception", "throw")),
                 "raise_statement" => Some(("Exception", "raise")),
                 _ => None,
@@ -411,6 +445,35 @@ pub fn scan(root: &Path, idx: &Index, cancelled: impl Fn() -> bool) -> std::io::
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn responses_require_literal_status_in_a_supported_position() {
+        let mut controls = vec![];
+        for (path, lang, src) in [
+            (
+                "app.ts",
+                "typescript",
+                "res.status(201); res.status(code); obj.status(404); res.sendStatus(503);",
+            ),
+            (
+                "app.py",
+                "python",
+                "try:\n    Response(status=403)\nexcept Error:\n    pass",
+            ),
+        ] {
+            assert!(collect_sites(
+                0,
+                path,
+                lang,
+                src,
+                &mut vec![],
+                Some(&mut controls)
+            ));
+        }
+        assert_eq!(
+            controls.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+            ["HTTP 2xx", "HTTP 5xx", "HTTP 4xx", "catch or except"]
+        );
+    }
     #[test]
     fn branch_rows_exclude_only_the_opposite_arm() {
         let mut controls = vec![];

@@ -57,11 +57,11 @@ See [Feature Explorer](FEATURES.md) and the [local path evaluator](../../crates/
 | Framework-aware route discovery | Literal registrations include Django and Go. Resolve supported prefixes and keep dynamic callbacks uncertain. |
 | Feature Explorer | Local group corrections persist. Extend grouping beyond literal paths with inspectable evidence. |
 | Frontend-to-backend connections | Routes distinguish same, different and unknown explicit request methods. Service and deployment boundaries remain uncertain. |
-| Interactive sequence diagrams | The selectable diagram shares source links and a cursor with the evidence list. Add expansion of individual call details. |
+| Interactive sequence diagrams | The selectable diagram shares source links and a cursor with the evidence list. Call details exposes endpoints, confidence and the indexed target link. |
 | Conditional path exploration | Both views isolate one selected registration with its own decisions and exceptions. Assume true or false filters one decision locally and keeps ambiguous lines. |
-| Execution playback | Step controls jump to explicit decisions or exceptions in evidence order. Add success and failure path controls. |
-| Recorded execution integration | Imported events can select unique steps at a matching revision. Compare runs without merging observed order into static discovery order. |
-| Failure-path discovery | Explicit raises and throws appear separately from gaps. Trace error returns and handlers before classifying outcomes. |
+| Execution playback | Step controls jump to explicit decisions or exceptions in evidence order. Includes literal HTTP success and error response navigation. |
+| Recorded execution integration | Imported events can select unique steps at a matching revision. Two matching revisions show changed counts alongside separate event order. |
+| Failure-path discovery | Explicit raises and throws appear separately from gaps. Catch boundaries and literal HTTP errors are separate leads. Delivery and actual handling remain unknown. |
 
 ## Phase 4 — Advanced source and data intelligence
 

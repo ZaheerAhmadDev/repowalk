@@ -8,6 +8,7 @@ use repowalk_core::trace::Overlay;
 pub(super) struct Comparison<'a> {
     pub head: Option<&'a str>,
     pub trace: Option<&'a Overlay>,
+    pub previous: Option<&'a Overlay>,
 }
 
 fn find_step(j: &Journey, event: Option<usize>) -> Result<usize, &'static str> {
@@ -50,6 +51,27 @@ impl Comparison<'_> {
                 "Reported order for the entire run. Matching call sites cannot establish \
                      which route ran. Verify source buffers in Code.",
             );
+            if let Some(previous)=self.previous{
+                if previous.revision!=trace.revision {
+                    ui.weak("Previous recording is from a different revision. Counts are separate.");
+                }else{
+                    ui.collapsing(format!("Compare counts · {} → {}",previous.run,trace.run),|ui|{
+                        let mut changes=0;
+                        for (i,step) in j.steps.iter().enumerate(){
+                            let Some(edge)=step.edge else{continue};
+                            if find_step(j,Some(edge))!=Ok(i){continue;}
+                            let before=previous.counts.get(&edge).copied().unwrap_or(0);
+                            let after=trace.counts.get(&edge).copied().unwrap_or(0);
+                            if before!=after {
+                                changes+=1;
+                                if ui.link(format!("{before} → {after} · {}",step.detail)).clicked(){*cursor=i;}
+                            }
+                        }
+                        if changes==0{ui.weak("No count changes at uniquely matched steps.");}
+                        ui.weak(format!("Unmatched events · {} → {}. Zero means unobserved, not unreachable.",previous.unmatched,trace.unmatched));
+                    });
+                }
+            }
             ScrollArea::vertical()
                 .id_salt(("recorded-calls", &j.path, &trace.run, &trace.revision))
                 .max_height(t::row_height() * 6.)
@@ -136,6 +158,7 @@ mod tests {
                     Comparison {
                         head: revision.as_deref(),
                         trace: Some(&trace),
+                        previous: Some(&trace),
                     }
                     .show(ui, &j, cursor);
                 },

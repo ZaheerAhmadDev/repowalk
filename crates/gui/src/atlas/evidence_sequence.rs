@@ -22,7 +22,8 @@ fn interaction(step: &Step) -> (Lane, Option<Lane>) {
         "Request" => (Client, Some(Http)),
         "Route" => (Http, Some(Router)),
         "Handler" | "Middleware?" => (Router, Some(Code)),
-        "Call" | "Decision" | "Exception" => (Code, Some(Code)),
+        "Success response" | "Error response" => (Code, Some(Http)),
+        "Call" | "Decision" | "Exception" | "Handler boundary" => (Code, Some(Code)),
         "Storage" | "Query" | "Environment" | "Flag" | "Config" => (Code, Some(Data)),
         _ => (
             match step.depth {
