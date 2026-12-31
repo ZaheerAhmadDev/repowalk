@@ -25,7 +25,7 @@ See the [shell probes](../../crates/gui/src/shell_probe.rs) and [palette guide](
 
 | Requirement | Evidence and remaining work |
 | --- | --- |
-| Six-destination navigation | Toolbar and palette expose the six destinations. All six opened by mouse in a loaded project at 760×480. Linux AT-SPI verified palette focus and text. Assess destination announcements with screen-reader users. |
+| Six-destination navigation | Toolbar and palette expose the six destinations. All six opened by mouse in a loaded project at 760×480. [Native Linux keyboard checks](https://github.com/hassanraza-ai/repowalk/actions/runs/52923952327) verified the palette name, focus and text plus exactly one active destination after each of six keyboard jumps. Assess destination announcements with screen-reader users. |
 | Shared selection and navigation state | Probes cover ten reading stops, dirty buffers and branching history. All 30 ordered destination pairs preserved a dirty document and line in the headless probe. Root window close requests prompt for unsaved documents. Linux verified keyboard focus and clean Alt+F4. [Native Alt+F4](https://github.com/hassanraza-ai/repowalk/actions/runs/52922797153) preserved the edit on cancellation and left disk bytes unchanged on discard. |
 | Universal inspector | Inspect current selection opens over all six destinations with pin comparison, local explanation, references, source and Atlas jumps. |
 | Consistent visual design system | The shell uses shared theme tokens. Audit density, focus and contrast across panels on native displays. |
