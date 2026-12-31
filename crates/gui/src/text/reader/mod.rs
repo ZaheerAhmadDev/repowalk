@@ -293,7 +293,31 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         app.atlas.runtime_controls(ui, &idx);
     }
     let small = ui.available_width() < 690.;
-    if !reader.position.hidden {
+    // A bottom panel can consume the whole viewport after the header wraps.
+    // Stack two bounded regions so the source stays visible and details scroll into view.
+    if small && !reader.position.hidden && ui.available_height() < 340. {
+        ScrollArea::vertical()
+            .id_salt("compact-code")
+            .show(ui, |ui| {
+                let mut height = 144.;
+                if reader.position.pin.is_some() {
+                    height += 140.;
+                }
+                if reader.peek.is_some() {
+                    height += 160.;
+                }
+                ui.allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
+                    reader.source(ui, &d, src);
+                });
+                egui::Frame::new()
+                    .fill(t::surface_e1())
+                    .inner_margin(12)
+                    .show(ui, |ui| {
+                        ui.set_height(220.);
+                        reader.details(ui, &d, src, app, &idx, &mut action);
+                    });
+            });
+    } else if !reader.position.hidden {
         let panel = if small {
             egui::Panel::bottom("code-detail-bottom")
                 .default_size(186.)
@@ -310,8 +334,10 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             .show(ui, |ui| {
                 reader.details(ui, &d, src, app, &idx, &mut action);
             });
+        reader.source(ui, &d, src);
+    } else {
+        reader.source(ui, &d, src);
     }
-    reader.source(ui, &d, src);
     if before != reader.position.anchor {
         if let Some(i) = reader.symbol(&idx) {
             app.selection = Some(Selection::Symbol(idx.symbols[i].id.clone()));
