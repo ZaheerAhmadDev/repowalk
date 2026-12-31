@@ -217,3 +217,6 @@ Replaced two repository-wide owned ID maps per symbol query with borrowed lookup
 
 ### Test priorities
 Health now combines complexity and length distributions, exact incoming test links, source jumps and an optional offline Git history filter. [Usage and evidence limits](REVIEW.md#test-priorities). Both targeted GUI tests passed. The follow-up is path and method evidence from test requests in discovery and Feature Explorer.
+
+### Feature test evidence
+Test requests stay out of inferred application journeys. Desktop Feature Explorer filters test gaps and the CLI lists the same method mismatches. Eight discovery tests passed, including same-path GET and POST, unresolved methods, Python and TypeScript clients and exclusion of dynamic and query-bearing paths. Next check is source sharing from the selection inspector.

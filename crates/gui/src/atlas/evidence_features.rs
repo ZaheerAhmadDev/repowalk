@@ -9,6 +9,7 @@ pub(super) struct Browser {
     pub scan: bool,
     filter: String,
     by_handler: bool,
+    gaps: bool,
     edit: Option<(String, String)>,
 }
 
@@ -40,6 +41,7 @@ impl Browser {
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut self.by_handler, false, "By feature");
             ui.selectable_value(&mut self.by_handler, true, "By handler");
+            ui.checkbox(&mut self.gaps,"Test gaps").on_hover_text("Keep paths with no test request or an explicit route method without a matching test request.");
         });
         if self.by_handler {
             ui.weak("Same last named callback and registration file. Dynamic or conflicting targets stay separate from named handlers.");
@@ -53,6 +55,9 @@ impl Browser {
         let filter = self.filter.trim().to_lowercase();
         let mut grouped: BTreeMap<std::borrow::Cow<'_, str>, Vec<&Endpoint>> = BTreeMap::new();
         for e in endpoints {
+            if self.gaps && !e.test_requests.is_empty() && e.unmatched_methods(inv).is_empty() {
+                continue;
+            }
             let name = if self.by_handler {
                 handler(e, inv).map_or(
                     std::borrow::Cow::Borrowed("Unknown or multiple handlers"),
@@ -141,6 +146,25 @@ impl Browser {
                                     {
                                         *action = Some(Action::Source(file.clone(), signal.line));
                                     }
+                                }
+                                let missing=e.unmatched_methods(inv);
+                                if !missing.is_empty(){
+                                    ui.weak(format!("No matching literal test request for {}",missing.join(", ")));
+                                } else if e.test_requests.is_empty(){ui.weak("No literal test request found.");}
+                                if !e.test_requests.is_empty() {
+                                    ui.push_id(&e.path,|ui|{
+                                        ui.collapsing(format!("{} test request sites",e.test_requests.len()),|ui|{
+                                            ui.weak("Same literal path in test files. Compare the method and service. Execution is unknown.");
+                                            for &i in e.test_requests.iter().take(20) {
+                                                let site=&inv.signals[i];
+                                                let file=&idx.files[site.file].path;
+                                                if ui.link(format!("{} · {file}:{}",site.name,site.line)).clicked(){
+                                                    *action=Some(Action::Source(file.clone(),site.line));
+                                                }
+                                            }
+                                            if e.test_requests.len()>20{ui.weak("First 20 sites shown.");}
+                                        });
+                                    });
                                 }
                                 if e.signals.len() > 12 {
                                     ui.weak("First 12 sites shown. Open the journey for more.");

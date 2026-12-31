@@ -7,12 +7,51 @@ pub struct Endpoint {
     pub path: String,
     pub signals: Vec<usize>,
     pub suggested: String,
+    pub test_requests: Vec<usize>,
+}
+
+pub fn method(signal: &str) -> Option<&'static str> {
+    let (label, _) = signal.split_once("  ")?;
+    match label.rsplit(['.', ' ']).next()? {
+        "get" | "GET" => Some("GET"),
+        "post" | "POST" => Some("POST"),
+        "put" | "PUT" => Some("PUT"),
+        "patch" | "PATCH" => Some("PATCH"),
+        "delete" | "DELETE" => Some("DELETE"),
+        "head" | "HEAD" => Some("HEAD"),
+        "options" | "OPTIONS" => Some("OPTIONS"),
+        _ => None,
+    }
+}
+
+impl Endpoint {
+    /// Matching path alone is insufficient when a registration has a verb.
+    pub fn unmatched_methods(&self, inv: &Inventory) -> Vec<&'static str> {
+        let tested: std::collections::BTreeSet<_> = self
+            .test_requests
+            .iter()
+            .filter_map(|&i| method(&inv.signals[i].name))
+            .collect();
+        let registered: std::collections::BTreeSet<_> = self
+            .signals
+            .iter()
+            .map(|&i| &inv.signals[i])
+            .filter(|s| s.kind == "Route")
+            .filter_map(|s| method(&s.name))
+            .collect();
+        registered.difference(&tested).copied().collect()
+    }
 }
 
 pub fn candidates(inv: &Inventory) -> Vec<Endpoint> {
     let mut by_path = BTreeMap::<&str, Vec<usize>>::new();
+    let mut tests = BTreeMap::<&str, Vec<usize>>::new();
     for (i, signal) in inv.signals.iter().enumerate() {
-        if matches!(signal.kind, "Route" | "Request") {
+        if signal.kind == "Test request" {
+            if let Some((_, path)) = signal.name.split_once("  ") {
+                tests.entry(path).or_default().push(i);
+            }
+        } else if matches!(signal.kind, "Route" | "Request") {
             if let Some((_, path)) = signal.name.split_once("  ") {
                 by_path.entry(path).or_default().push(i);
             }
@@ -36,6 +75,7 @@ pub fn candidates(inv: &Inventory) -> Vec<Endpoint> {
             Endpoint {
                 path: path.into(),
                 suggested,
+                test_requests: tests.remove(path).unwrap_or_default(),
                 signals,
             }
         })

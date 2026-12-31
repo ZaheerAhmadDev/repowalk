@@ -128,7 +128,7 @@ fn django_pattern(call: Node, src: &str) -> bool {
         == Some("urlpatterns")
 }
 
-fn signal(n: Node<'_>, src: &str, lang: &str) -> Option<(&'static str, String)> {
+fn signal(n: Node<'_>, src: &str, lang: &str, in_test: bool) -> Option<(&'static str, String)> {
     let text = |n: Node<'_>| src.get(n.byte_range());
     let (func, value) = match n.kind() {
         "jsx_attribute" => {
@@ -204,6 +204,18 @@ fn signal(n: Node<'_>, src: &str, lang: &str) -> Option<(&'static str, String)> 
                 .then(|| ("Route", format!("{func} {method}  {path}")));
         }
     }
+    if in_test
+        && lang == "python"
+        && func.rsplit_once('.').is_some_and(|(obj, verb)| {
+            matches!(obj, "client" | "self.client" | "test_client")
+                && matches!(
+                    verb,
+                    "get" | "post" | "put" | "patch" | "delete" | "head" | "options"
+                )
+        })
+    {
+        return route_path(value).then(|| ("Test request", format!("{func}  {value}")));
+    }
     let kind = match func {
         "os.getenv" | "os.environ.get" | "os.Getenv" | "os.LookupEnv" | "env::var"
         | "std::env::var" => "Environment",
@@ -235,6 +247,11 @@ fn signal(n: Node<'_>, src: &str, lang: &str) -> Option<(&'static str, String)> 
     };
     if matches!(kind, "Request" | "Route") {
         if route_path(value) {
+            let kind = if kind == "Request" && in_test {
+                "Test request"
+            } else {
+                kind
+            };
             return Some((kind, format!("{func}  {value}")));
         }
         return None;
@@ -398,6 +415,7 @@ fn collect_sites(
     let Some(tree) = tree else {
         return false;
     };
+    let in_test = crate::walk::test_path(path);
     let start = out.len();
     let mut mounts = Vec::new();
     let mut cursor = tree.walk();
@@ -428,7 +446,7 @@ fn collect_sites(
                 });
             }
         }
-        if let Some((kind, name)) = signal(n, src, lang) {
+        if let Some((kind, name)) = signal(n, src, lang, in_test) {
             out.push(Signal {
                 file,
                 line: n.start_position().row + 1,
@@ -515,6 +533,26 @@ pub fn scan(root: &Path, idx: &Index, cancelled: impl Fn() -> bool) -> std::io::
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn test_requests_do_not_become_application_traffic() {
+        let mut inv = Inventory::default();
+        for (i,(path,lang,src)) in [
+            ("routes.py","python","@app.get('/pay')\ndef pay(): pass\n@app.post('/pay')\ndef save(): pass"),
+            ("tests/test_pay.py","python","client.get('/pay')\nself.client.delete('/pay')\nclient.post('/pay?key=SECRET')\nclient.post(dynamic)"),
+            ("pay.spec.ts","typescript","fetch('/pay'); axios.get('/pay');"),
+            ("main.py","python","client.post('/pay')"),
+        ].iter().enumerate(){
+            assert!(collect(i,path,lang,src,&mut inv.signals));
+        }
+        let endpoints = crate::features::candidates(&inv);
+        assert_eq!(endpoints.len(), 1);
+        let e = &endpoints[0];
+        assert_eq!(e.signals.len(), 2);
+        assert_eq!(e.test_requests.len(), 4);
+        assert_eq!(e.unmatched_methods(&inv), ["POST"]);
+        assert!(!format!("{:?}", inv.signals).contains("SECRET"));
+    }
+
     #[test]
     fn mount_paths_keep_original_handlers_and_refuse_dynamic_prefixes() {
         for (path,lang,src) in [

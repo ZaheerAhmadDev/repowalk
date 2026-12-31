@@ -55,7 +55,7 @@ See [Feature Explorer](FEATURES.md) and the [local path evaluator](../../crates/
 | Requirement | Evidence and remaining work |
 | --- | --- |
 | Framework-aware route discovery | Literal registrations include Django and Go. Same-file Express and FastAPI literal mounts add labeled candidate paths. Dynamic registrations remain uncertain. |
-| Feature Explorer | Local group corrections persist. By handler groups paths using same-file callback evidence. |
+| Feature Explorer | Local group corrections persist. By handler groups same-file callbacks. Test gaps identifies missing path and method evidence with source jumps. |
 | Frontend-to-backend connections | Routes distinguish same, different and unknown explicit request methods. Service and deployment boundaries remain uncertain. |
 | Interactive sequence diagrams | The selectable diagram shares source links and a cursor with the evidence list. Call details exposes endpoints, confidence and the indexed target link. |
 | Conditional path exploration | Both views isolate one selected registration with its own decisions and exceptions. Assume true or false filters one decision locally and keeps ambiguous lines. |

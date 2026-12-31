@@ -300,7 +300,16 @@ fn main() -> anyhow::Result<()> {
                     continue;
                 }
                 println!("{} · {}", e.suggested, e.path);
-                for i in e.signals {
+                let missing = e.unmatched_methods(&inv);
+                if !missing.is_empty() {
+                    println!(
+                        "  No matching literal test request for {} · execution unknown",
+                        missing.join(", ")
+                    );
+                } else if e.test_requests.is_empty() {
+                    println!("  No literal test requests found · execution unknown");
+                }
+                for i in e.signals.into_iter().chain(e.test_requests) {
                     let s = &inv.signals[i];
                     println!(
                         "  {} · {} · {}:{}",

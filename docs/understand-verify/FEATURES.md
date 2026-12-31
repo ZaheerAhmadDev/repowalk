@@ -76,3 +76,9 @@ Expand **Call details** on an indexed call to inspect its endpoints and confiden
 Switch to **By handler** to find paths that share a last named callback in one registration file. Different files, multiple callbacks for the same path and dynamic targets are not merged into a named group. Switch back to **By feature** to edit local labels.
 
 The scanner also keeps possible same-file mounts for literal Express app.use or server.use and FastAPI app.include_router calls with a prefix keyword, using router or api as the receiver. It keeps the original registration and adds the combined path with the mount line. Only the first 32 supported mounts per file are considered. These names may refer to different objects in nested scopes. Dynamic and cross-file mounts need manual investigation.
+
+## Find routes that need test follow-up
+
+Choose **Test gaps** to keep paths where the scan found no literal test request or at least one explicit route method lacks a matching request. For example, a test calling `client.get("/pay")` leaves the POST registration for that path open. Expand the test request sites to inspect the assertion at its source. The CLI feature report lists the same evidence.
+
+Recognized test paths include tests directories, Python test filenames and JS spec or test suffixes. The scanner keeps literal Python client, self.client and test_client requests and supported fetch or Axios calls from those files separate from application traffic. A methodless request can suggest a path but cannot satisfy a specific HTTP verb. Matching paths in different services may be unrelated. These are static candidates. Only an independent execution report can show what ran.

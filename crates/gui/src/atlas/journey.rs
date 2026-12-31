@@ -41,19 +41,7 @@ fn enclosing(c: &Catalog, idx: &Index, site: &Signal) -> Option<usize> {
         .min_by_key(|&id| c.nodes[id].lines)
 }
 
-fn method(signal: &str) -> Option<&'static str> {
-    let (label, _) = signal.split_once("  ")?;
-    match label.rsplit(['.', ' ']).next()? {
-        "get" | "GET" => Some("GET"),
-        "post" | "POST" => Some("POST"),
-        "put" | "PUT" => Some("PUT"),
-        "patch" | "PATCH" => Some("PATCH"),
-        "delete" | "DELETE" => Some("DELETE"),
-        "head" | "HEAD" => Some("HEAD"),
-        "options" | "OPTIONS" => Some("OPTIONS"),
-        _ => None,
-    }
-}
+use repowalk_core::features::method;
 
 fn route_detail(name: &str, requests: &[Option<&str>]) -> String {
     if requests.is_empty() {
