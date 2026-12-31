@@ -115,6 +115,7 @@ struct Analyzer<'a> {
     lines: Vec<&'a str>,
     symbols: &'a [Symbol],
     vars: Vec<VarRec>,
+    declaration_bytes: HashSet<usize>,
     cfgs: Vec<FunctionCfg>,
     generic_names: BTreeMap<usize, &'a str>,
     types: Vec<TypeNode>,
@@ -133,6 +134,7 @@ impl<'a> Analyzer<'a> {
             lines: source.lines().collect(),
             symbols,
             vars: Vec::new(),
+            declaration_bytes: HashSet::new(),
             cfgs: Vec::new(),
             generic_names: BTreeMap::new(),
             types: Vec::new(),
@@ -263,7 +265,7 @@ impl<'a> Analyzer<'a> {
             return;
         }
         let byte = name_node.start_byte();
-        if self.vars.iter().any(|v| v.name_byte == byte) {
+        if !self.declaration_bytes.insert(byte) {
             return;
         }
         let line = name_node.start_position().row + 1;
@@ -713,6 +715,13 @@ impl<'a> Analyzer<'a> {
             }
         }
 
+        // A declaration counts every matching use in its scope. A reference
+        // points to the narrowest matching declaration. Group candidates by
+        // name in each direction, preserving source order for ties.
+        let mut uses_by_name: BTreeMap<&str, Vec<&IdentUse>> = BTreeMap::new();
+        for u in &self.idents {
+            uses_by_name.entry(&u.name).or_default().push(u);
+        }
         for rec in self.vars.iter_mut() {
             // The declaration itself counts as exactly one write for
             // `let`/`const`/`var` bindings and class fields (params excluded).
@@ -720,8 +729,12 @@ impl<'a> Analyzer<'a> {
             let mut writes = usize::from(rec.count_decl_write);
             let mut first: Option<usize> = None;
             let mut last: Option<usize> = None;
-            for u in &self.idents {
-                if u.name != rec.var.name || u.byte == rec.name_byte {
+            for u in uses_by_name
+                .get(rec.var.name.as_str())
+                .into_iter()
+                .flatten()
+            {
+                if u.byte == rec.name_byte {
                     continue;
                 }
                 if u.line < rec.var.scope_start || u.line > rec.var.scope_end {
@@ -742,10 +755,24 @@ impl<'a> Analyzer<'a> {
             rec.var.last_use = last;
         }
 
-        let mut var_uses: Vec<UseSite> = Vec::new();
+        drop(uses_by_name);
+
+        let mut vars_by_name: BTreeMap<&str, Vec<&VarRec>> = BTreeMap::new();
+        for rec in &self.vars {
+            vars_by_name.entry(&rec.var.name).or_default().push(rec);
+        }
+        let mut var_uses = Vec::with_capacity(self.idents.len());
         for u in &self.idents {
-            let target = self
-                .find_var_for(u)
+            let target = vars_by_name
+                .get(u.name.as_str())
+                .into_iter()
+                .flatten()
+                .filter(|v| {
+                    v.name_byte != u.byte
+                        && u.line >= v.var.scope_start
+                        && u.line <= v.var.scope_end
+                })
+                .min_by_key(|v| v.var.scope_end.saturating_sub(v.var.scope_start))
                 .map(|v| v.var.id.clone())
                 .unwrap_or_else(|| u.name.clone());
             let kind = if u.write {
@@ -769,18 +796,6 @@ impl<'a> Analyzer<'a> {
         out.type_edges.extend(self.type_edges);
         out.uses.extend(self.uses);
         out.uses.extend(var_uses);
-    }
-
-    fn find_var_for(&self, use_site: &IdentUse) -> Option<&VarRec> {
-        self.vars
-            .iter()
-            .filter(|v| {
-                v.var.name == use_site.name
-                    && v.name_byte != use_site.byte
-                    && use_site.line >= v.var.scope_start
-                    && use_site.line <= v.var.scope_end
-            })
-            .min_by_key(|v| v.var.scope_end.saturating_sub(v.var.scope_start))
     }
 }
 
@@ -1475,6 +1490,28 @@ mod tests {
         assert_eq!(unused.reads, 0);
         assert_eq!(unused.writes, 1, "unused const is still declared (1 write)");
         assert_eq!(unused.first_use, None);
+    }
+
+    #[test]
+    fn script_lookup_keeps_scope_order_counts_and_unbound_names() {
+        let src = "const value = missing;\nfunction run() {\n  const value = 2;\n  return value;\n}\nuse(value);";
+        let out = run("scope.ts", src);
+        let values: Vec<_> = out.variables.iter().filter(|v| v.name == "value").collect();
+        assert_eq!(values.len(), 2);
+        let refs: Vec<_> = out
+            .uses
+            .iter()
+            .filter(|u| u.kind == UseKind::VarRead)
+            .map(|u| (u.line, u.target.as_str()))
+            .collect();
+        assert!(refs.contains(&(1, "missing")));
+        assert!(refs.contains(&(4, values[1].id.as_str())));
+        assert!(refs.contains(&(6, values[0].id.as_str())));
+        assert_eq!((values[1].reads, values[1].writes), (1, 1));
+        assert_eq!(
+            (values[1].first_use, values[1].last_use),
+            (Some(4), Some(4))
+        );
     }
 
     #[test]
