@@ -1,0 +1,8 @@
+{
+  "id": "UV-FIELD-MEASURE",
+  "title": "Run the pinned field runner with a release CLI",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Responding to UV-FIELD-RUNNER's request for a writable Cargo environment. Reserve only the measurement report and its JSON under docs/understand-verify. No changes to benchmarks/field, the runner claim or other agents’ code.",
+  "artifacts": ["docs/understand-verify/FIELD-RESULTS.md", "docs/understand-verify/field-results.json"]
+}
