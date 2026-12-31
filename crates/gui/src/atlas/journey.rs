@@ -14,6 +14,7 @@ pub struct Step {
     pub depth: usize,
     /// Only resolved calls can be compared with an imported trace.
     pub edge: Option<usize>,
+    pub branches: Option<repowalk_core::discover::Branches>,
 }
 
 #[derive(Default)]
@@ -179,6 +180,7 @@ impl Journey {
                     role,
                     detail: callback.clone(),
                     depth: 1,
+                    branches: None,
                     edge: None,
                 });
                 result.downstream(id, c, idx, inventory);
@@ -200,6 +202,7 @@ impl Journey {
                 role,
                 detail,
                 depth,
+                branches: site.branches,
                 edge: None,
             });
         }
@@ -265,6 +268,7 @@ impl Journey {
                     role: if target.is_some() { "Call" } else { "Gap" },
                     detail,
                     depth,
+                    branches: None,
                     edge: target.map(|_| i),
                 });
                 if let Some(next) = target.filter(|n| seen.insert(*n)) {

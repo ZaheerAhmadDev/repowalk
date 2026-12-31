@@ -52,6 +52,7 @@ mod tests {
             name: name.into(),
             file: 0,
             line: 1,
+            branches: None,
             callbacks: vec![],
         };
         let inv = Inventory {

@@ -41,7 +41,7 @@ See the [desktop and CLI review guide](REVIEW.md).
 | Requirement | Evidence and remaining work |
 | --- | --- |
 | Working-tree and branch comparisons | Working tree, index and Git revisions are selectable. Preserve snapshot identity for every new evidence source. |
-| Behavioral change detection | Changed guards and calls are surfaced. Expand regression cases for early returns and exception paths. |
+| Behavioral change detection | Changed guards and calls are surfaced. Review distinguishes try, handler, normal completion and finally contexts. Regression tests cover early return and throw. |
 | Change impact | CLI `impact --evidence` separates exact and inferred counts along a witness. Add confidence to other exports. |
 | New dependency identification | Review compares npm and Composer declarations, scopes and platform requirements. Extend to other manifest formats. |
 | Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Mixed clauses link the first matching finding or label path-only evidence. Conflicts still require review. |
@@ -58,7 +58,7 @@ See [Feature Explorer](FEATURES.md) and the [local path evaluator](../../crates/
 | Feature Explorer | Local group corrections persist. Extend grouping beyond literal paths with inspectable evidence. |
 | Frontend-to-backend connections | Routes distinguish same, different and unknown explicit request methods. Service and deployment boundaries remain uncertain. |
 | Interactive sequence diagrams | The selectable diagram shares source links and a cursor with the evidence list. Add expansion of individual call details. |
-| Conditional path exploration | Both views isolate one selected registration with its own decisions and exceptions. Apply local guard assumptions to individual journey choices. |
+| Conditional path exploration | Both views isolate one selected registration with its own decisions and exceptions. Assume true or false filters one decision locally and keeps ambiguous lines. |
 | Execution playback | Step controls jump to explicit decisions or exceptions in evidence order. Add success and failure path controls. |
 | Recorded execution integration | Imported events can select unique steps at a matching revision. Compare runs without merging observed order into static discovery order. |
 | Failure-path discovery | Explicit raises and throws appear separately from gaps. Trace error returns and handlers before classifying outcomes. |

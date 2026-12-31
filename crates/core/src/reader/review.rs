@@ -17,6 +17,27 @@ struct Observation {
     guards: String,
 }
 type Observations = BTreeMap<(String, String, String), Vec<Observation>>;
+// A call moved into a handler or finally block has different conditions
+// even when its arguments and surrounding if statements did not change.
+fn exception_context(node: tree_sitter::Node) -> Vec<&'static str> {
+    let mut labels = Vec::new();
+    for child in super::parents(node) {
+        let Some(parent) = child.parent() else { break };
+        if super::calls::function(parent) {
+            break;
+        }
+        if parent.kind() == "try_statement" {
+            labels.push(match child.kind() {
+                "catch_clause" | "except_clause" | "except_group_clause" => "Exception handler",
+                "finally_clause" => "Finally block",
+                "else_clause" => "Try completed normally",
+                _ => "Try body",
+            });
+        }
+    }
+    labels.reverse();
+    labels
+}
 fn capture(path: &str, src: &str) -> Observations {
     let mut out = Observations::new();
     let doc = Document::parse(path, src);
@@ -49,7 +70,7 @@ fn capture(path: &str, src: &str) -> Observations {
                     if text.is_empty() || text.len() > 400 {
                         continue;
                     }
-                    let guards = super::facts::guards(node)
+                    let mut guards = super::facts::guards(node)
                         .iter()
                         .take(12)
                         .map(|s| {
@@ -59,8 +80,9 @@ fn capture(path: &str, src: &str) -> Observations {
                                 src[s.range.clone()].chars().take(120).collect::<String>()
                             )
                         })
-                        .collect::<Vec<_>>()
-                        .join(" / ");
+                        .collect::<Vec<_>>();
+                    guards.extend(exception_context(node).into_iter().map(str::to_owned));
+                    let guards = guards.join(" / ");
                     let guards = if guards.is_empty() {
                         "No enclosing guard found".into()
                     } else {
@@ -125,6 +147,49 @@ pub fn compare(path: &str, before: &str, after: &str) -> Vec<Change> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn follows_early_return_and_exception_boundaries() {
+        for (path, before, after) in [
+            (
+                "x.py",
+                "def go():\n    if stop:\n        return\n    write()",
+                "def go():\n    write()",
+            ),
+            (
+                "x.js",
+                "function go(){ if (stop) throw Error(); write(); }",
+                "function go(){ write(); }",
+            ),
+        ] {
+            let rows = compare(path, before, after);
+            assert!(
+                rows.iter().any(|r| r.title.contains("write()")
+                    && r.previous.contains("Must be false")
+                    && r.current == "No enclosing guard found"),
+                "{rows:?}"
+            );
+        }
+        let rows = compare(
+            "x.py",
+            "def go():\n    try:\n        write()\n    except Error:\n        pass",
+            "def go():\n    try:\n        pass\n    except Error:\n        write()",
+        );
+        assert!(
+            rows.iter()
+                .any(|r| r.previous == "Try body" && r.current == "Exception handler"),
+            "{rows:?}"
+        );
+        let rows = compare(
+            "x.js",
+            "function go(){try{write();}finally{}}",
+            "function go(){try{}finally{write();}}",
+        );
+        assert!(
+            rows.iter()
+                .any(|r| r.previous == "Try body" && r.current == "Finally block"),
+            "{rows:?}"
+        );
+    }
     #[test]
     fn catches_identical_write_moved_out_of_guard() {
         let a = "fn save(){if permitted { self.value = next; }}";

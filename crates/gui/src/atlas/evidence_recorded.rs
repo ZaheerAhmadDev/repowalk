@@ -121,6 +121,7 @@ mod tests {
             role: "Call",
             detail: "call".into(),
             depth: 2,
+            branches: None,
             edge: Some(edge),
         };
         let j = Journey {

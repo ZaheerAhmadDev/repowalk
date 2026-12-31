@@ -11,6 +11,32 @@ pub struct Signal {
     pub file: usize,
     pub line: usize,
     pub callbacks: Vec<String>,
+    pub branches: Option<Branches>,
+}
+
+/// Inclusive source lines of explicit arms. Keep rows shared by two arms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Branches {
+    pub yes: (usize, usize),
+    pub no: Option<(usize, usize)>,
+}
+impl Branches {
+    fn from_node(node: Node) -> Option<Self> {
+        let rows = |n: Node| (n.start_position().row + 1, n.end_position().row + 1);
+        let yes = rows(node.child_by_field_name("consequence")?);
+        let no = node.child_by_field_name("alternative").map(rows);
+        Some(Self { yes, no })
+    }
+    pub fn excludes(self, line: usize, assume: bool) -> bool {
+        let inside = |(a, b)| (a..=b).contains(&line);
+        let yes = inside(self.yes);
+        let no = self.no.is_some_and(inside);
+        if assume {
+            no && !yes
+        } else {
+            yes && !no
+        }
+    }
 }
 
 #[derive(Default)]
@@ -295,6 +321,7 @@ fn collect_sites(
                     file,
                     line: n.start_position().row + 1,
                     callbacks: Vec::new(),
+                    branches: Branches::from_node(n),
                 });
             }
         }
@@ -303,6 +330,7 @@ fn collect_sites(
                 file,
                 line: n.start_position().row + 1,
                 kind,
+                branches: None,
                 callbacks: if kind == "Route" {
                     callbacks(n, src)
                 } else {
@@ -383,6 +411,22 @@ pub fn scan(root: &Path, idx: &Index, cancelled: impl Fn() -> bool) -> std::io::
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn branch_rows_exclude_only_the_opposite_arm() {
+        let mut controls = vec![];
+        assert!(collect_sites(
+            0,
+            "a.ts",
+            "typescript",
+            "if (ok) {\n go();\n} else {\n stop();\n}",
+            &mut vec![],
+            Some(&mut controls)
+        ));
+        let arms = controls[0].branches.unwrap();
+        assert!(arms.excludes(2, false) && arms.excludes(4, true));
+        assert!(!arms.excludes(3, true) && !arms.excludes(3, false));
+        assert!(!arms.excludes(7, false));
+    }
     #[test]
     fn control_sites_do_not_store_conditions_or_exception_messages() {
         let mut controls = Vec::new();

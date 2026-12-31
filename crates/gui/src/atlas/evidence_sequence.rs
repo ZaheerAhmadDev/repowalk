@@ -175,6 +175,10 @@ mod tests {
             role,
             detail: detail.into(),
             depth,
+            branches: (role == "Decision").then_some(repowalk_core::discover::Branches {
+                yes: (17, 17),
+                no: None,
+            }),
             edge: None,
         };
         let j = Journey {
@@ -207,13 +211,18 @@ mod tests {
                         action,
                     );
                 },
-                (0, false, None, None),
+                (0, false, None, super::super::JourneyFilter::default()),
             );
         h.get_by_label("Possible sequence").click();
         h.run_steps(3);
         h.get_by_label("Next decision").click();
         h.run_steps(3);
         assert_eq!(h.state().0, 5);
+        h.get_by_label("Assume false").click();
+        h.run_steps(3);
+        assert!(h.query_by_label("Next exception").is_none());
+        h.get_by_label("Clear assumption").click();
+        h.run_steps(3);
         h.get_by_label("Next exception").click();
         h.run_steps(3);
         assert_eq!(h.state().0, 6);
@@ -233,11 +242,11 @@ mod tests {
         h.run_steps(3);
         h.get_by_label("GET /buy · server.js:3").click();
         h.run_steps(3);
-        assert_eq!(h.state().3, Some(1));
+        assert_eq!(h.state().3.route, Some(1));
         assert!(h.query_by_label("Next decision").is_none());
         h.get_by_label("Next route alternative").click();
         h.run_steps(3);
-        assert_eq!(h.state().3, Some(3));
+        assert_eq!(h.state().3.route, Some(3));
         assert!(h.query_by_label_contains("Router → ? · Gap").is_none());
         h.get_by_label("Previous step").click();
         h.run_steps(3);

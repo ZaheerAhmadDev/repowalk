@@ -127,7 +127,7 @@ pub struct Finder {
     schema: schema::Browser,
     features: features::Browser,
     step: usize,
-    focus_route: Option<usize>,
+    filter: JourneyFilter,
     sequence: bool,
     pub open: bool,
     query: String,
@@ -299,10 +299,16 @@ fn show_transfers(
     next
 }
 
+#[derive(Default, Copy, Clone, PartialEq)]
+struct JourneyFilter {
+    route: Option<usize>,
+    assumption: Option<(usize, bool)>,
+}
+
 fn show_journey(
     ui: &mut egui::Ui,
     j: &super::journey::Journey,
-    (cursor, focus): (&mut usize, &mut Option<usize>),
+    (cursor, filter): (&mut usize, &mut JourneyFilter),
     sequence: &mut bool,
     recording: recorded::Comparison<'_>,
     idx: &Index,
@@ -319,7 +325,8 @@ fn show_journey(
         back = ui.button("Back to results").clicked();
     });
     ui.weak("Matched by literal path. Method counts describe source sites. Deployment boundaries and runtime order remain unknown.");
-    let previous = (*cursor, *sequence, *focus);
+    let previous = (*cursor, *sequence, *filter);
+    let focus = &mut filter.route;
     let mut visible: Vec<_> = (0..j.steps.len()).collect();
     if !j.steps.is_empty() {
         ui.horizontal_wrapped(|ui| {
@@ -383,6 +390,42 @@ fn show_journey(
                 }
             });
         }
+        if previous.2.route != *focus {
+            filter.assumption = None;
+        }
+        if let Some((choice, assume)) = filter.assumption {
+            let decision = &j.steps[choice];
+            let arms = decision.branches.unwrap();
+            let mut end = choice + 1;
+            while end < j.steps.len() && j.steps[end].depth >= decision.depth {
+                end += 1;
+            }
+            let excluded = |i: usize| {
+                let step = &j.steps[i];
+                (choice + 1..end).contains(&i)
+                    && step.file == decision.file
+                    && step.depth == decision.depth
+                    && step.line != decision.line
+                    && arms.excludes(step.line, assume)
+            };
+            if excluded(*cursor) {
+                filter.assumption = None;
+            } else {
+                let before = visible.len();
+                visible.retain(|&i| !excluded(i));
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(format!(
+                        "{}:{} assumed {assume} · {} local steps hidden",
+                        idx.files[decision.file].path,
+                        decision.line,
+                        before - visible.len()
+                    ));
+                    if ui.button("Clear assumption").clicked() {
+                        filter.assumption = None;
+                    }
+                });
+            }
+        }
         let row = visible
             .binary_search(cursor)
             .expect("selected step is visible");
@@ -430,7 +473,18 @@ fn show_journey(
         }
         ui.colored_label(t::accent(), &step.detail);
         if step.role == "Decision" {
-            ui.weak("Open Code to inspect the condition. No branch is assumed.");
+            if step.branches.is_some() {
+                ui.horizontal_wrapped(|ui| {
+                    for (label, value) in [("Assume true", true), ("Assume false", false)] {
+                        if ui.button(label).clicked() {
+                            filter.assumption = Some((*cursor, value));
+                        }
+                    }
+                });
+                ui.weak("Filters one local branch. Shared lines and downstream functions remain possible.");
+            } else {
+                ui.weak("Open Code to inspect this condition.");
+            }
         } else if step.role == "Exception" {
             ui.weak("This exception may be caught. It does not establish a failed request.");
         }
@@ -444,7 +498,7 @@ fn show_journey(
     if j.limited {
         ui.weak("Showing up to four call levels and 160 steps.");
     }
-    let reveal = previous != (*cursor, *sequence, *focus);
+    let reveal = previous != (*cursor, *sequence, *filter);
     if *sequence {
         sequence::show(ui, j, cursor, reveal, &visible);
         return back;
@@ -573,7 +627,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
         }
         if let Some(j)=&f.journey{
             let recording = recorded::Comparison { head: c.head.as_deref(), trace: app.atlas.runtime.overlay.as_ref() };
-            let back=show_journey(ui,j,(&mut f.step,&mut f.focus_route),&mut f.sequence,recording,&idx,&mut action);
+            let back=show_journey(ui,j,(&mut f.step,&mut f.filter),&mut f.sequence,recording,&idx,&mut action);
             if back{f.journey=None;}
             return;
         }
@@ -582,7 +636,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                 ui.toggle_value(&mut f.features.active,"Group by feature");
                 if f.features.active{
                     if let Some(path)=f.features.show(ui,&results.endpoints,app.workspace.feature_groups(),inv,&idx,&mut action){
-                        f.step=0; f.focus_route=None;
+                        f.step=0; f.filter=Default::default();
                         f.journey=Some(super::journey::Journey::build(&path,c,&idx,inv));
                     }
                     return;
@@ -647,7 +701,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     }
                     if let Some(inv)=results.inventory.as_ref().filter(|_|matches!(hit.kind,"Route"|"Request")){
                         if ui.small_button("Follow").on_hover_text("Match request paths, handlers and static calls").clicked(){
-                            f.step=0; f.focus_route=None; f.journey=Some(super::journey::Journey::build(&hit.name,c,&idx,inv));
+                            f.step=0; f.filter=Default::default(); f.journey=Some(super::journey::Journey::build(&hit.name,c,&idx,inv));
                         }
                     }
                     if let (Some(i),Some(a))=(hit.variable,analysis.as_ref()){
@@ -791,6 +845,7 @@ mod tests {
         });
         let mut inv = Inventory::default();
         inv.signals.push(discover::Signal {
+            branches: None,
             callbacks: vec![],
             kind: "Route",
             name: "app.post  /checkout".into(),

@@ -143,3 +143,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Optional language providers in VS Code are selected per invocation. All five node --test editors/vscode/*.test.js checks passed with mocked editor services. A live extension host and language servers still need field checks. Parallel agents are active on benchmarks/field and Python dependency review. Fetch before pushing.
 
 - Code → Values shows a lifecycle for one local binding with guards, release hints and reassignment boundaries. cargo test --workspace --locked lifecycle passed. Immediately preceding SQL checkpoint passed strict Clippy and 622 tests. Remaining work includes journey assumptions and desktop release verification.
+
+- Journey assumptions filter local branch lines while preserving event indices. Review now identifies calls moving between try, handler and finally. Focused tests branch_rows, sequence_keeps and follows_early passed. Follow up on deeper interprocedural paths and inspector consistency.
