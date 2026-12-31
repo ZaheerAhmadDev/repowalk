@@ -7,8 +7,8 @@
 //! Grammar selection is by file extension: `.tsx` uses the TSX grammar (the plain
 //! TS grammar cannot parse JSX), `.js`/`.jsx`/`.mjs`/`.cjs` use the JavaScript
 //! grammar (which supports JSX), everything else uses the TypeScript grammar.
-//! A single parser is built per file; any parse/grammar failure returns early
-//! without panicking.
+//! Explicitly Flow-marked scripts with syntax errors may use TSX recovery.
+//! Parse failures return early without panicking.
 use super::{enclosing_symbol, snippet};
 use crate::analysis::{
     Analysis, CfgEdge, CfgEdgeKind, CfgKind, CfgNode, Field, FunctionCfg, TypeEdge, TypeEdgeKind,
@@ -16,23 +16,75 @@ use crate::analysis::{
 };
 use crate::model::Symbol;
 use crate::syntax::{self, ScriptKind};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use tree_sitter::Node;
 
 /// Append TS/JS variables/CFG/types/use-sites for `file` into `out`.
 pub fn analyze(file: &str, source: &str, symbols: &[Symbol], out: &mut Analysis) {
-    let Some(tree) = syntax::parse_script(script_kind(file), source) else {
-        return;
-    };
-    let root = tree.root_node();
-    let mut analyzer = Analyzer::new(file, source, symbols);
-    analyzer.walk(root);
-    analyzer.finish(out);
+    analyze_with_names(file, source, symbols, out);
 }
 
-/// Map a path to the grammar that can parse it.
-fn script_kind(file: &str) -> ScriptKind {
-    syntax::script_kind(file)
+/// Return the declaration identifiers that cannot be recovered from the
+/// signature prefix alone, without changing the serialized CFG format.
+/// Keys are indices in the newly appended CFGs, since a single line may
+/// contain multiple functions and the first declaration owns the line ID.
+pub(crate) fn analyze_with_names<'a>(
+    file: &'a str,
+    source: &'a str,
+    symbols: &'a [Symbol],
+    out: &mut Analysis,
+) -> BTreeMap<usize, &'a str> {
+    let kind = syntax::script_kind(file);
+    let Some(mut tree) = syntax::parse_script(kind, source) else {
+        return BTreeMap::new();
+    };
+    if kind == ScriptKind::JavaScript
+        && tree.root_node().has_error()
+        && flow_pragma(tree.root_node(), source)
+    {
+        // Flow and TSX share a subset of typed function syntax. Only switch
+        // when the fallback recovers more complete top-level declarations.
+        if let Some(typed) = syntax::parse_script(ScriptKind::Tsx, source) {
+            if complete_functions(typed.root_node()) > complete_functions(tree.root_node()) {
+                tree = typed;
+            }
+        }
+    }
+    let mut analyzer = Analyzer::new(file, source, symbols);
+    analyzer.walk(tree.root_node());
+    let names = std::mem::take(&mut analyzer.generic_names);
+    analyzer.finish(out);
+    names
+}
+
+fn flow_pragma(root: Node<'_>, source: &str) -> bool {
+    let mut cursor = root.walk();
+    for node in root.named_children(&mut cursor) {
+        if node.kind() != "comment" {
+            break;
+        }
+        let comment = node.utf8_text(source.as_bytes()).unwrap_or_default();
+        if comment.lines().any(|line| {
+            line.trim_start_matches([' ', '\t', '/', '*'])
+                .split_whitespace()
+                .next()
+                == Some("@flow")
+        }) {
+            return true;
+        }
+    }
+    false
+}
+
+fn complete_functions(root: Node<'_>) -> usize {
+    let mut cursor = root.walk();
+    root.named_children(&mut cursor)
+        .filter_map(|node| match node.kind() {
+            "export_statement" => node.child_by_field_name("declaration"),
+            _ => Some(node),
+        })
+        .filter(|node| node.kind() == "function_declaration" && !node.has_error())
+        .count()
 }
 
 /// A declared variable plus the byte offset of its name (to exclude the decl
@@ -63,6 +115,7 @@ struct Analyzer<'a> {
     symbols: &'a [Symbol],
     vars: Vec<VarRec>,
     cfgs: Vec<FunctionCfg>,
+    generic_names: BTreeMap<usize, &'a str>,
     types: Vec<TypeNode>,
     type_edges: Vec<TypeEdge>,
     /// `(owner id, base type name, line)` resolved against declared types at the end.
@@ -79,6 +132,7 @@ impl<'a> Analyzer<'a> {
             symbols,
             vars: Vec::new(),
             cfgs: Vec::new(),
+            generic_names: BTreeMap::new(),
             types: Vec::new(),
             type_edges: Vec::new(),
             pending_field_edges: Vec::new(),
@@ -580,6 +634,19 @@ impl<'a> Analyzer<'a> {
 
     fn collect_cfg(&mut self, node: Node) {
         let line = node.start_position().row + 1;
+        if node.child_by_field_name("type_parameters").is_some()
+            && matches!(
+                node.kind(),
+                "function_declaration" | "generator_function_declaration" | "method_definition"
+            )
+        {
+            if let Some(name) = node.child_by_field_name("name").filter(|n| {
+                matches!(n.kind(), "identifier" | "property_identifier") && !n.is_missing()
+            }) {
+                let name = self.text(name);
+                self.generic_names.insert(self.cfgs.len(), name);
+            }
+        }
         let sym = enclosing_symbol(self.symbols, line);
         let symbol = if sym.is_empty() {
             format!("{}:{}", self.file, line)
@@ -1267,6 +1334,21 @@ mod tests {
         let mut out = Analysis::new();
         analyze(file, src, &[], &mut out);
         out
+    }
+
+    #[test]
+    fn flow_recovery_requires_a_leading_pragma() {
+        for (src, expected) in [
+            ("/* @flow */\nconst a = 1;", true),
+            ("// @flow strict-local\nconst a = 1;", true),
+            ("// @flowing\nconst a = 1;", false),
+            ("// docs mention @flow\nconst a = 1;", false),
+            ("const marker = '@flow';", false),
+            ("const a = 1;\n// @flow", false),
+        ] {
+            let tree = syntax::parse_script(ScriptKind::JavaScript, src).unwrap();
+            assert_eq!(flow_pragma(tree.root_node(), src), expected, "{src}");
+        }
     }
 
     #[test]

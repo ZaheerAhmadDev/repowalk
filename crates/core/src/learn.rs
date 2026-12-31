@@ -79,7 +79,8 @@ const STAMP_VERSION: u32 = 3;
 /// Revision 4 canonicalizes mixed-language output and invalidates stale type links.
 /// Revision 5 counts bare JS/TS initializer identifiers as reads.
 /// Revision 6 keeps Rust receiver evidence when target definitions move.
-pub const LEARN_REVISION: u32 = 6;
+/// Revision 7 recovers generic function names and typed Flow declarations.
+pub const LEARN_REVISION: u32 = 7;
 
 /// Progress event for the UI (F1). `done`/`total` are per-phase: `done` starts
 /// at 0 and ends at `total` for every phase. The four counts are running
