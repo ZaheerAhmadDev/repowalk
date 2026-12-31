@@ -7,6 +7,8 @@ base=$(mktemp -d)
 export HOME="$base/home" XDG_RUNTIME_DIR="$base/runtime" XDG_CONFIG_HOME="$base/config"
 mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$base/demo"
 printf 'def search_sample():\n    return 42\n' > "$base/demo/example.py"
+gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
+  --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled '<true>'
 openbox > "$base/wm.log" 2>&1 &
 wm=$!
 sleep 2
@@ -38,6 +40,7 @@ key() {
   sleep 0.8
 }
 check_copy() {
+  timeout 20 /usr/bin/python3 benchmarks/clipboard/check-accessibility.py "$1"
   key ctrl+a
   key ctrl+c
   local copied
