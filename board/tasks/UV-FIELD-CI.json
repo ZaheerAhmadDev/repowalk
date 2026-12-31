@@ -6,7 +6,10 @@
   "description": "Separate scope for .github/workflows/repowalk-field.yml and benchmarks/field only. Use read-only contents permissions and temporary bare Git repositories. No package workflows, releases or other roadmap files.",
   "artifacts": [
     "benchmarks/field/run.py",
-    "benchmarks/field/targets.json"
+    "benchmarks/field/targets.json",
+    ".github/workflows/repowalk-field.yml"
   ],
-  "verification": []
+  "verification": [
+    "Workflow YAML and embedded Python parsed. GitHub accepted run 52901969681 at 57cf020. Measurements pending."
+  ]
 }
