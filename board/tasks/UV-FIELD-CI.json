@@ -1,15 +1,21 @@
 {
   "id": "UV-FIELD-CI",
   "title": "Run pinned field benchmarks in an isolated Linux job",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · field benchmarks",
   "description": "Separate scope for .github/workflows/repowalk-field.yml and benchmarks/field only. Use read-only contents permissions and temporary bare Git repositories. No package workflows, releases or other roadmap files.",
   "artifacts": [
     "benchmarks/field/run.py",
     "benchmarks/field/targets.json",
-    ".github/workflows/repowalk-field.yml"
+    ".github/workflows/repowalk-field.yml",
+    "benchmarks/field/scale.py",
+    "benchmarks/field/test_scale.py",
+    "benchmarks/field/results/0b44fe4f/README.md",
+    "benchmarks/field/results/0b44fe4f/scale.json",
+    "benchmarks/field/results/0b44fe4f/field.json"
   ],
   "verification": [
-    "Workflow YAML and embedded Python parsed. GitHub accepted run 52901969681 at 57cf020. Measurements pending."
+    "GitHub Actions 52903800257 at 0b44fe4f completed all three jobs. Strict field checks failed with 6 passes, 3 misses (FastAPI, React, Prometheus) and a Next.js learn error under 10 GiB virtual memory. Results and open product issues documented separately.",
+    "Scale job passed all 20 exact call probes. 5M lines: learn 119.10 s, median find 1.72 s, median refs 20.71 s. Seven Python fixture tests passed."
   ]
 }
