@@ -1,0 +1,18 @@
+{
+  "id": "UV-INTEGRATION",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-30T16:12:27Z",
+  "updated": "2026-12-30T16:18:05Z",
+  "title": "Exercise CLI, MCP and PR review across process boundaries",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Run a local client against an actual generated snapshot. Check revision binding and stale reports against Git HEAD.",
+  "artifacts": [
+    "crates/cli/tests/integrations.rs",
+    "integrations/smoke.py"
+  ],
+  "verification": [
+    "Linux GitHub Actions 52789538560 at 6a17d36 passed 608 tests, 5 ignored. Built CLI generated a real Python index. Stdio client verified definition, caller, traversal rejection and unchanged index bytes. Local PR smoke checked identical endpoints and stale count rejection. "
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "UV-SCRIPT-NAMES",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T04:45:36Z",
+  "updated": "2026-12-31T04:57:30Z",
+  "title": "Preserve typed declaration names at their original source lines",
+  "status": "done",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "The pinned React useState query has zero exact hits. Investigate typed declarations in explicitly Flow-marked scripts and generic TypeScript functions. Reserved files are the script analyzer, index pipeline, their cache revision constants and the standalone field report. No changes to pinned questions, field runner, workflows or reader.",
+  "artifacts": [
+    "crates/core/src/analyze/ts.rs",
+    "crates/core/src/pipeline.rs",
+    "crates/core/src/learn.rs",
+    "crates/core/src/store.rs",
+    "docs/understand-verify/SEARCH.md"
+  ],
+  "verification": [
+    "Pinned full React tree, useState at ReactHooks.js:80 ranked fourth. Isolated old-cache fixture recovered the same line.",
+    "All four generic declaration and Flow regressions passed.",
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo test --workspace --locked (646 passed, 5 ignored at 34f7d29)"
+  ]
+}

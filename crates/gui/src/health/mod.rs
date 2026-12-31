@@ -25,6 +25,7 @@
 //! needs instead of showing a `0` that would read as a result. An empty
 //! findings list is called out as "no findings", distinct from "no guardrails
 //! configured".
+mod priorities;
 mod review;
 pub(crate) use review::Review;
 use std::collections::BTreeMap;
@@ -203,6 +204,7 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
     let cache: Cache = match ui.ctx().data_mut(|d| d.get_temp::<Cache>(cache_id)) {
         Some(c) if c.key == key => c,
         _ => {
+            app.health.reset_analysis();
             let built = Cache::build(
                 key,
                 (idx.clone(), analysis.clone()),
@@ -893,6 +895,7 @@ mod tests {
             forbid_imports: vec![],
             max_cyclomatic: None,
             max_file_loc: None,
+            max_file_loc_exclude: vec![],
             no_cycles: vec![],
         }));
         assert!(rules_configured(&Rules {

@@ -258,20 +258,22 @@ fn measured_learn_budgets() {
         learn::reanalyzed(&root)
     );
 
-    // The largest single source in this repo's core crate (~1600 lines).
-    let big = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/analyze/python.rs");
-    if let Ok(source) = fs::read_to_string(&big) {
-        let mut analysis = analysis::Analysis::new();
-        let t = std::time::Instant::now();
-        repowalk_core::analyze::analyze("python.rs", Lang::Python, &source, &[], &mut analysis);
-        println!(
-            "VER3 parse+analyze python.rs ({} lines): {:?}; cfgs={} vars={}",
-            source.lines().count(),
-            t.elapsed(),
-            analysis.cfgs.len(),
-            analysis.variables.len()
-        );
-    }
+    // This is the Rust implementation of the Python analyzer.
+    let file = "src/analyze/python.rs";
+    let source = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
+    let mut analysis = analysis::Analysis::new();
+    let t = std::time::Instant::now();
+    let (symbols, _, _) = repowalk_core::parse_rust::extract(&source, file);
+    repowalk_core::analyze::analyze(file, Lang::Rust, &source, &symbols, &mut analysis);
+    let elapsed = t.elapsed();
+    let entry = symbols.iter().find(|s| s.name == "analyze").unwrap();
+    assert!(analysis.cfgs.iter().any(|cfg| cfg.symbol == entry.id));
+    println!(
+        "VER3 parse+analyze {file} ({} lines): {elapsed:?}; cfgs={} vars={}",
+        source.lines().count(),
+        analysis.cfgs.len(),
+        analysis.variables.len()
+    );
 }
 
 /// A garbage sidecar body must never be a silent hit and must never panic.

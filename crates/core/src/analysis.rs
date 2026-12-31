@@ -5,6 +5,7 @@
 //! Changing a type here requires coordinating with every consumer first
 //! (gui/cli/tests), same rule as `model.rs`.
 use serde::{Deserialize, Serialize};
+use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
 pub const ANALYSIS_VERSION: u32 = 1;
@@ -206,8 +207,16 @@ pub struct UseSite {
     pub line: usize,
     pub col: usize,
     pub kind: UseKind,
-    /// Trimmed source line, for the refs panel.
+    /// Trimmed source line or marked excerpt, for the refs panel.
     pub snippet: String,
+}
+
+impl UseSite {
+    /// A full source line is always trimmed. Clipped script previews have
+    /// exterior whitespace so even a literal ellipsis can be source text.
+    pub fn complete_snippet(&self) -> Option<&str> {
+        (self.snippet.trim() == self.snippet).then_some(&self.snippet)
+    }
 }
 
 /// The whole v2 analysis artifact (`.repowalk/analysis.json`).
@@ -241,8 +250,21 @@ pub fn analysis_path(root: &Path) -> PathBuf {
 /// Load the artifact; `None` when missing, unreadable, or version-mismatched
 /// (a stale analysis is a miss, never a silent misuse).
 pub fn load(root: &Path) -> Option<Analysis> {
-    let bytes = std::fs::read(analysis_path(root)).ok()?;
-    let a: Analysis = serde_json::from_slice(&bytes).ok()?;
+    load_with_limit(root, 256 * 1024 * 1024)
+}
+
+fn load_with_limit(root: &Path, buffer_limit: u64) -> Option<Analysis> {
+    let mut file = std::fs::File::open(analysis_path(root)).ok()?;
+    let size = file.metadata().ok()?.len();
+    // Keep the fast slice parser for typical caches. On large projects
+    // retaining a second multi-gigabyte buffer can exhaust the process.
+    let a: Analysis = if size > buffer_limit {
+        serde_json::from_reader(BufReader::new(file)).ok()?
+    } else {
+        let mut bytes = Vec::with_capacity(size as usize);
+        file.read_to_end(&mut bytes).ok()?;
+        serde_json::from_slice(&bytes).ok()?
+    };
     (a.version == ANALYSIS_VERSION).then_some(a)
 }
 
@@ -258,10 +280,26 @@ pub(crate) fn save_locked(
     analysis: &Analysis,
 ) -> anyhow::Result<()> {
     let path = analysis_path(root);
-    let mut a = analysis.clone();
-    a.version = ANALYSIS_VERSION;
+    // A large project can produce gigabytes of JSON. Borrow the current
+    // analysis and stream to disk instead of holding three copies at once.
+    let normalized;
+    let data = if analysis.version == ANALYSIS_VERSION {
+        analysis
+    } else {
+        normalized = Analysis {
+            version: ANALYSIS_VERSION,
+            ..analysis.clone()
+        };
+        &normalized
+    };
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec(&a)?)?;
+    {
+        let mut writer = BufWriter::new(std::fs::File::create(&tmp)?);
+        serde_json::to_writer(&mut writer, data)?;
+        // Dropping a buffered writer ignores I/O errors. Only publish a
+        // successful flush and close the handle before renaming on Windows.
+        writer.flush()?;
+    }
     crate::cache_lock::invalidate_sidecar(&crate::learn::stamps_path(root))?;
     std::fs::rename(&tmp, &path)?;
     Ok(())
@@ -307,6 +345,59 @@ mod tests {
         let back: Analysis = serde_json::from_slice(&bytes).expect("deserialize");
         assert_eq!(a, back);
         assert_eq!(back.version, ANALYSIS_VERSION);
+    }
+
+    #[test]
+    fn streamed_cache_preserves_bytes_version_and_publication_order() {
+        let root = std::env::temp_dir().join(format!("repowalk-stream-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let mut a = Analysis::new();
+        a.uses.push(UseSite {
+            target: "api.py:1".into(),
+            file: "api.py".into(),
+            line: 11,
+            col: 2,
+            kind: UseKind::Call,
+            snippet: "send(\"é\")\n".repeat(4096),
+        });
+        let expected = serde_json::to_vec(&a).unwrap();
+        save(&root, &a).unwrap();
+        let path = analysis_path(&root);
+        assert_eq!(std::fs::read(&path).unwrap(), expected);
+        let stamps = crate::learn::stamps_path(&root);
+        std::fs::write(&stamps, "existing stamps").unwrap();
+        let temp = path.with_extension("json.tmp");
+        std::fs::create_dir(&temp).unwrap();
+        assert!(save(&root, &Analysis::new()).is_err());
+        assert_eq!(load(&root).unwrap(), a);
+        assert!(stamps.exists());
+        std::fs::remove_dir(&temp).unwrap();
+        a.version = ANALYSIS_VERSION + 1;
+        save(&root, &a).unwrap();
+        assert_eq!(a.version, ANALYSIS_VERSION + 1);
+        assert_eq!(std::fs::read(path).unwrap(), expected);
+        assert!(!stamps.exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn streamed_reload_rejects_invalid_or_stale_artifacts() {
+        let root = std::env::temp_dir().join(format!("repowalk-reload-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let mut a = Analysis::new();
+        save(&root, &a).unwrap();
+        let path = analysis_path(&root);
+        assert_eq!(load_with_limit(&root, 0), Some(a.clone()));
+        let mut bytes = std::fs::read(&path).unwrap();
+        bytes.push(b'x');
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(load_with_limit(&root, 0).is_none());
+        std::fs::write(&path, &bytes[..bytes.len() - 2]).unwrap();
+        assert!(load_with_limit(&root, 0).is_none());
+        a.version += 1;
+        std::fs::write(&path, serde_json::to_vec(&a).unwrap()).unwrap();
+        assert!(load_with_limit(&root, 0).is_none());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

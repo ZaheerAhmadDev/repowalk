@@ -1,0 +1,21 @@
+{
+  "id": "UV-SEARCH-BATCH",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T05:47:47Z",
+  "updated": "2026-12-31T05:58:49Z",
+  "title": "Reduce fuzzy search allocation without changing directory representatives",
+  "status": "done",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Reserve core search.rs after successful d7599860 ranking verification. Recheck exact result order and timing against the measured current ranking. Keep scope and scoring unchanged.",
+  "artifacts": [
+    "crates/core/src/search.rs",
+    ".github/workflows/repowalk-field.yml",
+    "benchmarks/field/results/afff7c96/README.md",
+    "benchmarks/field/results/afff7c96/samples.json"
+  ],
+  "verification": [
+    "CI 52911087712 passed strict Clippy, formatting, build and 670 tests with five ignored.",
+    "Actions 52911384348: all ten ranks unchanged and 20 exact scale calls resolved. Same-runner outputs matched d7599860 for five query types. Global normalize median 308.662 to 49.045 ms. Scoped median 8.954 to 9.110 ms. Process RSS 281580 to 155488 KiB."
+  ]
+}

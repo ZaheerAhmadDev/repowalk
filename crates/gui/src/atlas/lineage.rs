@@ -90,7 +90,7 @@ impl Lineage {
     ) -> References<'a> {
         let mut rows = BTreeMap::new();
         for (i, u) in a.uses.iter().enumerate() {
-            if !supported(&u.file) || u.snippet.len() > 2048 {
+            if !supported(&u.file) || u.snippet.len() > 2048 || u.complete_snippet().is_none() {
                 continue;
             }
             let id = match u.kind {
@@ -415,6 +415,32 @@ impl Lineage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn clipped_statements_cannot_supply_lineage_evidence() {
+        let mut a = Analysis::new();
+        let src = format!(
+            "const value = 1;\nconst copy = value; /*{}*/\n",
+            "x".repeat(3000)
+        );
+        repowalk_core::analyze::analyze(
+            "file.js",
+            repowalk_core::analyze::Lang::JavaScript,
+            &src,
+            &[],
+            &mut a,
+        );
+        let site = a
+            .uses
+            .iter()
+            .find(|u| u.line == 2 && u.kind == UseKind::VarRead)
+            .unwrap();
+        assert!(site.snippet.contains("copy = value"));
+        assert!(site.snippet.len() < 2048);
+        let ids = HashMap::from([(site.target.as_str(), Some(0))]);
+        let mut graph = Lineage::default();
+        assert!(graph.statements(&a, &ids).is_empty());
+    }
+
     #[test]
     fn typed_and_script_transfers_preserve_positions_and_skip_spreads() {
         assert_eq!(

@@ -1,0 +1,19 @@
+{
+  "id": "UV-SHARE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:21:44Z",
+  "updated": "2026-12-30T16:24:47Z",
+  "title": "Exchange ordered reading stops without notes or code",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Export a bounded plain-text list of relative locations and version stamps. Validate against indexed files in the active repository before appending any stop.",
+  "artifacts": [
+    "crates/gui/src/text/reader/trail/share.rs",
+    "crates/gui/src/text/reader/trail.rs",
+    "docs/understand-verify/MEMORY.md"
+  ],
+  "verification": [
+    "GitHub Actions 52790800597 at d6b8346 passed 611 tests, 5 ignored. Checked metadata omission, repeated order, malformed input, unsafe paths, stale files and UTF-8 boundaries. Native clipboard interoperability remains untested."
+  ]
+}

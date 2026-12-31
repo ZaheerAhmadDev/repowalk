@@ -1,0 +1,19 @@
+{
+  "id": "UV-PALETTE-HERE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:16:09Z",
+  "updated": "2026-12-30T16:20:49Z",
+  "title": "Search symbols in the open file from Ctrl+K",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Scope the palette before truncating global results. Preserve ordinary queries, search settings and keyboard navigation.",
+  "artifacts": [
+    "crates/gui/src/app.rs",
+    "crates/gui/src/shell_probe.rs",
+    "docs/understand-verify/HANDOFF.md"
+  ],
+  "verification": [
+    "GitHub Actions 52790018973 at 7174a2b passed strict Clippy, formatting, build and 609 tests with 5 ignored. Both the scoped keyboard search and dirty-buffer destination matrix passed."
+  ]
+}

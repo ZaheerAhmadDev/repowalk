@@ -1,6 +1,11 @@
 //! Read-only local Git comparisons. Never switch branches or write a tree.
 //! Resolve revisions before comparing. Broader snapshot inspection requires an explicit request.
+pub mod activity;
 pub mod architecture;
+pub mod checklist;
+pub mod hits;
+mod packages;
+pub mod pull_request;
 use anyhow::{bail, ensure, Context, Result};
 use std::{
     collections::BTreeMap,
@@ -115,6 +120,76 @@ pub fn github_slug(root: &Path) -> Option<String> {
                 .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
     };
     (safe(owner) && safe(name)).then(|| slug.to_owned())
+}
+
+/// Construct a URL only for a GitHub repository and an immutable commit.
+pub fn github_blob(slug: &str, sha: &str, prefix: &str, path: &str) -> Option<String> {
+    let (owner, repo) = slug.split_once('/')?;
+    for part in [owner, repo] {
+        if matches!(part, "" | "." | "..")
+            || !part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+        {
+            return None;
+        }
+    }
+
+    if !matches!(sha.len(), 40 | 64) || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let name = format!("{prefix}{path}");
+    if name.split('/').any(|p| matches!(p, "" | "." | "..")) {
+        return None;
+    }
+    let mut url = format!("https://github.com/{slug}/blob/{sha}/");
+    for b in name.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~/".contains(&b) {
+            url.push(char::from(b));
+        } else {
+            use std::fmt::Write;
+            write!(url, "%{b:02X}").ok()?;
+        }
+    }
+    Some(url)
+}
+
+/// Local comparison only. No network requests or clipboard changes on failure.
+pub fn selection_link(
+    root: &Path,
+    sha: &str,
+    path: &str,
+    line: usize,
+    buffer: Option<&str>,
+) -> Result<String> {
+    ensure!(
+        !path.contains('\\')
+            && !Path::new(path).is_absolute()
+            && path.split('/').all(|s| !matches!(s, "" | "." | "..")),
+        "Expected a project-relative file"
+    );
+    let slug =
+        github_slug(root).context("The local origin is not a recognized GitHub repository.")?;
+    let prefix = project_prefix(root).context("Cannot locate project inside the Git checkout.")?;
+    let url = github_blob(&slug, sha, &prefix, path).context("Invalid Git revision or path.")?;
+    let saved = source(root, None, path)?;
+    ensure!(
+        buffer.is_none_or(|s| s == saved) && matches_revision(root, sha, path, &saved),
+        "Source differs from the indexed commit. Copy the local location instead."
+    );
+    ensure!(
+        line > 0 && saved.lines().nth(line - 1).is_some(),
+        "Selected line is outside the committed source."
+    );
+    Ok(format!("{url}#L{line}"))
+}
+
+/// Project directory relative to the local Git root. Preserve spaces in names.
+pub fn project_prefix(root: &Path) -> Option<String> {
+    let raw = git(root, &["rev-parse", "--show-prefix"], 8192).ok()?;
+    let prefix = std::str::from_utf8(&raw).ok()?.strip_suffix('\n')?;
+    let prefix = prefix.strip_suffix('\r').unwrap_or(prefix);
+    (prefix.is_empty() || prefix.ends_with('/')).then(|| prefix.to_owned())
 }
 
 /// Optional evidence label only. A working tree can differ from this commit.
@@ -268,6 +343,68 @@ pub struct Commit {
     pub subject: String,
 }
 
+/// Ask Git which commits changed this line in the exact saved reader version.
+pub fn line_history(root: &Path, file: &str, line: usize, stamp: u64) -> Result<Vec<Commit>> {
+    ensure!(
+        !file.is_empty()
+            && !file.chars().any(char::is_control)
+            && Path::new(file)
+                .components()
+                .all(|part| matches!(part, std::path::Component::Normal(_))),
+        "Select a project file"
+    );
+    let head = revision(root, "HEAD")?;
+    let text = source(root, Some(&head), file).context("File unavailable at HEAD")?;
+    ensure!(
+        crate::reader::version(&text) == stamp,
+        "The selected buffer differs from HEAD. Review local changes first."
+    );
+    ensure!(
+        (1..=text.lines().count()).contains(&line),
+        "Select a non-virtual source line"
+    );
+    let range = format!("{line},{line}:./{file}");
+    let output = git(
+        root,
+        &[
+            "log",
+            "--no-show-signature",
+            "--no-decorate",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-patch",
+            "-100",
+            "--date=format-local:%Y-%m-%d",
+            "--format=%H%x00%cd%x00%s",
+            "-L",
+            &range,
+            &head,
+        ],
+        1 << 20,
+    )?;
+    String::from_utf8_lossy(&output)
+        .lines()
+        .filter(|row| !row.is_empty())
+        .map(|row| {
+            let mut parts = row.splitn(3, '\0');
+            let id = parts.next().context("Missing commit identifier")?;
+            ensure!(
+                id.len() == head.len() && id.bytes().all(|c| c.is_ascii_hexdigit()),
+                "Bad history record"
+            );
+            Ok(Commit {
+                id: id.into(),
+                date: parts.next().context("Missing date")?.into(),
+                subject: parts
+                    .next()
+                    .context("Missing subject")?
+                    .escape_debug()
+                    .to_string(),
+            })
+        })
+        .collect()
+}
+
 /// Latest commits touching the open project. Never populate this by fetching.
 pub fn history(root: &Path) -> Result<Vec<Commit>> {
     recent_history(root, false)
@@ -317,7 +454,9 @@ pub struct Detail {
     pub effects: Vec<crate::reader::review::Change>,
     pub symbols: Vec<(char, String)>,
     pub dependencies: Vec<(char, String)>,
+    pub packages: Vec<(char, String)>,
     pub map: Vec<MapRow>,
+    pub added_lines: Option<Vec<usize>>,
     pub patch: Vec<String>,
 }
 
@@ -452,7 +591,7 @@ impl Comparison {
             items.sort_by_key(|(status, _)| *status == '+');
             items
         };
-        let patch = if change.status == '?' {
+        let patch: Vec<String> = if change.status == '?' {
             after.lines().map(|l| format!("+{l}")).collect()
         } else {
             let mut args = arguments(&self.base, &self.target);
@@ -469,7 +608,14 @@ impl Comparison {
             effects: crate::reader::review::compare(&change.path, &before, &after),
             symbols: changed("Definition"),
             dependencies: changed("Import"),
+            packages: packages::compare(
+                old_path,
+                (!matches!(change.status, 'A' | '?')).then_some(before.as_str()),
+                &change.path,
+                (change.status != 'D').then_some(after.as_str()),
+            ),
             map,
+            added_lines: hits::additions(&patch),
             patch,
         })
     }
@@ -531,6 +677,8 @@ mod tests {
         fs::write(root.join(path), "import sys\ndef run(): return 1\n").unwrap();
         run(&["add", "."]);
         let sub = root.join("part");
+        assert_eq!(project_prefix(&sub).as_deref(), Some("part/"));
+        assert_eq!(project_prefix(&root).as_deref(), Some(""));
         let initial = compare(&sub, "HEAD", Target::Staged).unwrap();
         assert!(initial.head.is_none());
         assert_eq!(initial.architecture(&sub).unwrap().files, [0, 1]);
@@ -541,6 +689,28 @@ mod tests {
         );
         run(&["commit", "-qm", "one"]);
         let first = revision(&root, "HEAD").unwrap();
+        let stamp = crate::reader::version("import sys\ndef run(): return 1\n");
+        run(&[
+            "remote",
+            "add",
+            "origin",
+            "git@github.com:owner/project.git",
+        ]);
+        let share = |n, text| selection_link(&sub, &first, "-a b.py", n, text);
+        assert_eq!(
+            share(2, None).unwrap(),
+            format!("https://github.com/owner/project/blob/{first}/part/-a%20b.py#L2")
+        );
+        assert!(share(3, None).is_err());
+        assert!(share(1, Some("unsaved")).is_err());
+        assert!(selection_link(&sub, &first, "../other", 1, None).is_err());
+        let rows = line_history(&sub, "-a b.py", 2, stamp).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, first);
+        assert_eq!(rows[0].subject, "one");
+        assert!(line_history(&sub, "-a b.py", 2, 0).is_err());
+        assert!(line_history(&sub, "-a b.py", 3, stamp).is_err());
+        assert!(line_history(&sub, "../other", 1, stamp).is_err());
         run(&["mv", path, "part/x.py"]);
         let staged = compare(&root, "HEAD", Target::Staged).unwrap();
         assert_eq!(staged.changes[0].previous.as_deref(), Some(path));
@@ -563,6 +733,13 @@ mod tests {
             vec![('-', "sys".into()), ('+', "os".into())]
         );
         let log = history(&sub).unwrap();
+        let activity = activity::read(&sub, &log[0].id, false).unwrap();
+        assert_eq!(activity.commits, 2);
+        assert!(activity
+            .files
+            .iter()
+            .any(|f| f.path == "x.py" && f.added == 2));
+        assert!(activity::read(&sub, "--all", false).is_err());
         assert_eq!(log.len(), 2);
         assert_eq!(log[1].id, first);
         assert_eq!(log[0].subject, "two");
@@ -590,6 +767,32 @@ mod tests {
         .unwrap();
         run(&["add", "part/x.py", "part/y.py", "part/test_order.py"]);
         run(&["commit", "-qm", "three"]);
+        let rev = revision(&sub, "HEAD").unwrap();
+        let diff = compare(&sub, "HEAD^", Target::Revision(rev.clone())).unwrap();
+        let data = "SF:x.py\nDA:1,2\nDA:2,0\nBRDA:1,0,0,1\nBRDA:1,0,1,0\nBRDA:9,0,0,-\nend_of_record\nSF:../x.py\nDA:2,9\nend_of_record";
+        let measured = crate::coverage::lcov_for_review(data, &diff).unwrap();
+        assert_eq!(measured.unmatched, 1);
+        let review = diff.checklist_with_coverage(&sub, "", Some((&measured, &rev)));
+        let counts = |path: &str| {
+            review
+                .files
+                .iter()
+                .find(|f| f.path == path)
+                .unwrap()
+                .added_coverage
+                .as_ref()
+                .unwrap()
+        };
+        assert_eq!(counts("x.py").hit, 1);
+        assert_eq!(counts("x.py").zero_lines, [2]);
+        assert_eq!(counts("x.py").missing_branch_lines, [1]);
+        let b = counts("x.py").branches.unwrap();
+        assert_eq!((b.taken, b.zero, b.block_unreached), (1, 1, 0));
+        assert!(counts("y.py").branches.is_none());
+        assert!(review.markdown().contains("Zero hits on target lines 2."));
+        assert_eq!(counts("y.py").unmeasured, 1);
+        let stale = diff.checklist_with_coverage(&sub, "", Some((&measured, &first)));
+        assert!(stale.files.iter().all(|f| f.added_coverage.is_none()));
         fs::write(sub.join("x.py"), "import y\ndef run(): return 3\n").unwrap();
         fs::write(sub.join("y.py"), "import x\ndef cost(): return 1\n").unwrap();
         let before = fs::read(root.join(".git/index")).unwrap();
@@ -650,6 +853,30 @@ mod tests {
         assert!(disk.cycles.is_empty());
         assert_eq!(disk.nodes["y.py"].status, '-');
         assert!(disk.links.iter().any(|r| r.status == '-' && r.to == "y.py"));
+
+        let manifest = sub.join("package.json");
+        fs::write(&manifest, r#"{"dependencies":{"shipping":"1"}}"#).unwrap();
+        run(&["add", "part/package.json"]);
+        fs::write(&manifest, r#"{"dependencies":{"basket":"2"}}"#).unwrap();
+        let report = |target| {
+            compare(&sub, "HEAD", target)
+                .unwrap()
+                .checklist(&sub, "shipping")
+        };
+        let staged = report(Target::Staged);
+        let lead = staged.requirements[0].leads[0];
+        assert_eq!(staged.files[lead].path, "package.json");
+        assert!(staged.markdown().contains("+ Package shipping"));
+        let disk = report(Target::Worktree);
+        assert!(disk.requirements[0].leads.is_empty());
+        assert!(disk.markdown().contains("+ Package basket"));
+        let composer = sub.join("composer.json");
+        fs::write(&composer, r#"{"require":{"vendor/cart":"^1"}}"#).unwrap();
+        run(&["add", "part/composer.json"]);
+        let staged = report(Target::Staged);
+        assert!(staged
+            .markdown()
+            .contains("+ Package vendor/cart (require)"));
         fs::remove_dir_all(root).unwrap();
     }
 }

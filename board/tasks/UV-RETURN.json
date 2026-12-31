@@ -1,0 +1,20 @@
+{
+  "id": "UV-RETURN",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:00:35Z",
+  "updated": "2026-12-30T16:04:40Z",
+  "title": "Trace the inputs of a directly returned identifier",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Follow an unambiguous call to a simple returned value and preserve navigation back to the call.",
+  "artifacts": [
+    "crates/core/src/reader/calls.rs",
+    "crates/gui/src/text/reader/details.rs",
+    "crates/gui/src/text/reader/mod.rs",
+    "crates/gui/src/text/reader/slice.rs"
+  ],
+  "verification": [
+    "GitHub Actions 52787032833 at 3798b21 passed formatting, strict Clippy, workspace build and tests (603 passed, 5 ignored)."
+  ]
+}

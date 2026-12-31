@@ -1,0 +1,17 @@
+{
+  "id": "UV-CHOICES",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:59:16Z",
+  "updated": "2026-12-30T16:04:38Z",
+  "title": "Choose alternative route registrations in possible sequences",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Jump between indexed route alternatives without changing the original sequence or recorded evidence.",
+  "artifacts": [
+    "crates/gui/src/atlas/evidence_sequence.rs"
+  ],
+  "verification": [
+    "GitHub Actions 52787032833 at 3798b21 passed formatting, strict Clippy, workspace build and tests (603 passed, 5 ignored)."
+  ]
+}

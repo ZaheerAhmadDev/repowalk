@@ -1,0 +1,41 @@
+name: RepoWalk clipboard checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [roadmap/understand-verify]
+    paths:
+      - .github/workflows/repowalk-clipboard.yml
+      - benchmarks/clipboard/roundtrip.cjs
+      - editors/vscode/locations.js
+
+permissions:
+  contents: read
+
+jobs:
+  clipboard:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check the editor reader
+        run: node --test editors/vscode/locations.test.js
+      - name: Use a private X display
+        if: runner.os == 'Linux'
+        env:
+          CLIPBOARD_RUNNER: ${{ runner.environment }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xclip xvfb xauth
+          xvfb-run -a node benchmarks/clipboard/roundtrip.cjs
+      - name: Use the hosted system clipboard
+        if: runner.os != 'Linux'
+        env:
+          CLIPBOARD_RUNNER: ${{ runner.environment }}
+        run: node benchmarks/clipboard/roundtrip.cjs

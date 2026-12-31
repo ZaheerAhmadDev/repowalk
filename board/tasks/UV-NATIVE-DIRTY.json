@@ -1,0 +1,19 @@
+{
+  "id": "UV-NATIVE-DIRTY",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T07:17:20Z",
+  "updated": "2026-12-31T07:24:58Z",
+  "title": "Exercise real Linux close requests with an unsaved edit",
+  "status": "done",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Run the built Linux application with a temporary source file and AT-SPI navigation inside the private display. Exercise cancellation, discard and disk preservation.",
+  "artifacts": [
+    "benchmarks/clipboard/dirty-close.py",
+    "benchmarks/clipboard/native-palette.sh",
+    ".github/workflows/repowalk-native-palette.yml"
+  ],
+  "verification": [
+    "Actions 52922797153 at c37a046: opened a generated file in Edit, inserted unsavedprobe, sent Alt+F4, clicked Keep editing, verified the marker still present, sent Alt+F4 again, clicked Discard edits and quit, observed exit code zero and original disk bytes. Clean close, both palette sizes and AT-SPI focus also passed."
+  ]
+}

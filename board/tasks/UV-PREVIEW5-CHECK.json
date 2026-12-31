@@ -1,0 +1,19 @@
+{
+  "id": "UV-PREVIEW5-CHECK",
+  "phase": "release",
+  "skill": "sdlc-release",
+  "created": "2026-12-30T14:45:31Z",
+  "updated": "2026-12-30T14:47:14Z",
+  "title": "Verify the Preview 5 draft attachment evidence",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Check CI source, platform jobs, attachment logs and draft asset metadata without publishing the release.",
+  "artifacts": [
+    "docs/understand-verify/PREVIEW5.md"
+  ],
+  "verification": [
+    "GitHub Actions run 52763064187 at 85c1595, all 8 jobs green",
+    "sha256sum --check ./*.sha256 in each attach job",
+    "Draft 503994944, six uploaded assets"
+  ]
+}

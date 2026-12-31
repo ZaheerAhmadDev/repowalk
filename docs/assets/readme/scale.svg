@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="430" viewBox="0 0 1120 430" role="img" aria-labelledby="title desc">
+  <title id="title">Time to navigate indexed Python projects in milliseconds</title>
+  <desc id="desc">Each column uses a zero to 32 millisecond scale. Rows list median open, p95 jump and p95 peek times. 10,000 lines, 7.78, 4.58, 4.72. 100,000 lines, 6.83, 2.79, 1.76. 1,000,000 lines, 7.83, 2.56, 3.29. 5,000,000 lines, 30.18, 4.17, 25.25.</desc>
+  <style>
+    text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;fill:#eef5ff}
+    .code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+  </style>
+  <rect width="1120" height="430" rx="20" fill="#101929"/>
+  <text x="40" y="57" font-weight="600" font-size="34" text-anchor="start" class="sans" style="fill:#eff5ff">Code navigation</text>
+  <text x="1080" y="54" font-weight="500" font-size="23" text-anchor="end" class="sans" style="fill:#acc1db">Milliseconds  /  lower is faster</text>
+  <text x="40" y="119" font-weight="600" font-size="24" text-anchor="start" class="sans" style="fill:#acc1db">Lines</text>
+  <text x="200" y="119" font-weight="600" font-size="24" text-anchor="start" class="sans" style="fill:#82c9ff">Open · median</text>
+  <text x="503" y="119" font-weight="600" font-size="24" text-anchor="start" class="sans" style="fill:#5be3c2">Jump · p95</text>
+  <text x="806" y="119" font-weight="600" font-size="24" text-anchor="start" class="sans" style="fill:#b79aff">Peek · p95</text>
+  <path d="M40 141H1080" stroke="#34455f" stroke-width="2"/>
+  <text x="40" y="190" font-weight="600" font-size="27" text-anchor="start" class="sans" style="fill:#eff5ff">10K</text>
+  <rect x="200" y="172" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="200" y="172" width="43.76" height="20" rx="5" fill="#82c9ff" stroke="none" stroke-width="1.5"/>
+  <text x="471" y="190" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">7.78</text>
+  <rect x="503" y="172" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="503" y="172" width="25.76" height="20" rx="5" fill="#5be3c2" stroke="none" stroke-width="1.5"/>
+  <text x="774" y="190" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">4.58</text>
+  <rect x="806" y="172" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="806" y="172" width="26.55" height="20" rx="5" fill="#b79aff" stroke="none" stroke-width="1.5"/>
+  <text x="1077" y="190" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">4.72</text>
+  <text x="40" y="257" font-weight="600" font-size="27" text-anchor="start" class="sans" style="fill:#eff5ff">100K</text>
+  <rect x="200" y="239" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="200" y="239" width="38.42" height="20" rx="5" fill="#82c9ff" stroke="none" stroke-width="1.5"/>
+  <text x="471" y="257" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">6.83</text>
+  <rect x="503" y="239" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="503" y="239" width="15.69" height="20" rx="5" fill="#5be3c2" stroke="none" stroke-width="1.5"/>
+  <text x="774" y="257" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">2.79</text>
+  <rect x="806" y="239" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="806" y="239" width="9.9" height="20" rx="5" fill="#b79aff" stroke="none" stroke-width="1.5"/>
+  <text x="1077" y="257" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">1.76</text>
+  <text x="40" y="324" font-weight="600" font-size="27" text-anchor="start" class="sans" style="fill:#eff5ff">1M</text>
+  <rect x="200" y="306" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="200" y="306" width="44.04" height="20" rx="5" fill="#82c9ff" stroke="none" stroke-width="1.5"/>
+  <text x="471" y="324" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">7.83</text>
+  <rect x="503" y="306" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="503" y="306" width="14.4" height="20" rx="5" fill="#5be3c2" stroke="none" stroke-width="1.5"/>
+  <text x="774" y="324" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">2.56</text>
+  <rect x="806" y="306" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="806" y="306" width="18.51" height="20" rx="5" fill="#b79aff" stroke="none" stroke-width="1.5"/>
+  <text x="1077" y="324" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">3.29</text>
+  <text x="40" y="391" font-weight="600" font-size="27" text-anchor="start" class="sans" style="fill:#eff5ff">5M</text>
+  <rect x="200" y="373" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="200" y="373" width="169.76" height="20" rx="5" fill="#82c9ff" stroke="none" stroke-width="1.5"/>
+  <text x="471" y="391" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">30.18</text>
+  <rect x="503" y="373" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="503" y="373" width="23.46" height="20" rx="5" fill="#5be3c2" stroke="none" stroke-width="1.5"/>
+  <text x="774" y="391" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">4.17</text>
+  <rect x="806" y="373" width="180" height="20" rx="5" fill="#24334a" stroke="none" stroke-width="1.5"/>
+  <rect x="806" y="373" width="142.03" height="20" rx="5" fill="#b79aff" stroke="none" stroke-width="1.5"/>
+  <text x="1077" y="391" font-weight="600" font-size="25" text-anchor="end" class="code" style="fill:#f3f8ff">25.25</text>
+</svg>

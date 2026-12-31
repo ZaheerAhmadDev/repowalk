@@ -1,62 +1,78 @@
-<div align="center">
+# ![RepoWalk](docs/assets/readme/repowalk.svg)
 
-<img src="site/media/mark.svg" width="54" alt="">
+**[Download](#downloads)** · [Flask video](https://hassanraza-ai.github.io/repowalk/tutorial.html) · [Build from source](#try-deep-read) · [CLI](#try-the-cli) · [Benchmarks](#how-fast-can-i-move-around) · [Kanban](#project-board)
 
-# RepoWalk
+**36,000 lines of Flask. Where do you start?** Pick a file on the map, follow a call to the line that matters and check whether a test took that path.
 
-**Start with the whole repo. Find the line that explains it.**
+RepoWalk maps **Rust, Python, JavaScript, TypeScript and Go** projects on your machine. The desktop app and CLI work offline. For an optional explanation, review the prompt before sending it to a [local model or hosted API](REFERENCE.md#optional-explanations).
 
-[Try Deep Read](#try-deep-read) · [Downloads](#downloads) · [Watch the tour](https://hassanraza-ai.github.io/repowalk/tutorial.html) · [CLI & Docker](REFERENCE.md#cli-for-docker) · [Website](https://hassanraza-ai.github.io/repowalk/)
+[![Flask in RepoWalk. The dependency map puts app.py in the center, with callers on the left and dependencies on the right.](docs/deep-read/flask/atlas.webp)](docs/deep-read/flask/atlas.webp)
 
-[![The Flask dependency map with app.py between its callers and dependencies](docs/deep-read/flask/atlas.webp)](docs/deep-read/flask/atlas.webp)
-
-*Flask 3.1.2, opened locally in RepoWalk*
-
-| Files | Lines | Symbols | Entry points |
-| :---: | :---: | :---: | :---: |
-| **229** | **35,973** | **1,575** | **4** |
-
-</div>
-
-RepoWalk is a desktop code explorer and CLI. Open a local project, pick a starting point and follow the calls into the source. The map and reader work offline. If you want a second opinion, preview the context before sending it to a local or hosted model.
+**Flask 3.1.2**  ·  **229** files  ·  **35,973** lines  ·  **1,575** symbols  ·  **4** entry points
 
 ## One message, two reads
 
-Imagine a Flask app shows the same notification twice. You find a `pop` in the code. Shouldn't that remove it?
-
-We tried this inside one Flask request.
+Flask removes a notification from the session. So why can a second call still read it?
 
 ```python
+# Inside one Flask request
 flash("Saved")
 get_flashed_messages()  # ['Saved']
 "_flashes" in session   # False
-get_flashed_messages()  # ['Saved'] again!
+get_flashed_messages()  # ['Saved'] again
 ```
 
-**Find the catch.** Open [helpers.py at line 385](https://github.com/pallets/flask/blob/3.1.2/src/flask/helpers.py#L383-L392) in **Code**. The blue line removes the messages. The green line decides whether it runs.
+Open [helpers.py at line 385](https://github.com/pallets/flask/blob/3.1.2/src/flask/helpers.py#L383-L392) in **Code**. The blue line removes the messages. The green line above it decides whether that code runs.
 
-[![Deep Read highlights session.pop and the enclosing if flashes is None check](docs/deep-read/flask/guard.webp)](docs/deep-read/flask/guard.webp)
+[![Deep Read highlights session.pop on line 385 and the enclosing if flashes is None condition.](docs/deep-read/flask/guard.webp)](docs/deep-read/flask/guard.webp)
 
-| Follow the value | Try the second call |
+| **1 · Follow the value** | **2 · Try the second call** |
 | --- | --- |
-| [![Values highlights the assignments and uses of flashes](docs/deep-read/flask/values.webp)](docs/deep-read/flask/values.webp) | [![What if with the first condition set to false](docs/deep-read/flask/second.webp)](docs/deep-read/flask/second.webp) |
-| Select **Values**. Line 386 saves the list on the request. Line 383 reads it back. | In **What if**, set `flashes is None` to **False**. The session read drops out of the path. |
+| [![Values highlights the assignments and uses of flashes.](docs/deep-read/flask/values.webp)](docs/deep-read/flask/values.webp) | [![What if shows the path with the first condition set to false.](docs/deep-read/flask/second.webp)](docs/deep-read/flask/second.webp) |
+| Select `flashes` and open **Values**. Line 386 stores the list on the request. | In **What if**, set `flashes is None` to **False**. The path skips the session read. |
 
-```mermaid
-flowchart LR
-    A{"Messages already cached<br/>on this request?"} -->|First call · No| B["Pop from session"]
-    B --> C["Cache on request"]
-    C --> D["Return Saved"]
-    A -->|Second call · Yes| D
-    style A fill:#172d48,stroke:#73bcff,color:#fff
-    style D fill:#103b34,stroke:#39d6ac,color:#fff
-```
+![Call 1 pops the list from the session and caches it on the request. Call 2 reads that cache. Both return Saved.](docs/assets/readme/flask.svg)
 
-**The session key is gone, but the request still has a copy.** What if shows a possible path. We ran the Python example separately to check the result. [Watch the full Flask investigation →](https://hassanraza-ai.github.io/repowalk/tutorial.html)
+**The session key is gone. The request still has a copy.** What if shows a possible path. Running the Python example in Flask 3.1.2 confirmed the result.
+
+[Watch the investigation in English →](https://hassanraza-ai.github.io/repowalk/tutorial.html)
+
+## Pick your next question
+
+| **Where should I start?** | **Who calls this function?** |
+| --- | --- |
+| [![Flask Overview suggests an entry point and lists components by size.](docs/deep-read/flask/overview.webp)](docs/deep-read/flask/overview.webp) | [![Inspector expands ensure_sync while retaining the earlier callers on the map.](docs/deep-read/flask/follow.webp)](docs/deep-read/flask/follow.webp) |
+| **Overview** suggests a first file. Use [Atlas](REFERENCE.md#explore-in-atlas) to follow its dependencies. | **Inspector** [keeps earlier branches in place](docs/spatial-map.md) as you expand the next caller. |
+| **Which code deserves a closer look?** | **Did my test reach this line?** |
+| [![Flask Health ranks functions by complexity.](docs/deep-read/flask/health.webp)](docs/deep-read/flask/health.webp) | [![The checkout lab shows line hits and misses beside the call map.](site/media/before.webp)](site/media/before.webp) |
+| **Health** flags complex functions and cycles. [Check test priorities](docs/understand-verify/REVIEW.md#test-priorities) before a refactor. | **Run** shows recorded hits. In the [checkout lab](docs/checkout-lab.md), a second test raises coverage from **9 to 11 of 12** statements. |
+
+## What's new in the source build
+
+Build from `main` for these workflows. [Preview 6](#downloads) is an earlier snapshot.
+
+- **Trace a request.** Start with a route in [Feature Explorer](docs/understand-verify/FEATURES.md). Follow callbacks and spot unresolved steps or a mismatched HTTP method.
+- **Check an AI-generated patch.** Put the original request beside the diff in [Review](docs/understand-verify/REVIEW.md). Inspect changed dependencies, affected callers and LCOV hits on added lines.
+- **Follow the data.** Compare inputs and guards in [Values](docs/understand-verify/SLICES.md), or follow a [SQL foreign key](docs/understand-verify/FEATURES.md#inspect-a-sql-schema) back to its declaration.
+- **Share your route through the code.** Save stops in [Notebook](docs/understand-verify/MEMORY.md), check for stale files and send a teammate the ordered locations without your notes or source text.
+
+> **Shortcut** · Press **Ctrl+K** to search commands, files and symbols. Type `here:` to search just the open file. [Search guide](docs/understand-verify/SEARCH.md)
+
+## Downloads
+
+**[RepoWalk 2.1 Preview 6](https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.6)** includes the desktop app, CLI and a sample project. Extract the whole archive, launch the app and open the included `sample` folder.
+
+| Download | Open after extraction | Verify |
+| --- | --- | --- |
+| [Linux · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-linux-x86_64.tar.gz) | `RepoWalk Desktop` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-linux-x86_64.tar.gz.sha256) |
+| [Windows · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-windows-x86_64.zip) | `RepoWalk Desktop.exe` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-windows-x86_64.zip.sha256) |
+| [macOS 12+ · Apple silicon and Intel](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-macos-universal.tar.gz) | `RepoWalk.app` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.6/RepoWalk-macos-universal.tar.gz.sha256) |
+
+Windows may show an unknown publisher warning. The Mac app is ad hoc signed without Apple notarization.
 
 ## Try Deep Read
 
-Take RepoWalk apart with RepoWalk. Build from `main` with [Rust 1.96+](https://rustup.rs/) on a graphical desktop.
+**Follow a click through RepoWalk’s own code.** With [Rust 1.96 or newer](https://rustup.rs/) and a graphical desktop, open the line that moves the Atlas map.
 
 ```sh
 git clone https://github.com/hassanraza-ai/repowalk.git
@@ -64,46 +80,42 @@ cd repowalk
 cargo run --locked --release -p repowalk-gui -- . --code crates/gui/src/atlas/mod.rs:93
 ```
 
-[![RepoWalk reading its own Atlas navigation code with three enclosing guards](docs/deep-read/reader.png)](docs/deep-read/README.md)
+[![RepoWalk reading its own Rust navigation code with the call to spatial.follow selected.](docs/deep-read/reader.png)](docs/deep-read/reader.png)
 
-**Which `follow` gets called?** Select `id` in `self.spatial.follow(*old, id, view)`. Choose **Follow argument**. The destination becomes `to` in `Map::follow`, then `next` in `Map::link`. Hit **Back** to return to your selection.
+Select `id` in [`self.spatial.follow(*old, id, view)`](crates/gui/src/atlas/mod.rs#L93). Choose **Follow argument**. It becomes `to` in [`Map::follow`](crates/gui/src/atlas/spatial.rs#L34), then `next` in `Map::link`. Hit **Back** to return to your selection.
 
-[Step-by-step walkthrough](docs/deep-read/README.md) · [Reading trails and shortcuts](docs/deep-read/README.md#read-a-long-file) · [Language support](docs/deep-read/README.md#language-coverage-and-privacy)
+[Deep Read walkthrough](docs/deep-read/README.md) · [Reading trails](docs/deep-read/README.md#read-a-long-file) · [Language support](docs/deep-read/README.md#language-coverage-and-privacy)
 
-## Pick your next question
+## Try the CLI
 
-| Where do I start? | Who calls this? |
-| --- | --- |
-| [![Flask overview with suggested entry points and component sizes](docs/deep-read/flask/overview.webp)](docs/deep-read/flask/overview.webp) | [![Inspector expands ensure_sync while retaining app.py and the earlier callers](docs/deep-read/flask/follow.webp)](docs/deep-read/flask/follow.webp) |
-| **Overview** suggests an entry point and shows where the code lives. | **Inspector** keeps earlier branches visible as you [follow callers](docs/spatial-map.md). |
-| **What deserves a closer look?** | **Did the test hit my change?** |
-| [![Flask health report ranks functions by complexity](docs/deep-read/flask/health.webp)](docs/deep-read/flask/health.webp) | [![Imported coverage for the checkout example](docs/assets/review/lcov.png)](docs/checkout-lab.md) |
-| **Health** flags complex functions, dependency cycles and uncertain links. | **Run** pairs imported coverage with source. [Try the checkout lab](docs/checkout-lab.md). |
+From the checkout root, find a function in the sample and inspect its callers.
+
+```sh
+cargo build --locked -p repowalk-cli
+./target/debug/repowalk find b_fn fixtures/sample --file b.rs --limit 1 --json
+./target/debug/repowalk refs b.rs:6 fixtures/sample --json
+```
+
+The definition is at [`b.rs:6`](fixtures/sample/b.rs#L6). The second command lists [`b::b_fn()` at `a.rs:7`](fixtures/sample/a.rs#L7) under `by_name`. That means the name matched, but RepoWalk couldn't prove the connection. Open the line to check it yourself.
+
+[CLI reference](REFERENCE.md#cli-examples) · [Docker](REFERENCE.md#cli-for-docker) · [VS Code](editors/vscode/README.md) · [Read-only MCP server](integrations/mcp/README.md)
 
 ## How fast can I move around?
 
-On a **24,000-line** Rust file, we measured two optimized runs with 100 jumps and 100 cross-file previews each.
+**10 real projects · 200 searches · 200 top-20 hits.** The [full-project benchmark](docs/understand-verify/FIELD-RESULTS.md#twenty-repeats-under-4-gib) repeated one hand-checked question per repository 20 times under a 4 GiB per-process limit. The expected definition held the same rank on every repeat.
 
-| First readable frame | Line jump · p95 | Definition preview · p95 |
-| :---: | :---: | :---: |
-| **16–41 ms** | **3.4–14 ms** | **2.1–9.8 ms** |
+[![Desktop timing chart. At five million lines the median file open was 30.18 ms, line jumps took 4.17 ms at p95 and previews took 25.25 ms at p95. Open the benchmark for the full data.](docs/assets/readme/scale.svg)](docs/understand-verify/DESKTOP-SCALE.md#file-list-changes-at-0faae70)
 
-These are headless app timings on a generated file with an existing index. Startup, indexing and GPU display time are excluded. [Reproduce the benchmark](docs/deep-read/VALIDATION.md)
+The [desktop test](docs/understand-verify/DESKTOP-SCALE.md) used generated Python projects on headless Linux. At each size it opened **5 files**, jumped to **100 lines** and checked **100 definition previews**. On the five-million-line project, **95 of 100 jumps took 4.17 ms or less**. That’s what p95 means.
 
-## Downloads
+These timings start after indexing and exclude startup and GPU rendering. On the largest project, one file took **206 ms** to open. [See repeat runs and limits](docs/understand-verify/DESKTOP-SCALE.md#repeat-the-slowest-opening-case).
 
-**[Preview 4](https://github.com/hassanraza-ai/repowalk/releases/tag/desktop-v2.1.0-preview.4)** bundles the desktop app, CLI and sample project. **Deep Read is newer than these binaries.** [Build from main](#try-deep-read) to use it.
+## Project board
 
-| Download | Open after extraction | Verify |
-| --- | --- | --- |
-| [Linux · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz) | `RepoWalk Desktop` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-linux-x86_64.tar.gz.sha256) |
-| [Windows · x86-64](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip) | `RepoWalk Desktop.exe` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-windows-x86_64.zip.sha256) |
-| [macOS 12+ · Apple silicon and Intel](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz) | `RepoWalk.app` | [SHA-256](https://github.com/hassanraza-ai/repowalk/releases/download/desktop-v2.1.0-preview.4/RepoWalk-macos-universal.tar.gz.sha256) |
+[![Kanban at the roadmap merge. 184 tasks done, none waiting, active or blocked. The tasks span implementation, testing, maintenance, release, design and requirements.](docs/assets/readme/board.svg)](docs/project-board.md)
 
-Extract the whole archive and open the included `sample` folder. Windows may show an unknown publisher warning. The Mac app is ad hoc signed without Apple notarization.
+All **184 cards** were marked done in the [board snapshot at the roadmap merge](https://github.com/hassanraza-ai/repowalk/tree/9a198d3032daf3dfcf238eef70650ea8d03fc734/board/tasks). The [roadmap ledger](docs/understand-verify/STATUS.md) tracks developer trials, usability findings and maintainer agreement separately.
 
-[Watch the 60-second launch film](https://hassanraza-ai.github.io/repowalk/#launch) · [Full reference](REFERENCE.md) · [Architecture](docs/architecture.md) · [Contributing](REFERENCE.md#contributing)
+[Project board](docs/project-board.md) · [Architecture](docs/architecture.md) · [Contributing](REFERENCE.md#contributing) · [Full reference](REFERENCE.md) · [Website](https://hassanraza-ai.github.io/repowalk/) · [Launch film](https://hassanraza-ai.github.io/repowalk/#launch)
 
----
-
-[Apache-2.0](LICENSE) · Hassan Raza’s fork of [RepoWalk by Zaheer Ahmad and contributors](https://github.com/ZaheerAhmadDev/repowalk).
+Hassan Raza’s fork of [RepoWalk by Zaheer Ahmad and contributors](https://github.com/ZaheerAhmadDev/repowalk) · [Apache-2.0](LICENSE)

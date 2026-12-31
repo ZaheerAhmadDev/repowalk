@@ -1,0 +1,19 @@
+{
+  "id": "UV-STUDY-PAIRS",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T07:36:33Z",
+  "updated": "2026-12-31T07:37:48Z",
+  "title": "Distinguish matched developer observations from unmatched build totals",
+  "status": "done",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Extend the offline study scorer and synthetic tests. No participant contact or live observations.",
+  "artifacts": [
+    "docs/understand-verify/study/score.py",
+    "docs/understand-verify/study/test_score.py",
+    "docs/understand-verify/study/README.md"
+  ],
+  "verification": [
+    "Seven synthetic unittest cases passed using Python and the repository template header. Covered missing participants, identical revisions, assisted answers, per-person timing and unequal group counts. No human data collected."
+  ]
+}

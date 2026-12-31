@@ -1,0 +1,23 @@
+{
+  "id": "UV-DESKTOP-SCALE",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T09:37:43Z",
+  "updated": "2026-12-31T10:07:56Z",
+  "title": "Measure indexed desktop Code navigation at all four roadmap sizes",
+  "status": "done",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Measure indexed file opening, warm selection and exact definition previews through the production headless Code view with the existing scale generator.",
+  "artifacts": [
+    "crates/gui/src/shell_probe.rs",
+    "crates/gui/src/desktop_scale_probe.rs",
+    "benchmarks/field/desktop.py",
+    "docs/understand-verify/DESKTOP-SCALE.md",
+    "skills/repowalk/desktop-timing/SKILL.md"
+  ],
+  "verification": [
+    "cargo test --release --locked -p repowalk-gui --no-run and benchmarks/field/desktop.py at 10k, 100k, 1M and 5M passed on 603ceec and 0faae70.",
+    "Repeated the largest 0faae70 case twice. All ten headless runs verified 50 opens, 1,000 selected lines and 1,000 exact previews. Five-million-line maximum open times were 206.18, 47.57 and 57.56 ms at 0faae70.",
+    "deep_read_frame_profile passed on both builds. Warm cross-file Peek p95 was below 4 ms on both. Initial syntax readiness exceeded 100 ms."
+  ]
+}

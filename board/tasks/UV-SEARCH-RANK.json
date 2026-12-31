@@ -1,0 +1,24 @@
+{
+  "id": "UV-SEARCH-RANK",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T04:37:04Z",
+  "updated": "2026-12-31T04:57:30Z",
+  "title": "Diagnose top-20 benchmark misses with the original pinned queries",
+  "status": "done",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Linux field run reports misses for go in RepoWalk and read_items in FastAPI. Reserve crates/core/src/search.rs for evidence-driven ranking work only if justified. Keep pinned questions, original scores, measurements and other agents’ runner, CLI and GUI files intact. Record causes separately from raw results.",
+  "artifacts": [
+    "crates/core/src/search.rs",
+    "skills/repowalk/search-landmarks/SKILL.md",
+    "skills/meta/lessons-learned/entries/2026-12-31-search-landmarks.md",
+    "docs/understand-verify/SEARCH.md"
+  ],
+  "verification": [
+    "cargo test --locked -p repowalk-core --lib search::tests (7 passed)",
+    "Pinned full trees, go 25 to 2 and read_items 32 to 31. FastAPI remains outside the first 20.",
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo test --workspace --locked (646 passed, 5 ignored at 34f7d29)"
+  ]
+}

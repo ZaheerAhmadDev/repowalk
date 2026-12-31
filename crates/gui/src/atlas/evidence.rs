@@ -1,5 +1,13 @@
 //! Explicit, local evidence search. Keep the last results until the next
 //! request. Snapshot and cancellation belong to the current repository.
+#[path = "evidence_features.rs"]
+mod features;
+#[path = "evidence_recorded.rs"]
+mod recorded;
+#[path = "evidence_schema.rs"]
+mod schema;
+#[path = "evidence_sequence.rs"]
+mod sequence;
 use super::{questions::Intent, t, App, Index, Mode, Selection};
 use eframe::egui::{self, ScrollArea};
 use repowalk_core::{
@@ -108,6 +116,7 @@ fn search(
 }
 
 struct Results {
+    endpoints: Vec<repowalk_core::features::Endpoint>,
     inventory: Option<Arc<Inventory>>,
     hits: Vec<Hit>,
     query: String,
@@ -115,6 +124,11 @@ struct Results {
 
 #[derive(Default)]
 pub struct Finder {
+    schema: schema::Browser,
+    features: features::Browser,
+    step: usize,
+    filter: JourneyFilter,
+    sequence: bool,
     pub open: bool,
     query: String,
     results: Option<Results>,
@@ -124,20 +138,63 @@ pub struct Finder {
     journey: Option<super::journey::Journey>,
     trace: Option<(usize, Vec<usize>)>,
     reverse: bool,
+    trace_history: Vec<usize>,
     transfers: Option<super::lineage::Lineage>,
     loading_transfers: Option<mpsc::Receiver<super::lineage::Lineage>>,
 }
 impl Finder {
+    pub(crate) fn trace_local(
+        &mut self,
+        a: &Analysis,
+        path: &str,
+        line: usize,
+        column: usize,
+        name: &str,
+        row: &str,
+    ) -> bool {
+        let mut sites = a.uses.iter().filter(|u| {
+            u.file == path
+                && u.line == line
+                && u.col == column
+                && u.complete_snippet() == Some(row.trim())
+        });
+        let Some(site) = sites.next().filter(|_| sites.next().is_none()) else {
+            return false;
+        };
+        let mut matches = a
+            .variables
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| v.id == site.target && v.file == path && v.name == name);
+        let Some((i, _)) = matches.next().filter(|_| matches.next().is_none()) else {
+            return false;
+        };
+        self.results = None;
+        self.pending = None;
+        self.cancel = None;
+        self.trace_binding(a, i);
+        true
+    }
     pub(super) fn trace_binding(&mut self, analysis: &Analysis, id: usize) {
         self.start(&analysis.variables[id].name);
         self.error = None;
         self.trace = Some(trace_steps(analysis, id));
     }
 
+    pub fn features(&mut self) {
+        self.start("");
+        self.features.active = true;
+        self.features.scan = true;
+    }
     pub fn start(&mut self, q: &str) {
+        self.features.active = false;
+        self.schema = Default::default();
+        self.features.scan = false;
         self.open = true;
         self.query = q.into();
         self.trace = None;
+        self.trace_history.clear();
+        self.reverse = false;
         self.journey = None;
     }
 }
@@ -277,9 +334,19 @@ fn show_transfers(
     next
 }
 
+#[derive(Default, Copy, Clone, PartialEq)]
+struct JourneyFilter {
+    depth: super::workspace::Depth,
+    route: Option<usize>,
+    assumption: Option<(usize, bool)>,
+}
+
 fn show_journey(
     ui: &mut egui::Ui,
     j: &super::journey::Journey,
+    (cursor, filter): (&mut usize, &mut JourneyFilter),
+    sequence: &mut bool,
+    recording: recorded::Comparison<'_>,
     idx: &Index,
     action: &mut Option<Action>,
 ) -> bool {
@@ -293,7 +360,208 @@ fn show_journey(
         ));
         back = ui.button("Back to results").clicked();
     });
-    ui.weak("Matched by literal path. HTTP methods, deployment boundaries and execution order are unverified. Select any step for source.");
+    use super::workspace::Depth;
+    match filter.depth {
+        Depth::Understand => {
+            ui.weak("These are clues from the code. A request asks for a URL. A route decides which code may answer. Select a step to open its source.");
+        }
+        Depth::Develop => {
+            ui.weak("Matched by literal path. Method counts describe source sites. Deployment boundaries and runtime order remain unknown.");
+        }
+        Depth::Inspect => {
+            let gaps = j.steps.iter().filter(|s| s.role == "Gap").count();
+            let calls = j.steps.iter().filter(|s| s.edge.is_some()).count();
+            ui.weak(format!("All alternatives · {calls} linked calls · {gaps} unresolved steps. Matched by literal path. Host and runtime dispatch are unverified."));
+        }
+    }
+    let previous = (*cursor, *sequence, *filter);
+    let focus = &mut filter.route;
+    let mut visible: Vec<_> = (0..j.steps.len()).collect();
+    if !j.steps.is_empty() {
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(sequence, false, "Evidence list");
+            ui.selectable_value(sequence, true, "Possible sequence");
+        });
+        if *sequence {
+            recording.show(ui, j, cursor);
+        }
+        *cursor = (*cursor).min(j.steps.len() - 1);
+        if j.routes > 1 {
+            let routes: Vec<_> = visible
+                .iter()
+                .copied()
+                .filter(|&i| j.steps[i].role == "Route")
+                .collect();
+            let active = routes.partition_point(|&i| i <= *cursor).checked_sub(1);
+            if let Some(k) = active.filter(|_| focus.is_some()) {
+                // A recorded event may select an alternative outside the focused view.
+                *focus = Some(routes[k]);
+            }
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Next route alternative").clicked() {
+                    *cursor = routes[active.map_or(0, |k| (k + 1) % routes.len())];
+                    if focus.is_some() {
+                        *focus = Some(*cursor);
+                    }
+                }
+                let title = focus.map_or_else(
+                    || "All routes".to_owned(),
+                    |i| {
+                        format!(
+                            "Only {}:{}",
+                            idx.files[j.steps[i].file].path, j.steps[i].line
+                        )
+                    },
+                );
+                egui::ComboBox::from_label("Registration")
+                    .selected_text(title)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(focus, None, "All routes");
+                        for &i in &routes {
+                            let step = &j.steps[i];
+                            let label = format!(
+                                "{} · {}:{}",
+                                step.detail, idx.files[step.file].path, step.line
+                            );
+                            if ui.selectable_value(focus, Some(i), label).clicked() {
+                                *cursor = i;
+                            }
+                        }
+                    });
+                if let Some(&start) = focus.as_ref() {
+                    let end = routes
+                        .iter()
+                        .copied()
+                        .find(|&i| i > start)
+                        .unwrap_or(j.steps.len());
+                    visible.retain(|&i| i < routes[0] || (start..end).contains(&i));
+                    ui.weak("All requests · one possible registration");
+                }
+            });
+        }
+        if previous.2.route != *focus {
+            filter.assumption = None;
+        }
+        if let Some((choice, assume)) = filter.assumption {
+            let decision = &j.steps[choice];
+            let arms = decision.branches.unwrap();
+            let mut end = choice + 1;
+            while end < j.steps.len() && j.steps[end].depth >= decision.depth {
+                end += 1;
+            }
+            let excluded = |i: usize| {
+                let step = &j.steps[i];
+                (choice + 1..end).contains(&i)
+                    && step.file == decision.file
+                    && step.depth == decision.depth
+                    && step.line != decision.line
+                    && arms.excludes(step.line, assume)
+            };
+            if excluded(*cursor) {
+                filter.assumption = None;
+            } else {
+                let before = visible.len();
+                visible.retain(|&i| !excluded(i));
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(format!(
+                        "{}:{} assumed {assume} · {} local steps hidden",
+                        idx.files[decision.file].path,
+                        decision.line,
+                        before - visible.len()
+                    ));
+                    if ui.button("Clear assumption").clicked() {
+                        filter.assumption = None;
+                    }
+                });
+            }
+        }
+        let row = visible
+            .binary_search(cursor)
+            .expect("selected step is visible");
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(row > 0, egui::Button::new("Previous step"))
+                .clicked()
+            {
+                *cursor = visible[row - 1];
+            }
+            if ui
+                .add_enabled(row + 1 < visible.len(), egui::Button::new("Next step"))
+                .clicked()
+            {
+                *cursor = visible[row + 1];
+            }
+            let controls = [
+                ("Decision", "Next decision"),
+                ("Exception", "Next exception"),
+                ("Handler boundary", "Next catch"),
+                ("Success response", "Next success response"),
+                ("Error response", "Next error response"),
+            ];
+            for (role, label) in controls {
+                let next = visible[row + 1..]
+                    .iter()
+                    .copied()
+                    .find(|&i| j.steps[i].role == role);
+                if let Some(i) = next.filter(|_| ui.button(label).clicked()) {
+                    *cursor = i;
+                }
+            }
+            ui.strong(format!(
+                "Evidence {} of {}",
+                visible.partition_point(|i| i <= cursor),
+                visible.len()
+            ));
+        });
+        // Keep the source link on its own line. A link split across the end
+        // and start of two control rows has a non-clickable center.
+        let step = &j.steps[*cursor];
+        let path = &idx.files[step.file].path;
+        if ui
+            .link(format!("{} · {path}:{}", step.role, step.line))
+            .clicked()
+        {
+            *action = Some(Action::Source(path.clone(), step.line));
+        }
+        ui.colored_label(t::accent(), &step.detail);
+        if let Some(edge) = step.edge.and_then(|id| idx.edges.get(id)) {
+            ui.collapsing("Call details", |ui| {
+                ui.label(format!("Caller · {}", edge.caller));
+                ui.label(format!("Target · {} · {:?}", edge.callee, edge.confidence));
+                if let Some(symbol) = idx.symbols.iter().find(|s| s.id == edge.callee) {
+                    if ui
+                        .link(format!(
+                            "Open definition · {}:{}",
+                            symbol.file, symbol.start_line
+                        ))
+                        .clicked()
+                    {
+                        *action = Some(Action::Source(symbol.file.clone(), symbol.start_line));
+                    }
+                }
+                ui.weak("A static link does not prove dispatch. Verify the receiver in Code.");
+            });
+        }
+        if matches!(step.role, "Success response" | "Error response") {
+            ui.weak("Literal HTTP status in a response call. The request may take another path.");
+        }
+        if step.role == "Decision" {
+            if step.branches.is_some() {
+                ui.horizontal_wrapped(|ui| {
+                    for (label, value) in [("Assume true", true), ("Assume false", false)] {
+                        if ui.button(label).clicked() {
+                            filter.assumption = Some((*cursor, value));
+                        }
+                    }
+                });
+                ui.weak("Filters one local branch. Shared lines and downstream functions remain possible.");
+            } else {
+                ui.weak("Open Code to inspect this condition.");
+            }
+        } else if step.role == "Exception" {
+            ui.weak("This exception may be caught. It does not establish a failed request.");
+        }
+    }
     if j.routes == 0 {
         ui.colored_label(
             t::warning(),
@@ -303,12 +571,24 @@ fn show_journey(
     if j.limited {
         ui.weak("Showing up to four call levels and 160 steps.");
     }
-    ScrollArea::vertical()
-        .id_salt(("journey", &j.path))
+    let reveal = previous != (*cursor, *sequence, *filter);
+    if *sequence {
+        sequence::show(ui, j, cursor, reveal, &visible);
+        return back;
+    }
+    let mut scroll = ScrollArea::vertical().id_salt(("journey", &j.path));
+    if reveal {
+        scroll = scroll.vertical_scroll_offset(
+            visible.partition_point(|i| i < cursor).saturating_sub(3) as f32
+                * (t::row_height() + ui.spacing().item_spacing.y),
+        );
+    }
+    scroll
         .auto_shrink([false, true])
         .max_height(390.)
-        .show_rows(ui, t::row_height(), j.steps.len(), |ui, range| {
-            for step in &j.steps[range] {
+        .show_rows(ui, t::row_height(), visible.len(), |ui, range| {
+            for &i in &visible[range] {
+                let step = &j.steps[i];
                 ui.horizontal(|ui| {
                     ui.add_space(step.depth as f32 * 14.);
                     let ink = match step.role {
@@ -321,10 +601,16 @@ fn show_journey(
                     let path = &idx.files[step.file].path;
                     let label = format!("{}    ·    {path}:{}", step.detail, step.line);
                     if ui
-                        .add(egui::Button::new(&label).frame(false).truncate())
+                        .add(
+                            egui::Button::new(&label)
+                                .frame(false)
+                                .selected(i == *cursor)
+                                .truncate(),
+                        )
                         .on_hover_text(&label)
                         .clicked()
                     {
+                        *cursor = i;
                         *action = Some(Action::Source(path.clone(), step.line));
                     }
                 });
@@ -343,7 +629,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
     }
     let mut action = None;
     let mut open = true;
-    let mut request = None;
+    let mut request = std::mem::take(&mut f.features.scan).then_some(true);
     let analysis = app.analysis.clone();
     let c = &app.atlas.catalog;
     if let Some(rx) = &f.pending {
@@ -389,10 +675,11 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
         }
     }
     egui::Window::new("Find evidence").default_width(730.).open(&mut open).vscroll(true).show(ctx,|ui|{
+        if let Some(root)=app.repo.as_deref(){if f.schema.show(ui,root,&mut action){return;}}
         ui.weak("Search the index or ask a local question. Scan disk to include UI events, API routes, requests, settings, flags, models and queries.");
         ui.horizontal_wrapped(|ui|{
             let field=ui.add(egui::TextEdit::singleline(&mut f.query).desired_width(320.).hint_text("Name, path or Who calls checkout?"));
-            if ui.button("Find").clicked() || (field.lost_focus() && ui.input(|i|i.key_pressed(egui::Key::Enter))){request=Some(false);}
+            if ui.button("Find").clicked() || (field.lost_focus() && ui.input(|i|i.key_pressed(egui::Key::Enter))){f.features.active=false;request=Some(false);}
             if ui.button("Scan disk and find").on_hover_text("Read supported source files up to 2 MiB each. An empty query lists just the scan. No code is executed.").clicked(){request=Some(true);}
             if f.pending.is_some(){
                 ui.spinner();
@@ -412,20 +699,36 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             ui.weak(format!("{} files scanned · {} skipped · {} inferred references{} · disk may differ from the index",inv.scanned,inv.skipped,inv.signals.len(),if inv.truncated{" (limit reached)"}else{""}));
         }
         if let Some(j)=&f.journey{
-            let back=show_journey(ui,j,&idx,&mut action);
+            f.filter.depth=app.workspace.depth();
+            let recording = recorded::Comparison { head: c.head.as_deref(), trace: app.atlas.runtime.overlay.as_ref(), previous:app.atlas.runtime.previous.as_ref() };
+            let back=show_journey(ui,j,(&mut f.step,&mut f.filter),&mut f.sequence,recording,&idx,&mut action);
             if back{f.journey=None;}
             return;
         }
+        if let Some(results)=&f.results{
+            if let Some(inv)=&results.inventory{
+                ui.toggle_value(&mut f.features.active,"Group by feature");
+                if f.features.active{
+                    if let Some(path)=f.features.show(ui,&results.endpoints,app.workspace.feature_groups(),inv,&idx,&mut action){
+                        f.step=0; f.filter=Default::default();
+                        f.journey=Some(super::journey::Journey::build(&path,c,&idx,inv));
+                    }
+                    return;
+                }
+            }
+        }
         if let (Some((i,steps)),Some(a))=(&f.trace,analysis.as_ref()){
             let mut back=false;
+            let mut prior=None;
             let v=&a.variables[*i];
             ui.separator();
             ui.horizontal_wrapped(|ui|{
                 ui.heading(format!("{}   ·   {:?}",v.name,v.kind));
                 ui.toggle_value(&mut f.reverse,"Reverse order");
+                if !f.trace_history.is_empty() && ui.button("Previous value").clicked(){prior=f.trace_history.pop();}
                 if f.results.is_some(){
                     if ui.button("Back to results").clicked(){back=true;}
-                }else if ui.button("Back to map").clicked(){f.open=false;}
+                }else if ui.button("Close trace").clicked(){f.open=false;}
             });
             ui.weak("Indexed references in source order. Execution order and dynamic storage are unknown.");
             if ui.link(format!("Declaration   {}:{}",v.file,v.decl_line)).clicked(){action=Some(Action::Source(v.file.clone(),v.decl_line));}
@@ -443,8 +746,13 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     if ui.add(egui::Button::new(label).truncate()).on_hover_text(&u.snippet).clicked(){action=Some(Action::Source(u.file.clone(),u.line));}
                 }
             });
-            if back { f.trace=None; }
-            else if let Some(other)=next { f.trace=Some(trace_steps(a,other)); }
+            if back { f.trace=None;f.trace_history.clear(); }
+            else if let Some(other)=prior{f.trace=Some(trace_steps(a,other));}
+            else if let Some(other)=next {
+                if f.trace_history.len()==100{f.trace_history.remove(0);}
+                f.trace_history.push(*i);
+                f.trace=Some(trace_steps(a,other));
+            }
             return;
         }
         let Some(results)=&f.results else{return;};
@@ -474,7 +782,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     }
                     if let Some(inv)=results.inventory.as_ref().filter(|_|matches!(hit.kind,"Route"|"Request")){
                         if ui.small_button("Follow").on_hover_text("Match request paths, handlers and static calls").clicked(){
-                            f.journey=Some(super::journey::Journey::build(&hit.name,c,&idx,inv));
+                            f.step=0; f.filter=Default::default(); f.journey=Some(super::journey::Journey::build(&hit.name,c,&idx,inv));
                         }
                     }
                     if let (Some(i),Some(a))=(hit.variable,analysis.as_ref()){
@@ -526,7 +834,12 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     inventory
                 };
                 let hits = search(&idx, analysis.as_deref(), inventory.as_deref(), &query);
+                let endpoints = inventory
+                    .as_deref()
+                    .map(repowalk_core::features::candidates)
+                    .unwrap_or_default();
                 Ok(Results {
+                    endpoints,
                     inventory,
                     hits,
                     query,
@@ -594,6 +907,29 @@ mod tests {
     }
 
     #[test]
+    fn reader_trace_requires_an_exact_unique_indexed_use() {
+        let mut a = Analysis::default();
+        let src = "def total(price):\n    return price + price\n";
+        repowalk_core::analyze::analyze(
+            "a.py",
+            repowalk_core::analyze::Lang::Python,
+            src,
+            &[],
+            &mut a,
+        );
+        let mut f = Finder::default();
+        let line = "    return price + price";
+        assert!(
+            f.trace_local(&a, "a.py", 2, 20, "price", line),
+            "{:?}",
+            a.uses
+        );
+        assert!(!f.trace_local(&a, "a.py", 2, 19, "price", line));
+        assert!(!f.trace_local(&a, "a.py", 2, 20, "price", "return price"));
+        a.variables.extend(a.variables.clone());
+        assert!(!f.trace_local(&a, "a.py", 2, 20, "price", line));
+    }
+    #[test]
     fn evidence_search_ranks_by_name_and_links_scanned_sites() {
         let mut idx = Index::new(".");
         for path in ["src/checkout.ts", "checkout", "api.py"] {
@@ -613,6 +949,7 @@ mod tests {
         });
         let mut inv = Inventory::default();
         inv.signals.push(discover::Signal {
+            branches: None,
             callbacks: vec![],
             kind: "Route",
             name: "app.post  /checkout".into(),

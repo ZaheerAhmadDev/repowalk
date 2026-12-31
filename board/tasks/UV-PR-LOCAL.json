@@ -1,0 +1,19 @@
+{
+  "id": "UV-PR-LOCAL",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:07:44Z",
+  "updated": "2026-12-30T16:11:18Z",
+  "title": "Review local pull request snapshots",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Import GitHub event or REST metadata, compare exact local revisions and export a bounded review with optional revision-matched CI totals.",
+  "artifacts": [
+    "crates/cli/src/pr.rs",
+    "crates/cli/src/main.rs",
+    "docs/understand-verify/REVIEW.md"
+  ],
+  "verification": [
+    "GitHub Actions 52788243102 at 3900688 passed formatting, strict Clippy, build and 606 workspace tests with 5 ignored. Unit fixtures passed. End-to-end external PR validation remains open."
+  ]
+}

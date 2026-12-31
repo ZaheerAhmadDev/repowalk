@@ -1,0 +1,19 @@
+{
+  "id": "UV-HANDLER-LINT",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T04:49:11Z",
+  "updated": "2026-12-31T04:50:16Z",
+  "title": "Unblock strict workspace Clippy on the default handler label",
+  "status": "done",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Single expression only in evidence_features.rs. Clippy 1.101.0 flags unnecessary_lazy_evaluations for the borrowed label at line 57.",
+  "artifacts": [
+    "crates/gui/src/atlas/evidence_features.rs"
+  ],
+  "verification": [
+    "Reproduced unnecessary_lazy_evaluations at evidence_features.rs:57",
+    "cargo fmt --all -- --check passed",
+    "cargo clippy --locked -j1 --workspace --all-targets -- -D warnings passed with Rust 1.101.0"
+  ]
+}

@@ -1,0 +1,118 @@
+name: RepoWalk field checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [roadmap/understand-verify]
+    paths:
+      - .github/workflows/repowalk-field.yml
+
+permissions:
+  contents: read
+
+jobs:
+  field:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [projects, next, scale]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check runner and build CLI
+        run: |
+          grep '^pub const LEARN_REVISION:' crates/core/src/learn.rs
+          python3 -B benchmarks/field/test_run.py
+          python3 -B benchmarks/field/test_scale.py
+          cargo build --locked --release -p repowalk-cli
+      - name: Fetch public snapshots without checking out project code
+        if: matrix.suite != 'scale'
+        env:
+          SUITE: ${{ matrix.suite }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          python3 -I -B - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "field"
+          root.mkdir()
+          for case in json.loads(Path("benchmarks/field/targets.json").read_text()):
+              repo, sha = case["repo"], case["sha"]
+              if (repo == "vercel/next.js") != (os.environ["SUITE"] == "next"):
+                  continue
+              if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9._-]*", repo):
+                  raise ValueError("Invalid repository name")
+              if not re.fullmatch(r"[0-9a-f]{40}", sha):
+                  raise ValueError("Invalid snapshot ID")
+              dest = root / repo.split("/")[1]
+              subprocess.run(["git", "init", "--quiet", "--bare", dest], check=True)
+              url = f"https://github.com/{repo}.git"
+              fetch = ["git", "-C", dest, "fetch", "--no-tags", "--depth=1", url, sha]
+              if subprocess.run(fetch, timeout=180).returncode:
+                  print(f"Unavailable snapshot for {repo}")
+          PY
+      - name: Measure cold and warm runs
+        if: matrix.suite != 'scale'
+        run: |
+          lscpu | grep 'Model name'
+          if [[ -d "$RUNNER_TEMP/field/next.js" ]]; then
+            # Leave memory for the runner on large inputs.
+            ulimit -v 10485760
+          fi
+          root="$RUNNER_TEMP/field"
+          args=()
+          for clone in "$root"/*; do
+            args+=(--only "$(basename "$clone")")
+          done
+          python3 -I -B benchmarks/field/run.py "$root" "${args[@]}" \
+            --cli target/release/repowalk --progress-json --repeat 3
+      - name: Check out the passing ranking baseline
+        if: matrix.suite == 'scale'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: d7599860293a36773314e4005c2afcc1223079b1
+          path: baseline
+          persist-credentials: false
+      - name: Measure search on a resident index
+        if: matrix.suite == 'scale'
+        run: |
+          lscpu | grep 'Model name'
+          cargo build --locked --release -p repowalk-core --example search_latency
+          cargo build --locked --release -p repowalk-core --example search_latency \
+            --manifest-path baseline/Cargo.toml --target-dir "$RUNNER_TEMP/previous"
+          /usr/bin/time -f 'baseline peak KiB %M' \
+            "$RUNNER_TEMP/previous/release/examples/search_latency" > "$RUNNER_TEMP/base.txt"
+          /usr/bin/time -f 'current peak KiB %M' \
+            target/release/examples/search_latency > "$RUNNER_TEMP/current.txt"
+          python3 -I -B - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          def read(name):
+              path = Path(os.environ["RUNNER_TEMP"]) / name
+              rows = [json.loads(line.removeprefix("SEARCH ")) for line in path.read_text().splitlines()]
+              if len(rows) != 5:
+                  raise ValueError("Incomplete search probe")
+              return rows
+
+          for before, after in zip(read("base.txt"), read("current.txt")):
+              for key in ("query", "scope", "symbols", "files", "hits"):
+                  if before[key] != after[key]:
+                      raise ValueError(f"Unexpected search change for {after['query']}: {key}")
+              del before["hits"]
+              print("BASE", json.dumps(before))
+              print("SEARCH", json.dumps(after))
+          PY
+      - name: Probe navigation at four source sizes
+        if: matrix.suite == 'scale'
+        run: |
+          lscpu | grep 'Model name'
+          python3 -B benchmarks/field/scale.py --cli target/release/repowalk

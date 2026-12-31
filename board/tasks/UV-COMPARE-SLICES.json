@@ -1,0 +1,25 @@
+{
+  "id": "UV-COMPARE-SLICES",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:14:08Z",
+  "updated": "2026-12-30T15:19:17Z",
+  "title": "Compare local slices in the same source revision",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Phase 4. Keep a first slice while selecting a second, expose shared and differing lines, and clear the baseline on source or file changes.",
+  "artifacts": [
+    "docs/understand-verify/SLICES.md",
+    "crates/gui/src/text/reader/slice.rs",
+    "crates/gui/src/text/reader/mod.rs",
+    "crates/gui/src/text/reader/source.rs",
+    "crates/gui/src/shell_probe.rs"
+  ],
+  "verification": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked",
+    "cargo test --workspace --locked",
+    "GitHub Actions 52778799896 at 16e9988, 595 passed and 5 ignored"
+  ]
+}

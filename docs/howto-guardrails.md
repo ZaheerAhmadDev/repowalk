@@ -21,6 +21,7 @@ never panics and never invents findings. Every field is optional:
   "forbid_imports": [["core", "gui"]],
   "max_cyclomatic": 40,
   "max_file_loc": 5000,
+  "max_file_loc_exclude": ["Cargo.lock"],
   "no_cycles": ["crates/**"]
 }
 ```
@@ -34,7 +35,9 @@ never panics and never invents findings. Every field is optional:
 | `max_file_loc` | `N` | every indexed file with more than `N` lines | Warning |
 | `no_cycles` | `[glob, …]` | for each glob, every import cycle among the module-graph nodes it selects (via `modules::cycles`) | **Error** |
 
-Patterns are matched against **labels**, not bare paths: for the importing file
+On the development branch, `max_file_loc_exclude` optionally lists case-sensitive globs against the full repository-relative path. Use it for generated files such as `Cargo.lock` or `generated/**`. Omit it to check every file. It affects only the line-count warning. Excluded paths stay indexed and participate in all other checks.
+
+Import patterns match **labels**. For the importing file, labels include
 the repo-relative path, its ancestor directories, the crate directory name and the
 repo directory name; for the imported target the raw target, a normalized
 `/`-separated form, its first segment, a crate-directory alias, and (when it

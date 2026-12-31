@@ -79,7 +79,10 @@ const STAMP_VERSION: u32 = 3;
 /// Revision 4 canonicalizes mixed-language output and invalidates stale type links.
 /// Revision 5 counts bare JS/TS initializer identifiers as reads.
 /// Revision 6 keeps Rust receiver evidence when target definitions move.
-pub const LEARN_REVISION: u32 = 6;
+/// Revision 7 recovers generic function names and typed Flow declarations.
+/// Revision 8 bounds previews for long JS/TS source lines.
+/// Revision 9 marks compact script excerpts so lineage can exclude them.
+pub const LEARN_REVISION: u32 = 9;
 
 /// Progress event for the UI (F1). `done`/`total` are per-phase: `done` starts
 /// at 0 and ends at `total` for every phase. The four counts are running
@@ -219,11 +222,9 @@ pub fn learn_cancellable(
     // Stamps are only trusted when the artifact they describe actually loaded.
     // An empty `old_stamps` makes every comparison below a difference, which is
     // exactly "re-analyze every analyzable file".
-    let (old_stamps, mut receivers) = cached
-        .as_ref()
-        .and_then(|_| load_stamps(root))
-        .map(|s| (s.stamps, s.receivers))
-        .unwrap_or_default();
+    let stamps = cached.as_ref().and_then(|_| load_stamps(root));
+    let stamps_match = stamps.as_ref().is_some_and(|s| s.stamps == current);
+    let (old_stamps, mut receivers) = stamps.map(|s| (s.stamps, s.receivers)).unwrap_or_default();
 
     // A file is "stale" — its cached entries must be dropped — when it
     // changed, or when it is not analyzable any more (e.g. extension swap).
@@ -270,23 +271,35 @@ pub fn learn_cancellable(
                     .map(|f| f.path.clone()),
             );
         }
-        // An impl in a separate file can emit an inheritance edge whose
-        // endpoints both belong to other files. Its owner is absent from
-        // the frozen shape, so refresh Rust together in that case.
-        if old
-            .type_edges
-            .iter()
-            .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit)
-            // Unanalyzable files are always stale, even on an unchanged tree.
-            // Compare file stamps to distinguish that from an actual edit.
-            && old_stamps != current
-        {
-            stale.extend(
-                files
-                    .iter()
-                    .filter(|f| f.lang == "rust")
-                    .map(|f| f.path.clone()),
-            );
+        // Rust emits an Impl edge from the owning file and an Inherit
+        // edge from the type, both on the same line. The latter outlives
+        // a removed impl only if its type file stays cached. Fall back to a
+        // full Rust refresh for any such candidate, including ambiguous pairs.
+        if !stamps_match {
+            use crate::analysis::TypeEdgeKind;
+            let inherited: BTreeSet<_> = old
+                .type_edges
+                .iter()
+                .filter(|edge| edge.kind == TypeEdgeKind::Inherit)
+                .map(|edge| (&edge.from, edge.line))
+                .collect();
+            let invalid = |id: &str| {
+                let file = symbol_file(id);
+                removed(&file) || stale.contains(&file)
+            };
+            if old.type_edges.iter().any(|edge| {
+                edge.kind == TypeEdgeKind::Impl
+                    && inherited.contains(&(&edge.to, edge.line))
+                    && invalid(&edge.from)
+                    && !invalid(&edge.to)
+            }) {
+                stale.extend(
+                    files
+                        .iter()
+                        .filter(|f| f.lang == "rust")
+                        .map(|f| f.path.clone()),
+                );
+            }
         }
     }
     // A file needs re-analysis when it is analyzable and its stamp changed
@@ -306,27 +319,24 @@ pub fn learn_cancellable(
     // re-analysis above, so the persisted artifact can never be a partially
     // filled one.
     receivers.retain(|file, _| current.contains_key(file) && !stale.contains(file));
-    let mut analysis = Analysis::new();
-    if let Some(old) = cached {
-        let keep = |file: &str| current.contains_key(file) && !stale.contains(file);
-        analysis.variables = old
-            .variables
-            .into_iter()
-            .filter(|v| keep(&v.file))
-            .collect();
-        analysis.cfgs = old
-            .cfgs
-            .into_iter()
-            .filter(|c| keep(&symbol_file(&c.symbol)))
-            .collect();
-        analysis.types = old.types.into_iter().filter(|t| keep(&t.file)).collect();
-        analysis.type_edges = old
-            .type_edges
-            .into_iter()
-            .filter(|e| keep(&symbol_file(&e.from)))
-            .collect();
-        analysis.uses = old.uses.into_iter().filter(|u| keep(&u.file)).collect();
-    }
+    let mut analysis = match cached {
+        Some(old) => old,
+        // Default has version zero. A fresh result must carry ANALYSIS_VERSION.
+        None => Analysis::new(),
+    };
+    let mut publish = !stamps_match || !needs.is_empty();
+    // Retain in place. Dropping even one orphan means the on-disk artifact
+    // must be replaced, regardless of whether any source needs analysis.
+    let mut keep = |file: &str| {
+        let valid = current.contains_key(file) && !stale.contains(file);
+        publish |= !valid;
+        valid
+    };
+    analysis.variables.retain(|v| keep(&v.file));
+    analysis.cfgs.retain(|c| keep(&symbol_file(&c.symbol)));
+    analysis.types.retain(|t| keep(&t.file));
+    analysis.type_edges.retain(|e| keep(&symbol_file(&e.from)));
+    analysis.uses.retain(|u| keep(&u.file));
 
     // Symbols grouped by file so each analyzer sees only its own file's symbols.
     let mut symbols_by_file: BTreeMap<String, Vec<Symbol>> = BTreeMap::new();
@@ -398,13 +408,20 @@ pub fn learn_cancellable(
     // Derived from the frozen index; `modules::build` is already sorted, so the
     // result is stored verbatim. Folded into the analyze→cache boundary.
     let (modules, module_edges) = crate::modules::build_resolved(&idx);
-    analysis.modules = modules;
-    analysis.module_edges = module_edges;
+    if publish || analysis.modules != modules || analysis.module_edges != module_edges {
+        analysis.modules = modules;
+        analysis.module_edges = module_edges;
+        publish = true;
+    }
 
     // ---- cache ------------------------------------------------------------
     emit(progress, "cache", 0, 1, &analysis);
     check()?;
-    crate::analysis::save_locked(&lock, root, &analysis)?;
+    // A fully warm hit can avoid rewriting gigabytes. Still update the
+    // sidecar so reanalyzed() reflects this run, including a transition to 0.
+    if publish {
+        crate::analysis::save_locked(&lock, root, &analysis)?;
+    }
     save_stamps(
         root,
         &StampFile {
@@ -714,6 +731,38 @@ mod tests {
     }
 
     #[test]
+    fn unrelated_edits_reuse_trait_edges_but_deleting_the_impl_drops_them() {
+        use crate::analysis::TypeEdgeKind;
+        let root = temp_root("split-trait");
+        std::fs::write(root.join("a.rs"), "trait Draw {}\nstruct Point;\n").unwrap();
+        std::fs::write(root.join("b.rs"), "impl Draw for Point {}\n").unwrap();
+        std::fs::write(root.join("c.rs"), "fn run() {}\n").unwrap();
+        let (_, first) = learn(&root, &|_| {}).unwrap();
+        assert!(first
+            .type_edges
+            .iter()
+            .any(|e| e.kind == TypeEdgeKind::Inherit));
+        std::fs::write(root.join("notes.md"), "# Notes").unwrap();
+        let (_, docs) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(reanalyzed(&root), 0);
+        assert_eq!(docs.type_edges, first.type_edges);
+        std::fs::write(root.join("c.rs"), "fn run() { let x = 2; }\n").unwrap();
+        let (_, edit) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(reanalyzed(&root), 1);
+        assert_eq!(edit.type_edges, first.type_edges);
+        std::fs::remove_file(root.join("b.rs")).unwrap();
+        let (_, deleted) = learn(&root, &|_| {}).unwrap();
+        assert!(!deleted
+            .type_edges
+            .iter()
+            .any(|e| e.kind == TypeEdgeKind::Inherit));
+        std::fs::remove_dir_all(root.join(".repowalk")).unwrap();
+        let (_, cold) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(deleted, cold);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn unchanged_manifest_does_not_invalidate_rust_trait_edges() {
         let root = temp_root("trait-cache");
         std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"demo\"\n").unwrap();
@@ -744,6 +793,49 @@ mod tests {
             .type_edges
             .iter()
             .any(|e| e.kind == crate::analysis::TypeEdgeKind::Inherit));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn warm_learn_skips_the_analysis_write_but_repairs_changed_modules() {
+        let root = temp_root("warm-write");
+        write_fixture(&root);
+        let (_, first) = learn(&root, &|_| {}).unwrap();
+        let path = crate::analysis::analysis_path(&root);
+        let temp = path.with_extension("json.tmp");
+        // Any attempted analysis write would fail, even on coarse filesystems
+        // where checking timestamps could miss a rewrite.
+        std::fs::create_dir(&temp).unwrap();
+        let events = learn_events(&root);
+        assert_eq!(reanalyzed(&root), 0);
+        assert!(events.iter().any(|p| p.phase == "cache" && p.done == 1));
+        assert_eq!(analysis_for(&root).unwrap(), first);
+        std::fs::remove_dir(&temp).unwrap();
+
+        let mut damaged = first.clone();
+        assert!(!damaged.modules.is_empty());
+        damaged.modules.clear();
+        std::fs::write(&path, serde_json::to_vec(&damaged).unwrap()).unwrap();
+        let (_, repaired) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(repaired, first);
+        assert_eq!(analysis_for(&root).unwrap(), first);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn warm_learn_removes_orphaned_records_from_disk() {
+        let root = temp_root("warm-orphan");
+        write_fixture(&root);
+        let (_, first) = learn(&root, &|_| {}).unwrap();
+        let mut damaged = first.clone();
+        let mut orphan = first.variables[0].clone();
+        orphan.file = "gone.py".into();
+        damaged.variables.push(orphan);
+        let path = crate::analysis::analysis_path(&root);
+        std::fs::write(path, serde_json::to_vec(&damaged).unwrap()).unwrap();
+        let (_, repaired) = learn(&root, &|_| {}).unwrap();
+        assert_eq!(repaired, first);
+        assert_eq!(analysis_for(&root).unwrap(), first);
         std::fs::remove_dir_all(root).unwrap();
     }
 

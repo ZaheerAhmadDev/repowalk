@@ -1,0 +1,25 @@
+{
+  "id": "UV-SEQUENCE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:25:30Z",
+  "updated": "2026-12-30T15:35:33Z",
+  "title": "interactive sequence diagrams for feature journeys",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Phase 3. Show inferred interactions by role, preserve ambiguous routes and gaps, and reuse the evidence cursor and source links. Keep recorded execution separate.",
+  "artifacts": [
+    "crates/gui/src/atlas/evidence.rs",
+    "crates/gui/src/atlas/evidence_sequence.rs",
+    "docs/understand-verify/FEATURES.md",
+    "skills/meta/lessons-learned/entries/2026-12-30-journey-source-link.md"
+  ],
+  "verification": [
+    "cargo test --locked -p repowalk-gui atlas::evidence passed 3 tests, including both widths and exact source activation",
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked",
+    "cargo test --workspace --locked",
+    "GitHub Actions 52781864009 at 7cb2023 and local workspace, each 600 passed and 5 ignored"
+  ]
+}

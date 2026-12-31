@@ -60,7 +60,23 @@ impl Reader {
                 if !measured {
                     ui.weak("Unmeasured for this line");
                 }
-                ui.weak("Line hits alone cannot establish branch coverage.");
+                if let Some(b) = cov
+                    .branches
+                    .get(&d.path)
+                    .and_then(|rows| rows.get(&self.position.line))
+                {
+                    ui.label(format!(
+                        "Branches at L{} · {} taken · {} zero · {} block unreached",
+                        self.position.line, b.taken, b.zero, b.block_unreached
+                    ));
+                    if b.taken < b.total() {
+                        ui.weak("At least one reported outcome was never taken. Check the condition and its alternative.");
+                    }
+                } else {
+                    ui.weak(
+                        "No branch records at this line. A line hit cannot show which outcome ran.",
+                    );
+                }
             }
         }
         let Some(trace) = &run.overlay else {

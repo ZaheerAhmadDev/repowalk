@@ -1,4 +1,4 @@
-//! `repowalk explain <symbol> <path>` — card: signature, docs, callers, callees.
+//! `repowalk explain <symbol|file:line> [path]` — card: signature, docs, callers, callees.
 //! OWNER: RSK-13.
 use repowalk_core::model::{EdgeKind, Index, Symbol};
 use repowalk_core::pipeline;
@@ -84,19 +84,35 @@ pub fn render_explain(idx: &Index, symbol: &str) -> String {
     out
 }
 
-/// Id, then a unique name. Several symbols with that name is an error: the
-/// first one in index order is not a definition.
+/// Prefer exact IDs. Inside a body, resolve only the smallest enclosing
+/// declaration in the requested file. Ties stay visible for disambiguation.
 fn find_symbol<'a>(idx: &'a Index, query: &str) -> Result<&'a Symbol, String> {
-    if let Some(sym) = idx.symbols.iter().find(|s| s.id == query) {
-        return Ok(sym);
+    let mut matches: Vec<_> = idx.symbols.iter().filter(|s| s.id == query).collect();
+    if matches.is_empty() {
+        if let Some((file, line)) = query
+            .rsplit_once(':')
+            .and_then(|(file, n)| Some((file, n.parse::<usize>().ok()?)))
+        {
+            let file = file.strip_prefix("./").unwrap_or(file);
+            matches.extend(idx.symbols.iter().filter(|s| {
+                s.file == file && line > 0 && s.start_line <= line && line <= s.end_line
+            }));
+            if let Some(span) = matches.iter().map(|s| s.end_line - s.start_line).min() {
+                matches.retain(|s| s.end_line - s.start_line == span);
+            }
+        } else {
+            matches.extend(idx.symbols.iter().filter(|s| s.name == query));
+        }
     }
-    let mut matches: Vec<&Symbol> = idx.symbols.iter().filter(|s| s.name == query).collect();
     matches.sort_by(|a, b| a.id.cmp(&b.id));
     match matches.as_slice() {
         [only] => Ok(only),
         [] => Err(format!("not found: {query}\n")),
         many => {
-            let lines: Vec<String> = many.iter().map(|s| format!("  {}", s.id)).collect();
+            let lines: Vec<String> = many
+                .iter()
+                .map(|s| format!("  {} ({})", s.id, s.name))
+                .collect();
             Err(format!("ambiguous: {query}\n{}\n", lines.join("\n")))
         }
     }
@@ -167,6 +183,34 @@ mod tests {
             "helper's callers should include main: {helper}"
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn body_lines_resolve_the_inner_declaration_without_guessing_on_ties() {
+        let root = temp_root("location");
+        let mut idx = sample_index(&root);
+        idx.symbols.retain(|s| s.name == "helper");
+        idx.symbols[0].end_line = 20;
+        let mut inner = idx.symbols[0].clone();
+        inner.id = "src/main.rs:5".into();
+        inner.name = "inner".into();
+        inner.start_line = 5;
+        inner.end_line = 10;
+        idx.symbols.push(inner.clone());
+        assert_eq!(find_symbol(&idx, "./src/main.rs:8").unwrap().name, "inner");
+        assert_eq!(find_symbol(&idx, "src/main.rs:11").unwrap().name, "helper");
+        for q in ["src/main.rs:0", "src/main.rs:21", "other.rs:8"] {
+            assert!(find_symbol(&idx, q).is_err());
+        }
+        inner.name = "other".into();
+        idx.symbols.push(inner);
+        for q in ["src/main.rs:5", "src/main.rs:7"] {
+            let error = find_symbol(&idx, q).unwrap_err();
+            assert!(
+                error.contains("ambiguous") && error.contains("other") && error.contains("inner")
+            );
+        }
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

@@ -1,0 +1,508 @@
+[
+  {
+    "schema": 1,
+    "system": "Linux",
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "repeat": 3,
+    "cli": "repowalk 2.1.0-preview.6",
+    "projects": [
+      {
+        "repo": "hassanraza-ai/repowalk",
+        "sha": "487ebd13cb11d68a7f53ea58dc403836a284a80b",
+        "path": "crates/gui/src/atlas/mod.rs",
+        "symbol": "go",
+        "line": 89,
+        "status": "pass",
+        "snapshot": {
+          "regular_files": 675,
+          "skipped_entries": 0,
+          "bytes": 77038979
+        },
+        "indexed_files": 536,
+        "indexed_symbols": 3088,
+        "stable_counts": true,
+        "top20_ranks": [
+          2,
+          2,
+          2
+        ],
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 1767.614,
+          "p95_ms": 1767.614,
+          "peak_kib": 126612,
+          "times_ms": [
+            1767.614
+          ]
+        },
+        "warm_learn": {
+          "samples": 3,
+          "median_ms": 238.585,
+          "p95_ms": 258.354,
+          "peak_kib": 110272,
+          "times_ms": [
+            219.225,
+            238.585,
+            258.354
+          ]
+        },
+        "warm_find": {
+          "samples": 3,
+          "median_ms": 58.183,
+          "p95_ms": 58.321,
+          "peak_kib": 39876,
+          "times_ms": [
+            57.958,
+            58.183,
+            58.321
+          ]
+        }
+      },
+      {
+        "repo": "pallets/flask",
+        "sha": "2c1b30d0503cfb064f1cb252e6614a06915a362a",
+        "path": "src/flask/helpers.py",
+        "symbol": "get_flashed_messages",
+        "line": 352,
+        "status": "pass",
+        "snapshot": {
+          "regular_files": 234,
+          "skipped_entries": 0,
+          "bytes": 1756580
+        },
+        "indexed_files": 229,
+        "indexed_symbols": 1575,
+        "stable_counts": true,
+        "top20_ranks": [
+          1,
+          1,
+          1
+        ],
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 316.068,
+          "p95_ms": 316.068,
+          "peak_kib": 36504,
+          "times_ms": [
+            316.068
+          ]
+        },
+        "warm_learn": {
+          "samples": 3,
+          "median_ms": 46.72,
+          "p95_ms": 48.019,
+          "peak_kib": 33044,
+          "times_ms": [
+            46.153,
+            46.72,
+            48.019
+          ]
+        },
+        "warm_find": {
+          "samples": 3,
+          "median_ms": 11.438,
+          "p95_ms": 11.665,
+          "peak_kib": 15996,
+          "times_ms": [
+            11.204,
+            11.438,
+            11.665
+          ]
+        }
+      },
+      {
+        "repo": "expressjs/express",
+        "sha": "cd7d4397c398a3f3ecadeaf9ef6ac1377bd414c4",
+        "path": "examples/route-middleware/index.js",
+        "symbol": "andRestrictToSelf",
+        "line": 36,
+        "status": "pass",
+        "snapshot": {
+          "regular_files": 225,
+          "skipped_entries": 0,
+          "bytes": 743122
+        },
+        "indexed_files": 225,
+        "indexed_symbols": 231,
+        "stable_counts": true,
+        "top20_ranks": [
+          1,
+          1,
+          1
+        ],
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 374.176,
+          "p95_ms": 374.176,
+          "peak_kib": 44492,
+          "times_ms": [
+            374.176
+          ]
+        },
+        "warm_learn": {
+          "samples": 3,
+          "median_ms": 54.325,
+          "p95_ms": 55.352,
+          "peak_kib": 38780,
+          "times_ms": [
+            54.254,
+            54.325,
+            55.352
+          ]
+        },
+        "warm_find": {
+          "samples": 3,
+          "median_ms": 13.024,
+          "p95_ms": 13.301,
+          "peak_kib": 16032,
+          "times_ms": [
+            12.985,
+            13.024,
+            13.301
+          ]
+        }
+      },
+      {
+        "repo": "fastapi/fastapi",
+        "sha": "628c34e0cae200564d191c95d7edea78c88c4b5e",
+        "path": "docs_src/dependencies/tutorial001.py",
+        "symbol": "read_items",
+        "line": 15,
+        "status": "miss",
+        "snapshot": {
+          "regular_files": 2466,
+          "skipped_entries": 0,
+          "bytes": 23779717
+        },
+        "indexed_files": 2297,
+        "indexed_symbols": 4350,
+        "stable_counts": true,
+        "top20_ranks": [
+          null,
+          null,
+          null
+        ],
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 1305.706,
+          "p95_ms": 1305.706,
+          "peak_kib": 101832,
+          "times_ms": [
+            1305.706
+          ]
+        },
+        "warm_learn": {
+          "samples": 3,
+          "median_ms": 209.619,
+          "p95_ms": 234.503,
+          "peak_kib": 94648,
+          "times_ms": [
+            200.919,
+            209.619,
+            234.503
+          ]
+        },
+        "warm_find": {
+          "samples": 3,
+          "median_ms": 65.773,
+          "p95_ms": 66.052,
+          "peak_kib": 20244,
+          "times_ms": [
+            65.368,
+            65.773,
+            66.052
+          ]
+        }
+      },
+      {
+        "repo": "BurntSushi/ripgrep",
+        "sha": "4649aa9700619f94cf9c66876e9549d83420e16c",
+        "path": "crates/core/main.rs",
+        "symbol": "main",
+        "line": 43,
+        "status": "pass",
+        "snapshot": {
+          "regular_files": 212,
+          "skipped_entries": 1,
+          "bytes": 3025946
+        },
+        "indexed_files": 204,
+        "indexed_symbols": 3632,
+        "stable_counts": true,
+        "top20_ranks": [
+          1,
+          1,
+          1
+        ],
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 892.691,
+          "p95_ms": 892.691,
+          "peak_kib": 64776,
+          "times_ms": [
+            892.691
+          ]
+        },
+        "warm_learn": {
+          "samples": 3,
+          "median_ms": 73.084,
+          "p95_ms": 94.148,
+          "peak_kib": 47576,
+          "times_ms": [
+            71.506,
+            73.084,
+            94.148
+          ]
+        },
+        "warm_find": {
+          "samples": 3,
+          "median_ms": 21.097,
+          "p95_ms": 21.583,
+          "peak_kib": 16324,
+          "times_ms": [
+            20.53,
+            21.097,
+            21.583
+          ]
+        }
+      },
+      {
+        "repo": "django/django",
+        "sha": "373cb3037fe4e67adbac9ac43340391e859aa957",
+        "path": "django/core/handlers/base.py",
+        "symbol": "get_response",
+        "line": 136,
+        "status": "pass",
+        "snapshot": {
+          "regular_files": 6811,
+          "skipped_entries": 4,
+          "bytes": 43940190
+        },
+        "indexed_files": 5438,
+        "indexed_symbols": 40344,
+        "stable_counts": true,
+        "top20_ranks": [
+          2,
+          2,
+          2
+        ],
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 34893.206,
+          "p95_ms": 34893.206,
+          "peak_kib": 9647800,
+          "times_ms": [
+            34893.206
+          ]
+        },
+        "warm_learn": {
+          "samples": 3,
+          "median_ms": 23566.059,
+          "p95_ms": 26964.494,
+          "peak_kib": 9157684,
+          "times_ms": [
+            20100.122,
+            23566.059,
+            26964.494
+          ]
+        },
+        "warm_find": {
+          "samples": 3,
+          "median_ms": 354.054,
+          "p95_ms": 360.36,
+          "peak_kib": 150804,
+          "times_ms": [
+            349.642,
+            354.054,
+            360.36
+          ]
+        }
+      },
+      {
+        "repo": "react/react",
+        "sha": "f1338f8080abd1386454a10bbf93d67bfe37ce85",
+        "path": "packages/react/src/ReactHooks.js",
+        "symbol": "useState",
+        "line": 80,
+        "status": "miss",
+        "snapshot": {
+          "regular_files": 2448,
+          "skipped_entries": 0,
+          "bytes": 22758601
+        },
+        "indexed_files": 2389,
+        "indexed_symbols": 14255,
+        "stable_counts": true,
+        "top20_ranks": [
+          null,
+          null,
+          null
+        ],
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 11018.41,
+          "p95_ms": 11018.41,
+          "peak_kib": 708056,
+          "times_ms": [
+            11018.41
+          ]
+        },
+        "warm_learn": {
+          "samples": 3,
+          "median_ms": 1504.682,
+          "p95_ms": 1590.05,
+          "peak_kib": 651328,
+          "times_ms": [
+            1484.009,
+            1504.682,
+            1590.05
+          ]
+        },
+        "warm_find": {
+          "samples": 3,
+          "median_ms": 202.451,
+          "p95_ms": 237.332,
+          "peak_kib": 173472,
+          "times_ms": [
+            198.624,
+            202.451,
+            237.332
+          ]
+        }
+      },
+      {
+        "repo": "excalidraw/excalidraw",
+        "sha": "0dbd2a39319d41fda37b2945dea0dcbd58d6a564",
+        "path": "src/components/App.tsx",
+        "symbol": "handleCanvasPointerDown",
+        "line": 4593,
+        "status": "pass",
+        "snapshot": {
+          "regular_files": 685,
+          "skipped_entries": 0,
+          "bytes": 8841985
+        },
+        "indexed_files": 641,
+        "indexed_symbols": 2066,
+        "stable_counts": true,
+        "top20_ranks": [
+          1,
+          1,
+          1
+        ],
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 2464.923,
+          "p95_ms": 2464.923,
+          "peak_kib": 131988,
+          "times_ms": [
+            2464.923
+          ]
+        },
+        "warm_learn": {
+          "samples": 3,
+          "median_ms": 241.938,
+          "p95_ms": 258.259,
+          "peak_kib": 120324,
+          "times_ms": [
+            239.516,
+            241.938,
+            258.259
+          ]
+        },
+        "warm_find": {
+          "samples": 3,
+          "median_ms": 32.877,
+          "p95_ms": 33.134,
+          "peak_kib": 19820,
+          "times_ms": [
+            32.559,
+            32.877,
+            33.134
+          ]
+        }
+      },
+      {
+        "repo": "prometheus/prometheus",
+        "sha": "4c35b9250afefede41c5f5acd76191f90f625898",
+        "path": "web/web.go",
+        "symbol": "Run",
+        "line": 585,
+        "status": "miss",
+        "snapshot": {
+          "regular_files": 1250,
+          "skipped_entries": 0,
+          "bytes": 27100295
+        },
+        "indexed_files": 1225,
+        "indexed_symbols": 8811,
+        "stable_counts": true,
+        "top20_ranks": [
+          null,
+          null,
+          null
+        ],
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 21841,
+          "p95_ms": 21841,
+          "peak_kib": 10315992,
+          "times_ms": [
+            21841
+          ]
+        },
+        "warm_learn": {
+          "samples": 3,
+          "median_ms": 23574.197,
+          "p95_ms": 26028.244,
+          "peak_kib": 9905200,
+          "times_ms": [
+            19660.806,
+            23574.197,
+            26028.244
+          ]
+        },
+        "warm_find": {
+          "samples": 3,
+          "median_ms": 100.611,
+          "p95_ms": 101.75,
+          "peak_kib": 61052,
+          "times_ms": [
+            100.221,
+            100.611,
+            101.75
+          ]
+        }
+      }
+    ],
+    "commit": "0b44fe4f23a00fd07d8c1aada844c2e297a9e034",
+    "run": "https://github.com/hassanraza-ai/repowalk/actions/runs/52903800257",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "job": 163784638574
+  },
+  {
+    "schema": 1,
+    "system": "Linux",
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "repeat": 3,
+    "cli": "repowalk 2.1.0-preview.6",
+    "projects": [
+      {
+        "repo": "vercel/next.js",
+        "sha": "774563f2b994ae9686b8ec68b506a6ef3d7c9756",
+        "path": "examples/api-routes/pages/api/people/index.ts",
+        "symbol": "handler",
+        "line": 5,
+        "status": "error",
+        "reason": "learn failed or timed out"
+      }
+    ],
+    "commit": "0b44fe4f23a00fd07d8c1aada844c2e297a9e034",
+    "run": "https://github.com/hassanraza-ai/repowalk/actions/runs/52903800257",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "job": 163784638177,
+    "virtual_memory_limit_kib": 10485760
+  }
+]

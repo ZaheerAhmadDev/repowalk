@@ -1,0 +1,25 @@
+{
+  "id": "UV-REVIEW-HITS",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:05:47Z",
+  "updated": "2026-12-30T15:09:42Z",
+  "title": "Associate changed lines with recorded LCOV hits",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Phase 2. Compare only added lines on the selected commit with imported coverage labeled with that exact revision. Distinguish zero from absent records, exclude working and staged trees, and show named tests when supplied.",
+  "artifacts": [
+    "docs/understand-verify/REVIEW.md",
+    "crates/core/src/changes.rs",
+    "crates/gui/src/atlas/review.rs",
+    "crates/gui/src/atlas/runtime.rs",
+    "crates/core/src/changes/hits.rs",
+    "docs/understand-verify/HANDOFF.md"
+  ],
+  "verification": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked --verbose",
+    "cargo test --workspace --locked --verbose"
+  ]
+}

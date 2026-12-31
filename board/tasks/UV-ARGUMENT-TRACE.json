@@ -1,0 +1,26 @@
+{
+  "id": "UV-ARGUMENT-TRACE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:17:23Z",
+  "updated": "2026-12-30T15:21:59Z",
+  "title": "Trace an argument through a direct call into its parameter uses",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Phase 4. Follow one direct positional identifier to a unique callee and slice its parameter uses. Keep source version and return navigation intact and reject ambiguous mappings.",
+  "artifacts": [
+    "docs/understand-verify/SLICES.md",
+    "crates/core/src/reader/calls.rs",
+    "crates/gui/src/text/reader/slice.rs",
+    "crates/gui/src/text/reader/mod.rs",
+    "crates/gui/src/text/reader/details.rs",
+    "crates/gui/src/shell_probe.rs"
+  ],
+  "verification": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked",
+    "cargo test --workspace --locked",
+    "GitHub Actions 52779404433 at 7eea031, 598 passed and 5 ignored"
+  ]
+}

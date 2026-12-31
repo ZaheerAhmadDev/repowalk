@@ -1,0 +1,20 @@
+{
+  "id": "UV-LEDGER",
+  "phase": "requirements",
+  "skill": "sdlc-requirements",
+  "created": "2026-12-30T15:39:02Z",
+  "updated": "2026-12-30T15:41:04Z",
+  "title": "a requirement-by-requirement roadmap handoff",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Map each section 19 requirement to available evidence, next checks or missing capabilities, and external gates. Preserve the original proposal and umbrella assignment.",
+  "artifacts": [
+    "docs/understand-verify/STATUS.md",
+    "docs/understand-verify/HANDOFF.md"
+  ],
+  "verification": [
+    "git diff --exit-code d458a70 -- docs/understand-verify/PLAN.md",
+    "Compared headings and requirement sequence with section 19 at d458a70. Six phase headings, 47 unique entries in order, 15 local links resolved.",
+    "Validated UV task IDs, evidence and local artifact paths for completed checkpoints."
+  ]
+}

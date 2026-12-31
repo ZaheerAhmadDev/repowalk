@@ -1,0 +1,30 @@
+{
+  "id": "UV-LOCAL-SLICES",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T14:47:32Z",
+  "updated": "2026-12-30T14:51:58Z",
+  "title": "Trace local assignments in both directions",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Phase 4. Build a bounded, source-linked slice from a selected binding in Code. Preserve guard context, shadowing and uncertainty.",
+  "artifacts": [
+    "docs/understand-verify/SLICES.md",
+    "crates/core/src/reader/mod.rs",
+    "crates/core/src/reader/facts.rs",
+    "crates/core/src/reader/transfers.rs",
+    "crates/core/src/reader/slice.rs",
+    "crates/gui/src/text/reader/mod.rs",
+    "crates/gui/src/text/reader/details.rs",
+    "crates/gui/src/text/reader/source.rs",
+    "crates/gui/src/text/reader/slice.rs",
+    "docs/understand-verify/HANDOFF.md",
+    "skills/repowalk/local-slices/SKILL.md"
+  ],
+  "verification": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked --verbose",
+    "cargo test --workspace --locked --verbose"
+  ]
+}

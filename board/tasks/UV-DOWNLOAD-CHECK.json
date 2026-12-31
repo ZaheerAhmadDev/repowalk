@@ -1,0 +1,20 @@
+{
+  "id": "UV-DOWNLOAD-CHECK",
+  "phase": "release",
+  "skill": "sdlc-release",
+  "created": "2026-12-30T15:28:27Z",
+  "updated": "2026-12-30T15:29:34Z",
+  "title": "independent Preview 5 draft download checks",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Phase 0. Verify bytes of the three uploaded archives against their attached SHA-256 files and published API digest records. Inspect package contents without executing or distributing a build.",
+  "artifacts": [
+    "docs/understand-verify/PREVIEW5.md"
+  ],
+  "verification": [
+    "GitHub release assets API for draft 503994944, six byte lengths and digests matched",
+    "sha256sum --check ./*.sha256 passed for all three archives",
+    "gzip -t ./*.tar.gz passed for both tarballs, ZipFile.testzip() returned None",
+    "Inspected archive listings without executing their contents"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "UV-SQL-COMPOSITE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-31T05:32:44Z",
+  "updated": "2026-12-31T05:38:23Z",
+  "title": "Preserve composite SQL relationships in the shared schema parser",
+  "status": "done",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Ordered SQL foreign keys in the core parser and SQL-specific evidence_schema.rs view. The existing GUI compares one target string and needs tuple-aware navigation. Shared docs and ranking remain separate.",
+  "artifacts": [
+    "crates/core/src/schema.rs",
+    "crates/gui/src/atlas/evidence_schema.rs",
+    "docs/understand-verify/FEATURES.md"
+  ],
+  "verification": [
+    "1841d4d / https://github.com/hassanraza-ai/repowalk/actions/runs/52909658793 passed formatting, strict Clippy, workspace build, 662 tests, 5 ignored.",
+    "Three parser and two desktop schema tests passed, including incomplete targets, ordered columns, Back and source navigation. No migration replay or deployed state claims."
+  ]
+}

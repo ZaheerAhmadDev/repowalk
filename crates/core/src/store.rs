@@ -27,7 +27,8 @@ use std::path::{Path, PathBuf};
 /// Version 3 also retires indexes with ambiguous same-module ties marked exact.
 /// Version 2 retires indexes that treated module declarations as callable.
 // Version 4 adds Rust field receiver evidence to call names.
-const CACHE_HEADER_VERSION: u32 = 4;
+/// Version 5 retires generic declarations indexed under type parameters.
+const CACHE_HEADER_VERSION: u32 = 5;
 
 /// `<root>/.repowalk/index.json`
 pub fn cache_path(root: &Path) -> PathBuf {

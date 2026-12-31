@@ -1,0 +1,20 @@
+{
+  "id": "UV-NATIVE-DESTINATIONS",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T07:26:32Z",
+  "updated": "2026-12-31T07:35:01Z",
+  "title": "Verify six keyboard destinations through native AT-SPI selection",
+  "status": "done",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Extend the isolated Linux palette check to inspect focus, accessible names and selection after Ctrl+K commands at the minimum window size. Leave participant speech assessment open. The native test revealed an unnamed field. Reserve only the palette text field in app.rs for an accessible name.",
+  "artifacts": [
+    "benchmarks/clipboard/check-accessibility.py",
+    "benchmarks/clipboard/native-palette.sh",
+    "crates/gui/src/app.rs"
+  ],
+  "verification": [
+    "52923465715 confirmed all six keyboard destinations but the focused entry name was empty at both sizes.",
+    "52923952327 at a6d3ab6 passed the name, focus, clipboard, single active destination, clean close and unsaved close checks. Workspace CI 52923952313 passed 671 tests with 5 ignored."
+  ]
+}

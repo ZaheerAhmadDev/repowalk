@@ -1,0 +1,24 @@
+{
+  "id": "UV-NOTEBOOK-CHECK",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T14:54:32Z",
+  "updated": "2026-12-30T15:00:05Z",
+  "title": "Check saved reading stops for drift",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Phase 5 Project Memory. Add an on-demand check against current working files. Distinguish saved intent, missing or uncheckable files and changed buffers. Keep results local and transient.",
+  "artifacts": [
+    "crates/gui/src/text/reader/trail.rs",
+    "docs/understand-verify/MEMORY.md",
+    "crates/gui/src/atlas/workspace.rs",
+    "crates/gui/src/text/reader/trail/check.rs",
+    "docs/understand-verify/HANDOFF.md"
+  ],
+  "verification": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked --verbose",
+    "cargo test --workspace --locked --verbose"
+  ]
+}

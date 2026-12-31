@@ -1,0 +1,1595 @@
+{
+  "commit": "afff7c96d3802bcd81fc213a7ce5b2d9a7495e5a",
+  "baseline": "d7599860293a36773314e4005c2afcc1223079b1",
+  "run": 52911384348,
+  "field": [
+    {
+      "schema": 1,
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpu_count": 4,
+      "repeat": 3,
+      "cli": "repowalk 2.1.0-preview.6",
+      "projects": [
+        {
+          "repo": "hassanraza-ai/repowalk",
+          "sha": "487ebd13cb11d68a7f53ea58dc403836a284a80b",
+          "path": "crates/gui/src/atlas/mod.rs",
+          "symbol": "go",
+          "line": 89,
+          "snapshot": {
+            "regular_files": 675,
+            "skipped_entries": 0,
+            "bytes": 77038979
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 2334.664,
+            "p95_ms": 2334.664,
+            "peak_kib": 74552,
+            "times_ms": [
+              2334.664
+            ]
+          },
+          "indexed_files": 536,
+          "indexed_symbols": 3088,
+          "cache_bytes": 27656013,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            2,
+            2,
+            2
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 141.908,
+            "p95_ms": 143.706,
+            "peak_kib": 71044,
+            "times_ms": [
+              141.037,
+              141.908,
+              143.706
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 59.948,
+            "p95_ms": 60.993,
+            "peak_kib": 39440,
+            "times_ms": [
+              59.645,
+              59.948,
+              60.993
+            ]
+          }
+        },
+        {
+          "repo": "pallets/flask",
+          "sha": "2c1b30d0503cfb064f1cb252e6614a06915a362a",
+          "path": "src/flask/helpers.py",
+          "symbol": "get_flashed_messages",
+          "line": 352,
+          "snapshot": {
+            "regular_files": 234,
+            "skipped_entries": 0,
+            "bytes": 1756580
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 406.654,
+            "p95_ms": 406.654,
+            "peak_kib": 24808,
+            "times_ms": [
+              406.654
+            ]
+          },
+          "indexed_files": 229,
+          "indexed_symbols": 1575,
+          "cache_bytes": 6781631,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 35.155,
+            "p95_ms": 35.672,
+            "peak_kib": 21564,
+            "times_ms": [
+              34.989,
+              35.155,
+              35.672
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 10.696,
+            "p95_ms": 10.975,
+            "peak_kib": 16056,
+            "times_ms": [
+              10.675,
+              10.696,
+              10.975
+            ]
+          }
+        },
+        {
+          "repo": "expressjs/express",
+          "sha": "cd7d4397c398a3f3ecadeaf9ef6ac1377bd414c4",
+          "path": "examples/route-middleware/index.js",
+          "symbol": "andRestrictToSelf",
+          "line": 36,
+          "snapshot": {
+            "regular_files": 225,
+            "skipped_entries": 0,
+            "bytes": 743122
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 340.553,
+            "p95_ms": 340.553,
+            "peak_kib": 29840,
+            "times_ms": [
+              340.553
+            ]
+          },
+          "indexed_files": 225,
+          "indexed_symbols": 231,
+          "cache_bytes": 8245238,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 38.51,
+            "p95_ms": 38.962,
+            "peak_kib": 25508,
+            "times_ms": [
+              38.501,
+              38.51,
+              38.962
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 11.611,
+            "p95_ms": 11.922,
+            "peak_kib": 16056,
+            "times_ms": [
+              11.534,
+              11.611,
+              11.922
+            ]
+          }
+        },
+        {
+          "repo": "fastapi/fastapi",
+          "sha": "628c34e0cae200564d191c95d7edea78c88c4b5e",
+          "path": "docs_src/dependencies/tutorial001.py",
+          "symbol": "read_items",
+          "line": 15,
+          "snapshot": {
+            "regular_files": 2466,
+            "skipped_entries": 0,
+            "bytes": 23779717
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 1676.873,
+            "p95_ms": 1676.873,
+            "peak_kib": 60876,
+            "times_ms": [
+              1676.873
+            ]
+          },
+          "indexed_files": 2297,
+          "indexed_symbols": 4350,
+          "cache_bytes": 22903488,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            8,
+            8,
+            8
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 150.446,
+            "p95_ms": 150.549,
+            "peak_kib": 55064,
+            "times_ms": [
+              147.486,
+              150.446,
+              150.549
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 59.6,
+            "p95_ms": 59.859,
+            "peak_kib": 20084,
+            "times_ms": [
+              59.47,
+              59.6,
+              59.859
+            ]
+          }
+        },
+        {
+          "repo": "BurntSushi/ripgrep",
+          "sha": "4649aa9700619f94cf9c66876e9549d83420e16c",
+          "path": "crates/core/main.rs",
+          "symbol": "main",
+          "line": 43,
+          "snapshot": {
+            "regular_files": 212,
+            "skipped_entries": 1,
+            "bytes": 3025946
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 1327.449,
+            "p95_ms": 1327.449,
+            "peak_kib": 46264,
+            "times_ms": [
+              1327.449
+            ]
+          },
+          "indexed_files": 204,
+          "indexed_symbols": 3632,
+          "cache_bytes": 11991437,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 55.848,
+            "p95_ms": 55.974,
+            "peak_kib": 31980,
+            "times_ms": [
+              53.887,
+              55.848,
+              55.974
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 20.692,
+            "p95_ms": 20.953,
+            "peak_kib": 16284,
+            "times_ms": [
+              20.425,
+              20.692,
+              20.953
+            ]
+          }
+        },
+        {
+          "repo": "django/django",
+          "sha": "373cb3037fe4e67adbac9ac43340391e859aa957",
+          "path": "django/core/handlers/base.py",
+          "symbol": "get_response",
+          "line": 136,
+          "snapshot": {
+            "regular_files": 6811,
+            "skipped_entries": 4,
+            "bytes": 43940190
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 21209.631,
+            "p95_ms": 21209.631,
+            "peak_kib": 480160,
+            "times_ms": [
+              21209.631
+            ]
+          },
+          "indexed_files": 5438,
+          "indexed_symbols": 40344,
+          "cache_bytes": 276233478,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            2,
+            2,
+            2
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 1178.162,
+            "p95_ms": 1180.919,
+            "peak_kib": 582140,
+            "times_ms": [
+              1177.953,
+              1178.162,
+              1180.919
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 332.024,
+            "p95_ms": 334.905,
+            "peak_kib": 150636,
+            "times_ms": [
+              331.064,
+              332.024,
+              334.905
+            ]
+          }
+        },
+        {
+          "repo": "react/react",
+          "sha": "f1338f8080abd1386454a10bbf93d67bfe37ce85",
+          "path": "packages/react/src/ReactHooks.js",
+          "symbol": "useState",
+          "line": 80,
+          "snapshot": {
+            "regular_files": 2448,
+            "skipped_entries": 0,
+            "bytes": 22758601
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 8407.132,
+            "p95_ms": 8407.132,
+            "peak_kib": 322024,
+            "times_ms": [
+              8407.132
+            ]
+          },
+          "indexed_files": 2389,
+          "indexed_symbols": 16288,
+          "cache_bytes": 193162465,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            4,
+            4,
+            4
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 659.248,
+            "p95_ms": 660.58,
+            "peak_kib": 395316,
+            "times_ms": [
+              650.885,
+              659.248,
+              660.58
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 150.816,
+            "p95_ms": 153.878,
+            "peak_kib": 107464,
+            "times_ms": [
+              150.765,
+              150.816,
+              153.878
+            ]
+          }
+        },
+        {
+          "repo": "excalidraw/excalidraw",
+          "sha": "0dbd2a39319d41fda37b2945dea0dcbd58d6a564",
+          "path": "src/components/App.tsx",
+          "symbol": "handleCanvasPointerDown",
+          "line": 4593,
+          "snapshot": {
+            "regular_files": 685,
+            "skipped_entries": 0,
+            "bytes": 8841985
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 1315.016,
+            "p95_ms": 1315.016,
+            "peak_kib": 75720,
+            "times_ms": [
+              1315.016
+            ]
+          },
+          "indexed_files": 641,
+          "indexed_symbols": 2066,
+          "cache_bytes": 29261941,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 126.773,
+            "p95_ms": 130.532,
+            "peak_kib": 71152,
+            "times_ms": [
+              126.376,
+              126.773,
+              130.532
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 30.501,
+            "p95_ms": 31.323,
+            "peak_kib": 19668,
+            "times_ms": [
+              30.316,
+              30.501,
+              31.323
+            ]
+          }
+        },
+        {
+          "repo": "prometheus/prometheus",
+          "sha": "4c35b9250afefede41c5f5acd76191f90f625898",
+          "path": "web/web.go",
+          "symbol": "Run",
+          "line": 585,
+          "snapshot": {
+            "regular_files": 1250,
+            "skipped_entries": 0,
+            "bytes": 27100295
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 5657.926,
+            "p95_ms": 5657.926,
+            "peak_kib": 199112,
+            "times_ms": [
+              5657.926
+            ]
+          },
+          "indexed_files": 1225,
+          "indexed_symbols": 8811,
+          "cache_bytes": 79810680,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            16,
+            16,
+            16
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 301.39,
+            "p95_ms": 303.118,
+            "peak_kib": 169072,
+            "times_ms": [
+              299.334,
+              301.39,
+              303.118
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 103.101,
+            "p95_ms": 104.179,
+            "peak_kib": 60948,
+            "times_ms": [
+              101.907,
+              103.101,
+              104.179
+            ]
+          }
+        }
+      ],
+      "commit": "afff7c96d3802bcd81fc213a7ce5b2d9a7495e5a",
+      "run": "https://github.com/hassanraza-ai/repowalk/actions/runs/52911384348",
+      "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "job": 163809417694
+    },
+    {
+      "schema": 1,
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpu_count": 4,
+      "repeat": 3,
+      "cli": "repowalk 2.1.0-preview.6",
+      "projects": [
+        {
+          "repo": "vercel/next.js",
+          "sha": "774563f2b994ae9686b8ec68b506a6ef3d7c9756",
+          "path": "examples/api-routes/pages/api/people/index.ts",
+          "symbol": "handler",
+          "line": 5,
+          "snapshot": {
+            "regular_files": 16113,
+            "skipped_entries": 4,
+            "bytes": 116762750
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 72824.286,
+            "p95_ms": 72824.286,
+            "peak_kib": 2636100,
+            "times_ms": [
+              72824.286
+            ]
+          },
+          "indexed_files": 15114,
+          "indexed_symbols": 57938,
+          "cache_bytes": 1714271123,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            7,
+            7,
+            7
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 7420.287,
+            "p95_ms": 7446.256,
+            "peak_kib": 1992092,
+            "times_ms": [
+              7416.585,
+              7420.287,
+              7446.256
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 972.186,
+            "p95_ms": 977.653,
+            "peak_kib": 546668,
+            "times_ms": [
+              970.817,
+              972.186,
+              977.653
+            ]
+          }
+        }
+      ],
+      "commit": "afff7c96d3802bcd81fc213a7ce5b2d9a7495e5a",
+      "run": "https://github.com/hassanraza-ai/repowalk/actions/runs/52911384348",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "job": 163809418100,
+      "virtual_memory_limit_kib": 10485760
+    }
+  ],
+  "scale": {
+    "job": 163809418019,
+    "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "sizes": [
+      {
+        "lines": 10000,
+        "indexed_files": 10,
+        "indexed_symbols": 1000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 213.665,
+          "p95_ms": 213.665,
+          "peak_kib": 20124,
+          "times_ms": [
+            213.665
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 4.681,
+          "p95_ms": 4.763,
+          "peak_kib": 16196,
+          "times_ms": [
+            4.663,
+            4.677,
+            4.681,
+            4.693,
+            4.763
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 18.991,
+          "p95_ms": 20.075,
+          "peak_kib": 16180,
+          "times_ms": [
+            18.721,
+            18.779,
+            18.991,
+            19.541,
+            20.075
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0002.py",
+            "symbol": "normalize_0002_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0004.py",
+            "symbol": "normalize_0004_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0006.py",
+            "symbol": "normalize_0006_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0009.py",
+            "symbol": "normalize_0009_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      },
+      {
+        "lines": 100000,
+        "indexed_files": 100,
+        "indexed_symbols": 10000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 2040.273,
+          "p95_ms": 2040.273,
+          "peak_kib": 70480,
+          "times_ms": [
+            2040.273
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 27.519,
+          "p95_ms": 28.356,
+          "peak_kib": 19052,
+          "times_ms": [
+            27.184,
+            27.332,
+            27.519,
+            28.282,
+            28.356
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 169.21,
+          "p95_ms": 176.887,
+          "peak_kib": 88296,
+          "times_ms": [
+            167.418,
+            168.954,
+            169.21,
+            170.552,
+            176.887
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0024.py",
+            "symbol": "normalize_0024_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0049.py",
+            "symbol": "normalize_0049_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0074.py",
+            "symbol": "normalize_0074_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0099.py",
+            "symbol": "normalize_0099_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      },
+      {
+        "lines": 1000000,
+        "indexed_files": 1000,
+        "indexed_symbols": 100000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 20271.168,
+          "p95_ms": 20271.168,
+          "peak_kib": 586832,
+          "times_ms": [
+            20271.168
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 249.48,
+          "p95_ms": 258.693,
+          "peak_kib": 128308,
+          "times_ms": [
+            248.07,
+            248.637,
+            249.48,
+            249.617,
+            258.693
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 2026.079,
+          "p95_ms": 2072.776,
+          "peak_kib": 503728,
+          "times_ms": [
+            2017.562,
+            2017.863,
+            2026.079,
+            2030.7,
+            2072.776
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0249.py",
+            "symbol": "normalize_0249_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0499.py",
+            "symbol": "normalize_0499_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0749.py",
+            "symbol": "normalize_0749_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0999.py",
+            "symbol": "normalize_0999_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      },
+      {
+        "lines": 5000000,
+        "indexed_files": 5000,
+        "indexed_symbols": 500000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 102054.455,
+          "p95_ms": 102054.455,
+          "peak_kib": 2879704,
+          "times_ms": [
+            102054.455
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 1245.271,
+          "p95_ms": 1366.371,
+          "peak_kib": 613856,
+          "times_ms": [
+            1237.405,
+            1238.105,
+            1245.271,
+            1248.187,
+            1366.371
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 10199.749,
+          "p95_ms": 10364.143,
+          "peak_kib": 2488016,
+          "times_ms": [
+            10129.719,
+            10152.656,
+            10199.749,
+            10259.648,
+            10364.143
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_1249.py",
+            "symbol": "normalize_1249_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_2499.py",
+            "symbol": "normalize_2499_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_3749.py",
+            "symbol": "normalize_3749_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_4999.py",
+            "symbol": "normalize_4999_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      }
+    ],
+    "search": [
+      {
+        "files": 5000,
+        "hits": [
+          {
+            "line": 1,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:1"
+          },
+          {
+            "line": 101,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:101"
+          },
+          {
+            "line": 11,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:11"
+          },
+          {
+            "line": 111,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:111"
+          },
+          {
+            "line": 121,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:121"
+          },
+          {
+            "line": 131,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:131"
+          },
+          {
+            "line": 141,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:141"
+          },
+          {
+            "line": 151,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:151"
+          },
+          {
+            "line": 161,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:161"
+          },
+          {
+            "line": 171,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:171"
+          },
+          {
+            "line": 181,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:181"
+          },
+          {
+            "line": 191,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:191"
+          },
+          {
+            "line": 201,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:201"
+          },
+          {
+            "line": 21,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:21"
+          },
+          {
+            "line": 211,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:211"
+          },
+          {
+            "line": 221,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:221"
+          },
+          {
+            "line": 231,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:231"
+          },
+          {
+            "line": 241,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:241"
+          },
+          {
+            "line": 251,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:251"
+          },
+          {
+            "line": 261,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:261"
+          }
+        ],
+        "median_us": 39353,
+        "p95_us": 39690,
+        "query": "n",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          39250,
+          39268,
+          39268,
+          39280,
+          39285,
+          39290,
+          39291,
+          39302,
+          39303,
+          39311,
+          39353,
+          39369,
+          39406,
+          39414,
+          39447,
+          39518,
+          39615,
+          39643,
+          39647,
+          39690,
+          39693
+        ]
+      },
+      {
+        "files": 5000,
+        "hits": [
+          {
+            "line": 1,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 17.25,
+            "target": "src/group_000/unit_0000.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_001/unit_0050.rs",
+            "score": 17.25,
+            "target": "src/group_001/unit_0050.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_002/unit_0100.rs",
+            "score": 17.25,
+            "target": "src/group_002/unit_0100.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_003/unit_0150.rs",
+            "score": 17.25,
+            "target": "src/group_003/unit_0150.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_004/unit_0200.rs",
+            "score": 17.25,
+            "target": "src/group_004/unit_0200.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_005/unit_0250.rs",
+            "score": 17.25,
+            "target": "src/group_005/unit_0250.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_006/unit_0300.rs",
+            "score": 17.25,
+            "target": "src/group_006/unit_0300.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_007/unit_0350.rs",
+            "score": 17.25,
+            "target": "src/group_007/unit_0350.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_008/unit_0400.rs",
+            "score": 17.25,
+            "target": "src/group_008/unit_0400.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_009/unit_0450.rs",
+            "score": 17.25,
+            "target": "src/group_009/unit_0450.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_010/unit_0500.rs",
+            "score": 17.25,
+            "target": "src/group_010/unit_0500.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_011/unit_0550.rs",
+            "score": 17.25,
+            "target": "src/group_011/unit_0550.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_012/unit_0600.rs",
+            "score": 17.25,
+            "target": "src/group_012/unit_0600.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_013/unit_0650.rs",
+            "score": 17.25,
+            "target": "src/group_013/unit_0650.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_014/unit_0700.rs",
+            "score": 17.25,
+            "target": "src/group_014/unit_0700.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_015/unit_0750.rs",
+            "score": 17.25,
+            "target": "src/group_015/unit_0750.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_016/unit_0800.rs",
+            "score": 17.25,
+            "target": "src/group_016/unit_0800.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_017/unit_0850.rs",
+            "score": 17.25,
+            "target": "src/group_017/unit_0850.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_018/unit_0900.rs",
+            "score": 17.25,
+            "target": "src/group_018/unit_0900.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_019/unit_0950.rs",
+            "score": 17.25,
+            "target": "src/group_019/unit_0950.rs:1"
+          }
+        ],
+        "median_us": 49045,
+        "p95_us": 50007,
+        "query": "normalize",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          48815,
+          48828,
+          48858,
+          48868,
+          48886,
+          48894,
+          48916,
+          48984,
+          48993,
+          49005,
+          49045,
+          49064,
+          49108,
+          49111,
+          49141,
+          49280,
+          49392,
+          49549,
+          49748,
+          50007,
+          50960
+        ]
+      },
+      {
+        "files": 5000,
+        "hits": [
+          {
+            "line": 991,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 27.25,
+            "target": "src/group_099/unit_4999.rs:991"
+          }
+        ],
+        "median_us": 36210,
+        "p95_us": 36387,
+        "query": "normalize_4999_99",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          36025,
+          36072,
+          36105,
+          36131,
+          36133,
+          36144,
+          36172,
+          36178,
+          36191,
+          36203,
+          36210,
+          36220,
+          36257,
+          36266,
+          36268,
+          36276,
+          36276,
+          36317,
+          36348,
+          36387,
+          36486
+        ]
+      },
+      {
+        "files": 5000,
+        "hits": [
+          {
+            "line": 1,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 17,
+            "target": "src/group_099/unit_4999.rs:1"
+          },
+          {
+            "line": 101,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:101"
+          },
+          {
+            "line": 11,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:11"
+          },
+          {
+            "line": 111,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:111"
+          },
+          {
+            "line": 121,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:121"
+          },
+          {
+            "line": 131,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:131"
+          },
+          {
+            "line": 141,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:141"
+          },
+          {
+            "line": 151,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:151"
+          },
+          {
+            "line": 161,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:161"
+          },
+          {
+            "line": 171,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:171"
+          },
+          {
+            "line": 181,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:181"
+          },
+          {
+            "line": 191,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:191"
+          },
+          {
+            "line": 201,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:201"
+          },
+          {
+            "line": 21,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:21"
+          },
+          {
+            "line": 211,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:211"
+          },
+          {
+            "line": 221,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:221"
+          },
+          {
+            "line": 231,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:231"
+          },
+          {
+            "line": 241,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:241"
+          },
+          {
+            "line": 251,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:251"
+          },
+          {
+            "line": 261,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:261"
+          }
+        ],
+        "median_us": 9110,
+        "p95_us": 9317,
+        "query": "normalize",
+        "scope": "src/group_099/unit_4999.rs",
+        "symbols": 500000,
+        "times_us": [
+          8965,
+          8984,
+          9013,
+          9019,
+          9044,
+          9052,
+          9052,
+          9063,
+          9097,
+          9101,
+          9110,
+          9114,
+          9115,
+          9137,
+          9142,
+          9146,
+          9191,
+          9201,
+          9255,
+          9317,
+          9328
+        ]
+      },
+      {
+        "files": 5000,
+        "hits": [],
+        "median_us": 38808,
+        "p95_us": 38932,
+        "query": "absent",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          38584,
+          38593,
+          38652,
+          38667,
+          38693,
+          38720,
+          38738,
+          38761,
+          38770,
+          38806,
+          38808,
+          38815,
+          38821,
+          38883,
+          38887,
+          38897,
+          38906,
+          38906,
+          38907,
+          38932,
+          39509
+        ]
+      }
+    ],
+    "baseline_search": [
+      {
+        "files": 5000,
+        "median_us": 241445,
+        "p95_us": 243971,
+        "query": "n",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          238281,
+          239014,
+          239732,
+          240066,
+          240333,
+          240441,
+          240519,
+          240791,
+          241134,
+          241355,
+          241445,
+          241740,
+          242157,
+          242446,
+          242604,
+          242638,
+          242794,
+          243074,
+          243595,
+          243971,
+          249036
+        ]
+      },
+      {
+        "files": 5000,
+        "median_us": 308662,
+        "p95_us": 311102,
+        "query": "normalize",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          306865,
+          307168,
+          307187,
+          307311,
+          307327,
+          307452,
+          307484,
+          308223,
+          308572,
+          308638,
+          308662,
+          308867,
+          308875,
+          308972,
+          309072,
+          309194,
+          309208,
+          309555,
+          311054,
+          311102,
+          313023
+        ]
+      },
+      {
+        "files": 5000,
+        "median_us": 128233,
+        "p95_us": 129047,
+        "query": "normalize_4999_99",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          127878,
+          127908,
+          127915,
+          127992,
+          127992,
+          127994,
+          128060,
+          128137,
+          128157,
+          128205,
+          128233,
+          128245,
+          128294,
+          128352,
+          128360,
+          128425,
+          128488,
+          128526,
+          128840,
+          129047,
+          131531
+        ]
+      },
+      {
+        "files": 5000,
+        "median_us": 8954,
+        "p95_us": 9182,
+        "query": "normalize",
+        "scope": "src/group_099/unit_4999.rs",
+        "symbols": 500000,
+        "times_us": [
+          8862,
+          8866,
+          8893,
+          8922,
+          8923,
+          8925,
+          8927,
+          8932,
+          8950,
+          8954,
+          8954,
+          8958,
+          8975,
+          8997,
+          9043,
+          9051,
+          9066,
+          9100,
+          9131,
+          9182,
+          9321
+        ]
+      },
+      {
+        "files": 5000,
+        "median_us": 117145,
+        "p95_us": 118358,
+        "query": "absent",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          116533,
+          116744,
+          116747,
+          116809,
+          116872,
+          116932,
+          116948,
+          116976,
+          116979,
+          117001,
+          117145,
+          117173,
+          117186,
+          117210,
+          117256,
+          117408,
+          117747,
+          117757,
+          117822,
+          118358,
+          118913
+        ]
+      }
+    ],
+    "baseline_peak_kib": 281580,
+    "current_peak_kib": 155488
+  }
+}

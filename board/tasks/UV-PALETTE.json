@@ -1,0 +1,23 @@
+{
+  "id": "UV-PALETTE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:01:00Z",
+  "updated": "2026-12-30T15:05:11Z",
+  "title": "Unify palette and workspace navigation",
+  "status": "done",
+  "assignee": "Codex Cloud",
+  "description": "Phase 1. Make the six workspace destinations reachable through Ctrl+K and make search visible from non-Explore pages. Share the toolbar navigation state and cover keyboard use with headless tests.",
+  "artifacts": [
+    "crates/gui/src/app.rs",
+    "crates/gui/src/atlas/workspace.rs",
+    "crates/gui/src/shell_probe.rs",
+    "docs/understand-verify/HANDOFF.md"
+  ],
+  "verification": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo build --workspace --locked --verbose",
+    "cargo test --workspace --locked --verbose"
+  ]
+}

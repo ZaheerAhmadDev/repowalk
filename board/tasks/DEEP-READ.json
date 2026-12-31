@@ -1,5 +1,9 @@
 {
   "id": "DEEP-READ",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T12:32:50Z",
+  "updated": "2026-12-30T13:02:32Z",
   "title": "Deep Read — from repository to expression",
   "status": "done",
   "assignee": "Codex",

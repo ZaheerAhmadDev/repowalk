@@ -3,7 +3,15 @@ use super::{
     facts::{is_local, visit},
     *,
 };
+pub(super) const INPUT: &str = "Input to this value";
+pub(super) const OUTPUT: &str = "Contributes to";
+
 pub(super) fn links(root: Node, sites: &[Site]) -> Vec<Site> {
+    bounded_links(root, sites).0
+}
+
+pub(super) fn bounded_links(root: Node, sites: &[Site]) -> (Vec<Site>, bool) {
+    let mut partial = sites.len() > 64;
     let mut out = Vec::new();
     for s in sites.iter().take(64) {
         let Some(id) = root.named_descendant_for_byte_range(s.range.start, s.range.end) else {
@@ -24,7 +32,9 @@ pub(super) fn links(root: Node, sites: &[Site]) -> Vec<Site> {
                 break;
             }
             if lhs == id {
-                for input in visit(rhs, 256).into_iter().filter(|n| is_local(*n)) {
+                let inputs = visit(rhs, 256);
+                partial |= inputs.len() == 256;
+                for input in inputs.into_iter().filter(|n| is_local(*n)) {
                     if input
                         .parent()
                         .is_some_and(|p| field(p, "function") == Some(input))
@@ -33,7 +43,7 @@ pub(super) fn links(root: Node, sites: &[Site]) -> Vec<Site> {
                     }
                     out.push(Site {
                         range: input.byte_range(),
-                        label: "Input to this value",
+                        label: INPUT,
                     });
                 }
             } else if rhs.byte_range().contains(&id.start_byte())
@@ -41,7 +51,7 @@ pub(super) fn links(root: Node, sites: &[Site]) -> Vec<Site> {
             {
                 out.push(Site {
                     range: lhs.byte_range(),
-                    label: "Contributes to",
+                    label: OUTPUT,
                 });
             }
             break;
@@ -49,7 +59,7 @@ pub(super) fn links(root: Node, sites: &[Site]) -> Vec<Site> {
     }
     out.sort_by_key(|s| s.range.start);
     out.dedup_by_key(|s| s.range.start);
-    out
+    (out, partial)
 }
 #[cfg(test)]
 mod tests {

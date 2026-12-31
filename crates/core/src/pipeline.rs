@@ -103,7 +103,13 @@ fn build_index_report_from_files(
     let total = files.len();
     let unsupported = unsupported_languages(&files);
     let mut reused = BTreeMap::<String, ParsedFile>::new();
-    if let Some((index, unchanged)) = crate::store::reusable(root, &files) {
+    // A relative CLI invocation must still produce a root-bound snapshot.
+    // Ignore stale metadata from another location, even if file stamps match.
+    let absolute = std::path::absolute(root)?;
+    let recorded_root = absolute.to_string_lossy();
+    if let Some((index, unchanged)) =
+        crate::store::reusable(root, &files).filter(|(idx, _)| idx.repo_root == recorded_root)
+    {
         if unchanged.len() == total && index.files.len() == total {
             progress("parse", total, total);
             progress("resolve", total, total);
@@ -129,7 +135,7 @@ fn build_index_report_from_files(
         }
     }
 
-    let mut idx = Index::new(root.to_string_lossy());
+    let mut idx = Index::new(recorded_root);
     idx.files = files;
     progress("parse", 0, total);
     let changed: Vec<_> = idx
@@ -212,9 +218,7 @@ pub(crate) fn extract_symbols(
         Some(Lang::Rust) => crate::parse_rust::extract(source, path),
         Some(Lang::Python) => crate::parse_py::extract(source, path),
         Some(Lang::Go) => crate::parse_go::extract(source, path),
-        Some(lang @ (Lang::TypeScript | Lang::JavaScript)) => {
-            extract_ts_via_analyze(path, lang, source)
-        }
+        Some(Lang::TypeScript | Lang::JavaScript) => extract_ts_via_analyze(path, source),
         None => (Vec::new(), Vec::new(), Vec::new()),
     }
 }
@@ -241,23 +245,22 @@ fn unsupported_languages(files: &[FileEntry]) -> Vec<UnsupportedLanguage> {
 /// The analyzer runs with an empty symbol slice (exactly as the golden
 /// harness does), so unresolved callees keep their raw name and
 /// [`crate::resolve`] still matches them by name.
-fn extract_ts_via_analyze(
-    path: &str,
-    lang: Lang,
-    source: &str,
-) -> (Vec<Symbol>, Vec<CallSite>, Vec<Import>) {
+fn extract_ts_via_analyze(path: &str, source: &str) -> (Vec<Symbol>, Vec<CallSite>, Vec<Import>) {
     let mut analysis = Analysis::new();
-    crate::analyze::analyze(path, lang, source, &[], &mut analysis);
+    let names = crate::analyze::ts::analyze_with_names(path, source, &[], &mut analysis);
 
     let mut symbols: Vec<Symbol> = Vec::new();
     let mut seen: BTreeSet<String> = BTreeSet::new();
 
-    for cfg in &analysis.cfgs {
+    for (ordinal, cfg) in analysis.cfgs.iter().enumerate() {
         if !seen.insert(cfg.symbol.clone()) {
             continue;
         }
         let (start_line, end_line) = cfg_lines(cfg);
-        let name = function_name(source, start_line);
+        let name = names.get(&ordinal).map_or_else(
+            || function_name(source, start_line),
+            |name| (*name).to_owned(),
+        );
         symbols.push(Symbol {
             id: cfg.symbol.clone(),
             name: if name.is_empty() {
@@ -439,6 +442,48 @@ mod tests {
     }
 
     #[test]
+    fn generic_declarations_retain_their_name_and_original_line() {
+        let body = "export function selectItem<T>(\n    source: T,\n): T { return source; }";
+        for (file, lang, header) in [
+            ("items.ts", "typescript", ""),
+            ("items.js", "javascript", "/**\n * @flow strict\n */\n"),
+            ("other.js", "javascript", "// @flow\n"),
+        ] {
+            let text = format!("{header}{body}");
+            let (symbols, _, _) = extract_symbols(file, lang, &text);
+            let id = format!("{file}:{}", header.lines().count() + 1);
+            assert!(
+                symbols.iter().any(|s| s.id == id && s.name == "selectItem"),
+                "{file}: {symbols:?}"
+            );
+            assert!(!symbols
+                .iter()
+                .any(|s| s.kind == SymbolKind::Function && s.name == "T"));
+        }
+    }
+
+    #[test]
+    fn script_methods_preserve_generic_names_without_changing_arrow_bindings() {
+        let text = "class Table {\n  choose<Key>(value: Key) { return value; }\n}\nconst save = (arg: number) => arg;";
+        let (symbols, _, _) = extract_symbols("table.ts", "typescript", text);
+        for (line, name) in [(2, "choose"), (4, "save")] {
+            assert!(
+                symbols
+                    .iter()
+                    .any(|s| s.start_line == line && s.name == name),
+                "{symbols:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn generic_name_on_a_shared_line_does_not_replace_the_first_declaration() {
+        let src = "function first() {} function second<T>(arg: T) { return arg; }";
+        let (symbols, _, _) = extract_symbols("same.ts", "typescript", src);
+        assert_eq!(symbols[0].name, "first");
+    }
+
+    #[test]
     fn warm_index_survives_cache_removal_during_progress_callback() {
         let root = temp_root("cache-removed");
         write_sample(&root);
@@ -485,6 +530,24 @@ mod tests {
 
         assert!(!idx.indexed_at.is_empty());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn legacy_relative_snapshot_is_rebuilt_before_serving() {
+        let root = temp_root("legacy-root");
+        write_sample(&root);
+        let mut idx = build_index(&root, &|_| {}).unwrap();
+        idx.repo_root = ".".into();
+        idx.symbols.clear();
+        crate::store::save(&root, &idx).unwrap();
+        let fresh = build_index(&root, &|_| {}).unwrap();
+        assert!(!fresh.symbols.is_empty());
+        assert_eq!(fresh.repo_root, root.to_string_lossy());
+        assert_eq!(
+            crate::store::load(&root).unwrap().repo_root,
+            fresh.repo_root
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

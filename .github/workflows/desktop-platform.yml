@@ -34,7 +34,7 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v7
         with:
           name: desktop-${{ inputs.runner }}
           path: packages
