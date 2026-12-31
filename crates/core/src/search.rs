@@ -1,6 +1,6 @@
 //! Fuzzy subsequence search over symbol names + file paths (plan §7.5).
 //! OWNER: RSK-8. Deterministic fzf-style scoring:
-/// +4 exact substring in name, +2 subsequence, +1 consecutive/word-boundary, +0.5 doc/path hit.
+//! +4 substring, +2 whole name, +2 subsequence, +1 consecutive/word-boundary, +0.5 doc/path hit.
 use crate::model::{Index, Symbol};
 use serde::{Deserialize, Serialize};
 
@@ -16,8 +16,14 @@ pub struct Hit {
 /// of name (case-insensitive). Scoring per plan §7.5.
 fn score_name(name: &str, query: &str, query_lower: &str) -> Option<f64> {
     let mut score = 0.0;
-    if name.to_lowercase().contains(query_lower) {
+    let lower = name.to_lowercase();
+    if lower.contains(query_lower) {
         score += 4.0;
+        // An exact match should beat an otherwise tied prefix even when the
+        // longer name also receives both documentation and path bonuses.
+        if lower == query_lower {
+            score += 2.0;
+        }
     }
     let name_chars: Vec<char> = name.chars().collect();
     let query_chars: Vec<char> = query.chars().collect();
@@ -159,6 +165,28 @@ mod tests {
             file: "src/other.rs".into(),
         });
         idx
+    }
+
+    #[test]
+    fn whole_name_survives_the_limit_despite_prefix_metadata() {
+        let mut idx = fixture();
+        let mut exact = idx.symbols.remove(0);
+        exact.name = "go".into();
+        exact.file = "ui/map.rs".into();
+        exact.id = "ui/map.rs:1".into();
+        for i in 0..24 {
+            let mut prefix = exact.clone();
+            prefix.name = format!("golden_test_{i}");
+            prefix.file = "tests/golden.rs".into();
+            prefix.id = format!("tests/golden.rs:{}", i + 1);
+            prefix.start_line = i + 1;
+            prefix.doc = "Go test".into();
+            idx.symbols.push(prefix);
+        }
+        idx.symbols.push(exact);
+        let hits = search(&idx, "GO", 20);
+        assert_eq!(hits[0].target, "ui/map.rs:1");
+        assert!(hits[0].score > hits[1].score);
     }
 
     #[test]
