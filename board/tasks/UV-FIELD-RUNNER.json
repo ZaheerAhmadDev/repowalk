@@ -1,0 +1,13 @@
+{
+  "id": "UV-FIELD-RUNNER",
+  "title": "Measure RepoWalk on all ten pinned projects",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Parallel scope reserved for the benchmark agent. Editing only benchmarks/field/ and this task record. Other work on Preview 6, MCP, reader, extension and shared status docs can continue independently. Reuse existing SHA pins. No package or release changes.",
+  "artifacts": [
+    "benchmarks/field/run.py",
+    "benchmarks/field/test_run.py",
+    "benchmarks/field/README.md"
+  ],
+  "verification": []
+}
