@@ -22,7 +22,7 @@ def check(expected):
             role = node.get_role_name()
             focused.append(role)
             text = node.get_text_iface()
-            if text is not None and text.get_text(0, -1) == expected:
+            if text is not None and Atspi.Text.get_text(text, 0, -1) == expected:
                 print(f"AT-SPI confirmed focused {role}, {len(expected)} characters")
                 return True
         for i in range(node.get_child_count()):
