@@ -1,6 +1,7 @@
 //! Fuzzy subsequence search over symbol names + file paths (plan §7.5).
 //! OWNER: RSK-8. Deterministic fzf-style scoring:
-//! +4 substring, +2 whole name, +2 subsequence, +1 consecutive/word-boundary, +0.5 doc/path hit.
+//! +4 substring, +2 whole name, +2 subsequence, +1 consecutive/word-boundary,
+//! +0.5 doc/path hit, +0.25 best verbatim declaration per directory.
 use crate::model::{Index, Symbol};
 use serde::{Deserialize, Serialize};
 
@@ -98,15 +99,37 @@ pub fn search_scoped(idx: &Index, query: &str, limit: usize, file: Option<&str>)
     }
     let query_lower = query.to_lowercase();
     let mut hits: Vec<Hit> = Vec::new();
+    let mut representatives = std::collections::BTreeMap::<&str, usize>::new();
     for sym in &idx.symbols {
         if file.is_some_and(|path| path != sym.file) {
             continue;
         }
         if let Some(hit) = symbol_hit(sym, query, &query_lower) {
+            // Prefer one exact-spelling declaration per directory. A folder
+            // full of near-identical examples should not crowd out another
+            // package. Keep higher scores and deterministic target ordering.
+            if file.is_none() && sym.name == query {
+                let directory = sym.file.rsplit_once('/').map_or("", |(dir, _)| dir);
+                representatives
+                    .entry(directory)
+                    .and_modify(|index| {
+                        let best = &hits[*index];
+                        if hit.score > best.score
+                            || (hit.score == best.score && hit.target < best.target)
+                        {
+                            *index = hits.len();
+                        }
+                    })
+                    .or_insert(hits.len());
+            }
             hits.push(hit);
         }
     }
     if file.is_none() {
+        // This bonus cannot override the half-point documentation/path bonus.
+        for index in representatives.into_values() {
+            hits[index].score += 0.25;
+        }
         for file in &idx.files {
             if let Some(score) = score_name(&file.path, query, &query_lower) {
                 hits.push(Hit {
@@ -198,6 +221,45 @@ mod tests {
         let hits = search(&idx, "GO", 20);
         assert_eq!(hits[0].target, "ui/map.rs:1");
         assert!(hits[0].score > hits[1].score);
+    }
+
+    #[test]
+    fn exact_spelling_surfaces_a_representative_per_folder_before_truncation() {
+        let mut idx = Index::new("/repo");
+        let template = &fixture().symbols[0];
+        for (file, name) in [
+            ("other/private.go", "run"),
+            ("lib/sub/b.go", "Run"),
+            ("lib/sub/a.go", "Run"),
+            ("lib/sub/c.go", "Run"),
+            ("web/service.go", "Run"),
+        ] {
+            idx.symbols.push(Symbol {
+                name: name.into(),
+                file: file.into(),
+                id: format!("{file}:1"),
+                ..template.clone()
+            });
+        }
+        let leaders = |idx: &Index| {
+            search(idx, "Run", 2)
+                .into_iter()
+                .map(|h| h.path)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(leaders(&idx), ["lib/sub/a.go", "web/service.go"]);
+        idx.symbols.reverse();
+        assert_eq!(leaders(&idx), ["lib/sub/a.go", "web/service.go"]);
+        let all = search(&idx, "Run", 10);
+        assert_eq!(all.len(), 5);
+        assert!(all.iter().any(|h| h.path == "other/private.go"));
+        assert_eq!(search(&idx, "run", 1)[0].path, "other/private.go");
+        idx.symbols
+            .iter_mut()
+            .find(|s| s.file == "lib/sub/c.go")
+            .unwrap()
+            .doc = "Run the job".into();
+        assert_eq!(leaders(&idx), ["lib/sub/c.go", "web/service.go"]);
     }
 
     #[test]
