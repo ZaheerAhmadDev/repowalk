@@ -95,7 +95,7 @@ impl Browser {
             s.tables.len(),
             s.skipped
         ));
-        ui.weak("Unquoted CREATE TABLE declarations and single-column references. This file may differ from the deployed database.");
+        ui.weak("Unquoted CREATE TABLE declarations and single and composite foreign keys. This file may differ from the deployed database.");
         let Some(current) = s.tables.get(self.selected) else {
             return true;
         };
@@ -170,10 +170,7 @@ impl Browser {
                                 });
                             let resolved = candidates.next().filter(|(_, target)| {
                                 candidates.next().is_none()
-                                    && target
-                                        .columns
-                                        .iter()
-                                        .any(|c| c.eq_ignore_ascii_case(&link.target))
+                                    && has_columns(target, link)
                             });
                             egui::Frame::group(ui.style()).show(ui, |ui| {
                                 let label = format!(
@@ -218,16 +215,47 @@ impl Browser {
     }
 }
 
+fn has_columns(table: &schema::Table, link: &schema::Link) -> bool {
+    let mut missing: std::collections::BTreeSet<_> = link
+        .target_columns
+        .iter()
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+    for column in &table.columns {
+        missing.remove(&column.to_ascii_lowercase());
+    }
+    missing.is_empty()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use egui_kittest::{kittest::Queryable, Harness};
     #[test]
     fn schema_follows_reference_and_returns_to_the_registration() {
-        let schema = schema::parse(
+        follow(
             "create table shop(id int);\ncreate table orders(shop_id int references shop(id));",
+            "orders.shop_id → shop.id",
+        );
+    }
+
+    #[test]
+    fn schema_follows_composite_only_if_all_columns_exist() {
+        follow(
+            "create table shop(id int, org int);\ncreate table orders(a int, b int, \
+             foreign key(a,b) references shop(ORG,id));",
+            "orders.(a, b) → shop.(ORG, id)",
+        );
+        let data = schema::parse(
+            "create table shop(id int); create table orders(a int, b int, \
+             foreign key(a,b) references shop(org,id));",
         )
         .unwrap();
+        assert!(!has_columns(&data.tables[0], &data.tables[1].links[0]));
+    }
+
+    fn follow(sql: &str, label: &str) {
+        let schema = schema::parse(sql).unwrap();
         let browser = Browser {
             data: Some(("db.sql".into(), schema)),
             ..Default::default()
@@ -241,7 +269,7 @@ mod tests {
                 },
                 (browser, None),
             );
-        h.get_by_label("orders.shop_id → shop.id").click();
+        h.get_by_label(label).click();
         h.run_steps(3);
         assert_eq!(h.state().0.selected, 1);
         h.get_by_label("Previous table").click();
