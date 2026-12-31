@@ -1,0 +1,13 @@
+{
+  "id": "UV-AT-SPI",
+  "title": "Verify focused palette text through native Linux accessibility services",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Private X display and D-Bus session on disposable Linux hosts only. Validate actual AT-SPI focus and text for keyboard input at both sizes. Keep screen-reader user assessment open.",
+  "artifacts": [
+    "benchmarks/clipboard/check-accessibility.py",
+    ".github/workflows/repowalk-native-palette.yml",
+    "benchmarks/clipboard/native-palette.sh"
+  ],
+  "verification": []
+}
