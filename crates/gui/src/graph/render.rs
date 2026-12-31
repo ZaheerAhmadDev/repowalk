@@ -1458,6 +1458,15 @@ pub fn ui(ui: &mut egui::Ui, app: &mut App) {
                     GraphLayout::Connections | GraphLayout::Force => GRAPH_ID,
                     GraphLayout::Layered => GRAPH_ID_LAYERED,
                 };
+                // A sidebar click can switch Code to Graph after the toolbar
+                // was laid out. Settle the new lens row before consuming focus.
+                if focusing && ui.ctx().current_pass_index() == 0 {
+                    ui.ctx()
+                        .request_discard("measure the graph after the toolbar changes");
+                    if ui.ctx().will_discard() {
+                        return;
+                    }
+                }
                 if let Some(target) = app.pending_graph_focus.clone() {
                     let node = g
                         .g()
