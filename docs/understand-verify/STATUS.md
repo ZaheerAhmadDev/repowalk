@@ -30,7 +30,7 @@ See the [shell probes](../../crates/gui/src/shell_probe.rs) and [palette guide](
 | Universal inspector | Inspect current selection opens over all six destinations with pin comparison, local explanation, references, source and Atlas jumps. |
 | Consistent visual design system | The shell uses shared theme tokens. Audit density, focus and contrast across panels on native displays. |
 | Progressive technical depth | Depth changes retain the selected expression. Review and journeys adapt plain guidance and technical evidence. |
-| Unified search and command palette | Ctrl+K opens commands, files and symbols. `here:` scopes symbol results to the open file. Measure latency on large indexes. |
+| Unified search and command palette | Ctrl+K opens commands, files and symbols. `here:` scopes symbol results to the open file. [Whole-name scoring and CLI file scoping](SEARCH.md) address two full-tree misses. Measure latency on large indexes. |
 | Better onboarding | Starting questions and project entry points are available. Measure first successful investigations without coaching. |
 | Remove redundant interface elements | Navigation labels are consolidated. Compare overlapping graph, flow and inspector actions before removing controls. |
 

@@ -1,8 +1,18 @@
 {
   "id": "UV-STREAM-ANALYSIS",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · Linux measurements",
   "title": "Reduce peak memory while publishing large analysis caches",
   "description": "Django produced a 3 GiB analysis.json. Reserve only crates/core/src/analysis.rs for a buffered writer and regression tests. Preserve the JSON contract and cache publication order. Benchmark CLI remains pinned to the original binary.",
-  "artifacts": ["crates/core/src/analysis.rs"]
+  "artifacts": [
+    "crates/core/src/analysis.rs",
+    "docs/understand-verify/CACHE-WRITE.md"
+  ],
+  "verification": [
+    "cargo test --locked -p repowalk-core --lib analysis::tests (3 passed)",
+    "Synthetic 100,000-site save produced identical bytes with 118,448 KiB peak RSS compared to 343,620 KiB.",
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo test --workspace --locked (646 passed, 5 ignored at 34f7d29)"
+  ]
 }

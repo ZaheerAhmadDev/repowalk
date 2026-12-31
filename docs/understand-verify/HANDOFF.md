@@ -17,7 +17,7 @@ The [requirement map](STATUS.md) tracks evidence and open work for all 47 items 
 
 ## Checkpoint index
 
-Each UV task has its own [board record](../../board/tasks). Open tasks include field measurements, parser coverage, search and cache memory improvements.
+Each UV task has its own [board record](../../board/tasks). See the board for active field measurements and follow-ups.
 
 | Phase | Verified checkpoints | Remaining examples |
 | --- | --- | --- |
@@ -193,3 +193,12 @@ The separate [hosted field checks](https://github.com/hassanraza-ai/repowalk/act
 
 The optional Deep Read debug profile measured 24,000 generated lines, 305 ms to the first frame, 494 ms to the target, 29.1 ms p95 over 100 jumps and 15.6 ms p95 over 100 cross-file peeks. The initial Atlas fixture contained fewer than the required 100 tour stops. Use a disposable copy of the whole crates directory for that profile.
 The Atlas rerun passed with 192 indexed files and 100 navigation frames. Debug navigation measured 24.3 ms median, 41.9 ms p95 and 55.1 ms maximum. Neither debug profile measures a packaged desktop on native hardware.
+
+### Whole-project search and cache writes
+
+- UV-SEARCH-RANK moved the pinned RepoWalk definition from rank 25 to 2. FastAPI still ranks 31st without a scope.
+- UV-FIND-FILE returned the desired FastAPI definition first with [an explicit file](SEARCH.md#narrow-cli-results-to-one-file).
+- UV-SCRIPT-NAMES recovered [React’s useState](SEARCH.md#typed-script-declarations) at rank 4 on the whole pinned tree.
+- UV-STREAM-ANALYSIS kept [the synthetic cache bytes](CACHE-WRITE.md) identical and reduced the save probe’s peak RSS from 343,620 to 118,448 KiB.
+
+At 34f7d29 formatting and strict workspace Clippy passed. The locked workspace suite passed 646 tests with five ignored. The original 20-repeat field run still uses the earlier binary.
