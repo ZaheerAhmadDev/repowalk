@@ -5,6 +5,7 @@ pub mod architecture;
 pub mod checklist;
 pub mod hits;
 mod packages;
+pub mod pull_request;
 use anyhow::{bail, ensure, Context, Result};
 use std::{
     collections::BTreeMap,

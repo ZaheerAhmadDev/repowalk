@@ -133,3 +133,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - History and Today now show frequency, churn, co-change and author concentration offline. Verified 13 change tests (including the real Git subproject fixture) and strict locked workspace Clippy. Preview 6 Rust Audit passed. Continue with the four remaining MCP tools and package checks.
 
 - MCP supports all ten requested names, including bounded reverse impact and explicitly supplied offline exports. Seven Python unit tests and python3 -I -B integrations/smoke.py target/debug/repowalk passed. Linux Preview 6 passed downloaded checksum, CLI version, sample map and native Xvfb Code startup at a.rs line 2. Other platform jobs pending.
+
+- Desktop Import PR and review-pr share one 2 MiB metadata reader and strict SHA validation. Locked workspace run passed 619 tests, including malformed endpoint rejection. Native file picker interaction remains unverified.

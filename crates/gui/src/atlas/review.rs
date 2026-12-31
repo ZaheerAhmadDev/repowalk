@@ -61,6 +61,8 @@ pub(super) struct Review {
     show_history: bool,
     line_scope: Option<(String, usize, u64)>,
     since_midnight: bool,
+    importing: Option<Response<Option<(String, String)>>>,
+    import_error: Option<String>,
     loading_history: Option<Response<Vec<changes::Commit>>>,
     history: Option<Result<Vec<changes::Commit>, String>>,
 }
@@ -273,6 +275,18 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
     let mut refresh = initial;
     let mut mark = None;
     ui.heading("Review changes");
+    if let Some(result) = poll(&mut state.importing) {
+        match result {
+            Ok(Some((base, head))) => {
+                state.base = base;
+                state.revision = head;
+                state.mode = 2;
+                refresh = true;
+            }
+            Ok(None) => {}
+            Err(e) => state.import_error = Some(e),
+        }
+    }
     if let Some(idx) = &app.index {
         ui.horizontal_wrapped(|ui| app.atlas.runtime_controls(ui, idx));
     }
@@ -293,6 +307,23 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         }
         if ui.button("Compare").clicked() {
             refresh = true;
+        }
+        if ui
+            .add_enabled(state.importing.is_none(), egui::Button::new("Import PR"))
+            .on_hover_text(
+                "Choose a GitHub pull request JSON file. Both commits must already exist locally.",
+            )
+            .clicked()
+        {
+            state.import_error = None;
+            state.importing = Some(job(ui, || {
+                rfd::FileDialog::new()
+                    .set_title("Compare a local GitHub pull request export")
+                    .add_filter("GitHub JSON", &["json"])
+                    .pick_file()
+                    .map(|path| changes::pull_request::import(&path))
+                    .transpose()
+            }));
         }
         if ui.button("History").clicked() {
             state.open_history(false);
@@ -327,6 +358,16 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             }
         }
     });
+    if let Some(error) = &state.import_error {
+        let mut dismiss = false;
+        ui.horizontal_wrapped(|ui| {
+            ui.colored_label(t::warning(), format!("PR import failed · {error}"));
+            dismiss = ui.small_button("Dismiss").clicked();
+        });
+        if dismiss {
+            state.import_error = None;
+        }
+    }
     if timeline(ui, state, &root) || refresh {
         state.compare(ui, root.clone());
     }

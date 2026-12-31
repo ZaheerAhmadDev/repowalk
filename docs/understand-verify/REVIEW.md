@@ -72,3 +72,7 @@ Links use the supplied `base.repo.full_name` and `head.repo.full_name` from the 
 In Review, open **History** or **Today**, then expand **Frequently changed files**. The top 30 paths rank by commits touching the file, with lines added plus removed breaking ties. Expand a file to see the leading author’s commit count and up to five paths that changed alongside it in at least two commits. Counts use author email without displaying addresses. Multiple addresses can represent one person, and shared commits can bundle unrelated changes.
 
 The summary reads up to 100 non-merge commits from the newest displayed revision in the current project. It counts a rename as removal and addition. Binary changes count toward frequency only. Output over 4 MiB produces an error instead of a partial ranking.
+
+## Import a pull request
+
+Choose **Review → Import PR** and select a local GitHub pull request or pull request event JSON file up to 2 MiB. The desktop and CLI share validation for the two full commit IDs. Both commits must already exist locally. This compares the exact base and head snapshots, which can differ from GitHub’s merge-base diff. The app ignores remote URLs, performs no checkout and does not fetch missing commits. Cancel to retain your existing comparison.

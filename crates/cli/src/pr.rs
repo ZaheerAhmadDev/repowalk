@@ -1,28 +1,9 @@
 //! Offline two-endpoint review. Metadata never supplies commands or repository paths.
 use anyhow::{ensure, Context, Result};
+use repowalk_core::changes::pull_request::{endpoints, read};
 use repowalk_core::changes::{compare, Target};
 use serde_json::{json, Value};
-use std::{io::Read, path::Path};
-
-fn read(path: &Path) -> Result<Vec<u8>> {
-    let mut data = Vec::new();
-    ensure!(path.is_file(), "Expected a regular report file");
-    let file = std::fs::File::open(path)?;
-    file.take(2_097_153).read_to_end(&mut data)?;
-    ensure!(data.len() <= 2_097_152, "Metadata exceeds 2 MiB");
-    Ok(data)
-}
-
-fn endpoints(event: &Value) -> Result<(&str, &str)> {
-    let pr = event.get("pull_request").unwrap_or(event);
-    let sha = |side: &str| {
-        pr[side]["sha"]
-            .as_str()
-            .filter(|s| s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit()))
-            .context("Expected a full GitHub base and head commit ID")
-    };
-    Ok((sha("base")?, sha("head")?))
-}
+use std::path::Path;
 
 fn link(endpoint: &Value, prefix: &str, path: &str) -> Option<String> {
     let slug = endpoint["repo"]["full_name"].as_str()?;

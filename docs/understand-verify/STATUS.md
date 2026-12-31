@@ -88,7 +88,7 @@ See [Notebook](MEMORY.md), [local history](../../crates/gui/src/atlas/review.rs)
 | Git history intelligence | Review follows the selected Code line at a matching HEAD buffer. History and Today rank frequent paths by touches and churn and show co-changes and author concentration. |
 | VS Code extension | [Local extension](../../editors/vscode/README.md) opens indexed lines, traces selected identifiers and shows local reports. Copied Notebook stops can reopen a selected range. Verify in a live host and add range explanation. |
 | Read-only MCP server | [Snapshot server](../../integrations/mcp/README.md) serves all ten tools. A local stdio test uses an actual index and value export. Feature lookup uses paths and names. Check third-party clients. |
-| GitHub pull request import | CLI `review-pr` reads endpoint metadata offline and exports exact blob links. Add a desktop entry point. |
+| GitHub pull request import | CLI `review-pr` reads endpoint metadata offline and exports exact blob links. Desktop Import PR accepts a local GitHub event or PR file through the same parser. |
 | CI reports | Desktop reads selected LCOV records. CLI `review-pr` accepts revision-matched test totals and LCOV. Verify provider-specific formats. |
 | Shareable guided investigations | Notebook exchanges ordered, note-free anchors. Checks include version, indexed path and UTF-8 boundaries. Verify cross-platform clipboard behavior. |
 | Improved optional model integration | Model controls include prompt review and citation checks. Integrate only explicitly selected evidence and retain offline workflows. |
