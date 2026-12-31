@@ -184,6 +184,9 @@ impl Session {
         app.tabs = self.tabs.clone();
         app.active_tab = self.active_tab.min(app.tabs.len() - 1);
         app.mode = self.mode;
+        if self.mode == Mode::Diagrams {
+            app.diagrams.tab = app.tabs[app.active_tab].diagrams;
+        }
         app.sidebar_tab = self.sidebar_tab;
         if let Some(file) = app.tabs[app.active_tab].file.clone() {
             app.open_file_with(file, None);
@@ -196,6 +199,20 @@ const SESSION_KEY: &str = "repowalk_session";
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let mut args = std::env::args().skip(1);
+        let repo = args.next().map(PathBuf::from);
+        let source = args
+            .next()
+            .filter(|arg| arg == "--code")
+            .and_then(|_| args.next());
+        Self::launch(cc, repo, source)
+    }
+
+    fn launch(
+        cc: &eframe::CreationContext<'_>,
+        cli_repo: Option<PathBuf>,
+        source_request: Option<String>,
+    ) -> Self {
         // U1: restore the durable session (theme, last repo, tabs, sidebar).
         let session = cc
             .storage
@@ -217,7 +234,6 @@ impl App {
         // A repo passed on the command line wins; otherwise resume the last
         // one if it still exists. Tabs are only restored for that same repo,
         // so opening a different repo never resurrects stale documents.
-        let cli_repo = std::env::args().nth(1).map(PathBuf::from);
         let repo = cli_repo.or_else(|| {
             session
                 .repo
@@ -238,10 +254,7 @@ impl App {
         let (screenshot_tx, screenshot_rx) = std::sync::mpsc::channel();
         let mut app = App {
             reader: Default::default(),
-            source_request: std::env::args()
-                .nth(2)
-                .filter(|arg| arg == "--code")
-                .and_then(|_| std::env::args().nth(3)),
+            source_request,
             workspace: workspace::Workspace::restore(cc),
             atlas: Default::default(),
             repo: None,
@@ -426,6 +439,19 @@ impl App {
                 session.restore_tabs_into(self);
                 self.show_sidebar = session.show_sidebar;
                 self.workspace.resume(&mut self.atlas);
+                if self.source_request.is_none()
+                    && self.workspace.page == Page::Explore
+                    && self.mode == Mode::Text
+                {
+                    if let Some(mark) = self
+                        .workspace
+                        .last_read()
+                        .filter(|mark| self.open_file.as_ref() == Some(&mark.file))
+                        .cloned()
+                    {
+                        mark.open(self);
+                    }
+                }
             }
         }
         if let Some(request) = self.source_request.take() {
@@ -1953,7 +1979,8 @@ impl eframe::App for App {
         };
         eframe::set_value(storage, SESSION_KEY, &session);
         self.workspace.remember(&self.atlas);
-        self.workspace.save(storage);
+        self.workspace
+            .save(storage, text::reader::trail::Mark::last_read(self));
     }
 }
 
@@ -2305,3 +2332,7 @@ fn palette_actions(app: &App) -> Vec<PaletteAction> {
 #[cfg(test)]
 #[path = "shell_probe.rs"]
 mod shell_probe;
+
+#[cfg(test)]
+#[path = "session_resume_probe.rs"]
+mod session_resume_probe;

@@ -62,4 +62,6 @@ do
 done
 ```
 
-The earlier million-line diagnostic spent 399.3 ms at p95 for jumps and 398.4 ms at p95 for previews. That prompted the file list change. The new tree caches file grouping per index and lays out only the visible file names with a one-row margin. The regression test uses a real wheel event and clicks the final name in a 250-file tree. These runs used different levels of concurrent load, so they cannot establish an isolated speedup.
+The earlier million-line diagnostic spent 399.3 ms at p95 for jumps and 398.4 ms at p95 for previews. At five million lines the earlier diagnostic took 4,860.9 ms at p95 for jumps and 4,099.0 ms for previews after a fresh index. The million-line result prompted the file list change. The new tree caches file grouping per index and lays out only the visible file names with a one-row margin. The regression test uses a real wheel event and clicks the final name in a 250-file tree. These runs used different levels of concurrent load, so they cannot establish an isolated speedup.
+
+A second unoptimized run at 1bd726b measured 54.9 and 58.8 ms p95 for 10k and 100k jumps. Both exceeded 50 ms again. The older five-million-line diagnostic was still using the machine.

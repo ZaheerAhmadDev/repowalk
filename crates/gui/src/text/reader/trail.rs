@@ -22,6 +22,30 @@ pub(crate) struct Mark {
 }
 
 impl Mark {
+    /// A restart cursor is private to the workspace. Never copy notes or source.
+    pub(crate) fn last_read(app: &App) -> Option<Self> {
+        let pos = &app.reader.position;
+        let anchor = pos.anchor.as_ref()?;
+        if app.mode != Mode::Text
+            || app.open_file.as_ref() != Some(&anchor.path)
+            || app.dirty_edits.contains(&anchor.path)
+        {
+            return None;
+        }
+        Some(Self {
+            file: anchor.path.clone(),
+            line: pos.line,
+            end: pos.line,
+            byte: anchor.range.start,
+            until: anchor.range.end,
+            version: anchor.version,
+            level: pos.level,
+            kind: String::new(),
+            note: String::new(),
+            revision: None,
+        })
+    }
+
     pub fn label(&self) -> String {
         format!("{} · {} L{}–{}", self.kind, self.file, self.line, self.end)
     }

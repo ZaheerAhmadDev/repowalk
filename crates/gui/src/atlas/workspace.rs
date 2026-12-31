@@ -1,5 +1,6 @@
 //! Project-level destinations, separate from the active document and its lenses.
 use super::{canvas, name, t, App, Catalog, Filter, Kind, Mode};
+use crate::text::reader::trail::Mark;
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use repowalk_core::model::{EdgeKind, Index};
 use serde::{Deserialize, Serialize};
@@ -46,7 +47,9 @@ struct Journal {
     #[serde(default)]
     feature_groups: BTreeMap<String, String>,
     #[serde(default)]
-    stops: Vec<crate::text::reader::trail::Mark>,
+    stops: Vec<Mark>,
+    #[serde(default)]
+    last_read: Option<Mark>,
     #[serde(default)]
     reviewed: Option<String>,
     #[serde(default)]
@@ -171,7 +174,13 @@ impl Workspace {
         self.preview = Default::default();
         self.preview.tab = tab;
     }
-    pub fn save(&self, storage: &mut dyn eframe::Storage) {
+    pub(crate) fn last_read(&self) -> Option<&Mark> {
+        self.projects.get(&self.root)?.last_read.as_ref()
+    }
+    pub(crate) fn save(&mut self, storage: &mut dyn eframe::Storage, last_read: Option<Mark>) {
+        if !self.root.is_empty() {
+            self.journal().last_read = last_read;
+        }
         eframe::set_value(storage, STORAGE, &self.projects);
     }
     pub(super) fn reviewed(&self) -> Option<String> {
