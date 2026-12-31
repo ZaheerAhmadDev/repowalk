@@ -1,0 +1,8 @@
+{
+  "id": "UV-HANDLER-LINT",
+  "title": "Unblock strict workspace Clippy on the default handler label",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "Single expression only in evidence_features.rs. Clippy 1.101.0 flags unnecessary_lazy_evaluations for the borrowed label at line 57.",
+  "artifacts": ["crates/gui/src/atlas/evidence_features.rs"]
+}
