@@ -1,0 +1,1435 @@
+{
+  "commit": "d7599860293a36773314e4005c2afcc1223079b1",
+  "run": 52910233506,
+  "field": [
+    {
+      "schema": 1,
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpu_count": 4,
+      "repeat": 3,
+      "cli": "repowalk 2.1.0-preview.6",
+      "projects": [
+        {
+          "repo": "hassanraza-ai/repowalk",
+          "sha": "487ebd13cb11d68a7f53ea58dc403836a284a80b",
+          "path": "crates/gui/src/atlas/mod.rs",
+          "symbol": "go",
+          "line": 89,
+          "snapshot": {
+            "regular_files": 675,
+            "skipped_entries": 0,
+            "bytes": 77038979
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 3005.182,
+            "p95_ms": 3005.182,
+            "peak_kib": 73044,
+            "times_ms": [
+              3005.182
+            ]
+          },
+          "indexed_files": 536,
+          "indexed_symbols": 3088,
+          "cache_bytes": 27656013,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            2,
+            2,
+            2
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 204.534,
+            "p95_ms": 216.186,
+            "peak_kib": 71152,
+            "times_ms": [
+              202.117,
+              204.534,
+              216.186
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 96.725,
+            "p95_ms": 97.482,
+            "peak_kib": 39668,
+            "times_ms": [
+              94.51,
+              96.725,
+              97.482
+            ]
+          }
+        },
+        {
+          "repo": "pallets/flask",
+          "sha": "2c1b30d0503cfb064f1cb252e6614a06915a362a",
+          "path": "src/flask/helpers.py",
+          "symbol": "get_flashed_messages",
+          "line": 352,
+          "snapshot": {
+            "regular_files": 234,
+            "skipped_entries": 0,
+            "bytes": 1756580
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 561.684,
+            "p95_ms": 561.684,
+            "peak_kib": 24892,
+            "times_ms": [
+              561.684
+            ]
+          },
+          "indexed_files": 229,
+          "indexed_symbols": 1575,
+          "cache_bytes": 6781631,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 51.556,
+            "p95_ms": 51.628,
+            "peak_kib": 21800,
+            "times_ms": [
+              50.989,
+              51.556,
+              51.628
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 16.483,
+            "p95_ms": 16.505,
+            "peak_kib": 16260,
+            "times_ms": [
+              16.343,
+              16.483,
+              16.505
+            ]
+          }
+        },
+        {
+          "repo": "expressjs/express",
+          "sha": "cd7d4397c398a3f3ecadeaf9ef6ac1377bd414c4",
+          "path": "examples/route-middleware/index.js",
+          "symbol": "andRestrictToSelf",
+          "line": 36,
+          "snapshot": {
+            "regular_files": 225,
+            "skipped_entries": 0,
+            "bytes": 743122
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 425.257,
+            "p95_ms": 425.257,
+            "peak_kib": 29780,
+            "times_ms": [
+              425.257
+            ]
+          },
+          "indexed_files": 225,
+          "indexed_symbols": 231,
+          "cache_bytes": 8245238,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 57.64,
+            "p95_ms": 57.851,
+            "peak_kib": 25620,
+            "times_ms": [
+              57.118,
+              57.64,
+              57.851
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 18.623,
+            "p95_ms": 18.76,
+            "peak_kib": 16256,
+            "times_ms": [
+              18.314,
+              18.623,
+              18.76
+            ]
+          }
+        },
+        {
+          "repo": "fastapi/fastapi",
+          "sha": "628c34e0cae200564d191c95d7edea78c88c4b5e",
+          "path": "docs_src/dependencies/tutorial001.py",
+          "symbol": "read_items",
+          "line": 15,
+          "snapshot": {
+            "regular_files": 2466,
+            "skipped_entries": 0,
+            "bytes": 23779717
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 2138.779,
+            "p95_ms": 2138.779,
+            "peak_kib": 60612,
+            "times_ms": [
+              2138.779
+            ]
+          },
+          "indexed_files": 2297,
+          "indexed_symbols": 4350,
+          "cache_bytes": 22903488,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            8,
+            8,
+            8
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 225.196,
+            "p95_ms": 227.003,
+            "peak_kib": 55228,
+            "times_ms": [
+              223.848,
+              225.196,
+              227.003
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 92.345,
+            "p95_ms": 92.614,
+            "peak_kib": 19940,
+            "times_ms": [
+              92.158,
+              92.345,
+              92.614
+            ]
+          }
+        },
+        {
+          "repo": "BurntSushi/ripgrep",
+          "sha": "4649aa9700619f94cf9c66876e9549d83420e16c",
+          "path": "crates/core/main.rs",
+          "symbol": "main",
+          "line": 43,
+          "snapshot": {
+            "regular_files": 212,
+            "skipped_entries": 1,
+            "bytes": 3025946
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 1680.005,
+            "p95_ms": 1680.005,
+            "peak_kib": 46184,
+            "times_ms": [
+              1680.005
+            ]
+          },
+          "indexed_files": 204,
+          "indexed_symbols": 3632,
+          "cache_bytes": 11991437,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 79.884,
+            "p95_ms": 80.565,
+            "peak_kib": 32196,
+            "times_ms": [
+              79.303,
+              79.884,
+              80.565
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 30.393,
+            "p95_ms": 30.746,
+            "peak_kib": 16284,
+            "times_ms": [
+              30.22,
+              30.393,
+              30.746
+            ]
+          }
+        },
+        {
+          "repo": "django/django",
+          "sha": "373cb3037fe4e67adbac9ac43340391e859aa957",
+          "path": "django/core/handlers/base.py",
+          "symbol": "get_response",
+          "line": 136,
+          "snapshot": {
+            "regular_files": 6811,
+            "skipped_entries": 4,
+            "bytes": 43940190
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 27556.637,
+            "p95_ms": 27556.637,
+            "peak_kib": 480264,
+            "times_ms": [
+              27556.637
+            ]
+          },
+          "indexed_files": 5438,
+          "indexed_symbols": 40344,
+          "cache_bytes": 276233478,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            2,
+            2,
+            2
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 1752.612,
+            "p95_ms": 1756.274,
+            "peak_kib": 582440,
+            "times_ms": [
+              1730.226,
+              1752.612,
+              1756.274
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 504.522,
+            "p95_ms": 508.436,
+            "peak_kib": 150492,
+            "times_ms": [
+              500.453,
+              504.522,
+              508.436
+            ]
+          }
+        },
+        {
+          "repo": "react/react",
+          "sha": "f1338f8080abd1386454a10bbf93d67bfe37ce85",
+          "path": "packages/react/src/ReactHooks.js",
+          "symbol": "useState",
+          "line": 80,
+          "snapshot": {
+            "regular_files": 2448,
+            "skipped_entries": 0,
+            "bytes": 22758601
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 10382.229,
+            "p95_ms": 10382.229,
+            "peak_kib": 322176,
+            "times_ms": [
+              10382.229
+            ]
+          },
+          "indexed_files": 2389,
+          "indexed_symbols": 16288,
+          "cache_bytes": 193162465,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            4,
+            4,
+            4
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 963.186,
+            "p95_ms": 963.479,
+            "peak_kib": 395640,
+            "times_ms": [
+              962.934,
+              963.186,
+              963.479
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 237.888,
+            "p95_ms": 238.914,
+            "peak_kib": 107280,
+            "times_ms": [
+              236.706,
+              237.888,
+              238.914
+            ]
+          }
+        },
+        {
+          "repo": "excalidraw/excalidraw",
+          "sha": "0dbd2a39319d41fda37b2945dea0dcbd58d6a564",
+          "path": "src/components/App.tsx",
+          "symbol": "handleCanvasPointerDown",
+          "line": 4593,
+          "snapshot": {
+            "regular_files": 685,
+            "skipped_entries": 0,
+            "bytes": 8841985
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 1658.447,
+            "p95_ms": 1658.447,
+            "peak_kib": 75576,
+            "times_ms": [
+              1658.447
+            ]
+          },
+          "indexed_files": 641,
+          "indexed_symbols": 2066,
+          "cache_bytes": 29261941,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 192.176,
+            "p95_ms": 193.723,
+            "peak_kib": 71096,
+            "times_ms": [
+              189.489,
+              192.176,
+              193.723
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 47.459,
+            "p95_ms": 50.799,
+            "peak_kib": 19784,
+            "times_ms": [
+              47.134,
+              47.459,
+              50.799
+            ]
+          }
+        },
+        {
+          "repo": "prometheus/prometheus",
+          "sha": "4c35b9250afefede41c5f5acd76191f90f625898",
+          "path": "web/web.go",
+          "symbol": "Run",
+          "line": 585,
+          "snapshot": {
+            "regular_files": 1250,
+            "skipped_entries": 0,
+            "bytes": 27100295
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 7011.434,
+            "p95_ms": 7011.434,
+            "peak_kib": 199304,
+            "times_ms": [
+              7011.434
+            ]
+          },
+          "indexed_files": 1225,
+          "indexed_symbols": 8811,
+          "cache_bytes": 79810680,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            16,
+            16,
+            16
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 437.126,
+            "p95_ms": 442.27,
+            "peak_kib": 169480,
+            "times_ms": [
+              435.904,
+              437.126,
+              442.27
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 152.389,
+            "p95_ms": 153.613,
+            "peak_kib": 61088,
+            "times_ms": [
+              149.259,
+              152.389,
+              153.613
+            ]
+          }
+        }
+      ],
+      "commit": "d7599860293a36773314e4005c2afcc1223079b1",
+      "run": "https://github.com/hassanraza-ai/repowalk/actions/runs/52910233506",
+      "cpu": "AMD EPYC 7763 64-Core Processor",
+      "job": 163805661088
+    },
+    {
+      "schema": 1,
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpu_count": 4,
+      "repeat": 3,
+      "cli": "repowalk 2.1.0-preview.6",
+      "projects": [
+        {
+          "repo": "vercel/next.js",
+          "sha": "774563f2b994ae9686b8ec68b506a6ef3d7c9756",
+          "path": "examples/api-routes/pages/api/people/index.ts",
+          "symbol": "handler",
+          "line": 5,
+          "snapshot": {
+            "regular_files": 16113,
+            "skipped_entries": 4,
+            "bytes": 116762750
+          },
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 54672.087,
+            "p95_ms": 54672.087,
+            "peak_kib": 2636496,
+            "times_ms": [
+              54672.087
+            ]
+          },
+          "indexed_files": 15114,
+          "indexed_symbols": 57938,
+          "cache_bytes": 1714271123,
+          "status": "pass",
+          "stable_counts": true,
+          "top20_ranks": [
+            7,
+            7,
+            7
+          ],
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 5099.268,
+            "p95_ms": 5195.806,
+            "peak_kib": 1992608,
+            "times_ms": [
+              5096.636,
+              5099.268,
+              5195.806
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 780.965,
+            "p95_ms": 787.518,
+            "peak_kib": 547120,
+            "times_ms": [
+              764.18,
+              780.965,
+              787.518
+            ]
+          }
+        }
+      ],
+      "commit": "d7599860293a36773314e4005c2afcc1223079b1",
+      "run": "https://github.com/hassanraza-ai/repowalk/actions/runs/52910233506",
+      "cpu": "AMD EPYC 9V45 96-Core Processor",
+      "job": 163805661133,
+      "virtual_memory_limit_kib": 10485760
+    }
+  ],
+  "scale": {
+    "job": 163805660802,
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
+    "sizes": [
+      {
+        "lines": 10000,
+        "indexed_files": 10,
+        "indexed_symbols": 1000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 163.362,
+          "p95_ms": 163.362,
+          "peak_kib": 20392,
+          "times_ms": [
+            163.362
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 3.438,
+          "p95_ms": 3.732,
+          "peak_kib": 16348,
+          "times_ms": [
+            3.426,
+            3.437,
+            3.438,
+            3.446,
+            3.732
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 13.77,
+          "p95_ms": 14.196,
+          "peak_kib": 16340,
+          "times_ms": [
+            13.494,
+            13.54,
+            13.77,
+            14.111,
+            14.196
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0002.py",
+            "symbol": "normalize_0002_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0004.py",
+            "symbol": "normalize_0004_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0006.py",
+            "symbol": "normalize_0006_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0009.py",
+            "symbol": "normalize_0009_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      },
+      {
+        "lines": 100000,
+        "indexed_files": 100,
+        "indexed_symbols": 10000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 1531.3,
+          "p95_ms": 1531.3,
+          "peak_kib": 70592,
+          "times_ms": [
+            1531.3
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 21.977,
+          "p95_ms": 22.413,
+          "peak_kib": 19480,
+          "times_ms": [
+            21.623,
+            21.722,
+            21.977,
+            21.991,
+            22.413
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 127.977,
+          "p95_ms": 130.111,
+          "peak_kib": 88584,
+          "times_ms": [
+            124.958,
+            126.669,
+            127.977,
+            128.36,
+            130.111
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0024.py",
+            "symbol": "normalize_0024_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0049.py",
+            "symbol": "normalize_0049_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0074.py",
+            "symbol": "normalize_0074_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0099.py",
+            "symbol": "normalize_0099_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      },
+      {
+        "lines": 1000000,
+        "indexed_files": 1000,
+        "indexed_symbols": 100000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 15688.877,
+          "p95_ms": 15688.877,
+          "peak_kib": 587280,
+          "times_ms": [
+            15688.877
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 205.402,
+          "p95_ms": 206.85,
+          "peak_kib": 128680,
+          "times_ms": [
+            204.329,
+            205.089,
+            205.402,
+            205.634,
+            206.85
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 1600.282,
+          "p95_ms": 1613,
+          "peak_kib": 503900,
+          "times_ms": [
+            1583.37,
+            1591.444,
+            1600.282,
+            1606.57,
+            1613
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0249.py",
+            "symbol": "normalize_0249_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0499.py",
+            "symbol": "normalize_0499_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0749.py",
+            "symbol": "normalize_0749_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0999.py",
+            "symbol": "normalize_0999_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      },
+      {
+        "lines": 5000000,
+        "indexed_files": 5000,
+        "indexed_symbols": 500000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 80473.056,
+          "p95_ms": 80473.056,
+          "peak_kib": 2879928,
+          "times_ms": [
+            80473.056
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 1025.644,
+          "p95_ms": 1036.177,
+          "peak_kib": 613892,
+          "times_ms": [
+            1021.081,
+            1025.305,
+            1025.644,
+            1034.001,
+            1036.177
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 7983.699,
+          "p95_ms": 8034.332,
+          "peak_kib": 2488512,
+          "times_ms": [
+            7934.207,
+            7955.868,
+            7983.699,
+            8027.692,
+            8034.332
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_1249.py",
+            "symbol": "normalize_1249_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_2499.py",
+            "symbol": "normalize_2499_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_3749.py",
+            "symbol": "normalize_3749_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_4999.py",
+            "symbol": "normalize_4999_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      }
+    ],
+    "search": [
+      {
+        "files": 5000,
+        "hits": [
+          {
+            "line": 1,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:1"
+          },
+          {
+            "line": 101,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:101"
+          },
+          {
+            "line": 11,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:11"
+          },
+          {
+            "line": 111,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:111"
+          },
+          {
+            "line": 121,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:121"
+          },
+          {
+            "line": 131,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:131"
+          },
+          {
+            "line": 141,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:141"
+          },
+          {
+            "line": 151,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:151"
+          },
+          {
+            "line": 161,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:161"
+          },
+          {
+            "line": 171,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:171"
+          },
+          {
+            "line": 181,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:181"
+          },
+          {
+            "line": 191,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:191"
+          },
+          {
+            "line": 201,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:201"
+          },
+          {
+            "line": 21,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:21"
+          },
+          {
+            "line": 211,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:211"
+          },
+          {
+            "line": 221,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:221"
+          },
+          {
+            "line": 231,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:231"
+          },
+          {
+            "line": 241,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:241"
+          },
+          {
+            "line": 251,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:251"
+          },
+          {
+            "line": 261,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 7.5,
+            "target": "src/group_000/unit_0000.rs:261"
+          }
+        ],
+        "median_us": 178900,
+        "p95_us": 181774,
+        "query": "n",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          176928,
+          177002,
+          177272,
+          177414,
+          177464,
+          177736,
+          177749,
+          178232,
+          178282,
+          178564,
+          178900,
+          179086,
+          179325,
+          179351,
+          179775,
+          180722,
+          180846,
+          181361,
+          181396,
+          181774,
+          185491
+        ]
+      },
+      {
+        "files": 5000,
+        "hits": [
+          {
+            "line": 1,
+            "path": "src/group_000/unit_0000.rs",
+            "score": 17.25,
+            "target": "src/group_000/unit_0000.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_001/unit_0050.rs",
+            "score": 17.25,
+            "target": "src/group_001/unit_0050.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_002/unit_0100.rs",
+            "score": 17.25,
+            "target": "src/group_002/unit_0100.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_003/unit_0150.rs",
+            "score": 17.25,
+            "target": "src/group_003/unit_0150.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_004/unit_0200.rs",
+            "score": 17.25,
+            "target": "src/group_004/unit_0200.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_005/unit_0250.rs",
+            "score": 17.25,
+            "target": "src/group_005/unit_0250.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_006/unit_0300.rs",
+            "score": 17.25,
+            "target": "src/group_006/unit_0300.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_007/unit_0350.rs",
+            "score": 17.25,
+            "target": "src/group_007/unit_0350.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_008/unit_0400.rs",
+            "score": 17.25,
+            "target": "src/group_008/unit_0400.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_009/unit_0450.rs",
+            "score": 17.25,
+            "target": "src/group_009/unit_0450.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_010/unit_0500.rs",
+            "score": 17.25,
+            "target": "src/group_010/unit_0500.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_011/unit_0550.rs",
+            "score": 17.25,
+            "target": "src/group_011/unit_0550.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_012/unit_0600.rs",
+            "score": 17.25,
+            "target": "src/group_012/unit_0600.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_013/unit_0650.rs",
+            "score": 17.25,
+            "target": "src/group_013/unit_0650.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_014/unit_0700.rs",
+            "score": 17.25,
+            "target": "src/group_014/unit_0700.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_015/unit_0750.rs",
+            "score": 17.25,
+            "target": "src/group_015/unit_0750.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_016/unit_0800.rs",
+            "score": 17.25,
+            "target": "src/group_016/unit_0800.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_017/unit_0850.rs",
+            "score": 17.25,
+            "target": "src/group_017/unit_0850.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_018/unit_0900.rs",
+            "score": 17.25,
+            "target": "src/group_018/unit_0900.rs:1"
+          },
+          {
+            "line": 1,
+            "path": "src/group_019/unit_0950.rs",
+            "score": 17.25,
+            "target": "src/group_019/unit_0950.rs:1"
+          }
+        ],
+        "median_us": 223507,
+        "p95_us": 229140,
+        "query": "normalize",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          219004,
+          220412,
+          221285,
+          221588,
+          221721,
+          222100,
+          222277,
+          222639,
+          223043,
+          223376,
+          223507,
+          224304,
+          224821,
+          224901,
+          225105,
+          225351,
+          225554,
+          226303,
+          226326,
+          229140,
+          231191
+        ]
+      },
+      {
+        "files": 5000,
+        "hits": [
+          {
+            "line": 991,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 27.25,
+            "target": "src/group_099/unit_4999.rs:991"
+          }
+        ],
+        "median_us": 86577,
+        "p95_us": 87329,
+        "query": "normalize_4999_99",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          86239,
+          86266,
+          86368,
+          86376,
+          86443,
+          86464,
+          86466,
+          86526,
+          86538,
+          86546,
+          86577,
+          86622,
+          86627,
+          86697,
+          86916,
+          86945,
+          86959,
+          87128,
+          87131,
+          87329,
+          87400
+        ]
+      },
+      {
+        "files": 5000,
+        "hits": [
+          {
+            "line": 1,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 17,
+            "target": "src/group_099/unit_4999.rs:1"
+          },
+          {
+            "line": 101,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:101"
+          },
+          {
+            "line": 11,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:11"
+          },
+          {
+            "line": 111,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:111"
+          },
+          {
+            "line": 121,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:121"
+          },
+          {
+            "line": 131,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:131"
+          },
+          {
+            "line": 141,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:141"
+          },
+          {
+            "line": 151,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:151"
+          },
+          {
+            "line": 161,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:161"
+          },
+          {
+            "line": 171,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:171"
+          },
+          {
+            "line": 181,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:181"
+          },
+          {
+            "line": 191,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:191"
+          },
+          {
+            "line": 201,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:201"
+          },
+          {
+            "line": 21,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:21"
+          },
+          {
+            "line": 211,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:211"
+          },
+          {
+            "line": 221,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:221"
+          },
+          {
+            "line": 231,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:231"
+          },
+          {
+            "line": 241,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:241"
+          },
+          {
+            "line": 251,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:251"
+          },
+          {
+            "line": 261,
+            "path": "src/group_099/unit_4999.rs",
+            "score": 15,
+            "target": "src/group_099/unit_4999.rs:261"
+          }
+        ],
+        "median_us": 4028,
+        "p95_us": 5009,
+        "query": "normalize",
+        "scope": "src/group_099/unit_4999.rs",
+        "symbols": 500000,
+        "times_us": [
+          3945,
+          3953,
+          3956,
+          3964,
+          3969,
+          3975,
+          3977,
+          3982,
+          3983,
+          4000,
+          4028,
+          4030,
+          4031,
+          4082,
+          4096,
+          4104,
+          4162,
+          4401,
+          4444,
+          5009,
+          6669
+        ]
+      },
+      {
+        "files": 5000,
+        "hits": [],
+        "median_us": 78207,
+        "p95_us": 78627,
+        "query": "absent",
+        "scope": null,
+        "symbols": 500000,
+        "times_us": [
+          77773,
+          77813,
+          77829,
+          77897,
+          77932,
+          78033,
+          78051,
+          78087,
+          78124,
+          78181,
+          78207,
+          78210,
+          78228,
+          78244,
+          78291,
+          78293,
+          78349,
+          78499,
+          78598,
+          78627,
+          79164
+        ]
+      }
+    ]
+  }
+}
