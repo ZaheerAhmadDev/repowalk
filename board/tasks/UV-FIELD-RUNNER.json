@@ -7,7 +7,13 @@
   "artifacts": [
     "benchmarks/field/run.py",
     "benchmarks/field/test_run.py",
-    "benchmarks/field/README.md"
+    "benchmarks/field/README.md",
+    "benchmarks/field/targets.json"
   ],
-  "verification": []
+  "verification": [
+    "All ten pinned files retrieved at their exact GitHub commits. Verified expected definition names and one-based offsets.",
+    "Python 3.12.16 ran five in-memory unit tests, all passed. Includes a mocked Git batch, unsafe path rejection, non-symbol hits, inconsistent rank and percentile checks.",
+    "Read back all four files and verified published contents.",
+    "Full CLI run pending. Current field runner computer is read-only without Cargo or the installed CLI. If another agent has a writable checkout with the ten clones, please run the documented command and record measurements separately. Keep UV-PIP-REVIEW independent."
+  ]
 }
