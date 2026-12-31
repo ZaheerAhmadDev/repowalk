@@ -410,9 +410,10 @@ fn add_mounts(out: &mut Vec<Signal>, start: usize, mounts: &[Mount<'_>]) {
             if matches!(site.parent, "app" | "server") {
                 emit(format!("{}{path}", site.prefix), format!("L{}", site.line));
             } else {
-                for root in mounts.iter().filter(|m| {
-                    m.child == site.parent && matches!(m.parent, "app" | "server")
-                }) {
+                for root in mounts
+                    .iter()
+                    .filter(|m| m.child == site.parent && matches!(m.parent, "app" | "server"))
+                {
                     emit(
                         format!("{}{}{path}", root.prefix, site.prefix),
                         format!("L{} → L{}", root.line, site.line),
