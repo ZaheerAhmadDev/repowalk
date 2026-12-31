@@ -153,6 +153,17 @@ impl Reader {
                         ui.weak("Inputs can be transformed. Select a related value to continue.");
                         self.sites(ui,d,src,&self.report.transfers.clone());
                     }
+                    if self.report.lifecycle.len()>1 {
+                        ui.collapsing("Object lifecycle",|ui|{
+                            ui.weak("Between direct assignments in source order. Branches, aliases and cleanup are uncertain.");
+                            for event in self.report.lifecycle.clone(){
+                                for guard in &event.conditions{
+                                    ui.weak(format!("{} · {}",guard.label,excerpt(d,src,guard)));
+                                }
+                                self.sites(ui,d,src,&[event.site]);
+                            }
+                        });
+                    }
                     let writes=self.report.uses.iter().filter(|s|s.writes_member()).count();
                     if writes>0{
                         t::section_header(ui,"Local state in source order");

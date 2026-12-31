@@ -52,3 +52,7 @@ Each trace crosses one boundary. Repeat at the next call to continue. Only plain
 Select a direct call in **Values** and choose **Trace return inputs**. For a unique compatible definition ending in a simple return such as `return total`, Code selects the final name and shows its local inputs. A final bare identifier in a Rust function also qualifies. Use **Back** to return to the caller.
 
 This follows one possible source relationship. Multiple explicit returns, computed expressions and unresolved calls need manual inspection. Exceptions, implicit exits and runtime dispatch may change the result. For a simple direct assignment like `let bill = pay(total);`, choose **Trace uses in caller** to inspect later reads of `bill`. Back returns to the return expression. A changed or closed caller requires a fresh trace. Destructuring, wrappers and computed assignments are excluded.
+
+## Object lifecycle
+
+In **Code → Values**, select a local name and expand **Object lifecycle** when at least two events are available. Review the binding, direct field updates, argument passing, returns and potential cleanup calls with their local conditions. A method named close is a lead. It does not establish that a resource was released. The view follows source order between simple assignments, skips bindings over 150 occurrences and does not follow aliases or prove which branch ran.

@@ -19,6 +19,7 @@ pub struct Report {
     pub guards: Vec<Site>,
     pub effects: Vec<Site>,
     pub uses: Vec<Site>,
+    pub lifecycle: Vec<lifecycle::Event>,
     pub transfers: Vec<Site>,
     pub call: Option<calls::Call>,
     pub levels: Vec<Range<usize>>,
@@ -293,6 +294,9 @@ impl Document {
         let nodes = visit(root, 16000);
         report.truncated = nodes.len() >= 16000;
         report.uses = uses(&nodes, token, src);
+        if report.uses.len() <= 150 {
+            report.lifecycle = self.lifecycle(src, &report.uses, byte);
+        }
         report.transfers = super::transfers::links(root, &report.uses);
         for n in nodes {
             let label = match n.kind() {

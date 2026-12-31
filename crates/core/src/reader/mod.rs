@@ -6,6 +6,7 @@ use tree_sitter::{Node, Tree};
 
 pub mod calls;
 mod facts;
+pub mod lifecycle;
 pub mod paths;
 pub mod review;
 pub mod slice;
