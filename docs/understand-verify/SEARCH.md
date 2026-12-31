@@ -77,3 +77,19 @@ The [independent regression](../../crates/core/tests/search_limits.rs) checks ex
 ## Reproducing the paired comparison
 
 Run `python3 -B benchmarks/search/run.py` from the checkout with 9dc4298 in Git history. The runner uses Cargo's resolved library and macro directories, including toolchains that place each crate in its own directory. On Linux with Rust 1.101.0, the previous single-directory command failed with E0463 for both Serde and RepoWalk Core. After the fix, all nine [paired queries](../../benchmarks/search/README.md) on 250,000 symbols agreed on ordered targets, paths, lines and scores. Single timings from that script are diagnostic.
+
+## ASCII prefix and path scoring
+
+[6138050](https://github.com/hassanraza-ai/repowalk/commit/61380507c5d03c5dba2008684adac46128907b10) skips a second substring scan if the first subsequence consumed exactly the query length. Otherwise a later substring can still earn its bonus. Short ASCII substring checks reject a window on the first mismatched byte. An earlier experiment cached the previous path score. It improved broad queries but slowed some file-scoped searches, so it was discarded. All scoring remains local to each match.
+
+The [samples](search-prefix.json) compare the ranker in 7983b28 with the new implementation. Both used the [resident search example](../../crates/core/examples/search_latency.rs) with the scorer compiled separately with `rustc -O` and the same model library. The comparison checked every ordered hit against the [earlier vectors](search-samples.json). Each process warmed each query once, then timed 21 calls. Four runs per implementation alternated in ABBA then BAAB order on logical CPU 2 with local builds finished. The table shows the median and 80th observation of 84 elapsed times. The first two exploratory runs overlapped builds and had substantially more timing variation.
+
+| Query | Scope | Old median ms | Old p95 ms | New median ms | New p95 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `n` | all | 52.06 | 136.46 | 43.24 | 102.53 |
+| `normalize` | all | 74.62 | 213.47 | 55.65 | 131.82 |
+| `normalize_4999_99` | all | 52.62 | 113.50 | 47.48 | 66.48 |
+| `normalize` | file | 14.80 | 24.70 | 14.08 | 19.44 |
+| `absent` | all | 36.86 | 58.68 | 35.28 | 86.71 |
+
+All five medians were lower in this comparison. The p95 for the absent query rose from 58.68 to 86.71 ms. The two broad queries still exceeded 100 ms at p95. This measures the ranking function on one synthetic corpus. It does not establish an end-to-end response budget.

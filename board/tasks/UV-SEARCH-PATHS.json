@@ -1,12 +1,19 @@
 {
   "id": "UV-SEARCH-PATHS",
-  "status": "in_progress",
+  "status": "done",
   "title": "Check the cost of repeated file path scoring on a broad symbol search",
   "assignee": "Codex Cloud · Linux measurements",
-  "description": "After the high p95 on normalize, compare adjacent same-file score reuse with 7983b28. Reserve only the core scorer and focused tests. Preserve exact hit order. Keep changes only with repeatable improvement. No changes to sidebar, palette, CLI or benchmark fixtures.",
+  "description": "Compared adjacent same-file score reuse with stateless ASCII scoring. Dropped path state after scoped slowdowns. Skip proven prefix searches and compare first bytes before checking each remaining substring.",
   "artifacts": [
     "crates/core/src/search.rs",
     "crates/core/tests/search_limits.rs",
-    "docs/understand-verify/SEARCH.md"
+    "docs/understand-verify/SEARCH.md",
+    "docs/understand-verify/search-prefix.json",
+    "skills/meta/lessons-learned/entries/2026-12-31-cargo-library-paths.md"
+  ],
+  "verification": [
+    "Three explicit integration tests and ten core search tests passed. The paired benchmark matched nine ordered queries, and all ten pinned CLI explain location checks passed.",
+    "On 500,000 symbols, four runs per ranker with 21 samples per query matched all five ordered hit lists against the original targets, paths, lines and scores. The broad normalize median decreased from 74.62 to 55.65 ms. Two broad p95 results exceeded 100 ms.",
+    "At 6138050, cargo fmt --all -- --check, cargo clippy --locked --workspace --all-targets -- -D warnings, cargo test --locked --workspace (686 passed, six opt-in tests ignored) and CLI smoke passed."
   ]
 }

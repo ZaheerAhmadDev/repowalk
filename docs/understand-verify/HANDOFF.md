@@ -333,3 +333,7 @@ Both [restart probes](../../crates/gui/src/session_resume_probe.rs) first failed
 ### Release-profile desktop measurements
 
 UV-DESKTOP-SCALE ran [all four project sizes](DESKTOP-SCALE.md) at 603ceec and 0faae70 plus two additional five-million-line checks. The ten runs verified 50 file opens, 1,000 jumps and 1,000 definition previews. At 0faae70, warm p95 jumps and previews met the proposed targets. One run had a slowest open of 206.18 ms. Both cross-file probes passed, with initial target readiness above 100 ms.
+
+### Search timing follow-up
+
+UV-SEARCH-PATHS discarded a previous-path cache after mixed results. [Stateless ASCII checks](SEARCH.md#ascii-prefix-and-path-scoring) preserved the ordered hits. The broad `normalize` query moved from 74.62 to 55.65 ms median and from 213.47 to 131.82 ms p95 on a shared host. The two broad queries still exceeded 100 ms at p95. At 6138050, formatting, strict workspace Clippy, CLI smoke and 686 workspace tests passed. Six tests were opt-in. Both indexed Code profiles were exercised separately on the pinned desktop builds.
