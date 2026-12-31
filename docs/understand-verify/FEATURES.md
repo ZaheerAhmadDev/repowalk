@@ -59,7 +59,9 @@ An exception can be handled locally. An unresolved call is still a gap. Neither 
 
 In Find evidence choose **Open SQL schema** and select a UTF-8 file up to 2 MiB inside the project. Pick a table. Follow an incoming or outgoing reference, use **Previous table** to retrace your steps, or select a declaration or reference line to open Code. The view stacks at narrow widths and shows the first 100 columns and relationships per section.
 
-The CLI equivalent is `repowalk schema db.sql`. Both views read a single file without connecting to a database. The parser recognizes simple unquoted CREATE TABLE declarations with inline or table-level single-column references. It skips unsupported statements and can miss dialect-specific syntax. It cannot replay migrations or infer deployed state. Reopen after editing.
+The CLI equivalent is `repowalk schema db.sql`. Both views read a single file without connecting to a database. The parser recognizes simple unquoted CREATE TABLE declarations with inline references and single or composite table-level foreign keys. It skips unsupported statements and can miss dialect-specific syntax. It cannot replay migrations or infer deployed state. Reopen after editing.
+
+For example, `FOREIGN KEY (tenant, owner) REFERENCES users (org, id)` links `tenant` to `org` and `owner` to `id` as one relationship. The desktop browser follows the link only when one target table matches and both target columns exist. Missing local columns, repeated key identifiers and unequal list lengths cause the containing statement to be skipped. This view does not check uniqueness or database enforcement.
 
 ## Explore a condition
 
