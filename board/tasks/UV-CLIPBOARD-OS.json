@@ -1,16 +1,17 @@
 {
   "id": "UV-CLIPBOARD-OS",
   "title": "Verify Notebook trail transfer on three hosted operating systems",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · field benchmarks",
   "description": "Hosted disposable runners only. Test synthetic versioned location text through native clipboard tools and production editor parser. Do not touch personal clipboard content or change the extension.",
   "artifacts": [
     "benchmarks/clipboard/roundtrip.cjs",
     ".github/workflows/repowalk-clipboard.yml",
-    "crates/gui/src/text/reader/trail/share.rs"
+    "crates/gui/src/text/reader/trail/share.rs",
+    "benchmarks/clipboard/README.md"
   ],
   "verification": [
     "CI 52913319120 at 758fd47 passed 671 tests, five ignored. Rust exporter exactly reproduced the native clipboard fixture from CRLF input, including version, ordered ranges and removal of private notes.",
-    "Native Windows and Ubuntu transfers passed in jobs 163813266982 and 163813267339, repeated under 52914746096. macOS runner pending."
+    "Hosted run 52916701408 at dc485da passed all three native clipboard checks on macOS 26 arm64, Windows and Ubuntu. Earlier cancelled Mac jobs ran no steps. This validates transport and the editor parser separately from the desktop exporter."
   ]
 }
