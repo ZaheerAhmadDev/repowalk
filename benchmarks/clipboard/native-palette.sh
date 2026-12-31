@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Run via the hosted job's dedicated Xvfb session only.
+set -euo pipefail
+[[ ${GITHUB_ACTIONS:-} == true && ${PRIVATE_DISPLAY:-} == github-hosted ]]
+: "${DISPLAY:?Missing Xvfb display}"
+base=$(mktemp -d)
+export HOME="$base/home" XDG_RUNTIME_DIR="$base/runtime" XDG_CONFIG_HOME="$base/config"
+mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$base/demo"
+printf 'def search_sample():\n    return 42\n' > "$base/demo/example.py"
+openbox > "$base/wm.log" 2>&1 &
+wm=$!
+target/debug/repowalk-gui "$base/demo" > "$base/gui.log" 2>&1 &
+app=$!
+cleanup() {
+  if [[ $? -ne 0 ]]; then
+    tail -n 25 "$base/gui.log"
+  fi
+  kill "$app" "$wm" 2>/dev/null || true
+}
+trap cleanup EXIT
+window=$(timeout 60 xdotool search --sync --onlyvisible --name '[Rr]epo[Ww]alk' | head -n1)
+xdotool windowactivate --sync "$window"
+sleep 4
+key() {
+  xdotool key --clearmodifiers "$1"
+  sleep 0.45
+}
+check_copy() {
+  key ctrl+a
+  key ctrl+c
+  local copied
+  copied=$(timeout 5 xclip -selection clipboard -out)
+  if [[ $copied != "$1" ]]; then
+    echo "Unexpected selection after $2"
+    exit 1
+  fi
+  echo "Verified $2"
+}
+printf 'initial sentinel' | xclip -selection clipboard -in
+key ctrl+k
+xdotool type --delay 65 'focusprobe'
+sleep 0.5
+check_copy 'focusprobe' 'keyboard-only palette focus and native copy'
+key Escape
+xdotool windowsize --sync "$window" 760 480
+sleep 1
+printf 'pasted' | xclip -selection clipboard -in
+key ctrl+k
+key ctrl+v
+key End
+xdotool type --delay 65 'suffix'
+sleep 0.5
+check_copy 'pastedsuffix' 'dismissal, narrow-window reopen, native paste and editing'
+key Escape
+key alt+F4
+for _ in {1..30}; do
+  if ! kill -0 "$app" 2>/dev/null; then
+    wait "$app"
+    echo 'Verified clean native close'
+    exit 0
+  fi
+  sleep 0.5
+done
+echo 'Native window did not close in time'
+exit 1
