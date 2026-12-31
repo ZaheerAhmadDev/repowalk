@@ -143,6 +143,8 @@ def main():
     parser.add_argument("clones", type=Path)
     parser.add_argument("--cli", default="repowalk")
     parser.add_argument("--repeat", type=int, default=5)
+    parser.add_argument("--progress-json", action="store_true",
+                        help="Also write each completed row as JSON to stderr")
     parser.add_argument("--only", action="append", help="Clone folder name, repeatable")
     args = parser.parse_args()
     if not 1 <= args.repeat <= 100:
@@ -168,7 +170,10 @@ def main():
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
             row = {**case, "status": "error", "reason": str(exc)}
         report["projects"].append(row)
-        print(name, row["status"], file=sys.stderr, flush=True)
+        if args.progress_json:
+            print(json.dumps(row), file=sys.stderr, flush=True)
+        else:
+            print(name, row["status"], file=sys.stderr, flush=True)
     print(json.dumps(report, indent=2))
     return int(any(r["status"] != "pass" for r in report["projects"]))
 
