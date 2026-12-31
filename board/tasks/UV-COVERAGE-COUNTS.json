@@ -1,0 +1,8 @@
+{
+  "id":"UV-COVERAGE-COUNTS",
+  "title":"Count LCOV branch evidence outside the reviewed paths",
+  "status":"in_progress",
+  "assignee":"Codex Cloud · Linux measurements",
+  "description":"Independent Phase 2 review found that the LCOV import silently drops rejected BRDA records from the unmatched count. Reserve coverage.rs, the runtime label and review documentation. Verify JSON and Markdown against a local fixture.",
+  "artifacts":["crates/core/src/coverage.rs","crates/gui/src/atlas/runtime.rs","docs/understand-verify/REVIEW.md"]
+}
