@@ -9,6 +9,7 @@ use std::{
 };
 
 pub mod history;
+pub mod selection;
 const STORAGE: &str = "workspace-v1";
 #[derive(Default, Clone, Copy, PartialEq, Debug, Eq, Serialize, Deserialize)]
 pub enum Page {
@@ -148,6 +149,8 @@ pub struct Workspace {
     root: String,
     last: Option<usize>,
     pub inspector: bool,
+    pub show_selection: bool,
+    pinned_selection: Option<(String, usize)>,
     pub(super) unavailable: bool,
     pub(super) preview: super::inspector::Preview,
 }
@@ -201,6 +204,8 @@ impl Workspace {
         if let Some(id) = state.map.resolve(&atlas.catalog) {
             state.map.apply(atlas, id);
             self.history = Default::default();
+            self.show_selection = false;
+            self.pinned_selection = None;
         } else {
             self.inspector = false;
             self.unavailable = true;
@@ -209,6 +214,8 @@ impl Workspace {
 
     pub fn switch(&mut self, root: &Path) {
         self.history = Default::default();
+        self.show_selection = false;
+        self.pinned_selection = None;
         self.unavailable = false;
         self.review = Default::default();
         self.notebook_check = Default::default();
@@ -311,6 +318,9 @@ pub fn navigation(ui: &mut Ui, app: &mut App) {
         {
             navigate(app, page, source);
         }
+    }
+    if ui.available_width() > 545. {
+        ui.toggle_value(&mut app.workspace.show_selection, "Inspect selection");
     }
     if ui.available_width() > 305. {
         ui.separator();

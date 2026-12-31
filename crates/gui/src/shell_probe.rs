@@ -2347,3 +2347,26 @@ fn deep_read_traces_return_to_caller_and_rejects_changed_buffer() {
     h.run_steps(4);
     assert_eq!(h.state().reader.position.anchor, Some(target_pos));
 }
+
+#[test]
+fn inspector_keeps_a_pin_across_all_destinations() {
+    let mut h = harness();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    let path = idx.symbols[0].file.clone();
+    let a = h.state_mut();
+    a.adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    a.select(Selection::File(path));
+    a.set_mode(Mode::Text);
+    a.workspace.show_selection = true;
+    h.run_steps(5);
+    h.get_by_label("Pin selection").click();
+    h.run_steps(3);
+    for (page, name, _) in workspace::DESTINATIONS {
+        workspace::navigate(h.state_mut(), page, name == "Code");
+        h.run_steps(3);
+        assert!(h.query_by_label("Unpin selection").is_some(), "{name}");
+        assert!(h.query_by_label("Copy location").is_some(), "{name}");
+        assert_eq!(h.state().workspace.page, page);
+    }
+}

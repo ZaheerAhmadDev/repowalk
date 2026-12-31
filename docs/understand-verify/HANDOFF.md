@@ -147,3 +147,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Journey assumptions filter local branch lines while preserving event indices. Review now identifies calls moving between try, handler and finally. Focused tests branch_rows, sequence_keeps and follows_early passed. Follow up on deeper interprocedural paths and inspector consistency.
 
 - UV-PIP-REVIEW · done · [Python dependency review](PYTHON-REVIEW.md) at dc39007 distinguishes the staged manifest from disk and rejects ambiguous or unsupported input. All 16 focused tests passed. Local workspace formatting and strict Clippy passed, with 625 tests passing and 5 ignored. The separate field measurements use the same CLI source.
+
+- Ctrl+K → Inspect current selection keeps a source or Atlas context over all six destinations. Pin one selection to compare lines and incoming calls. The pin resets when switching projects. Strict Clippy and inspector_keeps_a_pin_across_all_destinations passed. The selected source is local context, independent of the Git revision picker.

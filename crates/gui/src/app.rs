@@ -1538,6 +1538,7 @@ impl App {
                     self.select(selection);
                     self.set_mode(Mode::Text);
                 }
+                PaletteKind::InspectSelection => self.workspace.show_selection = true,
                 PaletteKind::ModeAtlas => self.set_mode(Mode::Atlas),
                 PaletteKind::ModeText => self.set_mode(Mode::Text),
                 PaletteKind::ModeGraph => self.set_mode(Mode::Graph),
@@ -1859,6 +1860,7 @@ impl eframe::App for App {
         });
 
         // Overlays.
+        workspace::selection::window(&ctx, self);
         crate::atlas::evidence::window(&ctx, self);
         if let Some((file, line)) = self.atlas.assistant.window(&ctx) {
             self.select(Selection::File(file));
@@ -2013,6 +2015,7 @@ fn mode_segment(ui: &mut egui::Ui, label: &str, shortcut: &str, active: bool) ->
 
 #[derive(Clone)]
 enum PaletteKind {
+    InspectSelection,
     Source(Selection),
     ModeAtlas,
     ModeText,
@@ -2070,6 +2073,11 @@ fn source_actions(idx: &Index, query: &str) -> Vec<PaletteAction> {
 
 fn palette_actions(app: &App) -> Vec<PaletteAction> {
     let mut actions = vec![
+        PaletteAction {
+            label: "Inspect current selection".into(),
+            hint: "",
+            kind: PaletteKind::InspectSelection,
+        },
         PaletteAction {
             label: "Explore dependencies in Atlas".into(),
             hint: "",
