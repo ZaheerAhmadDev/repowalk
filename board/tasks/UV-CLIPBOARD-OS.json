@@ -1,0 +1,12 @@
+{
+  "id": "UV-CLIPBOARD-OS",
+  "title": "Verify Notebook trail transfer on three hosted operating systems",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Hosted disposable runners only. Test synthetic versioned location text through native clipboard tools and production editor parser. Do not touch personal clipboard content or change the extension.",
+  "artifacts": [
+    "benchmarks/clipboard/roundtrip.cjs",
+    ".github/workflows/repowalk-clipboard.yml"
+  ],
+  "verification": []
+}
