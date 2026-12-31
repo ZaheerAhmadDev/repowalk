@@ -1,5 +1,9 @@
 {
   "id": "UV-PIP-REVIEW",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-31T04:29:27Z",
+  "updated": "2026-12-31T04:35:01Z",
   "title": "Compare direct Python requirements in snapshot review",
   "status": "done",
   "assignee": "Codex Cloud · Python manifest review",

@@ -1,5 +1,9 @@
 {
   "id": "UV-AUDIT",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-30T14:53:03Z",
+  "updated": "2026-12-30T14:56:57Z",
   "title": "Clear the blocking Rust dependency advisories",
   "status": "done",
   "assignee": "Codex Cloud",

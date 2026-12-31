@@ -1,5 +1,9 @@
 {
   "id": "UV-COVERAGE-COUNTS",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T05:43:21Z",
+  "updated": "2026-12-31T05:46:30Z",
   "title": "Count LCOV branch evidence outside the reviewed paths",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

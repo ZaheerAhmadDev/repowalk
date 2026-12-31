@@ -1,5 +1,9 @@
 {
   "id": "UV-LCOV-REPORT",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:29:47Z",
+  "updated": "2026-12-30T16:35:43Z",
   "title": "Report revision-bound line coverage for local PR reviews",
   "status": "done",
   "assignee": "Codex Cloud",

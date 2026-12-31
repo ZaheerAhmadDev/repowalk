@@ -1,5 +1,9 @@
 {
   "id": "UV-CODE-CHROME",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-31T09:51:43Z",
+  "updated": "2026-12-31T10:00:54Z",
   "title": "Keep the Explore lens row out of Code",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

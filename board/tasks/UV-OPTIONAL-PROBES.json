@@ -1,5 +1,9 @@
 {
   "id": "UV-OPTIONAL-PROBES",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T10:09:55Z",
+  "updated": "2026-12-31T10:13:17Z",
   "title": "Run the six opt-in profiles and self-checks separately from the default suite",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

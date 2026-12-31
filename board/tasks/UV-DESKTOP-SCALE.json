@@ -1,5 +1,9 @@
 {
   "id": "UV-DESKTOP-SCALE",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T09:37:43Z",
+  "updated": "2026-12-31T10:07:56Z",
   "title": "Measure indexed desktop Code navigation at all four roadmap sizes",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

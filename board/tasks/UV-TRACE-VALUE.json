@@ -1,5 +1,9 @@
 {
   "id": "UV-TRACE-VALUE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T14:50:43Z",
+  "updated": "2026-12-30T14:56:57Z",
   "title": "Expose local slices through trace-value",
   "status": "done",
   "assignee": "Codex Cloud",

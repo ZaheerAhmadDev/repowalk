@@ -1,5 +1,9 @@
 {
   "id": "UV-PALETTE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:01:00Z",
+  "updated": "2026-12-30T15:05:11Z",
   "title": "Unify palette and workspace navigation",
   "status": "done",
   "assignee": "Codex Cloud",

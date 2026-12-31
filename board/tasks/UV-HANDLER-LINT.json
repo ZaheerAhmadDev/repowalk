@@ -1,5 +1,9 @@
 {
   "id": "UV-HANDLER-LINT",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T04:49:11Z",
+  "updated": "2026-12-31T04:50:16Z",
   "title": "Unblock strict workspace Clippy on the default handler label",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

@@ -1,5 +1,9 @@
 {
   "id": "UV-SEARCH-DIVERSITY",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T05:35:29Z",
+  "updated": "2026-12-31T09:36:43Z",
   "title": "Reduce crowding by repeated declarations in project search",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

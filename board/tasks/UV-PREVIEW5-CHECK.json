@@ -1,5 +1,9 @@
 {
   "id": "UV-PREVIEW5-CHECK",
+  "phase": "release",
+  "skill": "sdlc-release",
+  "created": "2026-12-30T14:45:31Z",
+  "updated": "2026-12-30T14:47:14Z",
   "title": "Verify the Preview 5 draft attachment evidence",
   "status": "done",
   "assignee": "Codex Cloud",

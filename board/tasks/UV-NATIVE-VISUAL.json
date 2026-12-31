@@ -1,5 +1,9 @@
 {
   "id": "UV-NATIVE-VISUAL",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T07:48:25Z",
+  "updated": "2026-12-31T08:03:37Z",
   "title": "Inspect minimum-window navigation and rendering in both themes",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

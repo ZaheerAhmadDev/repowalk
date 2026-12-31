@@ -1,5 +1,9 @@
 {
   "id": "UV-CLIPBOARD-OS",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T05:59:57Z",
+  "updated": "2026-12-31T06:39:35Z",
   "title": "Verify Notebook trail transfer on three hosted operating systems",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

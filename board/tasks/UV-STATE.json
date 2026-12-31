@@ -1,5 +1,9 @@
 {
   "id": "UV-STATE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:08:16Z",
+  "updated": "2026-12-30T15:12:00Z",
   "title": "Classify direct object and index operations in Values",
   "status": "done",
   "assignee": "Codex Cloud",

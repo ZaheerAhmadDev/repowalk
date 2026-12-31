@@ -1,5 +1,9 @@
 {
   "id": "UV-DESTINATIONS",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-30T16:17:22Z",
+  "updated": "2026-12-30T16:20:51Z",
   "title": "Verify reading continuity across 30 destination transitions",
   "status": "done",
   "assignee": "Codex Cloud",

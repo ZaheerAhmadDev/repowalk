@@ -1,5 +1,9 @@
 {
   "id": "UV-LOCAL-SLICES",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T14:47:32Z",
+  "updated": "2026-12-30T14:51:58Z",
   "title": "Trace local assignments in both directions",
   "status": "done",
   "assignee": "Codex Cloud",

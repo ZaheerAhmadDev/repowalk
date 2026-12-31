@@ -1,5 +1,9 @@
 {
   "id": "UV-PR-LOCAL",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:07:44Z",
+  "updated": "2026-12-30T16:11:18Z",
   "title": "Review local pull request snapshots",
   "status": "done",
   "assignee": "Codex Cloud",

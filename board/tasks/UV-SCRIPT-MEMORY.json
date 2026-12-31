@@ -1,5 +1,9 @@
 {
   "id": "UV-SCRIPT-MEMORY",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T05:36:11Z",
+  "updated": "2026-12-31T09:36:43Z",
   "status": "done",
   "title": "Keep large script analysis under the 4 GiB field limit",
   "assignee": "Codex Cloud · Linux measurements",

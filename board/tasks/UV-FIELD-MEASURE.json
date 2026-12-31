@@ -1,5 +1,9 @@
 {
   "id": "UV-FIELD-MEASURE",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T04:31:28Z",
+  "updated": "2026-12-31T05:36:11Z",
   "title": "Run the pinned field runner with a release CLI",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

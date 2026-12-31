@@ -1,5 +1,9 @@
 {
   "id": "UV-FIELD-REPEAT",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T09:35:24Z",
+  "updated": "2026-12-31T10:02:23Z",
   "title": "Repeat all ten whole-project benchmarks after search batching under 4 GiB",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

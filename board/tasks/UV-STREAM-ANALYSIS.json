@@ -1,5 +1,9 @@
 {
   "id": "UV-STREAM-ANALYSIS",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T04:51:57Z",
+  "updated": "2026-12-31T04:57:30Z",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",
   "title": "Reduce peak memory while publishing large analysis caches",

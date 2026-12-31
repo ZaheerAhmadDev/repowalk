@@ -1,5 +1,9 @@
 {
   "id": "UV-FIELD-CI",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T04:31:46Z",
+  "updated": "2026-12-31T05:00:48Z",
   "title": "Run pinned field benchmarks in an isolated Linux job",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

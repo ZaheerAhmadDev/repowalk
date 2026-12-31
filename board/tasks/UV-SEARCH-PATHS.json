@@ -1,5 +1,9 @@
 {
   "id": "UV-SEARCH-PATHS",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T09:43:22Z",
+  "updated": "2026-12-31T10:08:45Z",
   "status": "done",
   "title": "Check the cost of repeated file path scoring on a broad symbol search",
   "assignee": "Codex Cloud · Linux measurements",

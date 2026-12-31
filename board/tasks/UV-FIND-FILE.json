@@ -1,5 +1,9 @@
 {
   "id": "UV-FIND-FILE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-31T04:48:55Z",
+  "updated": "2026-12-31T04:57:30Z",
   "title": "Narrow CLI symbol search to one indexed file",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

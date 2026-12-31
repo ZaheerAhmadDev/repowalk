@@ -1,5 +1,9 @@
 {
   "id": "UV-SEARCH-LATENCY",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T05:39:19Z",
+  "updated": "2026-12-31T05:47:02Z",
   "title": "Bound ranked search memory and measure large-index lookup latency",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

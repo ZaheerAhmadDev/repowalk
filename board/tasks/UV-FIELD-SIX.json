@@ -1,5 +1,9 @@
 {
   "id": "UV-FIELD-SIX",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-30T16:10:11Z",
+  "updated": "2026-12-30T16:10:56Z",
   "title": "Pin source questions for six remaining benchmark projects",
   "status": "done",
   "assignee": "Codex Cloud",

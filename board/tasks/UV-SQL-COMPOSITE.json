@@ -1,5 +1,9 @@
 {
   "id": "UV-SQL-COMPOSITE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-31T05:32:44Z",
+  "updated": "2026-12-31T05:38:23Z",
   "title": "Preserve composite SQL relationships in the shared schema parser",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

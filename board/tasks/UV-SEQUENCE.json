@@ -1,5 +1,9 @@
 {
   "id": "UV-SEQUENCE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:25:30Z",
+  "updated": "2026-12-30T15:35:33Z",
   "title": "interactive sequence diagrams for feature journeys",
   "status": "done",
   "assignee": "Codex Cloud",

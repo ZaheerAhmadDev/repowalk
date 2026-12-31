@@ -1,5 +1,9 @@
 {
   "id": "UV-PALETTE-HERE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:16:09Z",
+  "updated": "2026-12-30T16:20:49Z",
   "title": "Search symbols in the open file from Ctrl+K",
   "status": "done",
   "assignee": "Codex Cloud",

@@ -1,5 +1,9 @@
 {
   "id": "UV-NOTEBOOK-EDITOR",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T07:39:00Z",
+  "updated": "2026-12-31T07:47:01Z",
   "title": "Transfer a validated Notebook stop into a live VS Code editor",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

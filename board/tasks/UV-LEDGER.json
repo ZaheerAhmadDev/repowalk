@@ -1,5 +1,9 @@
 {
   "id": "UV-LEDGER",
+  "phase": "requirements",
+  "skill": "sdlc-requirements",
+  "created": "2026-12-30T15:39:02Z",
+  "updated": "2026-12-30T15:41:04Z",
   "title": "a requirement-by-requirement roadmap handoff",
   "status": "done",
   "assignee": "Codex Cloud",

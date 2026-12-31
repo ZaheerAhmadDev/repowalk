@@ -1,5 +1,9 @@
 {
   "id": "UV-SEARCH-TOPK",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T05:47:25Z",
+  "updated": "2026-12-31T09:42:52Z",
   "title": "Verify bounded search against the previous ranking and full sorted results",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

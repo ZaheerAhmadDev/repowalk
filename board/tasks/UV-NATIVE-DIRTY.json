@@ -1,5 +1,9 @@
 {
   "id": "UV-NATIVE-DIRTY",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T07:17:20Z",
+  "updated": "2026-12-31T07:24:58Z",
   "title": "Exercise real Linux close requests with an unsaved edit",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

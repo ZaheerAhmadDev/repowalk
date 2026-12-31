@@ -1,5 +1,9 @@
 {
   "id": "UV-DEPENDENCIES",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T14:42:29Z",
+  "updated": "2026-12-30T14:47:14Z",
   "title": "Identify dependency additions in Review",
   "status": "done",
   "assignee": "Codex Cloud",

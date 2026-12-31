@@ -1,5 +1,9 @@
 {
   "id": "UV-VSCODE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:02:55Z",
+  "updated": "2026-12-31T04:51:24Z",
   "title": "Open indexed sources and inspect local reports from VS Code",
   "status": "done",
   "assignee": "Codex Cloud",

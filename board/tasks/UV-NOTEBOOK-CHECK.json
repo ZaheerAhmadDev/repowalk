@@ -1,5 +1,9 @@
 {
   "id": "UV-NOTEBOOK-CHECK",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T14:54:32Z",
+  "updated": "2026-12-30T15:00:05Z",
   "title": "Check saved reading stops for drift",
   "status": "done",
   "assignee": "Codex Cloud",

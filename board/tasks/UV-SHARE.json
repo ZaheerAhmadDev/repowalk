@@ -1,5 +1,9 @@
 {
   "id": "UV-SHARE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:21:44Z",
+  "updated": "2026-12-30T16:24:47Z",
   "title": "Exchange ordered reading stops without notes or code",
   "status": "done",
   "assignee": "Codex Cloud",

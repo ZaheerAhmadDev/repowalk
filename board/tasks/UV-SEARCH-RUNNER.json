@@ -1,5 +1,9 @@
 {
   "id": "UV-SEARCH-RUNNER",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T09:50:09Z",
+  "updated": "2026-12-31T09:51:14Z",
   "title": "Restore the paired rank comparison on Cargo with split artifact directories",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

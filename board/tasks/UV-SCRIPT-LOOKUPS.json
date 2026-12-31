@@ -1,5 +1,9 @@
 {
   "id": "UV-SCRIPT-LOOKUPS",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T05:07:37Z",
+  "updated": "2026-12-31T05:18:30Z",
   "title": "Avoid comparing unrelated script identifiers to every declaration",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

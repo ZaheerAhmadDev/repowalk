@@ -1,5 +1,9 @@
 {
   "id": "UV-WINDOW-CLOSE",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T05:38:59Z",
+  "updated": "2026-12-31T05:44:06Z",
   "title": "Protect unsaved editor tabs on desktop window close",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

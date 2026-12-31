@@ -1,5 +1,9 @@
 {
   "id": "UV-ARGUMENT-TRACE",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:17:23Z",
+  "updated": "2026-12-30T15:21:59Z",
   "title": "Trace an argument through a direct call into its parameter uses",
   "status": "done",
   "assignee": "Codex Cloud",

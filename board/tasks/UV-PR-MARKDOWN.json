@@ -1,5 +1,9 @@
 {
   "id": "UV-PR-MARKDOWN",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:39:22Z",
+  "updated": "2026-12-30T16:42:41Z",
   "title": "Export offline review evidence as readable Markdown",
   "status": "done",
   "assignee": "Codex Cloud",

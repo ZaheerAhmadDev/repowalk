@@ -1,5 +1,9 @@
 {
   "id": "UV-LINE-HISTORY",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:28:36Z",
+  "updated": "2026-12-30T16:31:28Z",
   "title": "Inspect local Git history for a selected Code line",
   "status": "done",
   "assignee": "Codex Cloud",

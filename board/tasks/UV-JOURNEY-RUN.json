@@ -1,5 +1,9 @@
 {
   "id": "UV-JOURNEY-RUN",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:36:30Z",
+  "updated": "2026-12-30T15:41:04Z",
   "title": "recorded call comparisons for feature journeys",
   "status": "done",
   "assignee": "Codex Cloud",

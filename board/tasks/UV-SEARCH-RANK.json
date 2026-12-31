@@ -1,5 +1,9 @@
 {
   "id": "UV-SEARCH-RANK",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T04:37:04Z",
+  "updated": "2026-12-31T04:57:30Z",
   "title": "Diagnose top-20 benchmark misses with the original pinned queries",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

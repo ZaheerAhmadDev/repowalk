@@ -1,5 +1,9 @@
 {
   "id": "UV-SEARCH-BATCH",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T05:47:47Z",
+  "updated": "2026-12-31T05:58:49Z",
   "title": "Reduce fuzzy search allocation without changing directory representatives",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

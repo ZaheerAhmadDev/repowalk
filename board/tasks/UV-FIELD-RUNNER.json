@@ -1,5 +1,9 @@
 {
   "id": "UV-FIELD-RUNNER",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T04:27:59Z",
+  "updated": "2026-12-31T05:31:29Z",
   "title": "Measure RepoWalk on all ten pinned projects",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

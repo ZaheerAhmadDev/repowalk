@@ -1,5 +1,9 @@
 {
   "id": "UV-AT-SPI",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T07:09:42Z",
+  "updated": "2026-12-31T07:16:32Z",
   "title": "Verify focused palette text through native Linux accessibility services",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

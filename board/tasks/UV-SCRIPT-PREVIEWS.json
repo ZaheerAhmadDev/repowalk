@@ -1,5 +1,9 @@
 {
   "id": "UV-SCRIPT-PREVIEWS",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T05:00:24Z",
+  "updated": "2026-12-31T05:16:00Z",
   "title": "Bound repeated source previews on minified script lines",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

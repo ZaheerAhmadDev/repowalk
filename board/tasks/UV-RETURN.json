@@ -1,5 +1,9 @@
 {
   "id": "UV-RETURN",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:00:35Z",
+  "updated": "2026-12-30T16:04:40Z",
   "title": "Trace the inputs of a directly returned identifier",
   "status": "done",
   "assignee": "Codex Cloud",

@@ -1,5 +1,9 @@
 {
   "id": "UV-DESKTOP-HOSTS",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T06:40:52Z",
+  "updated": "2026-12-31T07:15:14Z",
   "title": "Run the real eframe shell on hosted Windows and macOS",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

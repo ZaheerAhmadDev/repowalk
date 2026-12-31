@@ -1,5 +1,9 @@
 {
   "id": "UV-SCRIPT-NAMES",
+  "phase": "maintenance",
+  "skill": "sdlc-maintenance",
+  "created": "2026-12-31T04:45:36Z",
+  "updated": "2026-12-31T04:57:30Z",
   "title": "Preserve typed declaration names at their original source lines",
   "status": "done",
   "assignee": "Codex Cloud · Linux measurements",

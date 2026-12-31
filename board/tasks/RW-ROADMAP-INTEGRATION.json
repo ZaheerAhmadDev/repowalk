@@ -1,5 +1,9 @@
 {
   "id": "RW-ROADMAP-INTEGRATION",
+  "phase": "release",
+  "skill": "sdlc-release",
+  "created": "2026-12-31T11:23:23Z",
+  "updated": "2026-12-31T11:23:23Z",
   "title": "Verify and integrate the roadmap and open fork pull requests",
   "status": "in_progress",
   "assignee": "hassanraza-ai · Codex Cloud",

@@ -1,5 +1,9 @@
 {
   "id": "UV-STUDY-PAIRS",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T07:36:33Z",
+  "updated": "2026-12-31T07:37:48Z",
   "title": "Distinguish matched developer observations from unmatched build totals",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

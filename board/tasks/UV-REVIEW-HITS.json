@@ -1,5 +1,9 @@
 {
   "id": "UV-REVIEW-HITS",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:05:47Z",
+  "updated": "2026-12-30T15:09:42Z",
   "title": "Associate changed lines with recorded LCOV hits",
   "status": "done",
   "assignee": "Codex Cloud",

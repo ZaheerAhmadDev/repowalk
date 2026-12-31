@@ -1,5 +1,9 @@
 {
   "id": "UV-PR-LINKS",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T16:34:02Z",
+  "updated": "2026-12-30T16:38:05Z",
   "title": "Generate exact source links for reviewed changes",
   "status": "done",
   "assignee": "Codex Cloud",

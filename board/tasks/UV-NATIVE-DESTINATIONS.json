@@ -1,5 +1,9 @@
 {
   "id": "UV-NATIVE-DESTINATIONS",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T07:26:32Z",
+  "updated": "2026-12-31T07:35:01Z",
   "title": "Verify six keyboard destinations through native AT-SPI selection",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",

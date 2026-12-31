@@ -1,5 +1,9 @@
 {
   "id": "UV-UNIFIED-SEARCH",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:20:41Z",
+  "updated": "2026-12-30T15:27:20Z",
   "title": "Find indexed symbols and paths from the command palette",
   "status": "done",
   "assignee": "Codex Cloud",

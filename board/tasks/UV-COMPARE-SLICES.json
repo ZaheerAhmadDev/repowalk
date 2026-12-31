@@ -1,5 +1,9 @@
 {
   "id": "UV-COMPARE-SLICES",
+  "phase": "implementation",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T15:14:08Z",
+  "updated": "2026-12-30T15:19:17Z",
   "title": "Compare local slices in the same source revision",
   "status": "done",
   "assignee": "Codex Cloud",

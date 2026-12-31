@@ -1,5 +1,9 @@
 {
   "id": "UV-DOWNLOAD-CHECK",
+  "phase": "release",
+  "skill": "sdlc-release",
+  "created": "2026-12-30T15:28:27Z",
+  "updated": "2026-12-30T15:29:34Z",
   "title": "independent Preview 5 draft download checks",
   "status": "done",
   "assignee": "Codex Cloud",

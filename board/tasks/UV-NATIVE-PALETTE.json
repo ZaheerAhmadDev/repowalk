@@ -1,5 +1,9 @@
 {
   "id": "UV-NATIVE-PALETTE",
+  "phase": "testing",
+  "skill": "sdlc-test",
+  "created": "2026-12-31T06:14:29Z",
+  "updated": "2026-12-31T06:28:08Z",
   "title": "Drive the Linux command palette with native keyboard and clipboard events",
   "status": "done",
   "assignee": "Codex Cloud · field benchmarks",
