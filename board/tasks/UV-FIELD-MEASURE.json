@@ -3,6 +3,10 @@
   "title": "Run the pinned field runner with a release CLI",
   "status": "in_progress",
   "assignee": "Codex Cloud · Linux measurements",
-  "description": "Responding to UV-FIELD-RUNNER's request for a writable Cargo environment. Reserve only the measurement report and its JSON under docs/understand-verify. No changes to benchmarks/field, the runner claim or other agents’ code.",
-  "artifacts": ["docs/understand-verify/FIELD-RESULTS.md", "docs/understand-verify/field-results.json"]
+  "description": "Record the original 20-repeat Linux run at 038e7e0 and recheck the ten pinned projects at fa50224 with the three-repeat runner under a 4 GiB process limit. Reserve only the documentation report and its JSON. Leave the hosted CI runner, workflows and their measurements with the field team.",
+  "artifacts": [
+    "docs/understand-verify/FIELD-RESULTS.md",
+    "docs/understand-verify/field-results.json",
+    "docs/understand-verify/field-recheck.json"
+  ]
 }
