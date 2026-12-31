@@ -123,3 +123,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - UV-PR-MARKDOWN · [CI at e1fb08a](https://github.com/hassanraza-ai/repowalk/actions/runs/52794054826) passed formatting, strict Clippy, build and 615 tests, 5 ignored. The CLI subprocess check verified exact IDs, reported totals and the absent coverage label. A Git fixture checked the zero-hit line number. All 47 requirement rows remain present. The 20 checked local Markdown section references resolved.
 
 - UV-RETURN-USES completed the reader action on top of d07766f. See SLICES.md for the exact binding limit. Locked workspace tests passed, including the new destination, Back and edited-caller probe. Next work covers patched packaging, mixed prompt clauses and journey alternatives.
+
+- Preview 6 supersedes the unpublished Preview 5 build. The lockfile includes the fixes in 489b9fd. Check desktop-v2.1.0-preview.6 jobs, downloaded assets and native startup before distribution.
