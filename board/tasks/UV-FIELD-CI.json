@@ -1,0 +1,12 @@
+{
+  "id": "UV-FIELD-CI",
+  "title": "Run pinned field benchmarks in an isolated Linux job",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Separate scope for .github/workflows/repowalk-field.yml and benchmarks/field only. Use read-only contents permissions and temporary bare Git repositories. No package workflows, releases or other roadmap files.",
+  "artifacts": [
+    "benchmarks/field/run.py",
+    "benchmarks/field/targets.json"
+  ],
+  "verification": []
+}
