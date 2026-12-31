@@ -1,0 +1,340 @@
+{
+  "commit": "0b44fe4f23a00fd07d8c1aada844c2e297a9e034",
+  "run": "https://github.com/hassanraza-ai/repowalk/actions/runs/52903800257",
+  "job": 163784638452,
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "sizes": [
+    {
+      "lines": 10000,
+      "indexed_files": 10,
+      "indexed_symbols": 1000,
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 245.755,
+        "p95_ms": 245.755,
+        "peak_kib": 26172,
+        "times_ms": [
+          245.755
+        ]
+      },
+      "find": {
+        "samples": 5,
+        "median_ms": 6.191,
+        "p95_ms": 6.639,
+        "peak_kib": 16108,
+        "times_ms": [
+          5.977,
+          6.181,
+          6.191,
+          6.246,
+          6.639
+        ]
+      },
+      "refs": {
+        "samples": 5,
+        "median_ms": 38.125,
+        "p95_ms": 38.711,
+        "peak_kib": 21168,
+        "times_ms": [
+          37.489,
+          37.502,
+          38.125,
+          38.13,
+          38.711
+        ]
+      },
+      "checks": [
+        {
+          "path": "metrics_0000.py",
+          "symbol": "normalize_0000_00",
+          "line": 1,
+          "rank": 1,
+          "call_line": 12,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0002.py",
+          "symbol": "normalize_0002_12",
+          "line": 241,
+          "rank": 1,
+          "call_line": 252,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0004.py",
+          "symbol": "normalize_0004_24",
+          "line": 481,
+          "rank": 1,
+          "call_line": 492,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0006.py",
+          "symbol": "normalize_0006_36",
+          "line": 721,
+          "rank": 1,
+          "call_line": 732,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0009.py",
+          "symbol": "normalize_0009_48",
+          "line": 961,
+          "rank": 1,
+          "call_line": 972,
+          "resolution": "resolved"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "lines": 100000,
+      "indexed_files": 100,
+      "indexed_symbols": 10000,
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 2302.538,
+        "p95_ms": 2302.538,
+        "peak_kib": 147744,
+        "times_ms": [
+          2302.538
+        ]
+      },
+      "find": {
+        "samples": 5,
+        "median_ms": 37.328,
+        "p95_ms": 37.528,
+        "peak_kib": 19120,
+        "times_ms": [
+          36.925,
+          37.25,
+          37.328,
+          37.452,
+          37.528
+        ]
+      },
+      "refs": {
+        "samples": 5,
+        "median_ms": 360.954,
+        "p95_ms": 363.203,
+        "peak_kib": 143536,
+        "times_ms": [
+          359.099,
+          360.294,
+          360.954,
+          361.066,
+          363.203
+        ]
+      },
+      "checks": [
+        {
+          "path": "metrics_0000.py",
+          "symbol": "normalize_0000_00",
+          "line": 1,
+          "rank": 1,
+          "call_line": 12,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0024.py",
+          "symbol": "normalize_0024_12",
+          "line": 241,
+          "rank": 1,
+          "call_line": 252,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0049.py",
+          "symbol": "normalize_0049_24",
+          "line": 481,
+          "rank": 1,
+          "call_line": 492,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0074.py",
+          "symbol": "normalize_0074_36",
+          "line": 721,
+          "rank": 1,
+          "call_line": 732,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0099.py",
+          "symbol": "normalize_0099_48",
+          "line": 961,
+          "rank": 1,
+          "call_line": 972,
+          "resolution": "resolved"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "lines": 1000000,
+      "indexed_files": 1000,
+      "indexed_symbols": 100000,
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 23296.945,
+        "p95_ms": 23296.945,
+        "peak_kib": 1304464,
+        "times_ms": [
+          23296.945
+        ]
+      },
+      "find": {
+        "samples": 5,
+        "median_ms": 343.195,
+        "p95_ms": 347.564,
+        "peak_kib": 128188,
+        "times_ms": [
+          342.273,
+          342.513,
+          343.195,
+          345.592,
+          347.564
+        ]
+      },
+      "refs": {
+        "samples": 5,
+        "median_ms": 3770.406,
+        "p95_ms": 3853.11,
+        "peak_kib": 1205332,
+        "times_ms": [
+          3679.569,
+          3744.725,
+          3770.406,
+          3795.977,
+          3853.11
+        ]
+      },
+      "checks": [
+        {
+          "path": "metrics_0000.py",
+          "symbol": "normalize_0000_00",
+          "line": 1,
+          "rank": 1,
+          "call_line": 12,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0249.py",
+          "symbol": "normalize_0249_12",
+          "line": 241,
+          "rank": 1,
+          "call_line": 252,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0499.py",
+          "symbol": "normalize_0499_24",
+          "line": 481,
+          "rank": 1,
+          "call_line": 492,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0749.py",
+          "symbol": "normalize_0749_36",
+          "line": 721,
+          "rank": 1,
+          "call_line": 732,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_0999.py",
+          "symbol": "normalize_0999_48",
+          "line": 961,
+          "rank": 1,
+          "call_line": 972,
+          "resolution": "resolved"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "lines": 5000000,
+      "indexed_files": 5000,
+      "indexed_symbols": 500000,
+      "cold_learn": {
+        "samples": 1,
+        "median_ms": 119099.879,
+        "p95_ms": 119099.879,
+        "peak_kib": 6406344,
+        "times_ms": [
+          119099.879
+        ]
+      },
+      "find": {
+        "samples": 5,
+        "median_ms": 1724.669,
+        "p95_ms": 1734.351,
+        "peak_kib": 613736,
+        "times_ms": [
+          1704.368,
+          1723.357,
+          1724.669,
+          1729.385,
+          1734.351
+        ]
+      },
+      "refs": {
+        "samples": 5,
+        "median_ms": 20711.737,
+        "p95_ms": 22061.353,
+        "peak_kib": 5998476,
+        "times_ms": [
+          20242.704,
+          20559.443,
+          20711.737,
+          20759.473,
+          22061.353
+        ]
+      },
+      "checks": [
+        {
+          "path": "metrics_0000.py",
+          "symbol": "normalize_0000_00",
+          "line": 1,
+          "rank": 1,
+          "call_line": 12,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_1249.py",
+          "symbol": "normalize_1249_12",
+          "line": 241,
+          "rank": 1,
+          "call_line": 252,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_2499.py",
+          "symbol": "normalize_2499_24",
+          "line": 481,
+          "rank": 1,
+          "call_line": 492,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_3749.py",
+          "symbol": "normalize_3749_36",
+          "line": 721,
+          "rank": 1,
+          "call_line": 732,
+          "resolution": "resolved"
+        },
+        {
+          "path": "metrics_4999.py",
+          "symbol": "normalize_4999_48",
+          "line": 961,
+          "rank": 1,
+          "call_line": 972,
+          "resolution": "resolved"
+        }
+      ],
+      "status": "pass"
+    }
+  ]
+}
