@@ -41,6 +41,16 @@ The full object IDs and paths live in [targets.json](targets.json). The source l
 | `excalidraw` | `handleCanvasPointerDown` | [src/components/App.tsx · 4593](https://github.com/excalidraw/excalidraw/blob/0dbd2a39319d41fda37b2945dea0dcbd58d6a564/src/components/App.tsx#L4593) |
 | `prometheus` | `Run` | [web/web.go · 585](https://github.com/prometheus/prometheus/blob/4c35b9250afefede41c5f5acd76191f90f625898/web/web.go#L585) |
 
-## Verification boundary
+## Synthetic scale probes
 
-The initial check compared all ten pinned source landmarks with their definitions. Unit fixtures cover path filtering, regular-blob extraction, location identity, timing summaries and inconsistent rankings. No full-project timings or correctness scores are claimed until the CLI runs against local clones. These measurements do not cover GUI frames, editor latency, human studies or newer versions of the pinned projects.
+Run `python3 -B benchmarks/field/scale.py --cli target/release/repowalk` after building the CLI. For a quick run append `--lines 10000`. The full run creates and discards four temporary Python trees in sequence. Sizes are 10,000, 100,000, 1 million and 5 million physical lines, including blank lines. Each file has 50 pairs of functions in 1,000 lines. Generated modules are never executed.
+
+Each JSON line records one cold index and five distinct probes spread across the tree. Each probe searches for a unique function and looks up references by definition location. A resolved call must land at the labeled source line. An unexpected resolved location counts as incorrect, even if the right one also appears. Name-only matches and missing calls remain separate. A pass requires complete file counts, a top-20 hit and resolved references for all five probes. Check raw counts for partial indexing and inspect errors separately.
+
+These are regular, same-file calls. They measure process startup and index loading along with navigation. They do not predict cross-module accuracy, GUI frame time or performance on mixed-language monorepos.
+
+Run `python3 -B benchmarks/field/test_scale.py` to verify generator anchors and reference scoring. Use `--progress-json` with `run.py` to preserve completed rows on stderr if the field run is interrupted.
+
+## Measurements
+
+[Hosted measurements at 0b44fe4f](results/0b44fe4f/README.md) cover all four synthetic sizes and nine of ten real projects. Next.js failed during indexing. The report separates search misses from unavailable results. These measurements do not cover GUI frames, editor latency, human studies or newer versions of the pinned projects.
