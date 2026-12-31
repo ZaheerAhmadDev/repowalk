@@ -132,20 +132,59 @@ fn table(t: &[Token]) -> Option<Table> {
     };
     let mut depth = 0usize;
     let mut begin = at + 2;
+    let mut referenced = Vec::new();
     for i in at + 2..t.len() {
         match t[i].0 {
             "(" => depth += 1,
             ")" if i < t.len() - 1 => depth = depth.checked_sub(1)?,
             "," | ")" if depth == 0 => {
-                field(&mut out, &t[begin..i])?;
+                field(&mut out, &t[begin..i], &mut referenced)?;
                 begin = i + 1;
             }
             _ => {}
         }
     }
+    if !referenced.is_empty() {
+        let declared: std::collections::BTreeSet<_> =
+            out.columns.iter().map(|s| s.to_ascii_lowercase()).collect();
+        if referenced.iter().any(|name| !declared.contains(name)) {
+            return None;
+        }
+    }
     (depth == 0 && !out.columns.is_empty()).then_some(out)
 }
-fn field(table: &mut Table, mut t: &[Token]) -> Option<()> {
+/// Read one ordered list, rejecting empty, repeated and quoted identifiers.
+fn key_columns<'a>(t: &[Token<'a>], at: usize) -> Option<(Vec<&'a str>, usize)> {
+    if t.get(at)?.0 != "(" {
+        return None;
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let mut names = Vec::new();
+    let mut i = at + 1;
+    loop {
+        let name = t.get(i)?.0;
+        if !ident(name) || !seen.insert(name.to_ascii_lowercase()) {
+            return None;
+        }
+        names.push(name);
+        match t.get(i + 1)?.0 {
+            ")" => return Some((names, i + 2)),
+            "," => i += 2,
+            _ => return None,
+        }
+    }
+}
+
+// One link represents one constraint, including the order of both tuples.
+fn key_label(columns: &[&str]) -> String {
+    if let [name] = columns {
+        (*name).into()
+    } else {
+        format!("({})", columns.join(", "))
+    }
+}
+
+fn field(table: &mut Table, mut t: &[Token], referenced: &mut Vec<String>) -> Option<()> {
     if t.first()?.0.eq_ignore_ascii_case("constraint") {
         t = t.get(2..)?;
     }
@@ -156,44 +195,77 @@ fn field(table: &mut Table, mut t: &[Token]) -> Option<()> {
     {
         return Some(());
     }
-    let column = if first.eq_ignore_ascii_case("foreign") {
-        if !t.get(1)?.0.eq_ignore_ascii_case("key") || t.get(2)?.0 != "(" || t.get(4)?.0 != ")" {
+    let (columns, i) = if first.eq_ignore_ascii_case("foreign") {
+        if !t.get(1)?.0.eq_ignore_ascii_case("key") {
             return None;
         }
-        t[3].0
+        let (columns, i) = key_columns(t, 2)?;
+        if !t.get(i)?.0.eq_ignore_ascii_case("references") {
+            return None;
+        }
+        referenced.extend(columns.iter().map(|name| name.to_ascii_lowercase()));
+        (columns, i)
     } else {
         if !ident(first) || !ident(t.get(1)?.0) {
             return None;
         }
         table.columns.push(first.into());
-        first
-    };
-    if let Some(i) = t
-        .iter()
-        .position(|tok| tok.0.eq_ignore_ascii_case("references"))
-    {
-        let (name, line) = *t.get(i + 1)?;
-        let target = t.get(i + 3)?.0;
-        if !ident(column)
-            || !ident(name)
-            || !ident(target)
-            || t[i + 2].0 != "("
-            || t.get(i + 4)?.0 != ")"
-        {
-            return None;
+        match t.iter().position(|v| v.0.eq_ignore_ascii_case("references")) {
+            Some(i) => (vec![first], i),
+            None => return Some(()),
         }
-        table.links.push(Link {
-            column: column.into(),
-            table: name.into(),
-            target: target.into(),
-            line,
-        });
+    };
+    let (name, line) = *t.get(i + 1)?;
+    let (targets, _) = key_columns(t, i + 2)?;
+    if !ident(name) || columns.len() != targets.len() {
+        return None;
     }
+    table.links.push(Link {
+        column: key_label(&columns),
+        table: name.into(),
+        target: key_label(&targets),
+        line,
+    });
     Some(())
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn schema_composite_preserves_position_and_source() {
+        let sql = "CREATE TABLE items (
+            CONSTRAINT fk FOREIGN KEY (tenant, owner)
+            REFERENCES users (org, id) ON DELETE CASCADE,
+            owner INT, Tenant INT);";
+        let schema = parse(sql).unwrap();
+        assert_eq!(schema.skipped, 0);
+        let links = &schema.tables[0].links;
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].column, "(tenant, owner)");
+        assert_eq!(links[0].table, "users");
+        assert_eq!(links[0].target, "(org, id)");
+        assert_eq!(links[0].line, 3);
+    }
+
+    #[test]
+    fn schema_bad_keys_skip_only_the_invalid_table() {
+        for key in [
+            "foreign key(a,b) references y(id)",
+            "foreign key(a,A) references y(id,org)",
+            "foreign key(a,b) references y(id,ID)",
+            "foreign key(a,) references y(id,org)",
+            "foreign key() references y()",
+            "foreign key(a,b)",
+            "c int references y(id,org)",
+        ] {
+            let sql = format!("create table x(a int,b int,{key}); create table z(id int);");
+            let schema = parse(&sql).unwrap();
+            assert_eq!(schema.skipped, 1, "{key}");
+            assert_eq!(schema.tables[0].name, "z");
+        }
+    }
+
     #[test]
     fn schema_retains_locations_and_ignores_quoted_ddl() {
         let s=parse("-- create table fake(id int);\nCREATE TABLE IF NOT EXISTS users(id INT PRIMARY KEY);\ncreate table orders(id int, amt decimal(10,2),\n owner INT REFERENCES users(id), note text default 'x; CREATE TABLE ghost(id int);',\n constraint fk FOREIGN KEY(id) REFERENCES remote(id));").unwrap();
