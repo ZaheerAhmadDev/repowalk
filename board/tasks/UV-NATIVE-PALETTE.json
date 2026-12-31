@@ -1,0 +1,12 @@
+{
+  "id": "UV-NATIVE-PALETTE",
+  "title": "Drive the Linux command palette with native keyboard and clipboard events",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Private Xvfb display on a disposable hosted Linux runner with generated project and clean config. No personal clipboard access.",
+  "artifacts": [
+    ".github/workflows/repowalk-native-palette.yml",
+    "benchmarks/clipboard/native-palette.sh"
+  ],
+  "verification": []
+}
