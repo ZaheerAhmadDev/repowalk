@@ -335,22 +335,31 @@ fn response(n: Node, src: &str) -> Option<(&'static str, &'static str)> {
     }
 }
 
-// Match only direct, same-file mounts. Keep the unprefixed registration
+struct Mount<'a> {
+    parent: &'a str,
+    child: &'a str,
+    prefix: &'a str,
+    line: usize,
+}
+
+// Match literal, same-file mounts. Keep the unprefixed registration
 // as separate evidence because imports and runtime scopes may differ.
-fn mount<'a>(n: Node, src: &'a str, lang: &str) -> Option<(&'a str, &'a str, usize)> {
+fn mount<'a>(n: Node, src: &'a str, lang: &str) -> Option<Mount<'a>> {
     if !matches!(n.kind(), "call" | "call_expression") || n.has_error() {
         return None;
     }
     let text = |v: Node| src.get(v.byte_range());
     let func = text(n.child_by_field_name("function")?)?;
     let args = n.child_by_field_name("arguments")?;
-    let (router, value) = match (lang, func) {
-        ("javascript" | "typescript", "app.use" | "server.use")
-            if args.named_child_count() == 2 =>
-        {
+    let (parent, method) = func.split_once('.')?;
+    if !matches!(parent, "app" | "server" | "router" | "api") {
+        return None;
+    }
+    let (router, value) = match (lang, method) {
+        ("javascript" | "typescript", "use") if args.named_child_count() == 2 => {
             (args.named_child(1)?, args.named_child(0)?)
         }
-        ("python", "app.include_router") => {
+        ("python", "include_router") if parent != "server" => {
             let mut walk = args.walk();
             let prefix = args.named_children(&mut walk).find(|arg| {
                 arg.kind() == "keyword_argument"
@@ -362,37 +371,57 @@ fn mount<'a>(n: Node, src: &'a str, lang: &str) -> Option<(&'a str, &'a str, usi
     };
     let prefix = literal(text(value)?)?.trim_end_matches('/');
     let object = text(router)?;
-    (matches!(object, "router" | "api") && route_path(prefix)).then_some((
-        object,
+    if object == parent || !matches!(object, "router" | "api") || !route_path(prefix) {
+        return None;
+    }
+    Some(Mount {
+        parent,
+        child: object,
         prefix,
-        n.start_position().row + 1,
-    ))
+        line: n.start_position().row + 1,
+    })
 }
 
-fn add_mounts(out: &mut Vec<Signal>, start: usize, mounts: &[(&str, &str, usize)]) {
+fn add_mounts(out: &mut Vec<Signal>, start: usize, mounts: &[Mount<'_>]) {
     if mounts.is_empty() {
         return;
     }
+    // Only router and api can be intermediate nodes. Rooted paths therefore
+    // need at most two edges, independent of source order and cycles.
     for i in start..out.len() {
         if out[i].kind != "Route" {
             continue;
         }
-        for &(router, prefix, line) in mounts {
-            if out.len() >= CAP {
-                return;
-            }
-            let Some((label, path)) = out[i].name.split_once("  ") else {
-                continue;
-            };
-            if label.split_once('.').map(|v| v.0) != Some(router) {
-                continue;
-            }
-            let full = format!("{prefix}{path}");
-            if route_path(&full) {
-                let mut alias = out[i].clone();
-                alias.name = format!("Possible mount L{line} · {label}  {full}");
+        let original = out[i].clone();
+        let Some((label, path)) = original.name.split_once("  ") else {
+            continue;
+        };
+        let Some((receiver, _)) = label.split_once('.') else {
+            continue;
+        };
+        let mut emit = |full: String, lines: String| {
+            if out.len() < CAP && route_path(&full) {
+                let mut alias = original.clone();
+                alias.name = format!("Possible mount {lines} · {label}  {full}");
                 out.push(alias);
             }
+        };
+        for site in mounts.iter().filter(|m| m.child == receiver) {
+            if matches!(site.parent, "app" | "server") {
+                emit(format!("{}{path}", site.prefix), format!("L{}", site.line));
+            } else {
+                for root in mounts.iter().filter(|m| {
+                    m.child == site.parent && matches!(m.parent, "app" | "server")
+                }) {
+                    emit(
+                        format!("{}{}{path}", root.prefix, site.prefix),
+                        format!("L{} → L{}", root.line, site.line),
+                    );
+                }
+            }
+        }
+        if out.len() >= CAP {
+            return;
         }
     }
 }
@@ -551,6 +580,35 @@ mod tests {
         assert_eq!(e.test_requests.len(), 4);
         assert_eq!(e.unmatched_methods(&inv), ["POST"]);
         assert!(!format!("{:?}", inv.signals).contains("SECRET"));
+    }
+
+    #[test]
+    fn nested_mounts_need_a_literal_root_and_preserve_both_sites() {
+        for (path, lang, src) in [
+            (
+                "a.ts",
+                "typescript",
+                "app.use('/v1',api);\napi.use('/x/',router);\nrouter.post('/pay',pay);",
+            ),
+            (
+                "a.py",
+                "python",
+                "app.include_router(api,prefix='/v1')\napi.include_router(router,prefix='/x')\n@router.post('/pay')\ndef pay(): pass",
+            ),
+        ] {
+            let mut signals = vec![];
+            assert!(collect(0, path, lang, src, &mut signals));
+            assert_eq!(signals.len(), 2, "{signals:?}");
+            let alias = &signals[1];
+            assert_eq!(alias.name, "Possible mount L1 → L2 · router.post  /v1/x/pay");
+            assert_eq!(alias.callbacks, ["pay"]);
+            assert_eq!(crate::features::method(&alias.name), Some("POST"));
+        }
+        let mut signals = vec![];
+        let src = "api.use('/x',router); router.use('/y',api); router.use('/z',router);
+                   app.use(dynamic,api); router.get('/pay',pay);";
+        assert!(collect(0, "a.js", "javascript", src, &mut signals));
+        assert_eq!(signals.len(), 1);
     }
 
     #[test]
