@@ -78,20 +78,36 @@ def snapshot(clone, commit, dest):
 def measure(argv):
     # One fresh worker per measurement keeps RUSAGE_CHILDREN independent.
     start = time.perf_counter_ns()
-    result = subprocess.run(argv, capture_output=True, timeout=900, check=True)
+    try:
+        result = subprocess.run(argv, capture_output=True, timeout=900)
+    except subprocess.TimeoutExpired:
+        result = None
     elapsed = (time.perf_counter_ns() - start) / 1e6
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    return {"ms": round(elapsed, 3),
-            "peak_kib": math.ceil(rss / 1024) if sys.platform == "darwin" else rss,
-            "output": result.stdout.decode("utf-8")}
+    stats = {"ms": round(elapsed, 3),
+             "peak_kib": math.ceil(rss / 1024) if sys.platform == "darwin" else rss}
+    if result is None:
+        return {**stats, "failure": "timeout after 900s"}
+    if result.returncode:
+        code = result.returncode
+        reason = f"signal {-code}" if code < 0 else f"exit {code}"
+        # Keep arbitrary source text and absolute paths out of shared logs.
+        if re.search(rb"memory allocation of [0-9]+ bytes failed", result.stderr):
+            reason += " (allocation failed)"
+        return {**stats, "failure": reason}
+    return {**stats, "output": result.stdout.decode("utf-8")}
 
 
 def sample(*args):
     worker = [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--sample"]
     result = subprocess.run(worker + list(args), capture_output=True, timeout=930)
     if result.returncode:
-        raise ValueError(f"{args[1]} failed or timed out")
-    return json.loads(result.stdout)
+        raise ValueError(f"{args[1]} worker exit {result.returncode}")
+    data = json.loads(result.stdout)
+    if "failure" in data:
+        raise ValueError(f"{args[1]} {data['failure']} after {data['ms']} ms, "
+                         f"peak {data['peak_kib']} KiB")
+    return data
 
 
 def summary(samples):
@@ -132,7 +148,16 @@ def benchmark(case, clone, exe, repeats):
         ranks = [rank(case, json.loads(q["output"])) for q in queries]
         stable = all(counts.group() in row["output"] for row in warm)
         passed = stable and ranks[0] is not None and len(set(ranks)) == 1
-        return {**case, "status": "pass" if passed else "miss", "snapshot": tree,
+        diagnostic = {}
+        if None in ranks:
+            # Separate from both the scored probes and the timing summaries.
+            try:
+                extra = sample(exe, "find", case["symbol"], root, "--json", "--limit", "10000")
+                hits = json.loads(extra["output"])
+                diagnostic = {"expanded_hits": len(hits), "expanded_rank": rank(case, hits)}
+            except (ValueError, OSError, subprocess.SubprocessError) as exc:
+                diagnostic = {"expanded_error": str(exc)}
+        return {**case, **diagnostic, "status": "pass" if passed else "miss", "snapshot": tree,
                 "indexed_files": int(counts[1]), "indexed_symbols": int(counts[2]),
                 "stable_counts": stable, "top20_ranks": ranks, "cold_learn": summary([cold]),
                 "warm_learn": summary(warm), "warm_find": summary(queries)}
