@@ -15,6 +15,7 @@ pub struct Link {
     pub column: String,
     pub table: String,
     pub target: String,
+    pub target_columns: Vec<String>,
     pub line: usize,
 }
 #[derive(Debug, Default)]
@@ -210,7 +211,10 @@ fn field(table: &mut Table, mut t: &[Token], referenced: &mut Vec<String>) -> Op
             return None;
         }
         table.columns.push(first.into());
-        match t.iter().position(|v| v.0.eq_ignore_ascii_case("references")) {
+        match t
+            .iter()
+            .position(|v| v.0.eq_ignore_ascii_case("references"))
+        {
             Some(i) => (vec![first], i),
             None => return Some(()),
         }
@@ -224,6 +228,7 @@ fn field(table: &mut Table, mut t: &[Token], referenced: &mut Vec<String>) -> Op
         column: key_label(&columns),
         table: name.into(),
         target: key_label(&targets),
+        target_columns: targets.into_iter().map(String::from).collect(),
         line,
     });
     Some(())
@@ -245,6 +250,7 @@ mod tests {
         assert_eq!(links[0].column, "(tenant, owner)");
         assert_eq!(links[0].table, "users");
         assert_eq!(links[0].target, "(org, id)");
+        assert_eq!(links[0].target_columns, ["org", "id"]);
         assert_eq!(links[0].line, 3);
     }
 
