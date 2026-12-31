@@ -29,3 +29,11 @@ The Windows and macOS probes bypass OS keystroke delivery. The probes do not eva
 The [extension host test](editor-host.cjs) checks the complete native clipboard payload, starts at the top of the file, invokes `repowalk.location` and accepts the single picker entry. It must select the second occurrence of `twice` on line 4, at UTF-16 offsets 15 through 20 (end exclusive). A declaration jump to line 1 fails.
 
 Run only via the [isolated hosted workflow](../../.github/workflows/repowalk-notebook-editor.yml). The temporary VS Code profile treats the newly generated fixture as trusted. Never substitute an existing profile or a personal repository. This test covers Linux and one stop. It does not measure human completion time or other editor hosts.
+
+## Minimum-window visual review
+
+On the isolated hosted Linux display, the [initial review](https://github.com/hassanraza-ai/repowalk/actions/runs/52926243484) showed Code detail tabs over source lines at 760×480 in both themes. Short, narrow Code views now stack source and details inside a vertical scroll area. The [repeat review](https://github.com/hassanraza-ai/repowalk/actions/runs/52927055369) showed the selected lines clear of the tabs. A [wheel check](https://github.com/hassanraza-ai/repowalk/actions/runs/52927589220) reached Nearby effects and the line 2 return.
+
+The six destination labels and active destination fit in both themes. Overview actions wrap. Explore has little vertical map space, and hover tips temporarily cover nearby content in Explore and Health. Review showed the expected Git hint for the generated folder. Notebook showed its empty state. The dark palette had a visible caret and focus outline. These observations cover one short Python file at one scale. Large projects, other desktop systems and spoken feedback need separate checks.
+
+Captures are off by default. For a hosted manual run of the native palette workflow with this branch's workflow definition available, enable `capture_demo`. Decode the base64 PNG between each matching `BEGIN-DEMO-` and `END-DEMO-` marker after removing log timestamps. Only use the disposable display and generated fixture. The workflow checks behavior automatically. Image review is manual.
