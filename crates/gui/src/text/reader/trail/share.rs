@@ -202,6 +202,25 @@ mod tests {
     }
 
     #[test]
+    fn native_clipboard_fixture_matches_notebook_export() {
+        // Shared wire example with benchmarks/clipboard/roundtrip.cjs.
+        let source = "😀 price + price";
+        let expected = "RepoWalk trail v1\n\
+            c3e11960f0f3aa41\t13\t18\tsrc/café 价格.py\n\
+            c3e11960f0f3aa41\t5\t10\tsrc/café 价格.py\n";
+        let mut marks = parse(&expected.replace('\n', "\r\n")).unwrap();
+        assert_eq!(marks.len(), 2);
+        assert_eq!((marks[0].byte, marks[1].byte), (13, 5));
+        for mark in &mut marks {
+            assert_eq!(mark.version, version(source));
+            assert_eq!(&source[mark.byte..mark.until], "price");
+            mark.note = "not for sharing".into();
+            mark.revision = Some("private".into());
+        }
+        assert_eq!(export(&marks).as_deref(), Some(expected));
+    }
+
+    #[test]
     fn checks_all_anchors_before_append_and_preserves_order() {
         let root = std::env::temp_dir().join(format!("rw-share-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
