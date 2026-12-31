@@ -52,6 +52,39 @@ def rate(n, total):
     return f"{n}/{total} ({100*n/total:.1f}%)" if total else "unmeasured"
 
 
+def paired_summary(rows):
+    baseline = {r["participant"]: r for r in rows.get("baseline", [])}
+    candidate = {r["participant"]: r for r in rows.get("candidate", [])}
+    ids = baseline.keys() & candidate.keys()
+    groups = Counter(baseline[k]["group"] for k in ids)
+    lines = [
+        f"Matched sessions {len(ids)} pairs, baseline only {len(baseline) - len(ids)}, "
+        f"candidate only {len(candidate) - len(ids)}",
+        "  Matched by group " + ", ".join(f"{group} {groups[group]}" for group in GROUPS),
+    ]
+    if not ids:
+        return lines + ["  No matched participants. Build comparison unavailable."]
+    if rows["baseline"][0]["revision"] == rows["candidate"][0]["revision"]:
+        return lines + ["  Same revision for both builds. Build comparison unavailable."]
+    if baseline.keys() != candidate.keys() or any(groups[g] != 5 for g in GROUPS):
+        lines.append("  Exploratory only. The planned five matched participants per group "
+                     "with no unmatched sessions are not present.")
+    else:
+        lines.append("  Planned pairing present. Verify task equivalence and presentation order separately.")
+    for field in TARGETS:
+        changes = Counter((baseline[k][field] == "unaided", candidate[k][field] == "unaided")
+                          for k in ids)
+        lines.append(f"  {field} unaided in both {changes[True, True]}, "
+                     f"candidate only {changes[False, True]}, baseline only {changes[True, False]}, "
+                     f"neither {changes[False, False]}")
+    deltas = [int(candidate[k]["first_seconds"]) - int(baseline[k]["first_seconds"])
+              for k in ids if baseline[k]["investigation"] == candidate[k]["investigation"] == "unaided"]
+    elapsed = f"{median(deltas):+g}s" if deltas else "unmeasured"
+    lines.append(f"  First-answer time, candidate minus baseline, median {elapsed} "
+                 f"(pairs unaided in both {len(deltas)})")
+    return lines
+
+
 def report(rows):
     if not rows:
         return "No observations. No participant outcomes measured."
@@ -78,7 +111,7 @@ def report(rows):
             if gaps:
                 lines.append("    primary difficulties " + ", ".join(
                     f"{name} {count}" for name, count in sorted(gaps.items(), key=lambda p: (-p[1], p[0]))))
-    return "\n".join(lines)
+    return "\n".join(lines + paired_summary(rows))
 
 
 if __name__ == "__main__":
