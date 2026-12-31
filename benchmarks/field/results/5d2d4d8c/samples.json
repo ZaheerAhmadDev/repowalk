@@ -1,0 +1,852 @@
+{
+  "field": [
+    {
+      "schema": 1,
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpu_count": 4,
+      "repeat": 3,
+      "cli": "repowalk 2.1.0-preview.6",
+      "projects": [
+        {
+          "repo": "hassanraza-ai/repowalk",
+          "sha": "487ebd13cb11d68a7f53ea58dc403836a284a80b",
+          "path": "crates/gui/src/atlas/mod.rs",
+          "symbol": "go",
+          "line": 89,
+          "status": "pass",
+          "snapshot": {
+            "regular_files": 675,
+            "skipped_entries": 0,
+            "bytes": 77038979
+          },
+          "indexed_files": 536,
+          "indexed_symbols": 3088,
+          "stable_counts": true,
+          "top20_ranks": [
+            2,
+            2,
+            2
+          ],
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 2578.719,
+            "p95_ms": 2578.719,
+            "peak_kib": 72884,
+            "times_ms": [
+              2578.719
+            ]
+          },
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 161.831,
+            "p95_ms": 164.977,
+            "peak_kib": 70960,
+            "times_ms": [
+              161.149,
+              161.831,
+              164.977
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 70.16,
+            "p95_ms": 70.196,
+            "peak_kib": 39492,
+            "times_ms": [
+              69.986,
+              70.16,
+              70.196
+            ]
+          }
+        },
+        {
+          "repo": "pallets/flask",
+          "sha": "2c1b30d0503cfb064f1cb252e6614a06915a362a",
+          "path": "src/flask/helpers.py",
+          "symbol": "get_flashed_messages",
+          "line": 352,
+          "status": "pass",
+          "snapshot": {
+            "regular_files": 234,
+            "skipped_entries": 0,
+            "bytes": 1756580
+          },
+          "indexed_files": 229,
+          "indexed_symbols": 1575,
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 443.744,
+            "p95_ms": 443.744,
+            "peak_kib": 24568,
+            "times_ms": [
+              443.744
+            ]
+          },
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 40.168,
+            "p95_ms": 40.345,
+            "peak_kib": 21608,
+            "times_ms": [
+              39.845,
+              40.168,
+              40.345
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 13.19,
+            "p95_ms": 13.262,
+            "peak_kib": 16156,
+            "times_ms": [
+              13.058,
+              13.19,
+              13.262
+            ]
+          }
+        },
+        {
+          "repo": "expressjs/express",
+          "sha": "cd7d4397c398a3f3ecadeaf9ef6ac1377bd414c4",
+          "path": "examples/route-middleware/index.js",
+          "symbol": "andRestrictToSelf",
+          "line": 36,
+          "status": "pass",
+          "snapshot": {
+            "regular_files": 225,
+            "skipped_entries": 0,
+            "bytes": 743122
+          },
+          "indexed_files": 225,
+          "indexed_symbols": 231,
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 521.871,
+            "p95_ms": 521.871,
+            "peak_kib": 29356,
+            "times_ms": [
+              521.871
+            ]
+          },
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 44.342,
+            "p95_ms": 44.483,
+            "peak_kib": 25476,
+            "times_ms": [
+              44.179,
+              44.342,
+              44.483
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 14.07,
+            "p95_ms": 14.135,
+            "peak_kib": 16176,
+            "times_ms": [
+              14.024,
+              14.07,
+              14.135
+            ]
+          }
+        },
+        {
+          "repo": "fastapi/fastapi",
+          "sha": "628c34e0cae200564d191c95d7edea78c88c4b5e",
+          "path": "docs_src/dependencies/tutorial001.py",
+          "symbol": "read_items",
+          "line": 15,
+          "expanded_hits": 289,
+          "expanded_rank": 31,
+          "status": "miss",
+          "snapshot": {
+            "regular_files": 2466,
+            "skipped_entries": 0,
+            "bytes": 23779717
+          },
+          "indexed_files": 2297,
+          "indexed_symbols": 4350,
+          "stable_counts": true,
+          "top20_ranks": [
+            null,
+            null,
+            null
+          ],
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 1898.319,
+            "p95_ms": 1898.319,
+            "peak_kib": 60528,
+            "times_ms": [
+              1898.319
+            ]
+          },
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 169.214,
+            "p95_ms": 169.297,
+            "peak_kib": 55120,
+            "times_ms": [
+              169.165,
+              169.214,
+              169.297
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 69.149,
+            "p95_ms": 69.601,
+            "peak_kib": 20008,
+            "times_ms": [
+              69.032,
+              69.149,
+              69.601
+            ]
+          }
+        },
+        {
+          "repo": "BurntSushi/ripgrep",
+          "sha": "4649aa9700619f94cf9c66876e9549d83420e16c",
+          "path": "crates/core/main.rs",
+          "symbol": "main",
+          "line": 43,
+          "status": "pass",
+          "snapshot": {
+            "regular_files": 212,
+            "skipped_entries": 1,
+            "bytes": 3025946
+          },
+          "indexed_files": 204,
+          "indexed_symbols": 3632,
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 1487.621,
+            "p95_ms": 1487.621,
+            "peak_kib": 46216,
+            "times_ms": [
+              1487.621
+            ]
+          },
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 64.195,
+            "p95_ms": 65.081,
+            "peak_kib": 32188,
+            "times_ms": [
+              63.815,
+              64.195,
+              65.081
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 24.989,
+            "p95_ms": 25.063,
+            "peak_kib": 16052,
+            "times_ms": [
+              24.744,
+              24.989,
+              25.063
+            ]
+          }
+        },
+        {
+          "repo": "django/django",
+          "sha": "373cb3037fe4e67adbac9ac43340391e859aa957",
+          "path": "django/core/handlers/base.py",
+          "symbol": "get_response",
+          "line": 136,
+          "status": "pass",
+          "snapshot": {
+            "regular_files": 6811,
+            "skipped_entries": 4,
+            "bytes": 43940190
+          },
+          "indexed_files": 5438,
+          "indexed_symbols": 40344,
+          "stable_counts": true,
+          "top20_ranks": [
+            2,
+            2,
+            2
+          ],
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 33380.537,
+            "p95_ms": 33380.537,
+            "peak_kib": 3612116,
+            "times_ms": [
+              33380.537
+            ]
+          },
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 6464.726,
+            "p95_ms": 6504.65,
+            "peak_kib": 6163652,
+            "times_ms": [
+              6331.425,
+              6464.726,
+              6504.65
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 379.219,
+            "p95_ms": 379.597,
+            "peak_kib": 150500,
+            "times_ms": [
+              377.459,
+              379.219,
+              379.597
+            ]
+          }
+        },
+        {
+          "repo": "react/react",
+          "sha": "f1338f8080abd1386454a10bbf93d67bfe37ce85",
+          "path": "packages/react/src/ReactHooks.js",
+          "symbol": "useState",
+          "line": 80,
+          "status": "pass",
+          "snapshot": {
+            "regular_files": 2448,
+            "skipped_entries": 0,
+            "bytes": 22758601
+          },
+          "indexed_files": 2389,
+          "indexed_symbols": 16288,
+          "stable_counts": true,
+          "top20_ranks": [
+            4,
+            4,
+            4
+          ],
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 16964.076,
+            "p95_ms": 16964.076,
+            "peak_kib": 320864,
+            "times_ms": [
+              16964.076
+            ]
+          },
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 726.042,
+            "p95_ms": 727.975,
+            "peak_kib": 395412,
+            "times_ms": [
+              725.663,
+              726.042,
+              727.975
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 175.645,
+            "p95_ms": 177.762,
+            "peak_kib": 107168,
+            "times_ms": [
+              174.786,
+              175.645,
+              177.762
+            ]
+          }
+        },
+        {
+          "repo": "excalidraw/excalidraw",
+          "sha": "0dbd2a39319d41fda37b2945dea0dcbd58d6a564",
+          "path": "src/components/App.tsx",
+          "symbol": "handleCanvasPointerDown",
+          "line": 4593,
+          "status": "pass",
+          "snapshot": {
+            "regular_files": 685,
+            "skipped_entries": 0,
+            "bytes": 8841985
+          },
+          "indexed_files": 641,
+          "indexed_symbols": 2066,
+          "stable_counts": true,
+          "top20_ranks": [
+            1,
+            1,
+            1
+          ],
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 3982.865,
+            "p95_ms": 3982.865,
+            "peak_kib": 74172,
+            "times_ms": [
+              3982.865
+            ]
+          },
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 146.309,
+            "p95_ms": 147.422,
+            "peak_kib": 70960,
+            "times_ms": [
+              145.383,
+              146.309,
+              147.422
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 36.64,
+            "p95_ms": 36.725,
+            "peak_kib": 19560,
+            "times_ms": [
+              36.394,
+              36.64,
+              36.725
+            ]
+          }
+        },
+        {
+          "repo": "prometheus/prometheus",
+          "sha": "4c35b9250afefede41c5f5acd76191f90f625898",
+          "path": "web/web.go",
+          "symbol": "Run",
+          "line": 585,
+          "expanded_hits": 764,
+          "expanded_rank": 43,
+          "status": "miss",
+          "snapshot": {
+            "regular_files": 1250,
+            "skipped_entries": 0,
+            "bytes": 27100295
+          },
+          "indexed_files": 1225,
+          "indexed_symbols": 8811,
+          "stable_counts": true,
+          "top20_ranks": [
+            null,
+            null,
+            null
+          ],
+          "cold_learn": {
+            "samples": 1,
+            "median_ms": 17894.282,
+            "p95_ms": 17894.282,
+            "peak_kib": 3750768,
+            "times_ms": [
+              17894.282
+            ]
+          },
+          "warm_learn": {
+            "samples": 3,
+            "median_ms": 4730.759,
+            "p95_ms": 4802.349,
+            "peak_kib": 6625004,
+            "times_ms": [
+              4724.69,
+              4730.759,
+              4802.349
+            ]
+          },
+          "warm_find": {
+            "samples": 3,
+            "median_ms": 116.569,
+            "p95_ms": 116.692,
+            "peak_kib": 60588,
+            "times_ms": [
+              116.255,
+              116.569,
+              116.692
+            ]
+          }
+        }
+      ],
+      "commit": "5d2d4d8caea28ce166a1c4d1c2e0899f7834b661",
+      "run": "https://github.com/hassanraza-ai/repowalk/actions/runs/52905558231",
+      "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+      "job": 163790389134
+    },
+    {
+      "schema": 1,
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpu_count": 4,
+      "repeat": 3,
+      "cli": "repowalk 2.1.0-preview.6",
+      "projects": [
+        {
+          "repo": "vercel/next.js",
+          "sha": "774563f2b994ae9686b8ec68b506a6ef3d7c9756",
+          "path": "examples/api-routes/pages/api/people/index.ts",
+          "symbol": "handler",
+          "line": 5,
+          "status": "error",
+          "reason": "learn signal 6 (allocation failed) after 96853.98 ms, peak 10393264 KiB"
+        }
+      ],
+      "commit": "5d2d4d8caea28ce166a1c4d1c2e0899f7834b661",
+      "run": "https://github.com/hassanraza-ai/repowalk/actions/runs/52905558231",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "job": 163790388853,
+      "virtual_memory_limit_kib": 10485760
+    }
+  ],
+  "scale": {
+    "job": 163790389595,
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "sizes": [
+      {
+        "lines": 10000,
+        "indexed_files": 10,
+        "indexed_symbols": 1000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 218.812,
+          "p95_ms": 218.812,
+          "peak_kib": 20040,
+          "times_ms": [
+            218.812
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 5.953,
+          "p95_ms": 6.104,
+          "peak_kib": 16196,
+          "times_ms": [
+            5.904,
+            5.941,
+            5.953,
+            6.072,
+            6.104
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 25.646,
+          "p95_ms": 25.836,
+          "peak_kib": 16220,
+          "times_ms": [
+            25.247,
+            25.541,
+            25.646,
+            25.808,
+            25.836
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0002.py",
+            "symbol": "normalize_0002_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0004.py",
+            "symbol": "normalize_0004_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0006.py",
+            "symbol": "normalize_0006_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0009.py",
+            "symbol": "normalize_0009_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      },
+      {
+        "lines": 100000,
+        "indexed_files": 100,
+        "indexed_symbols": 10000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 1969.767,
+          "p95_ms": 1969.767,
+          "peak_kib": 70488,
+          "times_ms": [
+            1969.767
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 36.585,
+          "p95_ms": 36.888,
+          "peak_kib": 19192,
+          "times_ms": [
+            36.3,
+            36.567,
+            36.585,
+            36.659,
+            36.888
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 231.688,
+          "p95_ms": 232.724,
+          "peak_kib": 88316,
+          "times_ms": [
+            230.914,
+            230.971,
+            231.688,
+            231.701,
+            232.724
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0024.py",
+            "symbol": "normalize_0024_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0049.py",
+            "symbol": "normalize_0049_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0074.py",
+            "symbol": "normalize_0074_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0099.py",
+            "symbol": "normalize_0099_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      },
+      {
+        "lines": 1000000,
+        "indexed_files": 1000,
+        "indexed_symbols": 100000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 20108.049,
+          "p95_ms": 20108.049,
+          "peak_kib": 586732,
+          "times_ms": [
+            20108.049
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 345.373,
+          "p95_ms": 347.268,
+          "peak_kib": 128444,
+          "times_ms": [
+            343.064,
+            343.697,
+            345.373,
+            345.688,
+            347.268
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 2362.201,
+          "p95_ms": 2397.229,
+          "peak_kib": 817900,
+          "times_ms": [
+            2335.227,
+            2349.531,
+            2362.201,
+            2388.075,
+            2397.229
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0249.py",
+            "symbol": "normalize_0249_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0499.py",
+            "symbol": "normalize_0499_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0749.py",
+            "symbol": "normalize_0749_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_0999.py",
+            "symbol": "normalize_0999_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      },
+      {
+        "lines": 5000000,
+        "indexed_files": 5000,
+        "indexed_symbols": 500000,
+        "cold_learn": {
+          "samples": 1,
+          "median_ms": 102752.993,
+          "p95_ms": 102752.993,
+          "peak_kib": 2879716,
+          "times_ms": [
+            102752.993
+          ]
+        },
+        "find": {
+          "samples": 5,
+          "median_ms": 1727.409,
+          "p95_ms": 1742.139,
+          "peak_kib": 613992,
+          "times_ms": [
+            1708.074,
+            1720.172,
+            1727.409,
+            1727.784,
+            1742.139
+          ]
+        },
+        "refs": {
+          "samples": 5,
+          "median_ms": 12229.101,
+          "p95_ms": 12313.938,
+          "peak_kib": 4061676,
+          "times_ms": [
+            12051.949,
+            12222.448,
+            12229.101,
+            12268.667,
+            12313.938
+          ]
+        },
+        "checks": [
+          {
+            "path": "metrics_0000.py",
+            "symbol": "normalize_0000_00",
+            "line": 1,
+            "rank": 1,
+            "call_line": 12,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_1249.py",
+            "symbol": "normalize_1249_12",
+            "line": 241,
+            "rank": 1,
+            "call_line": 252,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_2499.py",
+            "symbol": "normalize_2499_24",
+            "line": 481,
+            "rank": 1,
+            "call_line": 492,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_3749.py",
+            "symbol": "normalize_3749_36",
+            "line": 721,
+            "rank": 1,
+            "call_line": 732,
+            "resolution": "resolved"
+          },
+          {
+            "path": "metrics_4999.py",
+            "symbol": "normalize_4999_48",
+            "line": 961,
+            "rank": 1,
+            "call_line": 972,
+            "resolution": "resolved"
+          }
+        ],
+        "status": "pass"
+      }
+    ]
+  }
+}
