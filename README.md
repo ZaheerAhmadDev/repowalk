@@ -2,7 +2,7 @@
 
 **Start with the whole repo. Find the line that explains it.**
 
-[Try Deep Read](#try-deep-read) · [Downloads](#downloads) · [Watch the tour](https://hassanraza-ai.github.io/repowalk/tutorial.html) · [CLI & Docker](REFERENCE.md#cli-for-docker) · [Website](https://hassanraza-ai.github.io/repowalk/)
+[Project board](docs/project-board.md) · [Try Deep Read](#try-deep-read) · [Downloads](#downloads) · [Watch the tour](https://hassanraza-ai.github.io/repowalk/tutorial.html) · [CLI & Docker](REFERENCE.md#cli-for-docker) · [Website](https://hassanraza-ai.github.io/repowalk/)
 
 [![The Flask dependency map with app.py between its callers and dependencies](docs/deep-read/flask/atlas.webp)](docs/deep-read/flask/atlas.webp)
 
