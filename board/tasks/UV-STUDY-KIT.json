@@ -1,0 +1,8 @@
+{
+  "id":"UV-STUDY-KIT",
+  "title":"Make the section 21 developer study runnable and scoreable offline",
+  "status":"in_progress",
+  "assignee":"Codex Cloud · Linux measurements",
+  "description":"Reserve docs/understand-verify/study only. Provide a blank input template, explicit scoring procedure and tested offline summaries. Keep participant data out of git. This does not recruit anyone, complete the study or establish real-world acceptance.",
+  "artifacts":["docs/understand-verify/study/README.md"]
+}
