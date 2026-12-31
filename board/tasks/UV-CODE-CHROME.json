@@ -1,0 +1,12 @@
+{
+  "id": "UV-CODE-CHROME",
+  "title": "Keep the Explore lens row out of Code",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Check narrow navigation between source and Explore, retaining graph and diagram actions in Explore.",
+  "artifacts": [
+    "crates/gui/src/app.rs",
+    "crates/gui/src/shell_probe.rs"
+  ],
+  "verification": []
+}
