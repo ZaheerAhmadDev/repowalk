@@ -1,4 +1,5 @@
 //! Direct package declarations only. Never install, resolve or print source URLs.
+mod pip;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -8,6 +9,7 @@ type Declarations = BTreeMap<String, BTreeMap<&'static str, String>>;
 fn declarations(path: &str, source: Option<&str>) -> Option<Declarations> {
     let mut packages = Declarations::new();
     let scopes: &[&str] = match Path::new(path).file_name().and_then(|n| n.to_str()) {
+        Some("requirements.txt") => return pip::declarations(source.unwrap_or_default()),
         Some("composer.json") => &["require", "require-dev"],
         Some("package.json") => &[
             "dependencies",
@@ -47,8 +49,7 @@ pub(super) fn compare(
     else {
         return vec![('?', "Cannot compare direct package declarations".into())];
     };
-    let composer = |p: &str| Path::new(p).ends_with("composer.json");
-    let same_ecosystem = composer(old_path) == composer(path);
+    let same_ecosystem = Path::new(old_path).file_name() == Path::new(path).file_name();
     let mut changes = Vec::new();
     for (name, specs) in new {
         let previous = if same_ecosystem {
