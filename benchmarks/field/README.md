@@ -53,6 +53,8 @@ Run `python3 -B benchmarks/field/test_scale.py` to verify generator anchors and 
 
 ## Measurements
 
+[All ten unqualified queries passed at d7599860](results/d7599860/README.md), including FastAPI at rank 8 and Prometheus at rank 16. The report also covers all four source sizes and five resident-index search distributions. Reproduce the latter with `cargo run --locked --release -p repowalk-core --example search_latency`.
+
 [Revision 8 measurements](results/8936418e/README.md) completed all ten indexes under the original settings. Next.js passed under the 10 GiB virtual memory cap. Eight projects passed the search checks. FastAPI and Prometheus still missed the top 20. Cache sizes count regular files in `.repowalk` after cold learn.
 
 [Diagnostic rerun at 5d2d4d8c](results/5d2d4d8c/README.md) recorded seven passes, two ranking misses and a Next.js allocation failure. After a top-20 miss, the runner makes one independent search capped at 10,000 hits. Its rank and hit count stay outside the scored timings. Failed commands report elapsed time, peak RSS and exit or signal details without printing raw stderr.
