@@ -1,21 +1,23 @@
-# UNDERSTAND-VERIFY • active
+# UNDERSTAND-VERIFY • source delivered, validation open
 
 Work on `roadmap/understand-verify` in hassanraza-ai/repowalk, starting at 487ebd1. Fetch and fast-forward before resuming. [Original proposal](PLAN.md) stays unchanged. Section 19 sets the delivery order. Sections 1–18 and 21 define the detailed workflows and evaluation. Continue across phases, record evidence and push each checkpoint. Keep the fork and upstream separate.
 
 ## Delivery ledger
 
+The implementation checkpoint covers all six phases. The boxes track **source delivery**, with human, platform and field acceptance tracked separately in STATUS.md. The original proposal remains unchanged. The current public binaries predate the latest source changes.
+
 The [requirement map](STATUS.md) tracks evidence and open work for all 47 items in section 19. Update the affected row when the evidence changes.
 
-- [ ] 0. Ship Deep Read builds, verify framework migration, build repeatable real project checks, audit overlap, record study and governance needs.
-- [ ] 1. Six destinations, depth, onboarding, shared inspector, search, selection and history continuity.
-- [ ] 2. Local and revision review, dependencies, effects, impact, test evidence, prompt checklist, visual comparison and export.
-- [ ] 3. Feature inference with correction, framework boundaries, sequences, branching, playback and observed evidence.
-- [ ] 4. Value and control slices, object state, data lineage, schemas, types and optional trusted language servers.
-- [ ] 5. Project memory, history, editor, read-only MCP, PR and CI review, shared investigations and model context.
+- [x] 0. Ship Deep Read builds, verify framework migration, build repeatable real project checks, audit overlap, record study and governance needs.
+- [x] 1. Six destinations, depth, onboarding, shared inspector, search, selection and history continuity.
+- [x] 2. Local and revision review, dependencies, effects, impact, test evidence, prompt checklist, visual comparison and export.
+- [x] 3. Feature inference with correction, framework boundaries, sequences, branching, playback and observed evidence.
+- [x] 4. Value and control slices, object state, data lineage, schemas, types and optional trusted language servers.
+- [x] 5. Project memory, history, editor, read-only MCP, PR and CI review, shared investigations and model context.
 
 ## Checkpoint index
 
-Each UV task has its own [board record](../../board/tasks). The checkboxes above cover whole phases. A finished task can leave other work in its phase open.
+Each UV task has its own [board record](../../board/tasks). Open tasks include field measurements, parser coverage, search and cache memory improvements.
 
 | Phase | Verified checkpoints | Remaining examples |
 | --- | --- | --- |
@@ -38,7 +40,7 @@ Type `here:` in Ctrl+K to list up to 20 symbols in the open file. Type `here: ru
 
 Fetch the shared roadmap branch first. Other agents own field and scale measurements, search ranking and Python manifest support. Reconcile their latest commits before editing. [STATUS.md](STATUS.md) is the implementation ledger. Preview 6 ships 5779d34. Keep that tag fixed. Later features require a source build and are not in the public preview. Website source and the container pin are staged on this branch. Publishing Pages and GHCR from main requires integration into main. There has been no main merge in this pass.
 
-Check the hosted field jobs, exercise remaining revision and provider cases, and validate native workflows. Use only explicit user-authorized model requests. Preserve unknown cases and distinguish observed events from static inference. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
+Check the hosted field jobs and UV-STREAM-ANALYSIS before repeating benchmark work. Validate Windows and Mac GUI behavior and OS clipboard transfer. Use only explicit user-authorized model requests. Preserve unknown cases and distinguish observed events from static inference. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
 
 ## Log
 
@@ -182,3 +184,12 @@ All six destinations were reachable by mouse in a loaded project at the supporte
 
 ### Editor return
 The Linux VS Code host also returned from the report to the exact five-character identifier on line 4 using a controlled Notebook payload. The clipboard input and picker were simulated to avoid touching existing clipboard data. Closed UV-EDITOR-RETURN, UV-VSCODE and UV-MCP with the updated verification evidence.
+
+### Source delivery and verification
+
+Checked through 906b1dd including the script indexing changes from aea3ef3. Formatting and strict workspace Clippy passed. The locked workspace suite passed 644 tests with five opt-in checks ignored by default. Five Node tests, seven MCP tests, seven field runner tests and both real CLI smoke scripts passed. [Pinned definitions](FIELD.md#pinned-definition-check-after-the-script-indexing-fix) matched ten isolated files. Excalidraw took over ten seconds cold in debug.
+
+The separate [hosted field checks](https://github.com/hassanraza-ai/repowalk/actions/runs/52903800257) were queued at handoff. Consult the current job and parallel board records before drawing performance conclusions. External acceptance includes the 15-person study, native Mac and Windows interaction, accessibility, clipboard transfer and agreement between owners. No participant or maintainer outcomes are assumed.
+
+The optional Deep Read debug profile measured 24,000 generated lines, 305 ms to the first frame, 494 ms to the target, 29.1 ms p95 over 100 jumps and 15.6 ms p95 over 100 cross-file peeks. The initial Atlas fixture contained fewer than the required 100 tour stops. Use a disposable copy of the whole crates directory for that profile.
+The Atlas rerun passed with 192 indexed files and 100 navigation frames. Debug navigation measured 24.3 ms median, 41.9 ms p95 and 55.1 ms maximum. Neither debug profile measures a packaged desktop on native hardware.

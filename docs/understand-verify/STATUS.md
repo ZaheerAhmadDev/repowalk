@@ -12,7 +12,7 @@ See [package checks](PREVIEW6.md) and [field checks](FIELD.md).
 | --- | --- |
 | Publish updated desktop binaries containing Deep Read | Published Preview 6. Verified three packaged CLIs, Linux desktop startup and all six public assets. |
 | Resolve outstanding regressions after the framework upgrade | Headless GUI probes pass. Test the native shell, text rendering, input and accessibility after the framework upgrade. |
-| Implement repeatable real-project benchmarks | Four projects have analysis checks and six more have pinned source answers. Run all ten through RepoWalk and measure memory, correctness and latency at the proposed sizes. |
+| Implement repeatable real-project benchmarks | All ten isolated definitions matched. Earlier full-project run stopped with four passes and three misses. Separate field and scale work remains open. |
 | Test main workflows with actual developers | External. Run the consent-based study with five people in each of the three groups. |
 | Identify the most confusing interactions | External. Record hesitation, missed evidence and wrong jumps during the study, then rank by observed impact. |
 | Establish a reliable release pipeline | All eight Preview 6 jobs passed with the updated downloader. The Linux recovery drill rejected a truncated download and restored a working package. |

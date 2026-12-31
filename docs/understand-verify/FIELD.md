@@ -58,3 +58,11 @@ Place local clones named `ripgrep`, `django`, `react`, `next.js`, `excalidraw` a
 | prometheus v2.53.0 | How does the HTTP server deliver errors and respond to cancellation? | [Lines 585, 622, 623, 627, 629, 630](https://github.com/prometheus/prometheus/blob/4c35b9250afefede41c5f5acd76191f90f625898/web/web.go#L585) |
 
 Each tag and commit returned identical text for the selected file. The source checks establish expected answers for later navigation tests. They do not exercise RepoWalk indexing, prove runtime behavior or measure whole-project performance. The Next.js example covers a backend endpoint only.
+
+## Pinned definition check after the script indexing fix
+
+The Linux debug CLI built with aea3ef3 returned the expected path, line and symbol first on all ten **isolated files** from the [pinned manifest](../../benchmarks/field/targets.json). For each entry, copy only the named blob at the exact commit into a new directory under its original relative path. Run `repowalk find SYMBOL DIRECTORY` and compare the first row with the manifest. This exercises source parsing and lookup without executing project code. Competing definitions elsewhere in the repository are absent.
+
+React's Flow-marked ReactHooks.js now resolves useState at line 80. The initial Excalidraw run exceeded a ten-second timeout. A retry took 14.164 seconds wall time to return handleCanvasPointerDown at App.tsx line 4593 and the cached query took 0.101 seconds. These are individual debug runs on a shared Linux machine under load. They are unsuitable as release budgets.
+
+The earlier [whole-project run](https://github.com/hassanraza-ai/repowalk/actions/runs/52902731099) reported four passes (Flask, Express, ripgrep, Django) and three misses (RepoWalk, FastAPI, React) before interruption. That run predates the script fix. Consult the [separate field workflow](https://github.com/hassanraza-ai/repowalk/actions/workflows/repowalk-field.yml) and UV-FIELD-MEASURE for full-project and scale results. Do not extrapolate the ten isolated matches to entire repositories.

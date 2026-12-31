@@ -1,8 +1,27 @@
 {
   "id": "UNDERSTAND-VERIFY",
   "title": "Understand any codebase. Follow any behavior. Verify any change.",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex",
-  "description": "Implement phases 0 through 5. Track checkpoints and verification in docs/understand-verify/HANDOFF.md.",
-  "artifacts": ["docs/understand-verify/PLAN.md", "docs/understand-verify/HANDOFF.md"]
+  "description": "Source implementation across phases 0–5 and the published Deep Read preview. STATUS.md tracks remaining field, native and participant validation independently. See UV-FIELD-MEASURE, UV-FIELD-CI, UV-SCRIPT-NAMES and UV-STREAM-ANALYSIS for parallel work.",
+  "artifacts": [
+    "docs/understand-verify/PLAN.md",
+    "docs/understand-verify/HANDOFF.md",
+    "docs/understand-verify/STATUS.md",
+    "docs/understand-verify/PREVIEW6.md",
+    "docs/understand-verify/FIELD.md",
+    "docs/understand-verify/FEATURES.md",
+    "docs/understand-verify/REVIEW.md",
+    "docs/understand-verify/SLICES.md",
+    "docs/understand-verify/MEMORY.md"
+  ],
+  "verification": [
+    "cargo fmt --all --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo test --workspace --locked (644 passed, 5 ignored at 906b1dd)",
+    "node --test editors/vscode/*.test.js",
+    "python3 -I -B integrations/smoke.py target/debug/repowalk",
+    "python -I -B integrations/providers.py target/debug/repowalk",
+    "Live Linux VS Code and Xvfb GUI checks. See HANDOFF.md for scope."
+  ]
 }
