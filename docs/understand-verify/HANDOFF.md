@@ -159,3 +159,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Trace indexed value now connects Code to transfer analysis with Previous value history. reader_trace_requires passed repeated-name, wrong-column, stale-line and duplicate-binding checks.
 
 - Feature Explorer has alternate same-file callback grouping and mount line evidence for literal Express and FastAPI prefixes. mount_paths and grouping_is_scoped tests passed.
+
+- Added optional review-pr --impact for JSON and Markdown. impact_markdown and integrations/smoke.py passed, including a two-commit disposable Git project with a test path one inferred hop from a changed module.

@@ -65,6 +65,29 @@ def snapshot(folder):
     assert cache.read_bytes() == before
 
 
+def impact(folder):
+    def git(*args):
+        return execute("git", "-C", folder, "-c", "user.name=Fixture", "-c",
+                       "user.email=test@example.org", "-c", "commit.gpgsign=false",
+                       *args).stdout.strip()
+
+    git("init", "-q")
+    (folder / "test_fees.py").write_text("from fees import fee\ndef main():\n    return fee(2)\n")
+    for n in (1, 2):
+        (folder / "fees.py").write_text(f"def fee(x):\n    return x * {n}\n")
+        git("add", "fees.py", "test_fees.py")
+        git("commit", "-qm", str(n))
+    event = folder / "local.json"
+    event.write_text(json.dumps({"base": {"sha": git("rev-parse", "HEAD~1")},
+                                 "head": {"sha": git("rev-parse", "HEAD")}}))
+    args = [CLI, "review-pr", event, folder, "--impact"]
+    data = json.loads(execute(*args).stdout)["impact"]
+    assert data["affected"] == 1
+    link, = data["paths"][0]["witness"]
+    assert link == dict(exact=0, inferred=1, **{"from": "test_fees.py", "to": "fees.py"})
+    assert "0 exact, 1 inferred" in execute(*args, "--format", "markdown").stdout
+
+
 def review(folder):
     head = execute("git", "-C", ROOT, "rev-parse", "HEAD").stdout.strip()
     event = folder / "pull.json"
@@ -96,5 +119,6 @@ def review(folder):
 with tempfile.TemporaryDirectory(prefix="repowalk smoke ") as tmp:
     project = Path(tmp).resolve()
     snapshot(project)
+    impact(project)
     if (ROOT / ".git").exists():
         review(project)

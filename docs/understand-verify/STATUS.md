@@ -42,7 +42,7 @@ See the [desktop and CLI review guide](REVIEW.md).
 | --- | --- |
 | Working-tree and branch comparisons | Working tree, index and Git revisions are selectable. Preserve snapshot identity for every new evidence source. |
 | Behavioral change detection | Changed guards and calls are surfaced. Review distinguishes try, handler, normal completion and finally contexts. Regression tests cover early return and throw. |
-| Change impact | CLI `impact --evidence` separates exact and inferred counts along a witness. Add confidence to other exports. |
+| Change impact | CLI `impact --evidence` separates exact and inferred counts along a witness. review-pr --impact includes bounded witnesses and confidence counts in Markdown and JSON. |
 | New dependency identification | Review compares npm, Composer and [simple Python requirements](PYTHON-REVIEW.md). Unsupported Python declarations produce an unknown result. Further manifest formats remain open. |
 | Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Mixed clauses link the first matching finding or label path-only evidence. Conflicts still require review. |
 | Visual before-and-after comparisons | Before and after source and project maps are available. Test preservation of selected evidence across changed and moved code. |

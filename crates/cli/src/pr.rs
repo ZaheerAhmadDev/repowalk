@@ -49,9 +49,63 @@ fn totals(run: Value, target: &str) -> Result<Value> {
     Ok(counts)
 }
 
+fn static_impact(a: &repowalk_core::changes::architecture::Report) -> Value {
+    let paths:Vec<_>=a.affected.iter().take(50).map(|(file,changed,hops)|{
+        let witness:Vec<_>=a.witness(file).into_iter().take(12).filter_map(|i|{
+            let link=&a.links[i];
+            let after=link.after.as_ref()?;
+            Some(json!({"from":link.from,"to":link.to,"exact":after.exact,"inferred":after.inferred}))
+        }).collect();
+        json!({"file":file,"changed":changed,"hops":hops,"truncated":witness.len()<*hops,"witness":witness})
+    }).collect();
+    json!({"affected":a.affected.len(),"omitted":a.affected.len()-paths.len(),"unresolved_before":a.gaps[0],"unresolved_after":a.gaps[1],"paths":paths})
+}
+
+fn impact_markdown(data: &Value) -> String {
+    use std::fmt::Write;
+    let path = |v: &Value| {
+        format!(
+            "<code>{}</code>",
+            v.as_str()
+                .unwrap_or_default()
+                .escape_debug()
+                .to_string()
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+                .replace('@', "&#64;")
+        )
+    };
+    let mut out=format!("## Possible impact\n\n{} affected test or entry-point paths · {} omitted · {} unresolved before / {} after. Counts describe static file links. No execution is implied.\n",data["affected"],data["omitted"],data["unresolved_before"],data["unresolved_after"]);
+    for row in data["paths"].as_array().unwrap() {
+        let _ = writeln!(
+            out,
+            "\n- {} → {} · {} hops",
+            path(&row["file"]),
+            path(&row["changed"]),
+            row["hops"]
+        );
+        for pair in row["witness"].as_array().unwrap() {
+            let _ = writeln!(
+                out,
+                "  - {} → {} · {} exact, {} inferred",
+                path(&pair["from"]),
+                path(&pair["to"]),
+                pair["exact"],
+                pair["inferred"]
+            );
+        }
+        if row["truncated"] == true {
+            out.push_str("  - Remaining links omitted.\n");
+        }
+    }
+    out
+}
+
 pub fn run(
     root: &Path,
     metadata: &Path,
+    impact: bool,
     tests: Option<&Path>,
     lcov: Option<(&Path, &str)>,
     markdown: bool,
@@ -78,6 +132,9 @@ pub fn run(
     } else {
         None
     };
+    let impact = impact
+        .then(|| comparison.architecture(root).map(|a| static_impact(&a)))
+        .transpose()?;
     let run = coverage.as_ref().map(|c| (c, head.as_str()));
     let review = comparison.checklist_with_coverage(root, "", run);
     let pr = event.get("pull_request").unwrap_or(&event);
@@ -134,6 +191,9 @@ pub fn run(
                 }
             }
         }
+        if let Some(data) = impact {
+            println!("\n{}", impact_markdown(&data));
+        }
         return Ok(());
     }
     let report = json!({
@@ -143,6 +203,7 @@ pub fn run(
         "comparison": "base tip to head tip, not a merge-base diff",
         "review": review,
         "reported_tests": tests,
+        "impact":impact,
         "coverage": coverage.map(|c| json!({
             "revision": head,
             "unmatched_path_records": c.unmatched,
@@ -158,6 +219,17 @@ pub fn run(
 mod tests {
     use super::*;
 
+    #[test]
+    fn impact_markdown_preserves_counts_and_escapes_paths() {
+        let link = json!({"from":"<a>","to":"x","exact":1,"inferred":3});
+        let data = json!({"affected":1,"omitted":0,"unresolved_before":0,"unresolved_after":1,"paths":[{"file":"<a>","changed":"x","hops":1,"witness":[link]}]});
+        let out = impact_markdown(&data);
+        assert!(
+            out.contains("1 exact, 3 inferred")
+                && out.contains("&lt;a&gt;")
+                && !out.contains("<a>")
+        );
+    }
     #[test]
     fn links_require_a_safe_slug_and_encode_git_paths() {
         let sha = "a".repeat(40);

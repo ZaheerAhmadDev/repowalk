@@ -33,6 +33,9 @@ pub enum Cmd {
         metadata: PathBuf,
         #[arg(default_value = ".")]
         path: PathBuf,
+        /// Compare both project graphs and include bounded static witness paths.
+        #[arg(long)]
+        impact: bool,
         /// Optional revision-matched test counts.
         #[arg(long)]
         tests: Option<PathBuf>,
@@ -205,6 +208,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::ExplainSelection(args) => args.run(),
         Cmd::ReviewPr {
             metadata,
+            impact,
             path,
             tests,
             lcov,
@@ -213,6 +217,7 @@ fn main() -> anyhow::Result<()> {
         } => pr::run(
             &path,
             &metadata,
+            impact,
             tests.as_deref(),
             lcov.as_deref().zip(coverage_revision.as_deref()),
             format == "markdown",

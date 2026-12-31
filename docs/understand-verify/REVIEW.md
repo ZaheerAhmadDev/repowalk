@@ -76,3 +76,7 @@ The summary reads up to 100 non-merge commits from the newest displayed revision
 ## Import a pull request
 
 Choose **Review → Import PR** and select a local GitHub pull request or pull request event JSON file up to 2 MiB. The desktop and CLI share validation for the two full commit IDs. Both commits must already exist locally. This compares the exact base and head snapshots, which can differ from GitHub’s merge-base diff. The app ignores remote URLs, performs no checkout and does not fetch missing commits. Cancel to retain your existing comparison.
+
+## Include static impact in a PR export
+
+Use `repowalk review-pr event.json --impact --format markdown` or choose JSON. The optional analysis parses the two local revision trees. It reports affected test and entry-point paths, unresolved link counts, and up to 50 witness paths of 12 links each. Each link separates exact and inferred evidence. A zero-hop result identifies a directly changed file. Missing or inferred relationships can hide downstream behavior.
