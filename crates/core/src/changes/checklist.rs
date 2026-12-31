@@ -28,6 +28,8 @@ pub struct Requirement {
     pub request: String,
     pub possible_prohibition: bool,
     pub leads: Vec<usize>,
+    /// First matching finding per lead. None means only the path matched.
+    pub finding_indices: Vec<Option<usize>>,
 }
 #[derive(Debug, Serialize)]
 pub struct Review {
@@ -37,6 +39,27 @@ pub struct Review {
     pub files: Vec<Evidence>,
     pub omitted: usize,
     pub truncated_prompt: bool,
+}
+// Keep conjunctions such as "never log and export secrets" together.
+// Split only explicit contrasts, semicolons and new negative instructions.
+fn clauses(line: &str) -> impl Iterator<Item = &str> {
+    static BREAK: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?i)(?:;\s+|,?\s+but\s+|(?:,\s+|\s+and\s+|\.\s+)((?:do not|don['’]t|never|avoid|must not|should not)\b))").unwrap()
+    });
+    let mut start = 0;
+    BREAK
+        .captures_iter(line)
+        .map(move |m| {
+            let sep = m.get(0).unwrap();
+            (sep.start(), m.get(1).map_or(sep.end(), |v| v.start()))
+        })
+        .chain(std::iter::once((line.len(), line.len())))
+        .map(move |(end, next)| {
+            let clause = &line[start..end];
+            start = next;
+            clause.trim()
+        })
+        .filter(|s| !s.is_empty())
 }
 fn possible_prohibition(request: &str) -> bool {
     let normalized = request.to_lowercase().replace('’', "'");
@@ -179,14 +202,16 @@ impl Review {
         let keys: Vec<_> = files
             .iter()
             .map(|e| {
-                let mut keys = words(&e.path);
-                for text in &e.findings {
-                    keys.extend(words(text));
-                }
-                keys
+                (
+                    words(&e.path),
+                    e.findings
+                        .iter()
+                        .map(|text| words(text))
+                        .collect::<Vec<_>>(),
+                )
             })
             .collect();
-        let mut lines = prompt.lines().map(str::trim).filter(|s| !s.is_empty());
+        let mut lines = prompt.lines().flat_map(clauses);
         let mut truncated_prompt = false;
         let requirements = lines
             .by_ref()
@@ -195,15 +220,19 @@ impl Review {
                 let request = brief(line);
                 truncated_prompt |= request != line;
                 let tokens = words(&request);
-                let leads = keys
+                let (leads, finding_indices) = keys
                     .iter()
                     .enumerate()
-                    .filter_map(|(i, key)| (!key.is_disjoint(&tokens)).then_some(i))
-                    .collect();
+                    .filter_map(|(i, (path, findings))| {
+                        let index = findings.iter().position(|key| !key.is_disjoint(&tokens));
+                        (index.is_some() || !path.is_disjoint(&tokens)).then_some((i, index))
+                    })
+                    .unzip();
                 Requirement {
                     possible_prohibition: possible_prohibition(line),
                     request,
                     leads,
+                    finding_indices,
                 }
             })
             .collect();
@@ -236,8 +265,11 @@ impl Review {
             if r.leads.is_empty() {
                 s.push_str("  - No keyword match. Check manually.\n");
             }
-            for i in &r.leads {
-                let _ = writeln!(s, "  - {}", literal(&self.files[*i].path));
+            for (&i, index) in r.leads.iter().zip(&r.finding_indices) {
+                let file = &self.files[i];
+                let reason =
+                    index.map_or_else(|| "Path match only".into(), |j| literal(&file.findings[j]));
+                let _ = writeln!(s, "  - {} · {reason}", literal(&file.path));
             }
         }
         for (i, e) in self.files.iter().enumerate() {
@@ -281,6 +313,41 @@ impl Review {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mixed_intent_keeps_matching_evidence_with_its_own_clause() {
+        let c = Comparison {
+            base: "a".into(),
+            target: Target::Staged,
+            head: None,
+            changes: vec![],
+        };
+        let r = Review::new(
+            &c,
+            vec![Evidence {
+                path: "order.rs".into(),
+                findings: vec!["+ Definition tax".into(), "+ Definition <shipping>".into()],
+                ..Default::default()
+            }],
+            "Add shipping, but do not change tax; update order and never log credentials",
+        );
+        assert_eq!(
+            r.requirements
+                .iter()
+                .map(|r| r.possible_prohibition)
+                .collect::<Vec<_>>(),
+            [false, true, false, true]
+        );
+        assert_eq!(r.requirements[0].finding_indices, [Some(1)]);
+        assert_eq!(r.requirements[1].finding_indices, [Some(0)]);
+        assert_eq!(r.requirements[2].finding_indices, [None]);
+        assert!(r.requirements[3].leads.is_empty());
+        assert!(r
+            .markdown()
+            .contains("order.rs</code> · <code>+ Definition &lt;shipping&gt;"));
+        assert_eq!(clauses("Never log and export secrets").count(), 1);
+        assert_eq!(clauses("Keep café. Don’t log it").count(), 2);
+        assert!(Review::new(&c, vec![], &"add x; ".repeat(33)).truncated_prompt);
+    }
     #[test]
     fn negative_constraints_are_questions_even_without_leads() {
         let c = Comparison {

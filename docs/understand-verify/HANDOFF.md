@@ -125,3 +125,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - UV-RETURN-USES completed the reader action on top of d07766f. See SLICES.md for the exact binding limit. Locked workspace tests passed, including the new destination, Back and edited-caller probe. Next work covers patched packaging, mixed prompt clauses and journey alternatives.
 
 - Preview 6 supersedes the unpublished Preview 5 build. The lockfile includes the fixes in 489b9fd. Check desktop-v2.1.0-preview.6 jobs, downloaded assets and native startup before distribution.
+
+- Review now separates simple mixed instructions and gives the specific matching finding per changed file in desktop, Markdown and JSON. See REVIEW.md. All three checklist tests passed with cargo test --locked --workspace checklist. Preview 6 package workflow 52900500282 is running on 5779d34.

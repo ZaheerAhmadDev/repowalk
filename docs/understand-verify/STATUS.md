@@ -44,7 +44,7 @@ See the [desktop and CLI review guide](REVIEW.md).
 | Behavioral change detection | Changed guards and calls are surfaced. Expand regression cases for early returns and exception paths. |
 | Change impact | CLI `impact --evidence` separates exact and inferred counts along a witness. Add confidence to other exports. |
 | New dependency identification | Review compares npm and Composer declarations, scopes and platform requirements. Extend to other manifest formats. |
-| Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Evaluate mixed instructions and link specific conflicting findings. |
+| Review against an original prompt | Desktop and CLI flag possible English prohibitions, including unmatched lines. Mixed clauses link the first matching finding or label path-only evidence. Conflicts still require review. |
 | Visual before-and-after comparisons | Before and after source and project maps are available. Test preservation of selected evidence across changed and moved code. |
 | Exportable review reports | PR Markdown and JSON include per-file added-line counts, up to 100 zero-hit locations, source links and evidence limits. Verify on representative provider reports. |
 

@@ -36,13 +36,13 @@ impl Checklist {
             });
             if let Some(Err(error))=&self.report{ui.label(error);}
             let Some(Ok(report))=&self.report else{return};
-            if report.truncated_prompt{ui.label("Only the first 32 lines and 200 characters per requirement were checked.");}
+            if report.truncated_prompt{ui.label("Only the first 32 clauses and 200 characters per requirement were checked.");}
             ScrollArea::vertical().id_salt("intent-review").max_height(195.).show(ui,|ui|{
-                let mut link=|ui:&mut Ui,i:usize|{
+                let mut link=|ui:&mut Ui,i:usize,index:Option<usize>|{
                     let file=&report.files[i];
                     if ui.link(format!("{} {}",file.status,file.path)).clicked(){jump=Some(file.file);}
                     if let Some(message)=&file.unavailable{ui.weak(message);}
-                    else if let Some(first)=file.findings.first(){ui.weak(first);}
+                    else if let Some(first)=index.and_then(|j|file.findings.get(j)){ui.weak(first);} else if index.is_none(){ui.weak("Path match only");}
                 };
                 for r in &report.requirements{
                     ui.strong(&r.request);
@@ -50,12 +50,12 @@ impl Checklist {
                         ui.label("Possible prohibition. Check additions and removals for conflicts.");
                     }
                     if r.leads.is_empty(){ui.weak("No keyword match. Inspect the full patch and check behavior manually.");}
-                    for &i in &r.leads{link(ui,i);}
+                    for (&i,&index) in r.leads.iter().zip(&r.finding_indices){link(ui,i,index);}
                 }
                 let mut outside=(0..report.files.len()).filter(|&i|!report.linked(i)).peekable();
                 if outside.peek().is_some(){
                     ui.strong(if report.requirements.is_empty(){"Changed paths"}else{"Check scope · no keyword match"});
-                    for i in outside{link(ui,i);}
+                    for i in outside{link(ui,i,Some(0));}
                 }
             });
         });
