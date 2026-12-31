@@ -16,15 +16,30 @@
     "docs/understand-verify/MEMORY.md",
     "benchmarks/search/README.md",
     "integrations/mcp/README.md",
-    "crates/cli/src/commands/serve.rs"
+    "crates/cli/src/commands/serve.rs",
+    "benchmarks/locations/README.md",
+    "docs/understand-verify/verify_acceptance.py",
+    "docs/understand-verify/RECHECK.md",
+    "docs/understand-verify/acceptance-linux.json"
   ],
   "verification": [
     "cargo fmt --all --check",
     "cargo clippy --workspace --all-targets --locked -- -D warnings",
-    "cargo test --workspace --locked (674 passed, five opt-in tests ignored)",
+    "cargo test --workspace --locked (677 passed and five opt-in tests at b8f4907)",
     "node --test editors/vscode/*.test.js",
     "python3 -I -B integrations/smoke.py target/debug/repowalk",
     "python -I -B integrations/providers.py target/debug/repowalk",
-    "Live Linux VS Code and Xvfb GUI checks. See HANDOFF.md for scope."
+    "Live Linux VS Code and Xvfb GUI checks. See HANDOFF.md for scope.",
+    "python3 -I -B benchmarks/locations/check.py /path/to/clones --cli target/debug/repowalk",
+    "python3 -I -B docs/understand-verify/verify_acceptance.py docs/understand-verify/field-revision9.json docs/understand-verify/acceptance-linux.json"
+  ],
+  "phase": "testing",
+  "skill": "sdlc-implement",
+  "created": "2026-12-30T13:47:03Z",
+  "updated": "2026-12-31T09:41:20Z",
+  "external_acceptance": [
+    "15-person developer study",
+    "Observed usability ranking",
+    "Maintainer agreement on direction and release ownership"
   ]
 }

@@ -1,19 +1,25 @@
-# UNDERSTAND-VERIFY • implementation and validation in progress
+# UNDERSTAND-VERIFY • source delivery and external acceptance
 
 Work on `roadmap/understand-verify` in hassanraza-ai/repowalk, starting at 487ebd1. Fetch and fast-forward before resuming. [Original proposal](PLAN.md) stays unchanged. Section 19 sets the delivery order. Sections 1–18 and 21 define the detailed workflows and evaluation. Continue across phases, record evidence and push each checkpoint. Keep the fork and upstream separate.
 
 ## Delivery ledger
 
-The previous checkpoint marked all six phases delivered based on feature presence. Reopened for acceptance against the detailed plan and outstanding agent work. A phase stays open while evidence is missing. See the checkpoint index for implemented features.
+The [requirement map](STATUS.md) covers all 47 section 19 items in proposal order. **44 have source, test or release evidence. Three need people outside this checkout.** This fraction counts rows equally. It measures coverage of the plan. It makes no claim about hours, user satisfaction, complete language support or production latency.
 
-The [requirement map](STATUS.md) tracks evidence and open work for all 47 items in section 19. Update the affected row when the evidence changes.
+| Phase | Evidence | What the checks cover |
+| --- | ---: | --- |
+| 0 | 5 / 8 | Deep Read release, framework migration, repeatable project checks, packaging and overlap audit |
+| 1 | 8 / 8 | Shell, depth, onboarding, shared selection, inspector, history and search |
+| 2 | 7 / 7 | Review, dependency and effect changes, impact, prompt, comparison and reports |
+| 3 | 8 / 8 | Features, local paths, sequence, playback, observed events and failures |
+| 4 | 8 / 8 | Source, values, state, lifecycle, lineage, schema, types and trusted providers |
+| 5 | 8 / 8 | Notebook, history, editor, MCP, PR and CI, sharing and model scope |
 
-- [ ] 0. Ship Deep Read builds, verify framework migration, build repeatable real project checks, audit overlap, record study and governance needs.
-- [ ] 1. Six destinations, depth, onboarding, shared inspector, search, selection and history continuity.
-- [ ] 2. Local and revision review, dependencies, effects, impact, test evidence, prompt checklist, visual comparison and export.
-- [ ] 3. Feature inference with correction, framework boundaries, sequences, branching, playback and observed evidence.
-- [ ] 4. Value and control slices, object state, data lineage, schemas, types and optional trusted language servers.
-- [ ] 5. Project memory, history, editor, read-only MCP, PR and CI review, shared investigations and model context.
+### External acceptance
+
+1. Run the [private study](study/README.md) with five consenting participants per group. Measure independent task completion, continuity and incorrect jumps against the recorded fixture. Include screen-reader users and native Windows and macOS input. Preserve the limits of the existing automation.
+2. Use those observations to identify and rank the most confusing interactions. Keep raw notes private. The blank template and synthetic tests provide no participant outcomes.
+3. Record both maintainers' agreement on [ownership and direction](FIELD.md) before representing the fork as a joint release. No approval, governance decision or commercial commitment has been inferred.
 
 ## Checkpoint index
 
@@ -21,12 +27,12 @@ Each UV task has its own [board record](../../board/tasks). See the board for ac
 
 | Phase | Verified checkpoints | Remaining examples |
 | --- | --- | --- |
-| 0 | [Published Preview 6](PREVIEW6.md), patched dependency audit, native Linux startup and [field checks](FIELD.md) | Participant research, visual review and maintainer agreement |
+| 0 | [Published Preview 6](PREVIEW6.md), patched dependency audit, native Linux startup and [field checks](FIELD.md) | Participant research, native input beyond Linux and maintainer agreement |
 | 1 | Six destinations, depth, [contextual Ctrl+K](#using-the-command-palette), shared selection inspector and pin comparison | Screen-reader and onboarding trials |
 | 2 | [Review and impact](REVIEW.md), compound prompt clauses, npm, Composer and Python requirements, PR impact exports and added-line coverage | Additional manifest and CI formats |
 | 3 | [Feature Explorer](FEATURES.md), same-file mounts, grouped handlers, route filtering, branch assumptions, HTTP outcomes and two-run count changes | Dynamic, nested and cross-service registrations need further adapters |
 | 4 | [Local slices](SLICES.md), return uses, lifecycle, lineage, [SQL schema](FEATURES.md#inspect-a-sql-schema) and VS Code language providers | Runtime dispatch and complex aliases remain uncertain |
-| 5 | [Project memory](MEMORY.md), Git activity, [editor](../../editors/vscode/README.md), [ten MCP tools](../../integrations/mcp/README.md), PR and CI reports, guided trails and model scope | Interactive Notebook-to-editor journeys and additional editor hosts |
+| 5 | [Project memory](MEMORY.md), Git activity, [editor](../../editors/vscode/README.md), [ten MCP tools](../../integrations/mcp/README.md), PR and CI reports, guided trails and model scope | Further editor hosts and user trials of the verified Linux transfer |
 
 ### Using the command palette
 
@@ -38,7 +44,7 @@ Type `here:` in Ctrl+K to list up to 20 symbols in the open file. Type `here: ru
 
 ## Resume
 
-Fetch the shared roadmap branch first. Other agents own field and scale measurements, search ranking and Python manifest support. Reconcile their latest commits before editing. [STATUS.md](STATUS.md) is the implementation ledger. Preview 6 ships 5779d34. Keep that tag fixed. Later features require a source build and are not in the public preview. Website source and the container pin are staged on this branch. Publishing Pages and GHCR from main requires integration into main. There has been no main merge in this pass.
+Fetch the shared roadmap branch first. Compare new commits and active board records with the dated evidence below. The log retains historical open items for context. Use the table above and the latest checks when deciding what is still open. [STATUS.md](STATUS.md) is the implementation ledger. Preview 6 ships 5779d34. Keep that tag fixed. Later features require a source build and are not in the public preview. Website source and the container pin are staged on this branch. Publishing Pages and GHCR from main requires integration into main. There has been no main merge in this pass.
 
 Consult the [full field measurements](../../benchmarks/field/results/afff7c96/README.md) and [native input checks](../../benchmarks/clipboard/README.md) before repeating earlier probes. Use only explicit user-authorized model requests. Preserve unknown cases and distinguish observed events from static inference. Verify with cargo fmt --all --check, cargo test --workspace --locked and cargo clippy --workspace --all-targets --locked -- -D warnings. Use CARGO_PROFILE_DEV_DEBUG=0 in constrained environments. Validate real UI and integrations where available. Human trials require participants and governance needs both owners. Neither is an automated result. Paid services depend on the research described in section 20.
 
@@ -285,3 +291,7 @@ Ten [single-file body-line checks](../../benchmarks/locations/README.md) matched
 ### Search result equivalence
 
 UV-SEARCH-TOPK added two independent regressions and [compared ordered results](SEARCH.md#bounded-search-verification) across three search implementations. All five queries matched. The broad query still exceeded 100 ms at p95 on the shared Linux host. At 7983b28 with the new tests, 674 workspace tests passed and five were ignored. Formatting, strict Clippy and CLI smoke passed.
+
+### Independent Linux acceptance
+
+[Full recheck](RECHECK.md) at 7983b28. All ten cold and 30 warm learns completed with the 4 GiB virtual limit. Thirty unscoped queries agreed with the hosted ranks. The [audit](verify_acceptance.py) verified the original 47 rows and both independent Linux reports. It rejected deliberately changed pins, ranks, medians and an omitted project. Next.js reached 2,549.8 MiB peak RSS for learn. The separate MCP snapshot size cap still applies. UV-FIELD-REPEAT is an additional 20-repeat measurement on an earlier build.

@@ -2,7 +2,7 @@
 
 This ledger follows the 47 requirements in [section 19](PLAN.md#19-the-roadmap-i-would-actually-follow). Each row describes the source branch unless it explicitly refers to a release. [Preview 6](PREVIEW6.md) ships 5779d34. See the [handoff](HANDOFF.md) for the chronological verification record and [board](../../board/tasks) for parallel work.
 
-Automated tests do not substitute for the participant study, native interaction checks or agreement between maintainers.
+44 rows have implementation, release or verification evidence. The three rows labeled External depend on the developer study, ranking its observations and agreement between maintainers. See [external acceptance](HANDOFF.md#external-acceptance) for the conditions. Run `python3 -I -B docs/understand-verify/verify_acceptance.py docs/understand-verify/field-revision9.json` to check plan alignment, local links and full-project measurements. The script checks records and cannot certify user outcomes.
 
 ## Phase 0 — Stabilization and real-world validation
 
@@ -12,7 +12,7 @@ See [package checks](PREVIEW6.md) and [field checks](FIELD.md).
 | --- | --- |
 | Publish updated desktop binaries containing Deep Read | Published Preview 6. Verified three packaged CLIs, Linux desktop startup and all six public assets. |
 | Resolve outstanding regressions after the framework upgrade | [Native desktop probes](../../benchmarks/clipboard/README.md) passed on Windows, macOS and Linux. Linux verified OS keystrokes and AT-SPI text. Windows and macOS used egui events. Linux visual review found and fixed a Code overlap. Other platforms and screen-reader use still need review. |
-| Implement repeatable real-project benchmarks | [Hosted checks](../../benchmarks/field/results/afff7c96/README.md) indexed all ten projects and found all ten unqualified definitions in the first 20. Next.js used a 10 GiB address-space cap. [Linux revision 9](FIELD-RESULTS.md#revision-9-under-4-gib) passed all ten under 4 GiB, including three warm learns per project. Next.js previously failed at that limit. All 20 scale anchors matched. |
+| Implement repeatable real-project benchmarks | [Hosted checks](../../benchmarks/field/results/afff7c96/README.md) indexed all ten projects and found all ten unqualified definitions in the first 20. Next.js used a 10 GiB address-space cap. [Linux revision 9](FIELD-RESULTS.md#revision-9-under-4-gib) passed all ten under 4 GiB, including three warm learns per project. Next.js previously failed at that limit. A [second 4 GiB pass](RECHECK.md) confirmed all 30 ranks. All 20 scale anchors matched. |
 | Test main workflows with actual developers | External. Run the [consent-based study](study/README.md) with five people in each of the three groups. |
 | Identify the most confusing interactions | External. Record hesitation, missed evidence and wrong jumps during the study, then rank by observed impact. |
 | Establish a reliable release pipeline | All eight Preview 6 jobs passed with the updated downloader. The Linux recovery drill rejected a truncated download and restored a working package. |
