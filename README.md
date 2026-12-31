@@ -1,8 +1,10 @@
 # RepoWalk
 
-**Start with the whole repo. Find the line that explains it.**
+**Explore a codebase, trace a call and check what changed.**
 
-[Project board](docs/project-board.md) · [Try Deep Read](#try-deep-read) · [Downloads](#downloads) · [Watch the tour](https://hassanraza-ai.github.io/repowalk/tutorial.html) · [CLI & Docker](REFERENCE.md#cli-for-docker) · [Website](https://hassanraza-ai.github.io/repowalk/)
+RepoWalk is a local-first desktop app and CLI for Rust, Python, JavaScript, TypeScript and Go. Start with a dependency map, jump to the source and compare a change against the original request. Search, navigation and static analysis work offline. Model-assisted explanations are optional.
+
+[Download Preview 6](#downloads) · [Build from source](#try-deep-read) · [What’s new](#whats-new-in-the-source-build) · [Project board](docs/project-board.md) · [Watch the tour](https://hassanraza-ai.github.io/repowalk/tutorial.html)
 
 [![The Flask dependency map with app.py between its callers and dependencies](docs/deep-read/flask/atlas.webp)](docs/deep-read/flask/atlas.webp)
 
@@ -12,7 +14,19 @@
 | :---: | :---: | :---: | :---: |
 | **229** | **35,973** | **1,575** | **4** |
 
-RepoWalk is a desktop code explorer and CLI. Open a local project, pick a starting point and follow the calls into the source. The map and reader work offline. If you want a second opinion, preview the context before sending it to a local or hosted model.
+## What's new in the source build
+
+Build from `main` for the latest tools. The [Preview 6 downloads](#downloads) are an earlier snapshot with Deep Read and Review.
+
+| Question | Where to start |
+| --- | --- |
+| Which handler receives this request? | In [Feature Explorer](docs/understand-verify/FEATURES.md), follow a request through a route and its callbacks. Check method mismatches and unresolved steps before trusting the path. |
+| Where did this value come from? | Select an identifier in **Code** and open [Values](docs/understand-verify/SLICES.md). Compare inputs, uses and guards, then follow an argument into another function. |
+| Did this patch meet the request? | In [Review](docs/understand-verify/REVIEW.md), compare revisions or import a local PR file. Check prompt clauses, changed dependencies, affected callers and recorded LCOV hits. |
+| How are these tables connected? | Open a [SQL schema](docs/understand-verify/FEATURES.md#inspect-a-sql-schema) and follow a foreign key to the referenced columns and source line. |
+| How can a teammate retrace my investigation? | Save stops in [Notebook](docs/understand-verify/MEMORY.md), check for changed files and share ordered locations without including notes or source text. |
+
+**Keyboard tip.** Press **Ctrl+K** for commands, files and symbols. Type `here:` to narrow the search to the open file. Press **Enter** to open a result. [Search guide](docs/understand-verify/SEARCH.md)
 
 ## One message, two reads
 
@@ -50,7 +64,7 @@ flowchart LR
 
 ## Try Deep Read
 
-Take RepoWalk apart with RepoWalk. Download [Preview 6](#downloads) or build from source with [Rust 1.96+](https://rustup.rs/) on a graphical desktop.
+Open RepoWalk’s own navigation code. You’ll need [Rust 1.96 or newer](https://rustup.rs/) and a graphical desktop. For a terminal-only example, [try the CLI](#try-the-cli).
 
 ```sh
 git clone https://github.com/hassanraza-ai/repowalk.git
@@ -64,6 +78,20 @@ cargo run --locked --release -p repowalk-gui -- . --code crates/gui/src/atlas/mo
 
 [Step-by-step walkthrough](docs/deep-read/README.md) · [Reading trails and shortcuts](docs/deep-read/README.md#read-a-long-file) · [Language support](docs/deep-read/README.md#language-coverage-and-privacy)
 
+## Try the CLI
+
+From the checkout root, find a declaration in the included sample and inspect its callers.
+
+```sh
+cargo build --locked -p repowalk-cli
+./target/debug/repowalk find b_fn fixtures/sample --file b.rs --limit 1 --json
+./target/debug/repowalk refs b.rs:6 fixtures/sample --json
+```
+
+The definition is at `b.rs:6`. The second command reports `b::b_fn()` at `a.rs:7` under `by_name`. RepoWalk found a candidate call site but could not prove the link. Open that line before relying on it.
+
+[CLI reference](REFERENCE.md#cli-examples) · [Docker](REFERENCE.md#cli-for-docker) · [VS Code extension](editors/vscode/README.md) · [Read-only MCP server](integrations/mcp/README.md)
+
 ## Pick your next question
 
 | Where do I start? | Who calls this? |
@@ -76,13 +104,18 @@ cargo run --locked --release -p repowalk-gui -- . --code crates/gui/src/atlas/mo
 
 ## How fast can I move around?
 
-On a **24,000-line** Rust file, we measured two optimized runs with 100 jumps and 100 cross-file previews each.
+The [full-project benchmark](docs/understand-verify/FIELD-RESULTS.md#twenty-repeats-under-4-gib) indexed ten pinned repositories under a 4 GiB per-process limit. All 200 searches returned the expected definition in the first 20 results at a consistent rank. Each project had one hand-checked question, repeated 20 times.
 
-| First readable frame | Line jump · p95 | Definition preview · p95 |
-| :---: | :---: | :---: |
-| **16–41 ms** | **3.4–14 ms** | **2.1–9.8 ms** |
+In a separate [desktop benchmark](docs/understand-verify/DESKTOP-SCALE.md), the optimized Code view opened five files per project and checked 100 jumps and 100 definition previews at each size.
 
-These are headless app timings on a generated file with an existing index. Startup, indexing and GPU display time are excluded. [Reproduce the benchmark](docs/deep-read/VALIDATION.md)
+| Generated Python source | Median file open | Warm line jump p95 | Definition preview p95 |
+| --- | ---: | ---: | ---: |
+| 10,000 lines | 7.78 ms | 4.58 ms | 4.72 ms |
+| 100,000 lines | 6.83 ms | 2.79 ms | 1.76 ms |
+| 1 million lines | 7.83 ms | 2.56 ms | 3.29 ms |
+| 5 million lines | 30.18 ms | 4.17 ms | 25.25 ms |
+
+These headless Linux measurements use an existing index at [0faae70](https://github.com/hassanraza-ai/repowalk/commit/0faae70286a567ae0ddca4aed3fd961ff01ac52e). Startup and GPU presentation are excluded. Individual opens varied, with one taking 206 ms on the largest fixture.
 
 ## Downloads
 
@@ -96,12 +129,10 @@ These are headless app timings on a generated file with an existing index. Start
 
 Extract the whole archive and open the included `sample` folder. Windows may show an unknown publisher warning. The Mac app is ad hoc signed without Apple notarization.
 
-[Watch the 60-second launch film](https://hassanraza-ai.github.io/repowalk/#launch) · [Full reference](REFERENCE.md) · [Architecture](docs/architecture.md) · [Contributing](REFERENCE.md#contributing)
+## Project and development
 
----
+Follow the [project board](docs/project-board.md) and [roadmap evidence](docs/understand-verify/STATUS.md) for completed work, open performance questions and user testing. See the [architecture guide](docs/architecture.md) and [contribution guide](REFERENCE.md#contributing) to get started.
 
-[Apache-2.0](LICENSE) · Hassan Raza’s fork of [RepoWalk by Zaheer Ahmad and contributors](https://github.com/ZaheerAhmadDev/repowalk).
+[Website](https://hassanraza-ai.github.io/repowalk/) · [Launch film](https://hassanraza-ai.github.io/repowalk/#launch) · [Full reference](REFERENCE.md) · [Apache-2.0](LICENSE)
 
-## Local integrations
-
-Open a saved line and inspect local reports with the [VS Code extension](editors/vscode/README.md). Query an existing index through the [read-only MCP adapter](integrations/mcp/README.md). Both are development previews on this branch.
+Hassan Raza’s fork of [RepoWalk by Zaheer Ahmad and contributors](https://github.com/ZaheerAhmadDev/repowalk).
