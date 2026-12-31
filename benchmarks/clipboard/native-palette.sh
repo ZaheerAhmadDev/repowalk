@@ -68,6 +68,14 @@ xdotool type --delay 150 'suffix'
 sleep 0.5
 check_copy 'pastedsuffix' 'dismissal, narrow-window reopen, native paste and editing'
 key Escape
+for page in Review Notebook Health Code Explore Overview; do
+  key ctrl+k
+  xdotool type --delay 100 "go to ${page,,}"
+  sleep 0.5
+  key Return
+  timeout 20 /usr/bin/python3 benchmarks/clipboard/check-accessibility.py "$page" --destination
+  echo "Verified keyboard navigation to $page"
+done
 key alt+F4
 for _ in {1..30}; do
   if ! kill -0 "$app" 2>/dev/null; then
