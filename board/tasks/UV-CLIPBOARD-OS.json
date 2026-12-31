@@ -6,7 +6,11 @@
   "description": "Hosted disposable runners only. Test synthetic versioned location text through native clipboard tools and production editor parser. Do not touch personal clipboard content or change the extension.",
   "artifacts": [
     "benchmarks/clipboard/roundtrip.cjs",
-    ".github/workflows/repowalk-clipboard.yml"
+    ".github/workflows/repowalk-clipboard.yml",
+    "crates/gui/src/text/reader/trail/share.rs"
   ],
-  "verification": []
+  "verification": [
+    "CI 52913319120 at 758fd47 passed 671 tests, five ignored. Rust exporter exactly reproduced the native clipboard fixture from CRLF input, including version, ordered ranges and removal of private notes.",
+    "Native Windows and Ubuntu transfers passed in jobs 163813266982 and 163813267339, repeated under 52914746096. macOS runner pending."
+  ]
 }
