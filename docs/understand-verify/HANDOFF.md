@@ -173,3 +173,6 @@ The slice now stops at a plain reassignment directly in the function body, in ei
 
 ### Independent providers
 The [provider check](REVIEW.md#reproduce-the-provider-checks) passed with coverage.py 7.18.1 and the Python MCP SDK 2.4.1 using a disposable repository and the built CLI. The current Linux UI also opened the Atlas source at line 93 under Xvfb with a selected token, call target and source controls visible.
+
+### Minimum desktop and package recovery
+All six destinations were reachable by mouse in a loaded project at the supported minimum of 760×480. The [Linux recovery drill](PREVIEW6.md#recovery-check) rejected a damaged copy before extraction. Both tests used disposable data.

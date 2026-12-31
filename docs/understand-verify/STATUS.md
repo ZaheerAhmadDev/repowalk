@@ -15,7 +15,7 @@ See [package checks](PREVIEW6.md) and [field checks](FIELD.md).
 | Implement repeatable real-project benchmarks | Four projects have analysis checks and six more have pinned source answers. Run all ten through RepoWalk and measure memory, correctness and latency at the proposed sizes. |
 | Test main workflows with actual developers | External. Run the consent-based study with five people in each of the three groups. |
 | Identify the most confusing interactions | External. Record hesitation, missed evidence and wrong jumps during the study, then rank by observed impact. |
-| Establish a reliable release pipeline | All eight Preview 6 jobs passed with the updated downloader. A recovery drill remains. |
+| Establish a reliable release pipeline | All eight Preview 6 jobs passed with the updated downloader. The Linux recovery drill rejected a truncated download and restored a working package. |
 | Review existing feature duplication | The overlap audit identified shared buffers, duplicated labels and reusable evidence sources. Revisit after the next navigation changes. |
 | Establish agreement with the original author about the project's direction | External. Both maintainers must agree on contribution scope, branding, releases and ownership. |
 
@@ -25,7 +25,7 @@ See the [shell probes](../../crates/gui/src/shell_probe.rs) and [palette guide](
 
 | Requirement | Evidence and remaining work |
 | --- | --- |
-| Six-destination navigation | Toolbar and palette expose the six destinations. Verify each entry point at small sizes and with assistive technology. |
+| Six-destination navigation | Toolbar and palette expose the six destinations. All six opened by mouse in a loaded project at 760×480. Native assistive technology remains untested. |
 | Shared selection and navigation state | Probes cover ten reading stops, dirty buffers and branching history. All 30 ordered destination pairs preserved a dirty document and line in the headless probe. Verify native keyboard and focus behavior. |
 | Universal inspector | Inspect current selection opens over all six destinations with pin comparison, local explanation, references, source and Atlas jumps. |
 | Consistent visual design system | The shell uses shared theme tokens. Audit density, focus and contrast across panels on native displays. |

@@ -2370,3 +2370,32 @@ fn inspector_keeps_a_pin_across_all_destinations() {
         assert_eq!(h.state().workspace.page, page);
     }
 }
+
+#[test]
+fn minimum_window_reaches_every_destination_by_mouse() {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(760., 480.))
+        .allow_missing_glyphs()
+        .build_eframe(|cc| App::new(cc));
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sample");
+    let (idx, analysis) = repowalk_core::learn::learn(&root, &|_| {}).unwrap();
+    h.state_mut()
+        .adopt_repository(root, LearnedRepository::new(idx, analysis, None));
+    h.run_steps(3);
+    for (page, label, _) in workspace::DESTINATIONS {
+        let tab = h
+            .query_all_by_label(label)
+            .find(|n| n.rect().top() < 40.)
+            .unwrap_or_else(|| panic!("missing {label}"));
+        assert!(tab.rect().right() <= 760., "{label} clips");
+        tab.click();
+        h.run_steps(3);
+        assert_eq!(h.state().workspace.page, page, "{label}");
+        if page == Page::Explore {
+            assert_eq!(
+                matches!(h.state().mode, Mode::Read | Mode::Text),
+                label == "Code"
+            );
+        }
+    }
+}

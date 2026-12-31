@@ -17,3 +17,7 @@ Open the included sample and choose Code. On line 7 of a.rs select the call to b
 | macOS universal | 28954381 | `7035f0e5941eea1466be97ce595782a4541df0d6cd6e5e80b565d56e337bcec6` |
 
 The Linux desktop opened the bundled sample under Xvfb and rendered the selected call shown above. The Windows ZIP passed CRC checks and both programs are 64-bit PE executables. Both Mac programs contain Intel and Apple silicon code. Windows and macOS GUI interactions remain untested here. The Mac app is not notarized. Preview 5 remains unpublished because it predates the dependency fixes.
+
+### Recovery check
+
+A disposable Linux download truncated to 1 KiB failed the published SHA-256 check. Replacing that copy with the original verified release archive passed. After extracting into a fresh directory, the bundled CLI mapped the sample with six source files, 75 lines and two entry points. If verification fails, discard the damaged download, fetch both assets from the same tag again and verify before extracting. This drill did not modify the hosted release.
