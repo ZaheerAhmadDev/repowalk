@@ -1,8 +1,11 @@
 {
-  "id":"UV-SEARCH-TOPK",
-  "title":"Reduce broad in-memory search latency on 500,000 symbols",
-  "status":"in_progress",
-  "assignee":"Codex Cloud · Linux measurements",
-  "description":"Following the completed UV-SEARCH-LATENCY handoff, reserve crates/core/src/search.rs to avoid allocating and sorting every possible result. Preserve rank, scores and scope. Compare the same five 21-sample queries with the existing benchmark. No edits to the runner, workflow or GUI.",
-  "artifacts":["crates/core/src/search.rs","docs/understand-verify/SEARCH.md"]
+  "id": "UV-SEARCH-TOPK",
+  "title": "Verify bounded search against the previous ranking and full sorted results",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · Linux measurements",
+  "description": "UV-SEARCH-BATCH owns search.rs and CI. No edits to search.rs from UV-SEARCH-TOPK. This task owns independent equivalence checks in crates/core/tests/search_limits.rs and the local search comparison in SEARCH.md.",
+  "artifacts": [
+    "crates/core/tests/search_limits.rs",
+    "docs/understand-verify/SEARCH.md"
+  ]
 }
