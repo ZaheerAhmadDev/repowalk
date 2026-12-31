@@ -40,3 +40,31 @@ sha256sum "$root/.repowalk/analysis.json"
 Both files had SHA-256 `7c3c83c138df167233e7471d7af3f9152112664e0c90b4217f3a9f4977d5dcf3`. These single runs used Rust 1.101 on Linux x86-64 with the probe linked against debug workspace libraries. The parent recorded each child's peak with `getrusage`. This isolates a synthetic save. It cannot predict the peak memory of an entire Django analysis, cache reload or packaged desktop session.
 
 Run `cargo test --locked -p repowalk-core --lib analysis::tests` to check compatibility. The regression compares escaped UTF-8 bytes, exercises a non-current input version and checks that a failed attempt to open the temporary file leaves both the old cache and stamps intact.
+
+## Avoiding warm rewrites
+
+[Warm analysis reuse](https://github.com/hassanraza-ai/repowalk/commit/2be1683) keeps the existing analysis file when the analysis and producer stamps loaded successfully, the source fingerprints match, no entries were dropped, no files need analysis and the derived module graph is identical. The small stamp file records the latest reanalysis count, even on a transition to zero. The learn operation still reads the cache, checks source fingerprints and rebuilds the module graph.
+
+The regression makes `analysis.json.tmp` unavailable after a successful learn. A second unchanged learn then succeeds, emits the final progress event and reports zero reanalyzed files. A separate check damages the module list and another inserts an orphaned variable. Both require replacement of the on-disk analysis, even with unchanged sources. Run `cargo test --locked -p repowalk-core --lib learn::tests` and `cargo test --locked -p repowalk-core --test v2_acceptance`.
+
+## Repeated references on a minified line
+
+A script reference used to copy its entire trimmed line. A single generated file named `min.js` containing `go();` repeated 4,000 times on one line followed by a newline produced 8,000 recorded sites. Each call and identifier retained a separate copy of that 20,000-byte line.
+
+[Bounded script previews](https://github.com/hassanraza-ai/repowalk/commit/fa50224) keep trimmed lines of up to 2,048 bytes intact. Longer lines display a window around the 1-based byte column, widened to whole UTF-8 characters. An ellipsis marks each omitted side. Locations retain the original column and line. Code that needs the exact full row, including local trace verification, may decline a clipped preview. The lineage reader continues to exclude rows over its 2,048-byte limit. The new learn revision invalidates old analysis stamps.
+
+Run `cargo test --locked -p repowalk-core --lib analyze::ts::tests` to check the long-line fixture, multibyte characters, CRLF and ordinary trimmed text. Reproduce the synthetic measurement in a fresh temporary directory with the release CLI on Linux.
+
+```sh
+root=$(mktemp -d)
+python3 -c 'print("go();" * 4000)' > "$root/min.js"
+/usr/bin/time -v repowalk learn "$root"
+wc -c "$root/.repowalk/analysis.json"
+```
+
+| Release CLI | Sites | Snippet bytes | JSON bytes | Peak RSS (KiB) |
+| --- | ---: | ---: | ---: | ---: |
+| Before | 8,000 | 160,000,000 | 160,647,831 | 168,424 |
+| Bounded | 8,000 | 16,429,546 | 17,077,377 | 28,616 |
+
+The probe compared one release process per version on the same Linux host. The baseline used 34f7d29. The second binary included the warm-cache and preview changes. All 8,000 previews still contained the call. No participant tasks or full-project speedups can be inferred from this synthetic example.

@@ -1,8 +1,19 @@
 {
   "id": "UV-SCRIPT-PREVIEWS",
   "title": "Bound repeated source previews on minified script lines",
-  "status": "in_progress",
+  "status": "done",
   "assignee": "Codex Cloud · Linux measurements",
   "description": "The full Next.js run consumes over 12 GiB before writing the index. Check repeated per-reference line copies on generated inputs. Reserve the JS/TS analyzer and learn revision after UV-WARM-CACHE. Preserve line and byte columns, ordinary snippets, IDs and call targets. Avoid clipping into misleading evidence.",
-  "artifacts": ["crates/core/src/analyze/ts.rs", "crates/core/src/learn.rs", "docs/understand-verify/CACHE-WRITE.md"]
+  "artifacts": [
+    "crates/core/src/analyze/ts.rs",
+    "crates/core/src/learn.rs",
+    "docs/understand-verify/CACHE-WRITE.md"
+  ],
+  "verification": [
+    "cargo test --locked -p repowalk-core --lib analyze::ts::tests (11 passed)",
+    "8,000 script references retained with 16,429,546 snippet bytes instead of 160,000,000 on the one-line fixture.",
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo test --workspace --locked (653 passed, 5 ignored)"
+  ]
 }

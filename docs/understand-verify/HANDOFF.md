@@ -226,3 +226,10 @@ Selection inspector links verify the on-disk source and active buffer against th
 
 ### Manifest review
 Added Cargo and Python project TOML support with private specification comparisons. Eight package tests passed. The final manifest uses only the parser and serde features of the existing locked TOML crate. The preceding full workspace passed 656 tests with five opt-in checks ignored. Next scope covers fuzzy search allocations and repeated GUI symbol scans in search.rs.
+
+### Warm and minified input checks
+
+- UV-WARM-CACHE verified that a clean re-learn skips writing the analysis while stale module data and orphaned variables get repaired on disk.
+- UV-SCRIPT-PREVIEWS preserved 8,000 references on one generated line and reduced retained preview bytes from 160,000,000 to 16,429,546. See the [probe and limitations](CACHE-WRITE.md#repeated-references-on-a-minified-line).
+
+On fa50224 formatting, strict workspace Clippy and the locked workspace tests passed locally (653 passed, five ignored). UV-FIELD-MEASURE tracks full-tree verification separately. The original Next.js cold learn was stopped manually after reaching 16,295,008 KiB RSS on a 16 GiB container.
