@@ -54,7 +54,7 @@ See [Feature Explorer](FEATURES.md) and the [local path evaluator](../../crates/
 
 | Requirement | Evidence and remaining work |
 | --- | --- |
-| Framework-aware route discovery | Literal registrations include Django and Go. Same-file Express and FastAPI literal mounts add labeled candidate paths. Dynamic registrations remain uncertain. |
+| Framework-aware route discovery | Literal registrations include Django and Go. [Same-file Express and FastAPI mounts](https://github.com/hassanraza-ai/repowalk/actions/runs/52941946659) support two literal levels and retain both mount lines. Dynamic registrations remain uncertain. |
 | Feature Explorer | Local group corrections persist. By handler groups same-file callbacks. Test gaps identifies missing path and method evidence with source jumps. |
 | Frontend-to-backend connections | Routes distinguish same, different and unknown explicit request methods. Service and deployment boundaries remain uncertain. |
 | Interactive sequence diagrams | The selectable diagram shares source links and a cursor with the evidence list. Call details exposes endpoints, confidence and the indexed target link. |
