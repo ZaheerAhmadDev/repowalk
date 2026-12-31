@@ -138,10 +138,40 @@ pub struct Finder {
     journey: Option<super::journey::Journey>,
     trace: Option<(usize, Vec<usize>)>,
     reverse: bool,
+    trace_history: Vec<usize>,
     transfers: Option<super::lineage::Lineage>,
     loading_transfers: Option<mpsc::Receiver<super::lineage::Lineage>>,
 }
 impl Finder {
+    pub(crate) fn trace_local(
+        &mut self,
+        a: &Analysis,
+        path: &str,
+        line: usize,
+        column: usize,
+        name: &str,
+        row: &str,
+    ) -> bool {
+        let mut sites = a.uses.iter().filter(|u| {
+            u.file == path && u.line == line && u.col == column && u.snippet == row.trim()
+        });
+        let Some(site) = sites.next().filter(|_| sites.next().is_none()) else {
+            return false;
+        };
+        let mut matches = a
+            .variables
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| v.id == site.target && v.file == path && v.name == name);
+        let Some((i, _)) = matches.next().filter(|_| matches.next().is_none()) else {
+            return false;
+        };
+        self.results = None;
+        self.pending = None;
+        self.cancel = None;
+        self.trace_binding(a, i);
+        true
+    }
     pub(super) fn trace_binding(&mut self, analysis: &Analysis, id: usize) {
         self.start(&analysis.variables[id].name);
         self.error = None;
@@ -160,6 +190,8 @@ impl Finder {
         self.open = true;
         self.query = q.into();
         self.trace = None;
+        self.trace_history.clear();
+        self.reverse = false;
         self.journey = None;
     }
 }
@@ -669,14 +701,16 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
         }
         if let (Some((i,steps)),Some(a))=(&f.trace,analysis.as_ref()){
             let mut back=false;
+            let mut prior=None;
             let v=&a.variables[*i];
             ui.separator();
             ui.horizontal_wrapped(|ui|{
                 ui.heading(format!("{}   ·   {:?}",v.name,v.kind));
                 ui.toggle_value(&mut f.reverse,"Reverse order");
+                if !f.trace_history.is_empty() && ui.button("Previous value").clicked(){prior=f.trace_history.pop();}
                 if f.results.is_some(){
                     if ui.button("Back to results").clicked(){back=true;}
-                }else if ui.button("Back to map").clicked(){f.open=false;}
+                }else if ui.button("Close trace").clicked(){f.open=false;}
             });
             ui.weak("Indexed references in source order. Execution order and dynamic storage are unknown.");
             if ui.link(format!("Declaration   {}:{}",v.file,v.decl_line)).clicked(){action=Some(Action::Source(v.file.clone(),v.decl_line));}
@@ -694,8 +728,13 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     if ui.add(egui::Button::new(label).truncate()).on_hover_text(&u.snippet).clicked(){action=Some(Action::Source(u.file.clone(),u.line));}
                 }
             });
-            if back { f.trace=None; }
-            else if let Some(other)=next { f.trace=Some(trace_steps(a,other)); }
+            if back { f.trace=None;f.trace_history.clear(); }
+            else if let Some(other)=prior{f.trace=Some(trace_steps(a,other));}
+            else if let Some(other)=next {
+                if f.trace_history.len()==100{f.trace_history.remove(0);}
+                f.trace_history.push(*i);
+                f.trace=Some(trace_steps(a,other));
+            }
             return;
         }
         let Some(results)=&f.results else{return;};
@@ -849,6 +888,29 @@ mod tests {
         assert!(target(&c, &bad).is_none());
     }
 
+    #[test]
+    fn reader_trace_requires_an_exact_unique_indexed_use() {
+        let mut a = Analysis::default();
+        let src = "def total(price):\n    return price + price\n";
+        repowalk_core::analyze::analyze(
+            "a.py",
+            repowalk_core::analyze::Lang::Python,
+            src,
+            &[],
+            &mut a,
+        );
+        let mut f = Finder::default();
+        let line = "    return price + price";
+        assert!(
+            f.trace_local(&a, "a.py", 2, 20, "price", line),
+            "{:?}",
+            a.uses
+        );
+        assert!(!f.trace_local(&a, "a.py", 2, 19, "price", line));
+        assert!(!f.trace_local(&a, "a.py", 2, 20, "price", "return price"));
+        a.variables.extend(a.variables.clone());
+        assert!(!f.trace_local(&a, "a.py", 2, 20, "price", line));
+    }
     #[test]
     fn evidence_search_ranks_by_name_and_links_scanned_sites() {
         let mut idx = Index::new(".");

@@ -56,3 +56,7 @@ This follows one possible source relationship. Multiple explicit returns, comput
 ## Object lifecycle
 
 In **Code → Values**, select a local name and expand **Object lifecycle** when at least two events are available. Review the binding, direct field updates, argument passing, returns and potential cleanup calls with their local conditions. A method named close is a lead. It does not establish that a resource was released. The view follows source order between simple assignments, skips bindings over 150 occurrences and does not follow aliases or prove which branch ran.
+
+## Follow an indexed read
+
+Choose **Code → Values → Trace indexed value** at a saved identifier use. The file, line, byte column, trimmed snippet and unique indexed variable must match. The reference list works from the index. Python and JS/TS can also show inferred transfers through assignments, arguments, returns and supported storage calls. Follow a transfer and choose **Previous value** to go back. Refresh the index after edits, since a matching line does not establish that other files are unchanged.

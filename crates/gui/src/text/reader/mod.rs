@@ -318,6 +318,20 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
         }
     }
     match action {
+        Action::Lineage => {
+            let selected = reader.selected();
+            let line = d.line(selected.start);
+            let row = d.row(src, line);
+            let column = selected.start - row.start + 1;
+            if !app.analysis.as_deref().is_some_and(|a| {
+                app.atlas
+                    .finder
+                    .trace_local(a, &d.path, line, column, &src[selected], &src[row])
+            }) {
+                reader.message =
+                    "No unique indexed use here. Select a read or refresh the index.".into();
+            }
+        }
         Action::Ask(scope) => app
             .atlas
             .assistant
@@ -356,6 +370,7 @@ struct ArgumentJump {
 
 enum Action {
     Ask(explain::Context),
+    Lineage,
     Mark(trail::Mark),
     Saved,
     None,

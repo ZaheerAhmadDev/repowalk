@@ -148,6 +148,10 @@ impl Reader {
                         }
                     }
                     self.slice_controls(ui,d,src);
+                    if self.position.level==0 && !self.report.uses.is_empty() && app.analysis.is_some() &&
+                        ui.add_enabled(!app.dirty_edits.contains(&d.path),egui::Button::new("Trace indexed value")).on_hover_text("Open indexed references and available data transfers").on_disabled_hover_text("Save and refresh the index first").clicked(){
+                        *action=Action::Lineage;
+                    }
                     self.calls(ui,app,idx,src,action);
                     if !self.report.transfers.is_empty(){
                         t::section_header(ui,"Related assignments");

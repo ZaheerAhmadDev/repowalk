@@ -155,3 +155,5 @@ Check the latest task records and commits before claiming work. Start with the [
 - Added a selection-only model draft between location metadata and source with related lines. The draft_defaults test confirms that this excludes the surrounding call even on the same line. No model requests made.
 
 - Journey playback now exposes HTTP response and catch sites, expandable call evidence and count changes across same-revision runs. Focused responses_require, recorded and sequence_keeps tests passed. See FEATURES.md for the supported subset.
+
+- Trace indexed value now connects Code to transfer analysis with Previous value history. reader_trace_requires passed repeated-name, wrong-column, stale-line and duplicate-binding checks.
