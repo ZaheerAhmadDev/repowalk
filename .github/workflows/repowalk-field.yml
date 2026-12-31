@@ -25,6 +25,7 @@ jobs:
       - name: Check runner and build CLI
         run: |
           python3 -B benchmarks/field/test_run.py
+          python3 -B benchmarks/field/test_scale.py
           cargo build --locked --release -p repowalk-cli
       - name: Fetch public snapshots without checking out project code
         if: matrix.suite != 'scale'
