@@ -2,7 +2,7 @@
 
 This ledger follows the 47 requirements in [section 19](PLAN.md#19-the-roadmap-i-would-actually-follow). Each row describes the source branch unless it explicitly refers to a release. [Preview 6](PREVIEW6.md) ships 5779d34. See the [handoff](HANDOFF.md) for the chronological verification record and [board](../../board/tasks) for parallel work.
 
-44 rows have implementation, release or verification evidence. The three rows labeled External depend on the developer study, ranking its observations and agreement between maintainers. See [external acceptance](HANDOFF.md#external-acceptance) for the conditions. Run `python3 -I -B docs/understand-verify/verify_acceptance.py docs/understand-verify/field-revision9.json` to check plan alignment, local links and full-project measurements. The script checks records and cannot certify user outcomes.
+**44 of 47 rows (93.6%) have implementation, release or verification evidence. 6.4% remain by item count.** The three rows labeled External depend on the developer study, ranking its observations and agreement between maintainers. See [external acceptance](HANDOFF.md#external-acceptance) for the conditions. Run `python3 -I -B docs/understand-verify/verify_acceptance.py docs/understand-verify/field-revision9.json` to recompute the share, compare the handoff totals and check plan alignment, local links and full-project measurements. The script checks records and cannot certify user outcomes.
 
 ## Phase 0 — Stabilization and real-world validation
 

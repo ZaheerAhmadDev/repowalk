@@ -22,19 +22,33 @@ def ledger():
     phases = re.split(r"^## Phase ", plan, flags=re.M)[1:]
     sections = re.split(r"^## Phase ", status, flags=re.M)[1:]
     check(len(phases) == len(sections) == 6, "Expected six phases")
+    handoff = (HERE / "HANDOFF.md").read_text(encoding="utf-8")
+    table = handoff.split("## Delivery ledger", 1)[1].split("### External acceptance", 1)[0]
+    totals = re.findall(r"^\| (\d+) \| (\d+) / (\d+) \|", table, re.M)
+    check(len(totals) == len(phases), "Missing phase totals in handoff")
     count = 0
-    for phase, section in zip(phases, sections):
+    remaining = []
+    for number, (phase, section) in enumerate(zip(phases, sections)):
         title = phase.splitlines()[0]
         check(section.splitlines()[0] == title, title)
         requirements = re.findall(r"^- (.+)\.$", phase, re.M)
         evidence = re.findall(r"^\| ([^|]+) \| (.+) \|$", section, re.M)[2:]
         check(requirements == [name for name, text in evidence if text.strip()], title)
-        count += len(requirements)
+        external = [name for name, text in evidence if text.startswith("External.")]
+        total = len(requirements)
+        check(tuple(map(int, totals[number])) == (number, total - len(external), total),
+              f"{title} handoff totals disagree with STATUS.md")
+        count += total
+        remaining.extend(external)
     check(count == 47, "Unexpected number of requirements")
     for link in re.findall(r"\]\(([^)]+)\)", status):
         if "://" not in link:
             check((HERE / link.split("#", 1)[0]).exists(), f"Missing evidence: {link}")
     print(f"Matched {count} rows in six phases and checked local evidence paths")
+    print(f"{count - len(remaining)}/{count} rows with evidence, "
+          f"{len(remaining)}/{count} external ({len(remaining) / count:.1%} remaining by count)")
+    for name in remaining:
+        print(f"  - {name}")
 
 
 def read(path):
