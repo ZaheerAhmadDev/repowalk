@@ -1,0 +1,12 @@
+{
+  "id": "UV-NATIVE-DESTINATIONS",
+  "title": "Verify six keyboard destinations through native AT-SPI selection",
+  "status": "in_progress",
+  "assignee": "Codex Cloud · field benchmarks",
+  "description": "Extend the isolated Linux palette check to inspect focus, accessible names and selection after Ctrl+K commands at the minimum window size. Leave participant speech assessment open.",
+  "artifacts": [
+    "benchmarks/clipboard/check-accessibility.py",
+    "benchmarks/clipboard/native-palette.sh"
+  ],
+  "verification": []
+}
