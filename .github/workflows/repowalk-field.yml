@@ -73,6 +73,11 @@ jobs:
           done
           python3 -I -B benchmarks/field/run.py "$root" "${args[@]}" \
             --cli target/release/repowalk --progress-json --repeat 3
+      - name: Measure search on a resident index
+        if: matrix.suite == 'scale'
+        run: |
+          lscpu | grep 'Model name'
+          cargo run --locked --release -p repowalk-core --example search_latency
       - name: Probe navigation at four source sizes
         if: matrix.suite == 'scale'
         run: |
