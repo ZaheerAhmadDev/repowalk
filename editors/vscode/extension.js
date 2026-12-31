@@ -16,6 +16,7 @@ async function invoke (command) {
   }
   if (command === 'repowalk.location') return require('./locations').open(vscode, folder)
   if (doc.isDirty) throw new Error('Save the current file before inspecting disk contents.')
+  if (command === 'repowalk.provider') return require('./providers').inspect(vscode, folder, editor)
   const selection = editor.selection
   const range = command !== 'repowalk.selection' && (selection.isEmpty ? doc.getWordRangeAtPosition(selection.active) : selection)
   const symbol = range && doc.getText(range)

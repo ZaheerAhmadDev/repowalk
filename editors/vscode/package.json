@@ -21,6 +21,11 @@
   "contributes": {
     "commands": [
       {
+        "command": "repowalk.provider",
+        "title": "Inspect with Installed Language Providers",
+        "category": "RepoWalk"
+      },
+      {
         "command": "repowalk.selection",
         "title": "Explain Selected Code",
         "category": "RepoWalk"

@@ -23,3 +23,9 @@ Arbitrary range explanation is still pending. No marketplace installation is req
 Run `node --test editors/vscode/extension.test.js editors/vscode/locations.test.js` from the checkout root to check command arguments and refusal paths with a mocked editor.
 
 Select a range in a saved function and run **RepoWalk: Explain Selected Code**. The local CLI describes the first nonblank token, enclosing conditions at that point and up to 40 effects beginning in the selection. Nested functions have separate scopes. Use a CLI built from the same source. For example, `repowalk explain-selection --at shop.py:3 --column 5 --end 6:1 .` starts at the fifth character on line three and stops before line six. Columns count Unicode scalar values, starting at one.
+
+## Optional language servers
+
+**RepoWalk: Inspect with Installed Language Providers** asks which lookup to run for the current project each time. Choose definitions, type definitions, implementations, references or signature help (including overloads). A provider can be backed by an installed language server. Only choose a provider action if you trust the workspace, installed extensions and their network behavior. Cancel to make no request.
+
+The command checks up to 100 results and only opens local project files up to 2 MiB. Provider results are separate from the parser index. The other commands still work without a language server.

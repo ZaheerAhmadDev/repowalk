@@ -76,7 +76,7 @@ See [slices and state](SLICES.md) and [existing transfer analysis](../../crates/
 | Data lineage | Existing transfer analysis includes transformed inputs and storage. Connect it to the reader with source-backed explanations. |
 | Database structure visualization | Open SQL schema and CLI schema inspect one DDL file. Foreign key navigation includes Back, source lines and unresolved targets. Composite keys and migrations remain unsupported. |
 | Enhanced type resolution | Receiver checks and local definitions support some jumps. Verify overloads, unions and interface implementations against fixtures. |
-| Optional language-server integration | Open. Define an explicit per-project trust boundary and preserve parser-only operation when no server is available. |
+| Optional language-server integration | VS Code offers per-invocation installed providers for definitions, types, references, implementations and overloads in trusted projects. Parser tools remain independent. Live server validation remains. |
 
 ## Phase 5 — Project intelligence and integrations
 
