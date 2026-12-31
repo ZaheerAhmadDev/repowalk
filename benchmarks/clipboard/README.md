@@ -14,6 +14,8 @@ The matrix uses pbcopy and pbpaste on macOS, Windows Forms in an STA process on 
 
 [Unsaved edits on Linux](https://github.com/hassanraza-ai/repowalk/actions/runs/52922797153) uses a [temporary source file](dirty-close.py). The test opens Edit, types a marker and sends Alt+F4. After **Keep editing**, it reads the marker from the editable field again. After a second Alt+F4 and **Discard edits and quit**, it requires a successful exit and checks that the file still has its original bytes.
 
+[Destination selection](https://github.com/hassanraza-ai/repowalk/actions/runs/52923952327) checks the accessible name **Command palette** before both copies. At 760×480 the script uses Ctrl+K, types each destination command and presses Enter. After each jump, AT-SPI must expose all six destination names and identify exactly the requested one as active. The initial run exposed an unnamed input despite its visible placeholder. The explicit name now persists as text is entered.
+
 ## Windows and macOS desktop
 
 [The desktop workflow](https://github.com/hassanraza-ai/repowalk/actions/runs/52918394396) passed on Windows 2025 and macOS 26 ARM64. A [test wrapper](../desktop/probe.rs) sends input through egui in a disposable build of the application. Each native window indexed a generated Python file, accepted palette input twice, dismissed the palette, reported a 760×480 viewport and exited successfully. The [build script](../desktop/run.py) restores the checkout before starting the binary.
