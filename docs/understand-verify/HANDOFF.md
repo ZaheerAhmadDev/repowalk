@@ -233,3 +233,9 @@ Added Cargo and Python project TOML support with private specification compariso
 - UV-SCRIPT-PREVIEWS preserved 8,000 references on one generated line and reduced retained preview bytes from 160,000,000 to 16,429,546. See the [probe and limitations](CACHE-WRITE.md#repeated-references-on-a-minified-line).
 
 On fa50224 formatting, strict workspace Clippy and the locked workspace tests passed locally (653 passed, five ignored). UV-FIELD-MEASURE tracks full-tree verification separately. The original Next.js cold learn was stopped manually after reaching 16,295,008 KiB RSS on a 16 GiB container.
+
+### Script lookup and full-tree search
+
+UV-SCRIPT-LOOKUPS passed strict core Clippy, formatting and the core suite (326 passed, three ignored). On four generated TypeScript input sizes, [the new lookup](CACHE-WRITE.md#matching-declarations-and-uses-in-scripts) produced identical analysis bytes. One 20,000-binding run used 0.550 user CPU seconds after the change compared with 11.961 before.
+
+A [separate search check](SEARCH.md#whole-project-lookup-check) found eight of the ten full-tree targets in the top 20 and all ten first with an explicit file. Next.js returned the expected handler seventh. UV-FIELD-MEASURE continues to track the independent learn and repeated search runs.

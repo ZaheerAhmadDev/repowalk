@@ -32,3 +32,22 @@ repowalk find read_items . --file docs_src/dependencies/tutorial001.py --limit 1
 ```
 
 The scoped lookup returned `docs_src/dependencies/tutorial001.py:15` first. The option limits candidates to symbols in that file before ranking. A missing indexed path produces an error. A known file with no matching symbols returns no hits. Omit `--file` to include file paths and symbols across the repository. A scoped success does not count as a pass for the original unscoped question.
+
+## Whole-project lookup check
+
+A fresh release CLI with the bounded script previews and file filter searched each full [pinned tree](../../benchmarks/field/targets.json). For each project, run `repowalk find SYMBOL ROOT --limit 20 --json`. If the target is missing, inspect its rank separately with `--limit 100000`. Then add `--file PATH --limit 1` to the original query in place of `--limit 20`. Each scoped result matched the expected ID, file and line.
+
+| Project | Query | Unscoped rank | File-scoped rank |
+| --- | --- | ---: | ---: |
+| repowalk | `go` | 2 | 1 |
+| flask | `get_flashed_messages` | 1 | 1 |
+| express | `andRestrictToSelf` | 1 | 1 |
+| fastapi | `read_items` | 31 | 1 |
+| ripgrep | `main` | 1 | 1 |
+| django | `get_response` | 2 | 1 |
+| react | `useState` | 4 | 1 |
+| next.js | `handler` | 7 | 1 |
+| excalidraw | `handleCanvasPointerDown` | 1 | 1 |
+| prometheus | `Run` | 43 | 1 |
+
+Eight of ten original targets appeared in the first 20. FastAPI and Prometheus needed the expanded query to locate them. This was one search check per pinned tree, with a 3.5 GiB per-process address-space limit. It opens an index through `find` and does not establish that a full `learn` can complete within that limit. The release binary had SHA-256 `0e42abb1fd293df8116f0e5199f0583b5248d14fa248e03ae2f63d00ba92382f`.

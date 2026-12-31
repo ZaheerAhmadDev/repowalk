@@ -7,6 +7,10 @@
   "artifacts": [
     "docs/understand-verify/FIELD-RESULTS.md",
     "docs/understand-verify/field-results.json",
-    "docs/understand-verify/field-recheck.json"
+    "docs/understand-verify/field-recheck.json",
+    "docs/understand-verify/SEARCH.md"
+  ],
+  "verification": [
+    "Separate release find check matched 8/10 unscoped and 10/10 with the exact file argument. Full learn verification remains open."
   ]
 }

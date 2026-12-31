@@ -68,3 +68,18 @@ wc -c "$root/.repowalk/analysis.json"
 | Bounded | 8,000 | 16,429,546 | 17,077,377 | 28,616 |
 
 The probe compared one release process per version on the same Linux host. The baseline used 34f7d29. The second binary included the warm-cache and preview changes. All 8,000 previews still contained the call. No participant tasks or full-project speedups can be inferred from this synthetic example.
+
+## Matching declarations and uses in scripts
+
+The JS/TS analyzer keeps a set of declaration locations and groups references and declarations by name before comparing scopes. Per-name vectors keep declaration order, so a tied scope still uses the first declaration. A file with many declarations of the same name can still require many scope comparisons.
+
+The synthetic fixture was a fresh directory named `study` containing `vars.ts`. For each size below, generate one assignment per line with `for i in range(1, size + 1): print(f"const item{i} = item{i-1};")` in Python. Run a release CLI `learn` once per fresh tree. Keep the directory basename constant across revisions because it becomes a module ID in the analysis. Verify `sha256sum study/.repowalk/analysis.json` on each pair.
+
+| Declarations | Earlier user CPU seconds | Indexed user CPU seconds | Analysis SHA-256 comparison |
+| ---: | ---: | ---: | --- |
+| 2,500 | 0.115 | 0.057 | Identical |
+| 5,000 | 0.513 | 0.120 | Identical |
+| 10,000 | 3.256 | 0.285 | Identical |
+| 20,000 | 11.961 | 0.550 | Identical |
+
+The earlier binary already had bounded previews. Each count corresponds to one cold invocation per version on the shared Linux machine, with user CPU time from the change in child-process `ru_utime`. These are individual samples and do not measure interactive latency. The 20,000-declaration files shared SHA-256 `4d2f15c8f4ec106fa07cb9a84666c78647764ab50693640dac7277f8a7d3eaa5`. The focused regression `script_lookup_keeps_scope_order_counts_and_unbound_names` also checks shadowing and a name with no local declaration.
