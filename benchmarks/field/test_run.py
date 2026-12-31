@@ -13,6 +13,19 @@ class FieldChecks(unittest.TestCase):
                      "path": "nested/a file.py", "symbol": "total", "line": 2}
         self.hit = {"target": "nested/a file.py:2", "line": 2, "path": self.case["path"]}
 
+    def test_subprocess_failure(self):
+        failed = MagicMock(returncode=-6, stderr=b"memory allocation of 123 bytes failed")
+        with patch.object(run.subprocess, "run", return_value=failed):
+            stats = run.measure(["cli"])
+        self.assertEqual(stats["failure"], "signal 6 (allocation failed)")
+        self.assertIn("peak_kib", stats)
+        self.assertNotIn("output", stats)
+
+    def test_timeout(self):
+        with patch.object(run.subprocess, "run",
+                          side_effect=run.subprocess.TimeoutExpired("cli", 900)):
+            self.assertEqual(run.measure(["cli"])["failure"], "timeout after 900s")
+
     def test_only_exact_definition_counts(self):
         wrong = dict(self.hit, target="nested/a file.py")
         self.assertEqual(run.rank(self.case, [wrong, self.hit]), 2)
@@ -59,10 +72,12 @@ class FieldChecks(unittest.TestCase):
         with patch.object(run, "snapshot", return_value={}), \
                 patch.object(run.tempfile, "TemporaryDirectory") as tmp, \
                 patch.object(Path, "read_text", return_value="# comment\ndef total(): pass"), \
-                patch.object(run, "sample", side_effect=[learn] * 3 + [found, missed]):
+                patch.object(run, "sample", side_effect=[learn] * 3 + [found, missed, found]):
             tmp.return_value.__enter__.return_value = "/mock"
             row = run.benchmark(self.case, "clone", "repowalk", 2)
         self.assertEqual(row["status"], "miss")
+        self.assertEqual(row["expanded_rank"], 1)
+        self.assertEqual(row["warm_find"]["samples"], 2)
         self.assertEqual(row["top20_ranks"], [1, None])
 
 
