@@ -8,6 +8,7 @@ on:
       - .github/workflows/repowalk-native-palette.yml
       - benchmarks/clipboard/native-palette.sh
       - benchmarks/clipboard/check-accessibility.py
+      - benchmarks/clipboard/dirty-close.py
 
 permissions:
   contents: read
