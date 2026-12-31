@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/repowalk-native-palette.yml
       - benchmarks/clipboard/native-palette.sh
+      - benchmarks/clipboard/check-accessibility.py
 
 permissions:
   contents: read
@@ -23,7 +24,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            xclip xdotool xvfb xauth openbox mesa-vulkan-drivers libxkbcommon-x11-0
+            xclip xdotool xvfb xauth openbox mesa-vulkan-drivers libxkbcommon-x11-0 \
+            dbus-daemon libglib2.0-bin at-spi2-core python3-gi gir1.2-atspi-2.0
       - name: Build the desktop app
         env:
           CARGO_PROFILE_DEV_DEBUG: '0'
@@ -32,4 +34,4 @@ jobs:
         env:
           PRIVATE_DISPLAY: ${{ runner.environment }}
           WGPU_BACKEND: vulkan
-        run: xvfb-run -a -s '-screen 0 1600x1000x24' bash benchmarks/clipboard/native-palette.sh
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash benchmarks/clipboard/native-palette.sh
